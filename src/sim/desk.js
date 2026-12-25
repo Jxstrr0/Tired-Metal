@@ -1,6 +1,6 @@
 // What needs you this year. The airline runs itself as you left it, so this list is short on
 // purpose: the three things most worth a decision, each with somewhere to go and do it.
-import { credit, short } from './bank.js';
+import { credit, short, strain } from './bank.js';
 import { KINDS, standing } from './contracts.js';
 import { bestPlace, forecast, roomLeft, saleValue, typeCosts, yearsLeft } from './manage.js';
 import { place } from './places.js';
@@ -25,6 +25,14 @@ export function desk(game, { worry, max = 3 } = {}) {
       credit(game) > 0.05
         ? 'Borrow against the planes, or sell one.'
         : 'The bank has lent all it will. Sell a plane to keep flying.',
+      ['bank'],
+    );
+  else if (strain(game) > 0.9)
+    add(
+      70,
+      'loan',
+      'The bank is getting nervous',
+      `You owe ${M(game.loan)} and your planes are worth less every year. Pay some back before they ask.`,
       ['bank'],
     );
 

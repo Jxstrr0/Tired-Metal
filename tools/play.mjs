@@ -102,7 +102,8 @@ const cost = async (name) => {
     return { calls: info.render.calls, triangles: info.render.triangles, pictures: info.memory.textures };
   });
   console.log(`to draw ${name}: ${c.calls} calls, ${c.triangles} triangles, ${c.pictures} pictures in memory`);
-  for (const k in BUDGET) must(c[k] <= BUDGET[k], `${name} is too much for a phone: ${c[k]} ${k}, the most is ${BUDGET[k]}`);
+  for (const k in BUDGET)
+    must(c[k] <= BUDGET[k], `${name} is too much for a phone: ${c[k]} ${k}, the most is ${BUDGET[k]}`);
 };
 const must = (ok, what) => {
   if (!ok) throw Error(what);
@@ -272,6 +273,9 @@ async function manage() {
   });
   must((await page.evaluate(() => TM.app.game.loan)) === 2, 'the loan slider did not borrow');
   await picture('bank');
+  await see('#lock', 'bank');
+  must(await page.evaluate(() => TM.app.game.lock?.until === 1992), 'the fuel deal was not signed');
+  await picture('fuel-ahead');
   // out of money: it has to be sorted out before you can fly
   await page.evaluate(() => Object.assign(TM.app.game, { cash: -3, loan: TM.sim.loanLimit(TM.app.game) }));
   await see('#back', 'air');
