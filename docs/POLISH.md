@@ -41,9 +41,9 @@ Need something changed in a part that isn't yours? Ask its thread, so it's only 
 
 ## One look
 
-- **Kelbo picks the direction of the interface** from the mock-ups. Until then, build what works with any of them. The start page and the
-  icon follow the same pick.
-- **Daylight.** It's a bright game about the North, with the hangar at night as the one dark place. Longlight's other games already have the
+- **Kelbo picked the interface: "Flight deck"** (25 Dec 2026). The page is a dark cockpit panel with round dials, warning lights and
+  striped guards. How to use it is in `CLAUDE.md`, "The look of the page". The start page follows it.
+- **Daylight outside the window.** The 3D world is a bright game about the North, with the hangar at night as the one dark place. Longlight's other games already have the
   dark consoles, blueprints and glass panels (section 9 of `LONGLIGHT-STUDIO.md`).
 - **One light for all of it.** `play/stage.js` holds the tone mapping and exposure, and the light in `view/strip.js`, `view/map.js` and
   `view/hangar.js` comes from one shared place. Planes and ground never carry their own lamps or fake glow. This lands first, because

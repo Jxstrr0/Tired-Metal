@@ -1,7 +1,7 @@
 // The game's own little line drawings. Each is one path on a 24 by 24 grid, drawn with a 1.7 pen.
 //   icon('wing')      the drawing, 22 px across      icon('go', 18)      a smaller one
 // They take the colour of the words around them. The words say the same thing, so screen readers skip them.
-const PATHS = {
+export const PATHS = {
   // the parts of a plane
   seats:
     'M2 13c0-2.600 2-4 5-4h9c3 0 5 2 6 4-1 2-3 3-6 3H7c-3 0-5-.8-5-3zM8 12h.01M11 12h.01M14 12h.01M17.500 9.400l1 2.600h3',

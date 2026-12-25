@@ -1,13 +1,13 @@
 /* The start screen, Saves, Settings and Help */
 .trio button {
-  padding: 0 6px;
-  font-size: 19px;
+  padding: 0 4px;
+  font-size: 14px;
 }
 .foot {
   margin: 12px 0 0;
   text-align: center;
-  font-size: 14px;
-  line-height: 1.7;
+  font-size: 12.5px;
+  line-height: 1.8;
 }
 .foot a {
   display: inline-block;
@@ -16,21 +16,17 @@
   color: inherit;
 }
 .foot button {
-  font-size: 18px;
   margin-bottom: 8px;
-}
-#sheet .go.wide + .need {
-  margin-top: 10px;
 }
 textarea {
   width: 100%;
   padding: 10px 12px;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: 7px;
   resize: none;
   color: var(--ink);
-  background: var(--shine);
-  font: 500 16px/1.35 var(--text);
+  background: var(--black);
+  font: 400 16px/1.35 var(--text);
   overflow-wrap: anywhere;
 }
 textarea:focus-visible,
@@ -45,6 +41,6 @@ textarea,
 }
 #sheet .code {
   color: var(--ink);
-  font: 800 26px/1.2 var(--label);
+  font: 700 22px/1.2 var(--text);
   letter-spacing: 0.04em;
 }

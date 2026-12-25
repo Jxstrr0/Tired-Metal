@@ -40,7 +40,7 @@ export function showStart(screen = where) {
     'start',
     `<h1>Tired Metal</h1><p>${summary(game)}</p>
     <button class="go wide" id="on">Continue</button>
-    ${backupDue() ? '<button class="need" id="due"><span></span><span>Back up your airline<small>Then a lost phone can\'t take it with it.</small></span></button>' : ''}
+    ${backupDue() ? '<button class="need" id="due">Back up your airline<small>Then a lost phone can\'t take it with it.</small></button>' : ''}
     ${menuRow()}`,
     'bench',
   );
@@ -90,8 +90,8 @@ function showHelp() {
   show(
     'help',
     `<h1>How it works</h1>
-    <p><b>Design a plane for a place.</b> Each place asks for something different: a short runway, a long trip, thin ice. The bars on the design screen show what your plane can do, and the dark mark is what the place needs.</p>
-    <p><b>Test it before you build it.</b> A striped bar means you're not sure yet. Test flights turn guesses into numbers, and only cost you a test plane if you break one.</p>
+    <p><b>Design a plane for a place.</b> Each place asks for something different: a short runway, a long trip, thin ice. The dials on the design screen show what your plane can do, and the green part is what the place needs.</p>
+    <p><b>Test it before you build it.</b> A pale wedge on a dial means you're not sure yet. Test flights turn guesses into numbers, and only cost you a test plane if you break one.</p>
     <p><b>Fly a year at a time.</b> Tap a place on the map to send planes there and set how hard they work.</p>
     <p><b>Watch the metal.</b> Every storm wears a plane out, and cracks grow until somebody finds them. Look your planes over, then drill, patch or rebuild. If the same joint keeps cracking, change the design.</p>
     <p>You have until ${sim.END_YEAR} to build the best airline you can.</p>

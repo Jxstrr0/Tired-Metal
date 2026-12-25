@@ -17,7 +17,7 @@ export const tags = $('#tags');
 
 // Big words over the 3D view.
 export const say = (b, s = '') => {
-  big.innerHTML = b || s ? `<b>${b}</b><span>${s}</span>` : '';
+  big.innerHTML = (b && `<b>${b}</b>`) + (s && `<span>${s}</span>`);
 };
 
 // Put a screen on the sheet. `v` is its name; `m` changes what the 3D view does.
@@ -61,16 +61,35 @@ export const menu = { show() {} };
 const isBusy = () =>
   ['roll', 'climb', 'pull', 'fall', 'slide', 'storm', 'out', 'sink', 'ridge', 'overrun', 'splash'].includes(app.mode);
 
-// The panels get grubbier and the paint chips as the airline gets older. css/style.css has the three stages.
+// The paint wears off the panels as the airline gets older. css/style.css has the three stages.
 const AGES = [1988, 1998, 2010];
+
+// A number on drums. drums() makes them, and turnTo() rolls only the ones that changed.
+const drums = (id, words) =>
+  `<span class="drums" id="${id}" role="img" aria-label="${words}">${[...words].map((c) => `<i class="${c === '.' ? 'dot' : ''}"><span>${c}</span></i>`).join('')}</span>`;
+
+export function turnTo(id, words) {
+  const box = $('#' + id);
+  if (!box || box.ariaLabel === words) return;
+  if (box.children.length !== words.length) return (box.outerHTML = drums(id, words));
+  box.ariaLabel = words;
+  [...words].forEach((c, i) => {
+    const drum = box.children[i].firstChild;
+    if (drum.textContent === c) return;
+    drum.textContent = c;
+    box.children[i].className = c === '.' ? 'dot' : '';
+    if (!calm) drum.animate({ transform: ['translateY(70%)', 'none'] }, 110);
+  });
+}
 
 export function paintHud() {
   document.documentElement.dataset.age = AGES.filter((y) => app.game.year >= y).length;
   const air = app.view !== 'intro' && !isBusy();
   hud.innerHTML =
     (app.view === 'intro'
-      ? '<div class="plate"><span class="pill">Tired Metal</span></div>'
-      : `<div class="plate"><span class="pill">${Math.min(app.game.year, sim.END_YEAR)}</span><span class="pill" id="cash">${money(app.game.cash)}</span></div>`) +
+      ? '<div class="plate">Tired Metal</div>'
+      : `<div class="plate">${drums('when', `${Math.min(app.game.year, sim.END_YEAR)}`)}${drums('cash', money(app.game.cash))}</div>`) +
+    (app.view === 'year' ? '<div class="plate" id="season">Winter</div>' : '') +
     `<button id="mute" aria-label="Sound" aria-pressed="${sound.on}">${icon(sound.on ? 'sound' : 'quiet')}</button>` +
     (air && app.game.planes.length && app.view === 'bench' ? '<button id="back">Airline</button>' : '') +
     (app.view === 'air' ? `<button id="menu" aria-label="Menu">${icon('menu')}</button>` : '');

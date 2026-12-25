@@ -1,98 +1,121 @@
 /* Running the airline: what needs you, the routes, one place, one plane, the bank, the workshop and the ending. */
 
-/* Something that needs you: painted, right across the panel. Red can't wait, amber can. */
-.need {
+/* What needs you: warning lights on a black panel. Red can't wait, amber can. */
+.lights {
   display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 0 11px;
-  width: calc(100% + 28px);
-  margin: 0 -14px;
-  min-height: 56px;
-  padding: 7px 14px;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  margin-bottom: 7px;
+  padding: 3px;
+  border-radius: 6px;
+  background: var(--black);
+  box-shadow: 0 1px 0 #7f8987;
+}
+.need {
+  min-height: 62px;
+  padding: 8px 10px;
   text-align: left;
-  font-size: 21px;
-  background: var(--amber);
-  border-radius: 0;
-  box-shadow: inset 0 -1px 0 #1b222640;
+  font-size: 14px;
+  color: #1b1503;
+  background: radial-gradient(ellipse at 50% 45%, #ffd166, #f0a019);
+  border-radius: 3px;
+  box-shadow: none;
 }
 .need.now {
-  background: var(--paint);
   color: #fff;
+  background: radial-gradient(ellipse at 50% 45%, #ea4a3a, #c92617);
+  box-shadow: 0 0 14px #ff4b3a77;
 }
 .need small {
-  margin-top: 2px;
-  color: var(--ink);
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 1.28;
 }
-.need.now small {
-  color: #fff;
+/* An odd one gets the whole width */
+.need.whole {
+  grid-column: 1 / 3;
 }
-.need.rival {
-  background: linear-gradient(#dfe5e8, #cfd6d9);
-  margin: 0 -14px 11px;
+/* One light by itself */
+#sheet > .need {
+  width: 100%;
+  margin-top: 8px;
+  border-radius: 7px;
 }
-.need:active:enabled,
-.place:active:enabled {
-  transform: none;
-  filter: brightness(0.94);
+/* Another airline flies here too */
+.rival {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin: 0 0 10px;
+}
+.rival span {
+  flex: 1;
+}
+.rival small {
+  margin-top: 0;
 }
 /* A rival's colour, on the map and beside its name */
 .tag i,
 i.who {
+  flex: none;
   display: inline-block;
-  width: 11px;
-  height: 11px;
+  width: 10px;
+  height: 10px;
   border: 1.5px solid #fff;
   border-radius: 50%;
-  box-shadow: 0 0 0 1px #5d666b;
 }
 .tag i {
-  margin-right: 5px;
+  margin: -2px 5px -1px 0;
 }
 i.who {
   width: 18px;
   height: 18px;
 }
 
-/* A route, or a plane: its name, what it makes, and how tired the metal is */
+/* A route, or a plane: a dial for how tired the metal is, its name, and what it makes */
 .place {
   display: grid;
-  grid-template-columns: 1fr auto 18px;
+  grid-template-columns: 44px 1fr auto 16px;
   align-items: center;
-  gap: 3px 8px;
+  gap: 2px 10px;
   width: calc(100% + 28px);
   margin: 0 -14px;
-  min-height: 58px;
-  padding: 9px 12px 9px 14px;
+  min-height: 60px;
+  padding: 7px 12px 8px 14px;
   text-align: left;
-  font-size: 22px;
-  background: var(--seam);
+  font-size: 15px;
+  background: none;
   border-radius: 0;
+  border-top: 1px solid #1b1f1f;
+  box-shadow: var(--groove);
+}
+.place:active:enabled {
+  transform: none;
+  background: #0003;
+}
+.lead + .place,
+.lights + .place {
+  border: 0;
   box-shadow: none;
 }
-.need + .place,
-.lead + .place {
-  background: none;
+.place > :first-child {
+  grid-row: 1 / 3;
+  justify-self: center;
 }
-.place small,
-.place .wear {
-  grid-column: 1 / 3;
+.place small {
+  grid-column: 2 / 4;
   color: var(--soft);
 }
-.place .wear {
-  font: 500 14px/1.2 var(--text);
-  letter-spacing: 0;
+.place > .ic:last-child {
+  grid-column: 4;
+  grid-row: 1 / 3;
 }
-.place .ic {
-  grid-column: 3;
-  grid-row: 1 / 4;
-}
-.place.empty b {
+.place.empty b,
+.place.empty .ic {
   color: var(--soft);
 }
 .lead {
   color: var(--ink);
-  font-weight: 600;
 }
 .sub {
   margin: 14px 0 0;
@@ -107,36 +130,38 @@ i.who {
   z-index: 2;
   bottom: calc(-14px - env(safe-area-inset-bottom, 0px));
   margin: 0 -14px calc(-14px - env(safe-area-inset-bottom, 0px));
-  padding: 11px 10px calc(13px + env(safe-area-inset-bottom, 0px));
-  background:
-    var(--seam),
-    var(--metal) 0 0 / 320px;
+  padding: 9px 10px calc(12px + env(safe-area-inset-bottom, 0px));
+  background: var(--panel);
+  box-shadow: inset 0 1px 0 var(--edge);
   display: grid;
-  grid-template-columns: repeat(4, 1fr) 1.9fr;
-  gap: 6px;
+  grid-template-columns: repeat(4, 1fr) 2.1fr;
+  gap: 5px;
 }
 .bar button:not(.go) {
-  min-height: 56px;
+  min-height: 60px;
+  font-size: 10.5px;
 }
 .bar .go {
-  padding: 0 4px;
-  font-size: 25px;
+  padding: 0 2px;
+  font-size: 18px;
+  line-height: 1.1;
 }
 .bar small {
   margin-top: 2px;
-  font: 600 13px/1.1 var(--text);
+  font-size: 11.5px;
+  line-height: 1.1;
 }
 /* Something in the workshop you can buy now */
 .bar .new::after {
   content: '';
   position: absolute;
-  top: 5px;
-  right: 6px;
+  top: 6px;
+  right: 7px;
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  background: var(--amber);
-  box-shadow: 0 0 0 1px #84430f;
+  background: var(--maybe);
+  box-shadow: 0 0 6px var(--maybe);
 }
 
 /* How hard to fly a place */
@@ -147,26 +172,27 @@ i.who {
   margin: 4px 0 11px;
 }
 .pace button {
-  padding: 8px 4px;
+  padding: 8px 3px;
 }
 .pace small {
   margin-top: 3px;
+  font-size: 12px;
   color: var(--soft);
 }
-/* What somebody asks for, like a placard riveted to the panel */
+/* What somebody asks for: an engraved placard */
 .ask {
-  position: relative;
   margin: 0 0 11px;
-  padding: 11px 22px;
-  border-radius: 3px;
-  color: var(--shine);
-  background: #2b3337;
+  padding: 11px 14px;
+  border-radius: 4px;
+  color: var(--ink);
+  background: #161a1a;
   box-shadow:
-    inset 0 0 0 2px #2b3337,
-    inset 0 0 0 3px #aeb7bb,
-    0 1px 0 #fff;
-  font: 800 21px/1.12 var(--label);
-  letter-spacing: 0.012em;
+    inset 0 0 0 1px #0b0d0d,
+    inset 0 0 0 2px var(--line),
+    0 1px 0 #7f8987;
+  font-weight: 700;
+  font-size: 15px;
+  line-height: 1.3;
 }
 .asks {
   display: flex;
@@ -177,19 +203,18 @@ i.who {
   display: none;
 }
 .asks span {
-  padding: 3px 8px;
-  border-radius: 3px;
-  box-shadow: inset 0 0 0 1px #6b757a;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: #161a1a;
   color: var(--ink);
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 12.5px;
 }
 
-/* The workshop */
+/* The workshop: what's yours keeps its light on */
 .tech.owned:disabled {
   color: var(--ink);
-  background: #64783f33;
-  box-shadow: inset 0 0 0 1px var(--green);
+  background: #0003;
+  box-shadow: inset 4px 0 0 var(--good), inset 0 0 0 1px var(--line);
 }
 .tech.owned:disabled small {
   color: var(--soft);
@@ -202,19 +227,26 @@ i.who {
 .years svg {
   display: block;
   width: 100%;
+  padding: 8px;
+  border-radius: 6px;
+  background: #101313;
+  box-shadow: 0 0 0 2px #8b9593;
 }
 .years rect {
-  fill: var(--green);
+  fill: var(--good);
 }
 .years rect.lost {
-  fill: var(--paint);
+  fill: var(--bad);
+}
+.years figcaption span {
+  text-wrap: balance;
 }
 .years figcaption {
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  margin-top: 4px;
-  font-size: 14px;
+  margin-top: 7px;
+  font-size: 12.5px;
   color: var(--soft);
 }
 .hall {
@@ -228,9 +260,4 @@ i.who {
 .hall button {
   flex: none;
   min-width: 64px;
-  padding: 4px 12px;
-  font-size: 20px;
-}
-.hall small {
-  font-weight: 600;
 }

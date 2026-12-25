@@ -1,5 +1,4 @@
-Saira Semi Condensed: Copyright 2020 The Saira Project Authors (https://github.com/Omnibus-Type/Saira)
-Big Shoulders and Big Shoulders Stencil: Copyright 2019 The Big Shoulders Project Authors (https://github.com/xotypeco/big_shoulders)
+B612: Copyright 2012 The B612 Project Authors (https://github.com/polarsys/b612)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

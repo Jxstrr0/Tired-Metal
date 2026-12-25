@@ -57,7 +57,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `view/cracks.js`, `view/hangar.js`, `play/hangar.js` | cracks and patches on the plane, and the hangar to see them in | metal fatigue |
 | `play/` | the stage, camera, effects, flights, how a place can end one (`endings.js`), the fleet on the map | flights: plane engineering; endings: routes and airfields |
 | `screens/` | one file per screen | whoever owns the subject |
-| `css/style.css`, `css/airline.css`, `ui/icons.js`, `look/` | the look: colours, type, buttons, icons, the metal pictures (made by `tools/look.py`) | the interface thread |
+| `css/style.css`, `css/airline.css`, `ui/icons.js`, `ui/dials.js`, `look/` | the look: colours, type, buttons, icons, dials, the panel's paint and wear (made by `tools/look.py`) | the interface thread |
 | `ui/sheet.js`, `state.js`, `main.js` | the page, what's going on now, the start | the build thread |
 | `screens/menu.js`, `screens/saves.js`, `css/menu.css` | the start screen, Settings, Help, and the Saves screen | the launch thread |
 | `site/` | everything that ties it to longlight.games (below) | the launch thread |
@@ -164,11 +164,17 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 
 ## The look of the page
 
-- Use the variables at the top of `css/style.css`, never a new colour. `--stencil` is for big words only, `--label` for names, buttons
-  and numbers, `--text` for sentences.
-- One red button (`go`) on a screen: the thing you most likely want next. Anything else is a plain `button` or an `opt`.
-- Green (`on`) means picked, amber means soon or not sure, red words mean bad news.
-- `data-age` on `<html>` goes from 0 to 3 with the years: the panels get grubbier and the red paint chips.
+Kelbo picked "Flight deck" (25 Dec 2026): the page is a dark instrument panel, and the world outside the window stays bright.
+
+- Use the variables at the top of `css/style.css`, never a new colour. The one typeface is B612, drawn for Airbus cockpits. It's wide,
+  so check new words at 360 px.
+- One red button (`go`) on a screen: the thing you most likely want next. Anything else is a plain `button` or an `opt`. Add `guard`, the
+  striped surround, only when it sets off something you can't take back: a take-off, a year, a new plane, a new airline.
+- A lit cream button (`on`) is the one that's picked. Amber means soon or not sure, red means bad news. Warning lights (`need`) are only
+  for things that need the player this year.
+- How close something is to a limit goes on a dial (`ui/dials.js`), always with the number or words beside it.
+- `turnTo(id, words)` (`ui/sheet.js`) rolls the year and money drums. Never set their text yourself.
+- `data-age` on `<html>` goes from 0 to 3 with the years: the paint wears off the panels.
 - A new icon is one path in `ui/icons.js`, and always has words beside it or an `aria-label`.
 
 ## Adding a place

@@ -18,7 +18,7 @@ export function rivalButton(line) {
   const c = sim.contest(app.game, line);
   if (!c) return '';
   const { name, colors } = sim.rivalOf(c.s);
-  return `<button class="need rival" id="rival"><i class="who" style="background:${colors[0]}"></i><span>${name} ${c.coming ? `is coming in ${c.s.from}` : `takes ${sim.inTen(c.share)} people`}<small>${edge(c)}</small></span>${icon('go')}</button>`;
+  return `<button class="opt rival" id="rival"><i class="who" style="background:${colors[0]}"></i><span>${name} ${c.coming ? `is coming in ${c.s.from}` : `takes ${sim.inTen(c.share)} people`}<small>${edge(c)}</small></span>${icon('go', 16)}</button>`;
 }
 // The main reason people pick one airline over the other
 const edge = (c) =>
