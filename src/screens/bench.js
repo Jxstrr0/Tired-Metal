@@ -202,8 +202,10 @@ function aboutCheck() {
   if (c.state === 'no') return sim.why(app.design, c.id, r);
   if (c.state === 'maybe') return 'Too close to call from the drawing. A test flight would tell you.';
   if (c.id === 'wings') {
-    const [sad, glad] = sim.guess(app.game, app.design, (s) => sim.lasts(app.design, r, s)).map((y) => yearsText(y));
-    return `On this route the metal should last ${sad === glad ? sad : `${sad}, maybe ${glad.replace('about ', '')}`}.`;
+    const [sad, glad] = sim
+      .guess(app.game, app.design, (s) => sim.jointLasts(app.design, r, 'wing', undefined, s))
+      .map((y) => yearsText(y));
+    return `On this route the wings should last ${sad === glad ? sad : `${sad}, maybe ${glad.replace('about ', '')}`}.`;
   }
   return c.id === 'engine' ? 'If one quits, the rest will bring everyone home.' : 'Room to spare.';
 }

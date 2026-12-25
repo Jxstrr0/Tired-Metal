@@ -73,10 +73,10 @@ function flownRow(t) {
 const emptyRow = (t) =>
   `<button class="place empty" data-place="${t.r.id}"><b>${t.r.name}</b><span></span><small>${sim.isOpen(app.game, t.r) ? 'Nobody flies there.' : `Costs ${money(t.r.setup)} to open.`} ${whole(t.want)} people a day want to go</small></button>`;
 
-// How worn the most tired of these planes is.
+// How worn the most tired of these planes is. A crack only shows here once somebody has found it.
 export const wearBar = (ps, words) => {
   const w = Math.max(...ps.map((p) => p.tired || 0)),
-    state = ps.some((p) => p.cracked)
+    state = ps.some(sim.hasKnownCrack)
       ? '<span class="bad">Cracked, still flying</span>'
       : words || (w < 0.05 ? 'Fresh metal' : `Metal ${Math.round(Math.min(1, w) * 100)}% worn`);
   return `<span class="wear"><u><i style="width:${clamp(w * 100, 3, 100)}%"></i></u>${state}</span>`;

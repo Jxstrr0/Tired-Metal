@@ -54,8 +54,8 @@ export function bestPlane(game, r, left, style, budget = Infinity, tries = style
     const years = [1, 6, 11].map(
       (k) => sim.planeYear({ d, built: game.year }, r, game.year + k, left, undefined, m).profit,
     );
-    const wear = Math.min(1, sim.fatigueYear(s, r)),
-      earns = sum(years) / 3 - wear * sim.fixCost({ d }),
+    const wear = Math.min(1, 1 / sim.lasts(d, r, s)),
+      earns = sum(years) / 3 - sim.metalUsed({ d, id: 0, mk: 0 }, r, sim.ageing(game, d)),
       score = earns - style.thrift * s.price;
     if (!best || score > best.score) best = { d, s, earns, wear, score };
   }
@@ -77,9 +77,7 @@ export function play(style, seed, log, until = sim.END_YEAR + 1) {
       out.tech += cost;
       bought.push(t.id);
     }
-    const cracked = sim.newlyCracked(game);
-    out.cracks += cracked.length;
-    sim.repair(game, cracked);
+    fixCracks(game, out);
     sim.assign(game, true);
     if (style.loan) lend(game, style, spare);
     if (style.refit) out.refits += refitFleet(game, spare);
@@ -107,6 +105,27 @@ export function play(style, seed, log, until = sim.END_YEAR + 1) {
     }
   }
   return out;
+}
+
+// Have a plane looked at when its crew complains, and fix what's there: a patch if it takes one, or else a rebuild.
+// FIX=rebuild or drill does only that, and FIX=none ignores every crack.
+const FIX = process.env.FIX || 'patch';
+function fixCracks(game, out) {
+  for (let p; (p = sim.nextComplaint(game));) {
+    game.cash -= sim.lookCost(p);
+    sim.mechanicsSee(game, p).forEach((id) => sim.markFound(game, p, id));
+  }
+  for (let c; (c = sim.nextCrack(game));) {
+    out.cracks += c.planes.length;
+    const t = sim.ageing(game, c.planes[0].d),
+      patchable = (p) => sim.canFix(sim.metal(p)[c.id], 'patch', t);
+    if (FIX !== 'patch') sim.mend(game, c.planes, c.id, FIX, t);
+    else
+      for (const how of ['patch', 'rebuild']) {
+        const planes = c.planes.filter((p) => patchable(p) === (how === 'patch') && sim.metal(p)[c.id].crack);
+        if (planes.length) sim.mend(game, planes, c.id, how, t);
+      }
+  }
 }
 
 // Borrow a share of what the bank would lend while there's something to grow into, and pay it back late in the game.

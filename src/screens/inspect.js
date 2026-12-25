@@ -1,0 +1,193 @@
+// Looking a plane over yourself. Walk around it, tap to lean in, then use your eyes and your knuckles.
+// You only get a few close looks, so it pays to remember where you pushed the design hardest.
+// Owned by the metal fatigue work.
+import * as sim from '../sim/index.js';
+import * as sound from '../sound.js';
+import {
+  goToHangar,
+  hangar,
+  leanInAt,
+  leaveHangar,
+  nearestSpot,
+  ripple,
+  showMarks,
+  soonDo,
+  stepBack,
+} from '../play/hangar.js';
+import { save } from '../save.js';
+import { showAirline } from './airline.js';
+import { showCracks } from './cracks.js';
+import { app, lens } from '../state.js';
+import { onTap, say, show } from '../ui/sheet.js';
+import { money, plural } from '../util.js';
+import { axes } from '../view/cracks.js';
+
+const LOOKS = 4; // close looks in one inspection. A frame that opens up gives you more.
+let p, // the plane
+  t, // how its metal ages, and what your tools can see
+  looks, // close looks left
+  seen, // names of the places you've checked
+  hits, // cracks found this time
+  crewLooked; // you paid the mechanics to do it
+
+// Something feels wrong. The crew says what, and you decide whether to go and look.
+export function showComplaint(plane) {
+  const [felt] = sim.complaints(app.game, plane);
+  show(
+    'complaint',
+    `<h1>${sim.planeName(plane)} at ${sim.routeOf(plane).name}</h1>
+    <p>${sim.COMPLAINTS[felt]} Nobody knows why yet.</p>
+    <div class="row"><button class="alt" id="fly">Keep flying</button><button class="go" id="look">Look it over</button></div>`,
+  );
+  onTap('#fly', showAirline);
+  onTap('#look', () => showInspect(plane));
+}
+
+export function showInspect(plane) {
+  const game = app.game;
+  p = plane;
+  t = sim.ageing(game, p.d);
+  looks = LOOKS + t.look;
+  seen = new Set();
+  hits = 0;
+  crewLooked = false;
+  lens.orbit = 2.3;
+  lens.tilt = 0.3;
+  goToHangar(p);
+  hangar.scuffs = scratches();
+  showMarks();
+  walk();
+}
+
+// Harmless scratches on a few healthy places, different every year
+function scratches() {
+  const hurt = Object.values(sim.metal(p))
+    .filter((g) => g.crack || g.patched || g.strong)
+    .map((g) => g.spot);
+  return hangar.spots
+    .map((s) => s.id)
+    .filter((id, i) => !hurt.includes(id) && (i * 7 + p.id * 5 + app.game.year) % 4 === 0);
+}
+
+// What you built, in a few words. It's the best clue there is.
+const BUILT = {
+  frame: [0.9, 1.2, 'a light frame', 'a strong frame'],
+  span: [20, 25, 'short wings', 'long wings'],
+  hp: [0, 1500, '', 'big engines'],
+  fuel: [0, 1800, '', 'a lot of fuel'],
+  seats: [0, 32, '', 'a packed cabin'],
+};
+const list = (words) => words.join(', ').replace(/, ([^,]*)$/, ' and $1');
+function recap(d) {
+  const said = Object.entries(BUILT)
+    .map(([part, [low, high, less, more]]) => (d[part] < low ? less : d[part] >= high ? more : ''))
+    .filter(Boolean);
+  return said.length ? `You built it with ${list(said)}.` : 'You built it with nothing pushed too far.';
+}
+
+// Walking around the plane
+function walk() {
+  say('');
+  if (looks < 1) return finish();
+  stepBack();
+  hangar.onTap = leanIn;
+  const [felt] = sim.complaints(app.game, p),
+    price = sim.lookCost(p);
+  show(
+    'inspect',
+    `<h1>Look it over</h1><p>${recap(p.d)} ${felt ? sim.COMPLAINTS[felt] : 'The crew has no complaints.'}</p>
+    <p>Drag to walk around it. Tap the plane to lean in. <b style="color:var(--ink)">${plural(looks, 'close look')} left.</b></p>
+    <button class="opt" id="crew" ${app.game.cash < price ? 'disabled' : ''}>Pay the mechanics, ${price < 0.095 ? `$${price.toFixed(2)}M` : money(price)}<small>They find every crack that shows.</small></button>
+    <button class="alt" style="width:100%;margin-top:8px" id="done">Done looking</button>`,
+  );
+  onTap('#done', finish);
+  onTap('#crew', () => {
+    app.game.cash -= price;
+    begin();
+    theyLook();
+  });
+}
+// The first close look uses up this year's inspection.
+function begin() {
+  if (p.looked === app.game.year) return;
+  p.looked = app.game.year;
+  save();
+}
+
+function leanIn(hit) {
+  begin();
+  looks--;
+  const spot = leanInAt(hit);
+  if (spot) seen.add(sim.placeName(spot.id));
+  hangar.onTap = knock;
+  sound.tick();
+  show(
+    'lean',
+    `<h2>${spot ? spot.name : 'Plain skin'}</h2>
+    <p>Drag to look around. Tap the metal to knock on it.</p>
+    <button class="alt" style="width:100%" id="back">Step back${looks ? `, ${plural(looks, 'look')} left` : ''}</button>`,
+  );
+  onTap('#back', walk);
+}
+
+function knock(hit) {
+  const m = sim.metal(p),
+    near = nearestSpot(hit.point);
+  const id = sim.IDS.find((id) => {
+    const spot = hangar.spots.find((s) => s.id === m[id].spot);
+    return spot && !m[id].found && sim.crackShows(m[id], t) && axes(spot).at.distanceTo(hit.point) < spot.size * 0.8;
+  });
+  ripple(hit.point, !!id);
+  sound.knock(!!id);
+  if (!id) {
+    const scratch = near && hangar.scuffs.includes(near.spot.id) && near.gap < near.spot.size * 0.8;
+    return say('Ring', scratch ? 'Just a scratch' : 'Sounds solid');
+  }
+  say('Thud', sim.crackShows(m[id], t) === 'hear' ? 'That sounded hollow' : "That's a crack");
+  hangar.onTap = null;
+  found([id]);
+}
+
+// Your mechanics check the same place on every plane of the design, then you choose what to do about each crack.
+function found(ids) {
+  const cards = ids.map((id) => [id, [p, ...sim.markFound(app.game, p, id)]]);
+  hits += ids.length;
+  showMarks();
+  const next = () => {
+    say('');
+    const card = cards.shift();
+    if (!card) return walk();
+    sim.asked(app.game, card[1], card[0]);
+    showCracks(...card, next);
+  };
+  soonDo(0.9, next);
+}
+
+function theyLook() {
+  const ids = sim.mechanicsSee(app.game, p);
+  looks = 0;
+  hangar.onTap = null;
+  crewLooked = true;
+  ids.length ? found(ids) : finish();
+}
+
+function finish() {
+  hangar.onTap = null;
+  stepBack();
+  say('');
+  const places = [...seen],
+    where = crewLooked
+      ? 'The mechanics went over the whole plane. A crack too small to see could still be in there.'
+      : `${places.length ? `You checked the ${list(places)}. ` : ''}If something is hiding anywhere else, it will keep growing.`;
+  show(
+    'looked',
+    `<h1>${hits ? "That's it for this one" : 'Nothing found'}</h1>
+    <p>${where}</p>
+    <button class="go" style="width:100%" id="ok">Send it back out</button>`,
+  );
+  onTap('#ok', () => {
+    leaveHangar();
+    app.mode = '';
+    showAirline();
+  });
+}

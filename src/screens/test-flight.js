@@ -146,11 +146,12 @@ function verdict(f) {
     const [title, text] = TURNED_AWAY[no](c, r);
     return { title, text: ['stop', 'range'].includes(no) ? `${text} ${sim.why(d, no, r)}` : text, bad: { id: no } };
   }
-  const life = sim.lasts(d, r, s),
+  const lasts = (x, q) => sim.jointLasts(x, r, 'wing', undefined, q),
+    life = lasts(d, s),
     longer = {
       id: 'wings',
-      gain: (x) => `lasts ${yearsText(sim.guess(app.game, x, (q) => sim.lasts(x, r, q))[0])}`,
-      solved: (x) => sim.guess(app.game, x, (q) => sim.lasts(x, r, q))[0] >= Math.max(6, life * 2),
+      gain: (x) => `lasts ${yearsText(sim.guess(app.game, x, (q) => lasts(x, q))[0])}`,
+      solved: (x) => sim.guess(app.game, x, (q) => lasts(x, q))[0] >= Math.max(6, life * 2),
     },
     sinks = f.cut && s.climb1 < 0 && { id: 'engine' };
   if (f.why === 'wings') {
@@ -161,7 +162,7 @@ function verdict(f) {
         text: `Storms at ${r.name} reach ${st.toFixed(1)}. In service, that would have been full of people. ${sim.why(d, 'wings', r)}`,
         bad: { id: 'wings' },
       };
-    const text = `Storms at ${r.name} reach ${st.toFixed(1)} g, so the metal should last ${yearsText(life)} there.`;
+    const text = `Storms at ${r.name} reach ${st.toFixed(1)} g, so the wings should last ${yearsText(life)} there.`;
     return { title, text: `${text} Both pilots landed safely.`, bad: life < 4 ? longer : sinks };
   }
   if (sinks)

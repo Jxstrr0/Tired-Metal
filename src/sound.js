@@ -169,3 +169,13 @@ export function coin() {
 export function good() {
   if (ok()) [523, 659, 784, 1047].forEach((f, i) => tone({ type: 'triangle', f, v: 0.16, dur: 0.4, when: i * 0.1 }));
 }
+
+// Knuckles on metal: good skin rings, a crack goes thud.
+export function knock(dull) {
+  if (!ok()) return;
+  burst({ type: 'bandpass', f: dull ? 420 : 1900, q: 3, v: 0.5, dur: 0.05 });
+  if (dull) {
+    tone({ type: 'triangle', f: 150, to: 105, v: 0.5, dur: 0.13 });
+    burst({ type: 'bandpass', f: 260, q: 9, v: 0.5, dur: 0.16 });
+  } else clang(740, 0.35, 0.55);
+}

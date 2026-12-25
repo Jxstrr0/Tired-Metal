@@ -26,7 +26,7 @@ function filled(d, r, year, game) {
       left -= y.carried;
       earns += y.profit;
     }
-    const wear = Math.min(1, sim.fatigueYear(s, r)) * sim.fixCost({ d }) * n,
+    const wear = sim.metalUsed({ d }, r, sim.ageing(game, d)) * n,
       score = earns - wear - STYLE.thrift * s.price * n;
     if (!best || score > best.score) best = { score, earns: earns - wear, n };
   }

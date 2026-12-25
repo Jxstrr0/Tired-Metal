@@ -4,13 +4,19 @@
 import * as sim from '../sim/index.js';
 import { app } from '../state.js';
 import { showCracks } from './cracks.js';
+import { showComplaint } from './inspect.js';
 import { showNews } from './tech.js';
 
 export const CARDS = [
   function cracks(game) {
-    const found = sim.newlyCracked(game);
-    if (found.length) showCracks(found);
-    return found.length > 0;
+    const crack = sim.nextCrack(game);
+    if (crack) showCracks(crack.id, crack.planes);
+    return !!crack;
+  },
+  function complaint(game) {
+    const p = sim.nextComplaint(game);
+    if (p) showComplaint(p);
+    return !!p;
   },
   function news(game) {
     return showNews(game);

@@ -302,6 +302,56 @@ async function manage() {
   await see('#lock', 'bank');
   must(await page.evaluate(() => TM.app.game.lock?.until === 1992), 'the fuel deal was not signed');
   await picture('fuel-ahead');
+  // a crack nobody has found: the crew complains, and you hunt for it
+  await page.evaluate(() => {
+    const p = TM.app.game.planes[0];
+    p.route = 'gravel';
+    Object.assign(TM.sim.metal(p).tail, { crack: 40, worn: 1, spot: 'tail' });
+  });
+  await see('#back', 'complaint');
+  await picture('complaint');
+  await see('#look', 'inspect');
+  await run(2);
+  await picture('inspect');
+  // tap in the middle of the plane, then knock on whatever is there
+  const thumb = async (x, y) => {
+    await page.touchscreen.tap(x, y);
+    await run(1.5);
+  };
+  await thumb(width / 2, 230);
+  must((await view()) === 'lean', 'a tap on the plane should lean in');
+  await picture('lean');
+  await thumb(width / 2, 200);
+  await see('#back', 'inspect');
+  await tap('#crew');
+  await run(2, 'crack');
+  must((await view()) === 'crack', 'the mechanics should have found the crack');
+  await run(2);
+  await picture('found');
+  await see('[data-how="rebuild"]', 'mended');
+  await see('#ok', 'looked');
+  await picture('looked');
+  await see('#ok', 'air');
+  await see('#bank', 'bank');
+  // a crack somebody found: it's on the list of things to do, and the plane's own screen leads to it
+  await page.evaluate(() => {
+    const p = TM.app.game.planes[0];
+    p.route = 'gravel';
+    Object.assign(TM.sim.metal(p).wing, { crack: 60, found: true, told: 2 });
+  });
+  await see('#back', 'air');
+  await picture('worry');
+  const cracked = await page.evaluate(() => TM.sim.desk(TM.app.game).findIndex((n) => n.key.startsWith('metal')));
+  await see(`[data-need="${cracked}"]`, 'plane');
+  await picture('cracked-plane');
+  await see('#crack', 'crack');
+  await see('#bench', 'versions'); // versions of the plane that wouldn't crack there
+  await picture('versions');
+  await see('#back', 'crack');
+  await picture('close-up');
+  await see('[data-how="patch"]', 'mended');
+  await see('#ok', 'air');
+  await see('#bank', 'bank');
   // out of money: it has to be sorted out before you can fly
   await page.evaluate(() => Object.assign(TM.app.game, { cash: -3, loan: TM.sim.loanLimit(TM.app.game) }));
   await see('#back', 'air');

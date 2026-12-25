@@ -168,8 +168,5 @@ export function stats(d) {
     trim: all('trim'), // share of a storm that reaches the wings
     turn: build.turn + parts.reduce((a, p) => a + (p.late || 0), 0), // hours on the ground at each end
     care: build.care * (1 + 0.08 * (count - 2)), // upkeep, 1 is normal
-    grow: all('grow'), // how fast cracks grow, 1 is normal
-    tear: all('tear'), // how likely a cracked wing is to give out
-    fix: all('fix'), // what repairs cost
   };
 }
