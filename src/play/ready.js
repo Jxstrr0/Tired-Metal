@@ -7,7 +7,7 @@ import { makeMap } from '../view/map.js';
 import { buildLittlePlane } from '../view/plane/little.js';
 import { loadJets } from '../view/plane/models.js';
 import { warmEffects } from './effects.js';
-import { pictureOf } from './portrait.js';
+import { allTaken, pictureOf } from './portrait.js';
 import { camera, renderer, strip } from './stage.js';
 import { start } from './start.js';
 import { drawRate, isQuiet, wakeView } from './wake.js';
@@ -53,6 +53,9 @@ const jobs = [
   },
   () => app.game.planes.slice(0, 20).forEach(pictureOf), // side-on, for the lists. They take turns by themselves
 ];
+// True once it's all done, side-on pictures too. From then on, a view where nothing moves costs nothing.
+export const allReady = () => !jobs.length && allTaken();
+
 export function getReady() {
   startLoading();
   setTimeout(async function check() {

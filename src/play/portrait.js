@@ -43,7 +43,11 @@ function ask(p) {
   return name;
 }
 
-let waiting = 0;
+let waiting = 0,
+  taking = false;
+// True when no plane is waiting for its picture
+export const allTaken = () => !wanted.size && !taking;
+
 async function takeNext() {
   waiting = 0;
   const [first] = wanted;
@@ -52,7 +56,8 @@ async function takeNext() {
   if (document.hidden || flying || !ready() || sinceTouch() < 250) return (waiting = setTimeout(takeNext, 150));
   const [name, p] = first;
   wanted.delete(name);
-  const url = await take(p);
+  taking = true;
+  const url = await take(p).finally(() => (taking = false));
   taken.set(name, url);
   last.set(p.mk, name);
   if (taken.size > MOST) forget(taken.keys().next().value);
@@ -76,6 +81,7 @@ function setUp() {
   return { scene, camera, film, light: daylight(scene) };
 }
 
+// This never touches the picture on the screen, so don't wake the view for it: with a big fleet it would never sleep.
 async function take(p) {
   studio ??= setUp();
   const { scene, camera, film, light } = studio,
