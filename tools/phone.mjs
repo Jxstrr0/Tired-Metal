@@ -371,9 +371,16 @@ const CHECKS = {
       const thumb = (type, id, x, y = 250) =>
         p.evaluate(([type, pointerId, clientX, clientY]) =>
           document.querySelector('#c').dispatchEvent(new PointerEvent(type, { pointerId, clientX, clientY, bubbles: true })), [type, id, x, y]);
-      await thumb('pointerdown', 1, 100);
-      for (let x = 110; x <= 200; x += 10) await thumb('pointermove', 1, x);
-      await thumb('pointerup', 1, 200);
+      await p.evaluate(async () => { // all inside the page, so a busy computer can't slow the thumb down
+        const c = document.querySelector('#c');
+        const send = (type, clientX) => c.dispatchEvent(new PointerEvent(type, { pointerId: 1, clientX, clientY: 250, bubbles: true }));
+        send('pointerdown', 100);
+        for (let x = 110; x <= 200; x += 10) {
+          await new Promise((go) => setTimeout(go, 16));
+          send('pointermove', x);
+        }
+        send('pointerup', 200); // straight after the last move
+      });
       const [thrown] = await at();
       await p.waitForTimeout(500);
       const [glided] = await at();
