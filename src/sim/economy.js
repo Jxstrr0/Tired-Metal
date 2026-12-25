@@ -9,10 +9,11 @@ const DAYS = 330; // flying days in a year
 export const flights = (s, r) => 8 / (2 * (r.dist / s.kmh + 0.5));
 
 // One plane's year on a route that still has `left` people a day waiting each way.
-export function planeYear(p, r, year, left) {
+// `pace` is how hard it's flown: 1.25 is a quarter more flights a day.
+export function planeYear(p, r, year, left, pace = 1) {
   const s = stats(p.d),
     work = 1 - (p.out || 0), // share of the year it isn't in the shop
-    trips = flights(s, r),
+    trips = flights(s, r) * pace,
     room = trips * p.d.seats;
   const carried = Math.min(room, left),
     full = carried / room;
@@ -30,4 +31,4 @@ export function planeYear(p, r, year, left) {
 }
 
 export const resale = (p, year) => stats(p.d).price * 0.62 * 0.92 ** (year - p.built);
-export const worth = (game) => game.planes.reduce((a, p) => a + resale(p, game.year), game.cash);
+export const worth = (game) => game.planes.reduce((a, p) => a + resale(p, game.year), game.cash - (game.loan || 0));
