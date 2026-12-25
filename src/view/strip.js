@@ -41,6 +41,9 @@ export function makeStrip() {
     return groundMaterial({ tile: tile(name), size, light, ragged: true, options: layer(level) });
   };
 
+  // What's in front is drawn first, so the phone never works out ground you can't see
+  const add = (mesh, order) => (dyn.add(mesh), (mesh.renderOrder = order));
+
   function dress() {
     const top = bad ? '#39434f' : look.sky[0],
       low = bad ? '#8f9ba5' : look.sky[1],
@@ -83,7 +86,7 @@ export function makeStrip() {
       this.heightAt = look.land?.lakes ? (x, z) => Math.max(LAKE, height(x, z)) : height;
       const kind = r.surface === 'ice' ? 'ice' : r.surface === 'gravel' || r.soft ? 'gravel' : 'paved',
         mine = (what, options) => own[own.push(file(`${r.id}-${what}`, options)) - 1],
-        lit = look.pictures ? mine('light', { color: '#ff0', data: true }) : PLAIN;
+        lit = look.pictures ? mine('light', { color: '#ff0', data: true, sharp: 1 }) : PLAIN;
 
       // the land
       let painted = () => {}; // once the ground's own picture is here
@@ -94,12 +97,13 @@ export function makeStrip() {
         if (look.pictures)
           m.userData.u.tColour.value = mine('colour', {
             color: look.ground,
+            sharp: 1,
             then() {
               m.userData.u.uReady.value = 1;
               painted();
             },
           });
-        dyn.add(landMesh(height, len, map, paint, m));
+        add(landMesh(height, len, map, paint, m), 4);
       }
       // the strip
       const side = flat(lit, look.tile || 'grass', 1),
@@ -109,7 +113,7 @@ export function makeStrip() {
       const wide = [[-34, 0], [-29, 0.8], [-15, 1], [15, 1], [29, 0.8], [34, 0]];
       const mown = sheet(-75, len + 40, wide, () => look.shoulder, side, map, 60);
       painted = () => (mown.visible = false); // it's in the picture
-      dyn.add(mown);
+      add(mown, 3);
       const cols = [[-16.6, 0], [-15.2, 0.75], [-13, 1], [-9, 1], [-6, 1], [-4.5, 1], [-3, 1], [-1.5, 1], [0, 1]],
         colour =
           kind === 'gravel'
@@ -117,14 +121,14 @@ export function makeStrip() {
             : kind === 'ice'
               ? (x, z) => blend(main, '#e4f1f6', 0.5 + 0.8 * bumps(x / 30, z / 7))
               : asphaltColour(main, len);
-      dyn.add(sheet(-60, len, [...cols, ...cols.slice(0, -1).reverse().map(([z, a]) => [-z, a])], colour, top, map, 9));
+      add(sheet(-60, len, [...cols, ...cols.slice(0, -1).reverse().map(([z, a]) => [-z, a])], colour, top, map, 9), 2);
       const marks = linesFor(kind, len);
-      dyn.add(paintMesh(marks, lines, map));
+      add(paintMesh(marks, lines, map), 1);
       if (look.paving) {
         const slabs = [],
           m = flat(lit, 'slabs', 2);
         look.paving({ flat: (...a) => slabs.push(a) }, len);
-        dyn.add(paintMesh(slabs, m, map));
+        add(paintMesh(slabs, m, map), 2);
       }
 
       // buildings, trees, water
@@ -148,7 +152,7 @@ export function makeStrip() {
         const g = lakes || look.sea ? new T.CircleGeometry(5200, 40).rotateX(-Math.PI / 2) : l.w.mesh(water).geometry,
           m = new T.Mesh(g, water);
         if (lakes || look.sea) m.position.set(len / 2, look.sea ? -look.sea : LAKE, 0);
-        dyn.add(m);
+        add(m, 4);
       }
       dress();
     },

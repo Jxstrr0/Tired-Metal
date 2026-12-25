@@ -229,8 +229,9 @@ vec3 lit;`,
         `lit = texture2D(tLight, vMap).rgb;
 float away = length(vViewPosition), blend = smoothstep(18., 140., away);
 vec2 p = vAt.xz / uSize;
-vec3 fine = texture2D(tTile, p).rgb, wide = texture2D(tTile, p * .137 + .31).rgb;
-${colour ? 'float rocky = lit.b; if (rocky > .02) { fine = mix(fine, texture2D(tTile2, p * .22).rgb, rocky); wide = mix(wide, texture2D(tTile2, p * .031).rgb, rocky); }' : ''}
+vec3 wide = texture2D(tTile, p * .137 + .31).rgb, fine = wide;
+if (blend < 1.) fine = texture2D(tTile, p).rgb; // nobody can see blades of grass from up here
+${colour ? 'float rocky = lit.b; if (rocky > .02) { if (blend < 1.) fine = mix(fine, texture2D(tTile2, p * .22).rgb, rocky); wide = mix(wide, texture2D(tTile2, p * .031).rgb, rocky); }' : ''}
 vec3 detail = 2. * mix(mix(fine, wide, .35), wide, blend);
 ${ragged ? 'if (vColor.a + (detail.g - 1.) * .55 + (wide.r - .5) * .9 < .5) discard;' : ''}
 diffuseColor.rgb = ${colour ? 'mix(vColor.rgb, texture2D(tColour, vMap).rgb, uReady)' : 'vColor.rgb'} * detail;`,
