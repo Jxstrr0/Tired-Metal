@@ -76,7 +76,10 @@ export function showBench(msg) {
   const lim = sim.limits(app.game)[app.part];
   show(
     'bench',
-    `${msg ? `<p style="color:var(--ink);font-weight:600">${msg}</p>` : ''}<div class="tabs">${sim.ROUTES.map((r) => `<button data-r="${r.id}" class="${r.id === app.route ? 'on' : ''}">${r.name}<i></i></button>`).join('')}</div><div class="checks"></div>
+    `${msg ? `<p style="color:var(--ink);font-weight:600">${msg}</p>` : ''}<div class="tabs">${sim
+      .openPlaces(app.game)
+      .map((r) => `<button data-r="${r.id}" class="${r.id === app.route ? 'on' : ''}">${r.name}<i></i></button>`)
+      .join('')}</div><div class="checks"></div>
   <div class="parts">${Object.entries(PARTS)
     .map(([k, v]) => `<button data-p="${k}" class="${k === app.part ? 'on' : ''}">${v[0]}</button>`)
     .join('')}</div>
@@ -88,7 +91,9 @@ export function showBench(msg) {
   const repaint = () => {
     $('.checks').innerHTML = tiles();
     $('#val').textContent = PARTS[app.part][1](app.design);
-    sheet.querySelectorAll('[data-r] i').forEach((i, j) => (i.textContent = routeStatus(app.design, sim.ROUTES[j])));
+    sheet
+      .querySelectorAll('[data-r] i')
+      .forEach((i, j) => (i.textContent = routeStatus(app.design, sim.openPlaces(app.game)[j])));
     $('#build').textContent = `Build, ${money(sim.stats(app.design).price)}`;
   };
   repaint();

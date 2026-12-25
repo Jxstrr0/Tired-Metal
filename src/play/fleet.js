@@ -25,8 +25,11 @@ export function goToMap() {
   });
   app.mode = 'map';
   app.clock = 0;
-  tags.innerHTML =
-    sim.ROUTES.map((r) => `<div class="tag">${r.name}</div>`).join('') + '<div class="tag home">Home</div>';
+  const open = sim.openPlaces(app.game);
+  stage.map.show(open.map((r) => r.id));
+  tags.innerHTML = [...open, sim.HOME]
+    .map((r) => `<div class="tag ${r.id === 'home' ? 'home' : ''}" data-place="${r.id}">${r.name}</div>`)
+    .join('');
 }
 
 export function placeFleet(dt, going) {
@@ -67,8 +70,8 @@ export function placeFleet(dt, going) {
   }
   const v = new THREE.Vector3(),
     H = innerHeight;
-  [...tags.children].forEach((e, i) => {
-    const c = (sim.ROUTES[i] || sim.HOME).map; // home's tag is the last one
+  [...tags.children].forEach((e) => {
+    const c = (sim.place(e.dataset.place) || sim.HOME).map;
     v.set(c[0], 2.6, c[1] - 1.2).project(camera);
     const x = ((v.x + 1) / 2) * innerWidth,
       y = ((1 - v.y) / 2) * H;

@@ -61,6 +61,7 @@ $('#c').onpointerdown = (e) => {
 };
 addEventListener('pointermove', (e) => {
   if (!drag) return;
+  if (app.mode === 'map') stage.map.drag(e.clientX - drag[0], e.clientY - drag[1], innerHeight);
   lens.orbit += (e.clientX - drag[0]) * 0.009;
   lens.tilt = clamp(lens.tilt + (e.clientY - drag[1]) * 0.005, 0.04, 1.2);
   drag = [e.clientX, e.clientY];

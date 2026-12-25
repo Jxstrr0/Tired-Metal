@@ -7,6 +7,7 @@
 //   mk                how many designs you've built. Planes of one design share a mk.
 //   tech              ids of the tech you own
 //   seen              cards already shown, by id
+//   open              ids of the places you paid to start flying to
 //   log               { year, net } for each year flown       seed   for the dice
 import { completeDesign, overhaul, stats } from './design.js';
 import { START_CASH, START_YEAR } from './eras.js';
@@ -20,6 +21,7 @@ export const newGame = () => ({
   mk: 0,
   tech: [],
   seen: {},
+  open: [],
   log: [],
   seed: 7,
 });

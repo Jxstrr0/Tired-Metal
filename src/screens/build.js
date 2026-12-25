@@ -10,7 +10,7 @@ import { money, plural } from '../util.js';
 
 export function showBuild() {
   const s = sim.stats(app.design),
-    can = sim.ROUTES.filter((r) => sim.fit(app.design, r).ok),
+    can = sim.openPlaces(app.game).filter((r) => sim.fit(app.design, r).ok),
     old = app.game.planes,
     gain = app.trade ? old.reduce((a, p) => a + sim.resale(p, app.game.year), 0) : 0,
     max = Math.min(

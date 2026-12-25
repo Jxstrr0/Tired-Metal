@@ -3,7 +3,7 @@
 import { roll } from './airline.js';
 import { stats } from './design.js';
 import { forecast, OFFICE, PARKED, routeOf } from './manage.js';
-import { fatigueYear, storm } from './wear.js';
+import { fatigueYear, saltYear, storm } from './wear.js';
 
 export function flyYear(game) {
   const ev = weather(game); // first, because a broken plane earns less
@@ -54,7 +54,7 @@ function pay(game, routes, ev) {
 // A year of flying tires the metal. A storm repair put in new metal and braces.
 function age(game, ev) {
   for (const p of game.planes) {
-    if (p.route != null) p.tired = (p.tired || 0) + fatigueYear(stats(p.d), routeOf(p));
+    if (p.route != null) p.tired = (p.tired || 0) + fatigueYear(stats(p.d), routeOf(p)) + saltYear(p.d, routeOf(p));
     p.out = 0;
     if (!ev.some((e) => e.p === p)) continue;
     p.tired = 0;
