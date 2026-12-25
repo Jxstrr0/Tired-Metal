@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { play as simulate, STYLES } from './balance.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const [, , out = '/tmp/tired-metal', width = 390, height = 760] = process.argv;
@@ -157,6 +158,17 @@ async function play() {
   await page.evaluate(() => [...document.querySelectorAll('[data-n]')].at(-1).click());
   await run(0.5);
   await picture('airline');
+  await years();
+
+  // a phone shouldn't be able to scroll sideways
+  must(
+    (await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0,
+    'the page is wider than the phone',
+  );
+}
+
+// Fly year after year, taking the first choice on every card, until the ending comes up.
+async function years(tag = '') {
   const seen = new Set();
   let refitted = 0,
     looked = 0;
@@ -164,7 +176,7 @@ async function play() {
     const v = await view();
     if (!seen.has(v)) {
       seen.add(v);
-      await picture(v);
+      await picture(tag + v);
       if (v === 'air') await cost('the map');
       console.log(`${v}: ${await text()}`);
     }
@@ -174,12 +186,13 @@ async function play() {
       await run(9, 'storm');
       if ((await page.evaluate(() => TM.app.mode)) === 'storm') {
         await run(2.6);
-        if (!seen.has('storm')) await picture('storm');
+        if (!seen.has('storm')) await picture(tag + 'storm');
         if (!seen.has('storm')) await cost('a storm');
         seen.add('storm');
         await run(8, 'stormdone');
       }
-    } else if (v === 'stormdone') await tap('#ok');
+    } else if (v === 'out' || v === 'year') await run(25, 'quit'); // an engine quit on the way
+    else if (v === 'quit' || v === 'stormdone') await tap('#ok');
     else if (v === 'report') await tap('#nx');
     else if (v === 'news' && looked !== (await year())) {
       looked = await year(); // look at one new thing a year
@@ -190,17 +203,30 @@ async function play() {
     else if (v === 'refits' && refitted !== (await year())) {
       refitted = await year(); // one refit a year is plenty
       await tapFirst('[data-f], [data-g]', '#a');
-    } else if (v === 'tech') await tap('#a');
+    } else if (v === 'tech' || v === 'refits') await tap('#a');
     else await tap('#a, #sheet button'); // any other card: take the first choice
     await run(0.2);
   }
   must((await view()) === 'end', 'never reached the end of the game');
+}
 
-  // a phone shouldn't be able to scroll sideways
-  must(
-    (await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0,
-    'the page is wider than the phone',
-  );
+// The last years of an airline that went well, so the late planes and the good ending get looked at too.
+async function lastYears() {
+  const { game } = simulate(STYLES.both, 101, false, 2021);
+  await openGame(() => (window.requestAnimationFrame = () => 1));
+  await page.evaluate((game) => {
+    Object.assign(TM.app.game, game);
+    TM.home();
+  }, game);
+  await run(0.5);
+  await years('late-');
+  must((await year()) === 2026, 'a good airline should get to fly 2025');
+  must(await page.locator('.years rect').count() === 46, 'the ending should have a bar for each year');
+  await tap('.hall button');
+  await run(0.5);
+  await picture('late-first-plane');
+  await tap('#again');
+  must((await view()) === 'bench' && (await year()) === 1980, 'play again should start over');
 }
 
 // Running the airline: open every screen of it, and change something on each.
@@ -333,6 +359,7 @@ async function touch() {
 
 try {
   await play();
+  await lastYears();
   await manage();
   await touch();
 } catch (e) {

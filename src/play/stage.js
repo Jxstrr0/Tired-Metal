@@ -46,12 +46,12 @@ function fitShadow() {
 }
 
 // Back to the airstrip, in good weather, at the place you're designing for.
-export function goToStrip(d = app.design) {
+export function goToStrip(d = app.design, mk, tired) {
   tags.innerHTML = '';
   strip.weather(false);
   clearBits();
   strip.set(sim.place(app.route));
-  setPlane(d);
+  setPlane(d, mk, tired);
   app.plane.bend((-0.012 * d.span) / 2);
   say('');
   sound.engine(0);

@@ -36,6 +36,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `sim/desk.js` | the three things that most need the player this year | airline management; any subject can add a line |
 | `sim/wear.js` | storms, tired metal, repairs | metal fatigue |
 | `sim/year.js` | flies one year, in named steps | shared: add a step, keep it short |
+| `sim/career.js`, `screens/end.js` | what every year and design did, and the look back at the end | the build thread |
 | `sim/airline.js` | the saved airline, buying, the dice | shared: add a field with a default |
 | `view/plane.js`, `view/plane/` | the 3D plane, one file per kind of part; `paint.js` draws livery, windows, rivets, dirt | planes for every era |
 | `sound.js`, `sound/engines.js` | all sound, made in code; one voice per engine id | planes for every era |
@@ -112,7 +113,8 @@ turns a tap into a place's id, and `drag` moves the view.
   Run it after changing a place, a design rule or the money (about 20 seconds).
 - `node tools/studio.mjs shots.json /tmp/pictures` photographs any design from any angle: bent, worn, broken or `far`.
   The shot list is explained at the top of the file.
-- `node tools/play.mjs /tmp/pictures` plays the real page at iPhone size to the end, and fails on any error. Look at the
+- `node tools/play.mjs /tmp/pictures` plays the real page at iPhone size to the end, then the last years of an
+  airline `tools/balance.mjs` played, and fails on any error. Look at the
   pictures. It taps the first choice on any card it doesn't know, so new screens need a button that moves on.
 - `node tools/phone.mjs` checks saves, the sleeping view and sound coming back. All of this is Chrome on a computer: real
   speed, heat and sound can only be known from Kelbo's iPhone.
