@@ -48,7 +48,7 @@ const shopTime = (out) =>
   out < 0.02 ? 'Back by morning' : out < 0.12 ? 'A month in the shop' : 'Three months in the shop';
 const notes = (t) => ({
   drill: `Stops it for about ${sim.HOLD_YEARS} years.`,
-  patch: t.glue ? 'As strong as before.' : 'As strong as before, but it tires sooner.',
+  patch: t.glue ? 'As strong as before.' : 'Strong, but it tires sooner.',
   rebuild: 'Stronger than new.',
 });
 
@@ -71,13 +71,16 @@ function choose(id, planes, all) {
     jobs = sim.repairs(app.game, group, id, t),
     spot = hangar.spots.find((s) => s.id === g.spot),
     note = notes(t),
-    others = planes.length - 1;
+    others = planes.length - 1,
+    sisters =
+      others === 1 ? 'Another plane of this design has one too.' : `${others} more of this design have one too.`,
+    full = jobs.some((j) => j.away) ? 'Your hangar is short of room, so another shop charges more.' : '';
   show(
     'crack',
     `<h1>${crackLength(g.crack)} crack at the ${spot?.name || sim.JOINTS[id].name}</h1>
     <p>${timeLeft(p, id)} ${sim.because(p.d, sim.routeOf(p), id)}</p>
-    ${others ? `<p><b style="color:var(--red)">${others === 1 ? 'Another plane of this design has one too.' : `${others} more of this design have one too.`}</b></p><div class="tabs"><button data-all="1" class="${all ? 'on' : ''}">Fix all ${planes.length}</button><button data-all="" class="${all ? '' : 'on'}">Just this one</button></div>` : ''}
-    ${jobs.map((j) => `<button class="opt" data-how="${j.how}">${j.name}, ${cheap(j.cost)}<small>${shopTime(j.out)}. ${note[j.how]}${j.away ? ' Your hangar is full, so another shop does it for more.' : ''}</small></button>`).join('')}
+    ${others ? `<p><b style="color:var(--red)">${sisters}</b> ${full}</p><div class="tabs"><button data-all="1" class="${all ? 'on' : ''}">Fix all ${planes.length}</button><button data-all="" class="${all ? '' : 'on'}">Just this one</button></div>` : full && `<p>${full}</p>`}
+    ${jobs.map((j) => `<button class="opt" data-how="${j.how}">${j.name}, ${cheap(j.cost)}<small>${shopTime(j.out)}. ${note[j.how]}</small></button>`).join('')}
     <p style="margin:10px 0 0">${moral(p, id)}</p>
     <div class="row"><button class="alt" id="fly">Keep flying</button><button class="go" id="bench">Redesign it</button></div>`,
   );
