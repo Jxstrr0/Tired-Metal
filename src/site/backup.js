@@ -63,7 +63,7 @@ export async function toCode(text) {
 // A code came from outside, so nothing in it is trusted: only plain words and numbers, the way the game writes them.
 // (Screens put names from the save into the page, so a < in there could do harm.)
 function plain(x, depth = 0) {
-  if (typeof x === 'string') return x.length <= 200 && !/[<>&"`]/.test(x);
+  if (typeof x === 'string') return x.length <= 200 && !/[<>&"`]/.test(x) && !(x in {}); // 'constructor' is in every table
   if (typeof x !== 'object' || x === null) return true;
   if (depth > 12) return false;
   return Object.entries(x).every(([k, v]) => /^[\w-]{1,60}$/.test(k) && k !== '__proto__' && plain(v, depth + 1));

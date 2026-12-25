@@ -1,0 +1,17 @@
+# One grouped pull request a month for the GitHub Actions the workflows use, major versions included, so the
+# pinned actions don't go stale and a fixed hole reaches us. Each stays pinned to a full commit hash, and the
+# studio's security scan flags a new pin until it's been checked against the action's own release page.
+# Copied from Hull-Down .github/dependabot.yml (25 December 2026). There are no npm packages here to watch.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 2
+    # A week's wait: a release made by mistake, or by someone who took over an account, is usually pulled within days.
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]

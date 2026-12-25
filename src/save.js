@@ -43,12 +43,21 @@ function pack() {
   return { game, design, tries, stormSeen, route, brief, trade, screen, best: +read(KEY + '-best') || 0 };
 }
 
+// Is every field the kind of thing a new game has there: a list, a number, or a table? A bent backup code can say otherwise,
+// and a screen that trips on one would stop the game from opening at all. (A null in a new game can become anything.)
+const kind = (x) => (Array.isArray(x) ? 'list' : x === null ? 'nothing' : typeof x);
+const rightShape = (game) =>
+  Object.entries(newGame()).every(([k, v]) => v === null || kind(game[k]) === kind(v)) &&
+  game.year < 3000 && // the forecast counts up to it
+  game.planes.every((p) => Number.isFinite(p.mk));
+
 // Turns saved text back into a game, or null if it's missing or broken.
 export function unpack(text) {
   try {
     const old = JSON.parse(text);
     const game = completeGame(old.game),
       design = completeDesign(old.design);
+    if (!rightShape(game)) return null;
     // play a bit of it, so a broken one is caught here and not on screen
     const numbers = [game.cash, game.year, stats(design).price, ...forecast(game).map((t) => t.profit)];
     if (!numbers.every(Number.isFinite)) return null;
