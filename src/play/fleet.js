@@ -5,7 +5,7 @@ import { cut } from './cut.js';
 import { camera } from './stage.js';
 import { app, stage } from '../state.js';
 import * as THREE from 'three';
-import { say, sheet, tags } from '../ui/sheet.js';
+import { covers, say, tags } from '../ui/sheet.js';
 import { clamp, lerp } from '../util.js';
 import { makeMap } from '../view/map.js';
 import { buildLittlePlane } from '../view/plane/little.js';
@@ -51,8 +51,9 @@ export function showPlaces(look) {
     flown = sim.PLACES.filter((r) => game.planes.some((p) => p.route === r.id)),
     others = sim.prospects(game).map((t) => t.r);
   if (look && ![...flown, ...others].some((r) => r.id === look)) others.push(sim.place(look));
+  const hurt = new Set(game.planes.filter((p) => p.route && sim.hasKnownCrack(p)).map((p) => p.route)); // these are in red
   const all = [...flown, ...others].map((r) => r.id).join(),
-    key = `${all}/${flown.length}/${look || ''}/${game.rivals.map((s) => s.place + (s.from <= game.year)).join()}`;
+    key = `${all}/${flown.length}/${look || ''}/${game.rivals.map((s) => s.place + (s.from <= game.year)).join()}/${[...hurt].join()}`;
   if (tags.innerHTML && tags.dataset.key === key) return;
   tags.dataset.key = key;
   stage.map.show(
@@ -61,7 +62,7 @@ export function showPlaces(look) {
     look && [look],
   );
   tags.innerHTML = [...flown, ...others, sim.HOME]
-    .map((r) => `<div class="tag ${r.id === 'home' ? 'home' : ''}" data-place="${r.id}">${dot(r)}${r.name}</div>`)
+    .map((r) => `<div class="tag ${r.id === 'home' ? 'home' : hurt.has(r.id) ? 'hurt' : ''}" data-place="${r.id}">${dot(r)}${r.name}</div>`)
     .join('');
 }
 
@@ -114,7 +115,7 @@ const ASIDE = [0, -26, 52, 78, -52];
 const v = new THREE.Vector3();
 function placeTags() {
   const taken = [],
-    floor = innerWidth < 900 ? innerHeight - sheet.offsetHeight : innerHeight;
+    floor = innerWidth < 900 ? innerHeight - covers() : innerHeight;
   for (const e of tags.children) {
     const c = (sim.place(e.dataset.place) || sim.HOME).map;
     v.set(c[0], 2.6, c[1] - 1.2).project(camera);

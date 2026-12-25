@@ -1,26 +1,13 @@
 /* The start page. The three stripes painted on every plane sweep down the right edge and widen into the buttons, with the
    hangar behind. The sheet covers the whole screen here, but only its buttons catch a touch, so you can still turn the view. */
-#sheet[data-view='start'],
+#panel[data-view='start'] #sheet,
 #boot {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  place-items: stretch;
   padding: 0;
-  text-align: left;
-  background: linear-gradient(#1b0512d9, #1b051200 44%);
-}
-#sheet[data-view='start'] {
-  inset: 0;
-  width: auto;
-  max-width: none;
-  max-height: none;
-  border-radius: 0;
   overflow: hidden;
-  pointer-events: none;
-}
-#sheet[data-view='start'] :is(button, a) {
-  pointer-events: auto;
+  background: linear-gradient(#1b0512d9, #1b051200 44%);
 }
 .title {
   padding: calc(34px + env(safe-area-inset-top, 0px)) var(--side) 0;
@@ -95,9 +82,15 @@
   padding: 10px 40% 12px var(--side);
   border-radius: 0;
   color: inherit;
-  background: none;
+  box-shadow: none;
   font: 400 27px/1.1 var(--title);
   text-align: left;
+}
+.band > .big:active:enabled {
+  transform: translateX(6px);
+}
+.band > .big:focus-visible {
+  outline-offset: -6px;
 }
 .band.amber > .big {
   min-height: 84px;
@@ -108,6 +101,9 @@
   display: block;
   margin-top: 5px;
   font: 600 15px/1.1 var(--text);
+}
+.band.amber small {
+  max-width: 74%; /* clear of the red sweeping past */
 }
 .band.thin {
   height: 30px;
@@ -122,13 +118,14 @@
   border-radius: 0 29px 29px 0;
   color: var(--ink);
   background: var(--white);
+  box-shadow: none;
   font: 600 17px/1.2 var(--text);
   text-align: left;
 }
 #due small {
   display: block;
   color: var(--soft);
-  font: 450 14px/1.25 var(--text);
+  font: 400 14px/1.25 var(--text);
 }
 /* Saves, Settings and Help */
 .trio {
@@ -136,11 +133,14 @@
   gap: 6px;
   margin-left: -12px;
 }
+.trio button:focus-visible {
+  outline-color: #fff;
+}
 .trio button {
   min-height: 48px;
   padding: 0 12px;
   color: #fff;
-  background: none;
+  box-shadow: none;
   font: 600 18px/1 var(--text);
 }
 .band .foot {
@@ -242,8 +242,19 @@
   overflow: hidden;
 }
 .long {
-  overflow-y: auto;
+  margin: 0 calc(-1 * var(--side));
+  padding: 0 var(--side); /* so stripes still reach the edge */
+  overflow: hidden auto;
   scrollbar-width: none;
+  touch-action: pan-y;
+  --fade: linear-gradient(#000 calc(100% - 22px), #0000);
+  -webkit-mask: var(--fade);
+  mask: var(--fade);
+}
+.long::after {
+  content: '';
+  display: block;
+  height: 18px; /* room for the last line to clear the fade */
 }
 .done {
   flex: none;
@@ -284,12 +295,12 @@ textarea {
   resize: none;
   color: var(--ink);
   background: #fff;
-  font: 450 16px/1.35 var(--text);
+  font: 400 16px/1.35 var(--text);
   overflow-wrap: anywhere;
 }
 textarea:focus-visible,
 a:focus-visible {
-  outline: 3px solid var(--amber);
+  outline: 3px solid var(--ink);
   outline-offset: 2px;
 }
 textarea,

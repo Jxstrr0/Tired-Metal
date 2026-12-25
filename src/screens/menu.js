@@ -9,7 +9,7 @@ import { playCountsPref, setPlayCounts, track } from '../site/analytics.js';
 import { canStamp, openPassport } from '../site/passport.js';
 import { SIGN_IN_URL, supporter } from '../site/supporter.js';
 import { app } from '../state.js';
-import { $, onTap, sheet, show } from '../ui/sheet.js';
+import { $, onTap, panel, sheet, show } from '../ui/sheet.js';
 import { calm, money, plural } from '../util.js';
 import { VERSION } from '../version.js';
 import { backupDue, showSaves } from './saves.js';
@@ -55,7 +55,7 @@ export function showStart(screen = where) {
 
 // Loading is over: its three stripes rise into the buttons.
 function rise() {
-  sheet.getAnimations().forEach((a) => a.cancel()); // this page covers the screen, so it doesn't slide up like a panel
+  panel.getAnimations().forEach((a) => a.cancel()); // this page covers the screen, so it doesn't slide up like a panel
   const low = $('#boot .bands');
   if (!low || calm) return;
   low.style.visibility = 'hidden'; // these take over from the same spot
@@ -128,7 +128,7 @@ function showSettings() {
       <p>${thanks() || link(SIGN_IN_URL, 'Longlight Supporter? Sign in')}</p>
       <p>${SUPPORT} · ${link('https://longlight.games/privacy.html', 'Privacy')}</p>
       <p>${link('https://longlight.games/', '<img src="icons/longlight.svg" alt="Longlight Interactive" width="150" height="48">')}</p>
-      <p>Tired Metal ${VERSION}<br>© 2026 Kelbo / Longlight Interactive<br>Made with three.js and the Righteous and Outfit typefaces</p>
+      <p>Tired Metal ${VERSION}<br>© 2026 Kelbo / Longlight Interactive<br>Made with three.js, Righteous and Outfit</p>
     </div></div>
     <div class="row done"><button class="go" id="back">Done</button></div>`,
   );
@@ -147,7 +147,7 @@ function showSettings() {
 // ---- Help ----
 const TOPICS = [
   ['Design a plane for a place', "Each place asks for something different: a short runway, a long trip, thin ice. The bars on the design screen show what your plane can do, and the dark mark is what the place needs."],
-  ['Test it before you build it', "A striped bar means you're not sure yet. Test flights turn guesses into numbers, and only cost you a test plane if you break one."],
+  ['Test it before you build it', "The pale end of a bar means you're not sure yet. Test flights turn guesses into numbers, and only cost you a test plane if you break one."],
   ['Fly a year at a time', 'Tap a place on the map to send planes there and set how hard they work.'],
   ['Watch the metal', 'Every storm wears a plane out, and cracks grow until somebody finds them. Look your planes over, then drill, patch or rebuild. If the same joint keeps cracking, change the design.'],
   ['Beat the calendar', `You have until ${sim.END_YEAR} to build the best airline you can.`],
