@@ -49,8 +49,9 @@ let turn = Promise.resolve(); // pictures go to the graphics chip one after the 
 let idle = []; // called once there's nothing left to do
 
 // color: what it looks like until it arrives. repeat: for tiling. data: true if it holds numbers, not colours.
+// keep: true for a picture that shiny things reflect: three.js has to see how big it is.
 // mipmaps: false saves a quarter of the memory, for a sky that's never far away.
-export function picture(path, { color = '#8a8f94', repeat = false, data = false, mipmaps = true, sharp = 4, then } = {}) {
+export function picture(path, { color = '#8a8f94', repeat = false, data = false, mipmaps = true, sharp = 4, keep = false, then } = {}) {
   const had = pictures.get(path);
   if (had) {
     if (then) had.bytes ? queueMicrotask(() => then(had.texture)) : had.then.push(then);
@@ -70,7 +71,7 @@ export function picture(path, { color = '#8a8f94', repeat = false, data = false,
   if (!mipmaps) texture.minFilter = T.LinearFilter;
   texture.anisotropy = sharp;
   texture.needsUpdate = true;
-  const p = { path, texture, plain, bytes: 0, tries: 0, then: then ? [then] : [] };
+  const p = { path, texture, plain, bytes: 0, tries: 0, keep, then: then ? [then] : [] };
   pictures.set(path, p);
   queue.push({ path, p });
   next();
@@ -137,7 +138,7 @@ async function put(p, image) {
   texture.image = image;
   texture.needsUpdate = true;
   p.bytes = Math.round(image.width * image.height * 4 * (texture.generateMipmaps ? 4 / 3 : 1));
-  if (host.upload(texture)) {
+  if (host.upload(texture) && !p.keep) {
     texture.image = p.plain; // it's on the graphics chip now, so the phone needn't keep a second copy
     image.close();
   }

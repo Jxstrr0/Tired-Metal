@@ -32,7 +32,7 @@ export function goToHangar(p, facing = 'R') {
   cut();
   leaveHangar();
   setPlane(p.d, p.mk, p.tired, p.paint); // only a plane you sold has its own paint
-  hall = makeHangar(Math.max(app.plane.span, app.plane.L));
+  hall = makeHangar(Math.max(app.plane.span, app.plane.L), { lamps: 0.55 }); // dim, so the torch matters
   hall.scene.add(app.plane.root);
   app.plane.root.rotation.set(0, 0, 0);
   Object.assign(hangar, { scene: hall.scene, p, spots: app.plane.spots, near: null, scuffs: [], onTap: null });
@@ -214,6 +214,8 @@ export function hangarTick(dt) {
   torch.target.position.lerp(near || !lit ? look : lit, k);
   torch.angle = clamp(near ? 0.36 : 0.2, 0.1, 0.5);
   torch.intensity = near ? 2.4 : 2;
+
+  hall.show(camera);
 
   for (const o of rings) {
     o.userData.age += dt;

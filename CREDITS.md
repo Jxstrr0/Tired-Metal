@@ -11,6 +11,7 @@ in `tools/world/`.
 - Ground: Leafy Grass, Rocky Gravel, Asphalt 02, Rock Face 03, Snow 02, Sandy Gravel 02, Concrete Pavement.
 - Buildings: Weathered Plank Siding, Corrugated Iron, Corrugated Iron 02, Red Brick 03, Plastered Wall, Concrete Wall 006, Grey Roof 01,
   Clay Roof Tiles 02, Wood Planks Grey.
+- Hangar: Hangar Concrete Floor, Box Profile Metal Sheet, Metal Plate.
 - Trees: Fir Tree 01 (its twigs and bark; the trees themselves are grown by our own script).
 
 ## Code
