@@ -28,8 +28,10 @@ export function checkWeakSpots(game) {
   return out;
 }
 
-// Paying the mechanics to go over one plane. These are the joints where they'd find a crack: every one that shows.
-export const lookCost = (p) => Math.max(0.05, stats(p.d).price * 0.02);
+// Paying the mechanics to go over one plane is the shortcut. Looking yourself is free and finds more, so keep this dear:
+// it costs about as much as a patch (Kelbo picked "I inspect them myself").
+export const lookCost = (p) => Math.max(0.15, stats(p.d).price * 0.05);
+// The joints where they'd find a crack: only the ones that show. They don't knock.
 export const mechanicsSee = (game, p) =>
   IDS.filter((id) => !metal(p)[id].found && crackShows(metal(p)[id], ageing(game, p.d)) === 'see');
 

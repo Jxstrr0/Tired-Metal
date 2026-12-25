@@ -97,7 +97,7 @@ function walk() {
     'inspect',
     `<h1>Look it over</h1><p>${recap(p.d)} ${felt ? sim.COMPLAINTS[felt] : 'The crew has no complaints.'}</p>
     <p>Drag to walk around it. Tap the plane to lean in. <b style="color:var(--ink)">${plural(looks, 'close look')} left.</b></p>
-    <button class="opt" id="crew" ${app.game.cash < price ? 'disabled' : ''}>Pay the mechanics, ${price < 0.095 ? `$${price.toFixed(2)}M` : money(price)}<small>They find every crack that shows.</small></button>
+    <button class="opt" id="crew" ${app.game.cash < price ? 'disabled' : ''}>Pay the mechanics, ${money(price)}<small>Dear, and they only find cracks they can see.</small></button>
     <button class="alt" style="width:100%;margin-top:8px" id="done">Done looking</button>`,
   );
   onTap('#done', finish);

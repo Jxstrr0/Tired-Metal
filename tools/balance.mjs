@@ -129,13 +129,14 @@ export function play(style, seed, log, until = sim.END_YEAR + 1) {
   return out;
 }
 
-// Have a plane looked at when its crew complains, and fix what's there: a patch if it takes one, or else a rebuild.
+// Look a plane over by hand when its crew complains, which is free, and fix what's there: a patch if it takes one, or else a rebuild.
 // FIX=rebuild or drill does only that, and FIX=none ignores every crack.
 const FIX = process.env.FIX || 'patch';
 function fixCracks(game, out) {
   for (let p; (p = sim.nextComplaint(game));) {
-    game.cash -= sim.lookCost(p);
-    sim.mechanicsSee(game, p).forEach((id) => sim.markFound(game, p, id));
+    const t = sim.ageing(game, p.d),
+      cracked = (id) => sim.crackShows(sim.metal(p)[id], t);
+    sim.IDS.filter(cracked).forEach((id) => sim.markFound(game, p, id));
   }
   for (let c; (c = sim.nextCrack(game));) {
     out.cracks += c.planes.length;
