@@ -17,6 +17,8 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 - Made for one thumb on an upright iPhone (it must fit 360 px wide). Playing within seconds. No waiting in real time.
 - Keep numbers short and out of tables. Canadian spelling. Nobody dies: pilots parachute, damaged planes get down.
 - Use the name Kelbo only, and no secrets or personal details: the repo is public.
+- **Before naming anything new**, look in section 8 of `docs/LONGLIGHT-STUDIO.md`, so two Longlight games don't share a name. That
+  file is a copy: Kelbo.Website's `.github/` has the real one.
 - Kelbo is a beginner+ coder who reads on a phone. Clear names, short functions, a comment where it isn't obvious.
 
 ## Where things live
