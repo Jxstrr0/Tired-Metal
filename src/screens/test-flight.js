@@ -9,7 +9,7 @@ import { showBench } from './bench.js';
 import { bindFixes, findFixes, fixButtons } from './lesson.js';
 import { track } from '../site/analytics.js';
 import { app } from '../state.js';
-import { gMeter, readMeter } from '../ui/dials.js';
+import { pullBar, readPull } from '../ui/stripes.js';
 import { $, onTap, say, show } from '../ui/sheet.js';
 import { money, whole, yearsText } from '../util.js';
 
@@ -29,7 +29,7 @@ export function showPull() {
       : "It can't stay up on one engine. Now the wings";
   show(
     'pull',
-    `<h2>${title}</h2><div class="meter" id="gauge"><span class="soon">Storms here,<br>${f.st.toFixed(1)} g</span>${gMeter({ top, red: [lo, hi], storm: f.st })}<span class="bad">Might break<br>in the red</span></div><button class="go guard" id="hold">Hold to pull harder</button><div class="row">${f.cut ? '' : '<button class="alt" id="cut">Cut an engine</button>'}<button class="alt" id="land">Land it</button></div>`,
+    `<h2>${title}</h2>${pullBar({ top, red: lo, storm: f.st }, `<span>Storms here reach ${f.st.toFixed(1)} g</span><span class="bad">Might break in the red</span>`)}<button class="go" id="hold">Hold to pull harder</button><div class="row">${f.cut ? '' : '<button id="cut">Cut an engine</button>'}<button id="land">Land it</button></div>`,
     'pull',
   );
   onTap('#cut', cutEngine);
@@ -62,7 +62,7 @@ export function showPull() {
 
 export function gauge() {
   const f = app.flight;
-  readMeter($('#gauge'), f.g, f.top);
+  readPull($('#gauge'), f.g, f.top);
   say(
     '',
     f.max > f.st ? 'Stronger than the storms here' : f.hold ? '' : 'Bend it until you trust it, or until it breaks',
@@ -112,14 +112,14 @@ export function showTestResult() {
 const t1 = (v) => v.toFixed(1);
 const TURNED_AWAY = {
   ice: (c) => [
-    `The ice holds ${c.limit} t. Your plane weighs ${t1(c.value)}`,
+    `The ice holds ${c.limit}\u00a0t. Your plane weighs\u00a0${t1(c.value)}`,
     'It cracked underneath, and everyone got out before it settled.',
   ],
   climb: (c) => [
     `The ridge needs ${c.limit}°. It climbs at ${t1(c.value)}°`,
     'It clipped the top. Both pilots landed safely.',
   ],
-  stop: (c) => [`It needed ${whole(c.value)} m to stop. You had ${whole(c.limit)}`, 'Everyone walked away.'],
+  stop: (c) => [`It needed ${whole(c.value)}\u00a0m to stop. You had ${whole(c.limit)}`, 'Everyone walked away.'],
   noise: (c, r) => [`${r.name} won't have it`, `It makes ${whole(c.value)} dB and they allow ${whole(c.limit)}.`],
   gate: (c) => ["It doesn't fit the gate", `It's ${t1(c.value)} m wide and the gates fit ${whole(c.limit)}.`],
   range: (c, r) => [`It can't reach ${r.name}`, `It flies ${whole(c.value)} km and needs ${whole(c.limit)}.`],
@@ -132,7 +132,7 @@ function verdict(f) {
     return { title: 'Skinny tires, soft gravel', text: 'They dug in and tore the wheels off.', bad: { id: 'tires' } };
   if (f.why === 'runway')
     return {
-      title: `It needed ${whole(f.need)} m. You had ${whole(r.strip)}`,
+      title: `It needed ${whole(f.need)}\u00a0m. You had ${whole(r.strip)}`,
       text: `Everyone walked away. ${sim.why(d, 'runway', r)}`,
       bad: { id: 'runway' },
     };
@@ -152,7 +152,7 @@ function verdict(f) {
     },
     sinks = f.cut && s.climb1 < 0 && { id: 'engine' };
   if (f.why === 'wings') {
-    const title = `The wings let go at ${s.limit.toFixed(1)} g`;
+    const title = `The wings let go at ${s.limit.toFixed(1)}\u00a0g`;
     if (s.limit < st)
       return {
         title,
@@ -170,7 +170,7 @@ function verdict(f) {
       text: `You pulled ${f.max.toFixed(1)} g, and storms at ${r.name} reach about ${st.toFixed(1)}. Whatever it has past that is room to grow.`,
     };
   return {
-    title: `It held ${f.max.toFixed(1)} g`,
+    title: `It held ${f.max.toFixed(1)}\u00a0g`,
     text: `Storms at ${r.name} reach about ${st.toFixed(1)} g, so you don't know yet. Pull harder next time, or build it stronger.`,
   };
 }

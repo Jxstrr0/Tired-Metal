@@ -90,7 +90,7 @@ function choose(id, planes, all) {
     ${others ? `<p><b class="bad">${sisters}</b> ${full}</p><div class="tabs"><button data-all="1" class="${all ? 'on' : ''}">Fix all ${planes.length}</button><button data-all="" class="${all ? '' : 'on'}">Just this one</button></div>` : full && `<p>${full}</p>`}
     ${jobs.map((j) => `<button class="opt" data-how="${j.how}">${j.name}, ${cheap(j.cost)}<small>${shopTime(j.out)}. ${note[j.how]}</small></button>`).join('')}
     <p style="margin:10px 0 0">${moral(p, id)}</p>
-    <div class="row"><button class="alt" id="fly">Keep flying</button><button class="go" id="bench">Redesign it</button></div>`,
+    <div class="row"><button id="fly">Keep flying</button><button class="go" id="bench">Redesign it</button></div>`,
   );
   onTap('[data-all]', (b) => choose(id, planes, !!b.dataset.all));
   onTap('[data-how]', (b) => {
@@ -112,7 +112,7 @@ function showVersions(id, planes, all) {
     'versions',
     `<h1>Build one that won't crack there</h1><p>${why} ${list.length ? '' : 'No single change fixes that.'}</p>
     ${fixButtons(list)}<button class="opt" id="self">Change it myself</button>
-    <button class="alt wide" id="back">Back to the crack</button>`,
+    <button class="wide" id="back">Back to the crack</button>`,
   );
   bindVersions(p, list, leaveHangar);
   onTap('#self', () => {

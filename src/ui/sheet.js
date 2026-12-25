@@ -7,7 +7,9 @@ import { icon } from './icons.js';
 
 export const $ = (s) => document.querySelector(s);
 
-export const sheet = $('#sheet');
+export const panel = $('#panel');
+
+export const sheet = $('#sheet'); // the part of the panel that scrolls. The stripes along the top aren't in it
 
 export const big = $('#big');
 
@@ -23,21 +25,28 @@ export const say = (b, s = '') => {
 // Put a screen on the sheet. `v` is its name; `m` changes what the 3D view does.
 export function show(v, html, m) {
   const moved = v !== app.view,
-    was = sheet.offsetHeight;
-  app.view = sheet.dataset.view = v;
+    was = panel.offsetHeight;
+  app.view = v;
   if (m) app.mode = m;
+  panel.dataset.view = sheet.dataset.view = v;
+  panel.dataset.edge = PAGES.includes(v) ? 'none' : app.mode === 'map' ? 'left' : 'right';
   sheet.innerHTML = html;
   sheet.scrollTop = 0;
   if (moved && !calm) arrive(was);
   paintHud();
 }
+const PAGES = ['start', 'report']; // these fill the screen, so there's no edge for the stripes to run along
+
+// How much of the bottom of the 3D view the panel and its stripes cover
+const STRIPES = 28;
+export const covers = () => (sheet.offsetHeight ? sheet.offsetHeight + (panel.dataset.edge === 'none' ? 0 : STRIPES) : 0);
 
 // A new screen: a taller panel slides up from where the last one ended, and what's on it fades in. It's quick, and
 // buttons work from the start.
 function arrive(was) {
-  const up = innerWidth < 900 ? Math.max(0, sheet.offsetHeight - was) : 0,
+  const up = innerWidth < 900 ? Math.max(0, panel.offsetHeight - was) : 0,
     timing = { duration: 220, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' };
-  if (up) sheet.animate({ transform: [`translateY(${up}px)`, 'none'] }, timing);
+  if (up) panel.animate({ transform: [`translateY(${up}px)`, 'none'] }, timing);
   for (const part of sheet.children) part.animate({ opacity: [0.2, 1] }, timing);
 }
 
@@ -55,50 +64,47 @@ export const onTap = (sel, fn) =>
 // The 'Airline' button at the top. main.js fills this in, so this file doesn't need to know the screens.
 export const home = { show() {} };
 
-// The same for 'Menu', which is there on the airline's own screen.
+// The same for the menu, which gets the name of the screen to come back to.
 export const menu = { show() {} };
 
 const isBusy = () =>
   ['roll', 'climb', 'pull', 'fall', 'slide', 'storm', 'out', 'sink', 'ridge', 'overrun', 'splash'].includes(app.mode);
 
-// The paint wears off the panels as the airline gets older. css/style.css has the three stages.
-const AGES = [1988, 1998, 2010];
-
-// A number on drums. drums() makes them, and turnTo() rolls only the ones that changed.
-const drums = (id, words) =>
-  `<span class="drums" id="${id}" role="img" aria-label="${words}">${[...words].map((c) => `<i class="${c === '.' ? 'dot' : ''}"><span>${c}</span></i>`).join('')}</span>`;
+// A number that rolls. digits() makes it, and turnTo() rolls only the digits that changed.
+const kind = (c) => (c >= '0' && c <= '9' ? 'n' : '');
+const digits = (id, words) =>
+  `<span class="digits" id="${id}" role="img" aria-label="${words}">${[...words].map((c) => `<i class="${kind(c)}"><span>${c}</span></i>`).join('')}</span>`;
 
 export function turnTo(id, words) {
   const box = $('#' + id);
   if (!box || box.ariaLabel === words) return;
-  if (box.children.length !== words.length) return (box.outerHTML = drums(id, words));
+  if (box.children.length !== words.length) return (box.outerHTML = digits(id, words));
   box.ariaLabel = words;
   [...words].forEach((c, i) => {
-    const drum = box.children[i].firstChild;
-    if (drum.textContent === c) return;
-    drum.textContent = c;
-    box.children[i].className = c === '.' ? 'dot' : '';
-    if (!calm) drum.animate({ transform: ['translateY(70%)', 'none'] }, 110);
+    const digit = box.children[i].firstChild;
+    if (digit.textContent === c) return;
+    digit.textContent = c;
+    box.children[i].className = kind(c);
+    if (!calm) digit.animate({ transform: ['translateY(70%)', 'none'] }, 110);
   });
 }
 
 export function paintHud() {
-  document.documentElement.dataset.age = AGES.filter((y) => app.game.year >= y).length;
   if (app.mode === 'start') return (hud.innerHTML = ''); // the start page has its own title, and sound is in Settings
-  const air = app.view !== 'intro' && !isBusy();
+  const still = app.view === 'air' || app.view === 'bench', // where you can stop and open the menu
+    when = `${Math.min(app.game.year, sim.END_YEAR)}`;
   hud.innerHTML =
-    (app.view === 'intro'
-      ? '<div class="plate">Tired Metal</div>'
-      : `<div class="plate">${drums('when', `${Math.min(app.game.year, sim.END_YEAR)}`)}${drums('cash', money(app.game.cash))}</div>`) +
-    (app.view === 'year' ? '<div class="plate" id="season">Winter</div>' : '') +
-    `<button id="mute" aria-label="Sound" aria-pressed="${sound.on}">${icon(sound.on ? 'sound' : 'quiet')}</button>` +
-    (air && app.game.planes.length && app.view === 'bench' ? '<button id="back">Airline</button>' : '') +
-    (app.view === 'air' ? `<button id="menu" aria-label="Menu">${icon('menu')}</button>` : '');
-  $('#mute').onclick = () => {
+    `<div class="plate">${app.view === 'intro' ? 'Tired Metal' : digits('when', when) + digits('cash', money(app.game.cash))}${app.view === 'year' ? '<span id="season">Winter</span>' : ''}</div>` +
+    (app.game.planes.length && app.view === 'bench' && !isBusy() ? '<button id="back">Airline</button>' : '') +
+    (still
+      ? `<button id="menu" aria-label="Menu">${icon('menu')}</button>`
+      : `<button id="mute" aria-label="Sound" aria-pressed="${sound.on}">${icon(sound.on ? 'sound' : 'quiet')}</button>`);
+  const press = (id, fn) => $(id) && ($(id).onclick = fn);
+  press('#mute', () => {
     sound.wake();
     sound.setOn(!sound.on);
     paintHud();
-  };
-  if ($('#back')) $('#back').onclick = home.show;
-  if ($('#menu')) $('#menu').onclick = () => menu.show('air');
+  });
+  press('#back', home.show);
+  press('#menu', () => menu.show(app.view));
 }

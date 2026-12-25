@@ -28,7 +28,7 @@ export function showOrder(id) {
     ${good.map(({ p }, i) => `<button class="opt ${i ? '' : 'go'}" data-p="${p.id}">Show them ${sim.planeName(p)}<small>They'd pay you ${money(sim.promiseFee(o, p.d, sim.PROMISES[0]))} or more, and build their own.</small></button>`).join('')}
     ${good.length ? '' : `<p class="lead">${fail ? `Your ${sim.planeName(fail.p)} won't do: ${fail.why}. ` : ''}They want to see one flying before they buy.</p>`}
     <button class="opt" id="des">Design one for them<small>They'll wait until the end of ${o.until - 1}. Opens the bench at ${r.name}.</small></button>
-    <div class="row"><button class="alt" id="back">Decide later</button><button class="alt" id="no">Turn them down</button></div>`,
+    <div class="row"><button id="back">Decide later</button><button id="no">Turn them down</button></div>`,
   );
   onTap('[data-p]', (b) =>
     showPromise(
@@ -65,7 +65,7 @@ function showPromise(o, p) {
     <p>Flown their way at ${r.name}, the metal should crack in ${range(low, high)}. If that's sooner than you promise, putting it right costs ${money(bill)}.</p>
     ${sim.PROMISES.map((x, i) => `<button class="opt" data-i="${i}">Promise ${x.years} years, ${money(sim.promiseFee(o, p.d, x))}<small>${risk(x.years)}</small></button>`).join('')}
     ${flying(o.place) ? `<p class="lead">You fly to ${r.name} too. With your own design, ${who.name} would take about ${sim.inTen(theirShare(o, p))} people there.</p>` : ''}
-    <div class="row"><button class="alt" id="back">Back</button></div>`,
+    <div class="row"><button id="back">Back</button></div>`,
   );
   onTap('[data-i]', (b) => {
     const promise = sim.PROMISES[b.dataset.i],

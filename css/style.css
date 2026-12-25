@@ -1,55 +1,41 @@
-/* The look is "Flight deck": the page is the instrument panel you fly the airline from. Panels are wrinkle paint,
-   round dials show how close you are to a limit, warning lights say what needs you, and the big red buttons sit behind
-   striped guards. The world outside the window stays bright.
+/* The look is "Cheatline": the page is painted like the airline's own planes. A cheatline is the band of stripes along an
+   airliner's side. Here the same three stripes are the edge of every panel, the big buttons, the bars and the charts.
+   They come in from the left edge of the screen and end round, like paint swept back along a plane.
    Colours, type and the shared pieces are here. css/airline.css has the pieces for running the airline, and
-   ui/dials.js draws the dials. The paint wears off as the airline gets older (data-age on <html>, see ui/sheet.js). */
+   ui/stripes.js draws the bars. */
 @font-face {
-  font-family: 'B612';
-  font-weight: 400;
+  font-family: 'Righteous';
   font-display: swap;
-  src: url(../fonts/b612-400.woff2) format('woff2');
+  src: url(../fonts/righteous.woff2) format('woff2');
 }
 @font-face {
-  font-family: 'B612';
-  font-weight: 700;
+  font-family: 'Outfit';
+  font-weight: 100 900;
   font-display: swap;
-  src: url(../fonts/b612-700.woff2) format('woff2');
+  src: url(../fonts/outfit.woff2) format('woff2');
 }
 :root {
-  color-scheme: dark;
-  /* words on a panel */
-  --ink: #f1efe4;
-  --soft: #c3cac7;
-  --red: #ff9a8e; /* bad news */
-  --amber: #ffc04d; /* soon, or not sure */
-  --dark: #14201a; /* words on something lit */
-  /* lights, on a black face */
-  --bad: #ff4b3a;
-  --maybe: #ffb52e;
-  --good: #7fd36b;
-  /* what things are made of */
-  --worn: none;
-  --panel: var(--worn) 0 0 / 300px, url(../look/panel.webp) 0 0 / 300px #424848;
-  --black: #0b0d0d; /* slots, and the face of anything lit */
-  --edge: #97a19f; /* light on the top edge of a panel */
-  --line: #6c7674;
-  --key: linear-gradient(#2e3433, #1c2120);
-  --lit: radial-gradient(ellipse at 50% 40%, #fff8dc, #f3dc92);
-  --paint: linear-gradient(#df3d2d, #ad2216);
-  --stripes: repeating-linear-gradient(-45deg, #e8b321 0 8px, #17191a 8px 16px);
+  color-scheme: light;
+  /* the paint */
+  --amber: #f6a01a;
+  --red: #d93a16;
+  --maroon: #6d1539;
+  --stripes: linear-gradient(var(--amber) 33.4%, var(--red) 33.4% 66.7%, var(--maroon) 66.7%);
+  /* what it's painted on */
+  --white: #fdfcfafe; /* not quite solid: Chrome skips drawing part of the 3D view behind a big solid box, and gets the part wrong */
+  --pale: #f3e9e8; /* plain buttons, and the empty part of a bar */
+  --dots: #cdb4bc;
   --sky: #5fa8d8;
-  /* type */
-  --text: 'B612', Verdana, Arial, sans-serif;
-  --groove: inset 0 1px 0 #7f898766; /* with a dark line above it: a groove between two rows */
-}
-:root[data-age='1'] {
-  --worn: url(../look/worn-1.webp);
-}
-:root[data-age='2'] {
-  --worn: url(../look/worn-2.webp);
-}
-:root[data-age='3'] {
-  --worn: url(../look/worn-3.webp);
+  /* words */
+  --ink: #3d0a20;
+  --soft: #7b5564;
+  --bad: #c42d0c; /* bad news */
+  --maybe: #9a5300; /* not sure */
+  --title: 'Righteous', 'Trebuchet MS', sans-serif; /* titles, money, big numbers and the main button. It has one weight */
+  --text: 'Outfit', 'Trebuchet MS', sans-serif;
+  /* the margin at each side. Stripes reach back over it to the edge of the screen */
+  --side: 20px;
+  --under: env(safe-area-inset-bottom, 0px);
 }
 * {
   box-sizing: border-box;
@@ -67,7 +53,8 @@ body {
   overflow: hidden;
   background: var(--sky);
   color: var(--ink);
-  font: 400 14px/1.4 var(--text);
+  font: 400 15px/1.38 var(--text);
+  -webkit-text-size-adjust: 100%;
   touch-action: none; /* the page never moves or zooms. What scrolls says so itself. See ui/gestures.js */
   overscroll-behavior: none;
 }
@@ -81,96 +68,116 @@ canvas {
 }
 h1,
 h2 {
-  font: 700 16px/1.2 var(--text);
   margin: 0;
-}
-h1 {
-  font-size: 22px;
-  margin: 0 0 8px;
+  font: 400 27px/1.12 var(--title);
   text-wrap: balance;
 }
+h1 {
+  margin-bottom: 8px;
+}
+h2 {
+  font-size: 20px;
+}
 p {
-  margin: 0 0 10px;
-  color: var(--soft);
+  margin: 0 0 11px;
+  text-wrap: pretty;
 }
-p b,
-.note {
-  color: var(--ink);
+b {
+  font-weight: 600;
 }
-.ic,
-.dl {
+.ic {
   flex: none;
   display: block;
 }
 
 /* ---- buttons ---- */
+/* A plain one is an outline with round ends */
 button {
   position: relative;
   border: 0;
-  border-radius: 7px;
-  background: var(--key);
-  box-shadow:
-    inset 0 1px 0 var(--line),
-    inset 0 0 0 1px #0d1010,
-    0 2px 3px #0008;
-  color: var(--ink);
-  font: 700 15px/1.2 var(--text);
-  min-height: 50px;
-  padding: 0 12px;
+  border-radius: 31px;
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--maroon);
+  color: var(--maroon);
+  font: 600 16.5px/1.12 var(--text);
+  min-height: 52px;
+  padding: 0 14px;
   cursor: pointer;
 }
 button small {
   display: block;
-  font: 400 12.5px/1.32 var(--text);
+  font: 400 13.5px/1.3 var(--text);
 }
-/* The main button: one on a screen */
+/* The main button, one on a screen: a red stripe in from the left edge */
 button.go {
+  min-height: 60px;
+  margin-left: calc(-1 * var(--side));
+  padding: 0 22px 0 var(--side);
+  border-radius: 0 31px 31px 0;
+  background: var(--red);
+  box-shadow: none;
   color: #fff;
-  background: var(--paint);
-  box-shadow:
-    inset 0 1px 0 #ff9a8d,
-    inset 0 0 0 1px #5d0f08,
-    0 3px 4px #0009;
-  font-size: 18px;
+  text-align: left;
+  font: 400 24px/1.05 var(--title);
 }
-button.go small,
+button.go small {
+  margin-top: 3px;
+  font-weight: 500;
+  color: #fff;
+}
+/* A choice with a line under it: a pale stripe */
+button.opt {
+  display: block;
+  width: calc(100% + var(--side));
+  min-height: 48px;
+  margin: 6px 0 0 calc(-1 * var(--side));
+  padding: 10px 26px 11px var(--side);
+  border-radius: 0 28px 28px 0;
+  background: var(--pale);
+  box-shadow: none;
+  text-align: left;
+  font: 600 16.5px/1.2 var(--text);
+}
+button.opt small {
+  margin-top: 2px;
+  color: var(--soft);
+}
+button.opt.go {
+  background: var(--red);
+  font: 400 21px/1.1 var(--title);
+}
 button.opt.go small {
   color: #fff;
 }
-/* The same with a striped guard around it: for what can't be taken back, like flying the year */
-button.guard {
-  min-height: 60px;
-  border: 5px solid transparent;
-  border-radius: 10px;
-  background:
-    var(--paint) padding-box,
-    var(--stripes) border-box;
-  box-shadow:
-    inset 0 1px 0 #ff9a8d,
-    0 2px 3px #0008;
-}
-/* The one that's picked lights up */
+/* The one that's picked is painted in */
 button.on {
-  color: var(--dark);
-  background: var(--lit);
-  box-shadow:
-    inset 0 0 0 1px #6b5a20,
-    0 0 12px #ffe08a66;
+  background: var(--maroon);
+  box-shadow: none;
+  color: #fff;
 }
 button.on small,
 button.on i {
-  color: var(--dark);
+  color: #fff;
 }
 button:disabled,
 button:disabled small {
-  color: #aeb6b3;
+  color: var(--soft);
 }
-button:disabled {
+button:disabled,
+button.opt:disabled {
   background: none;
-  box-shadow: inset 0 0 0 1px var(--line);
+  box-shadow: inset 0 0 0 1.5px var(--dots);
+}
+button.go:disabled,
+button.opt:disabled {
+  box-shadow: inset 0 -1.5px var(--dots), inset 0 1.5px var(--dots), inset -1.5px 0 var(--dots);
 }
 button:active:enabled {
-  transform: translateY(2px);
+  transform: scale(0.98);
+}
+/* A stripe is pressed along its length, so its start stays on the edge */
+button:is(.go, .opt, .need):active:enabled {
+  transform: translateX(-6px);
 }
 button:focus-visible,
 input:focus-visible {
@@ -180,72 +187,138 @@ input:focus-visible {
 .wide {
   width: 100%;
 }
+button.go.wide {
+  width: calc(100% + var(--side));
+}
 .row {
   display: flex;
-  gap: 8px;
-  margin-top: 11px;
+  gap: 10px;
+  margin-top: 14px;
 }
 .row > * {
   flex: 1;
 }
-/* A choice with a line under it */
-.opt {
-  display: block;
-  width: 100%;
-  text-align: left;
-  padding: 10px 13px 11px;
-  margin-top: 8px;
+.row > .go {
+  flex: 1.35;
+  order: -1; /* a stripe always starts at the edge */
 }
-.opt.go {
-  font-size: 16px;
+.row > button:not(.go) {
+  min-height: 60px;
 }
-.opt small {
-  color: var(--soft);
-  margin-top: 3px;
-}
-.opt + p {
-  margin-top: 11px;
-}
+.opt + p,
 .opt + .wide,
 .wide + .wide {
-  margin-top: 11px;
+  margin-top: 12px;
 }
 
-/* ---- the panel at the bottom ---- */
-#sheet {
+/* ---- the panel at the bottom, and the stripes along its top ---- */
+#panel {
   position: fixed;
+  z-index: 2;
   left: 0;
   right: 0;
   bottom: 0;
-  max-width: 560px;
-  max-height: 74%;
-  margin: auto;
-  padding: 14px 14px calc(14px + env(safe-area-inset-bottom, 0px));
-  background: var(--panel);
-  box-shadow:
-    inset 0 1px 0 var(--edge),
-    0 -3px 12px #0006;
-  z-index: 2;
-  overflow-y: auto;
+}
+#sheet {
+  position: relative;
+  max-height: 72vh;
+  max-height: 72dvh;
+  padding: 10px var(--side) calc(16px + var(--under));
+  background: var(--white);
+  overflow: hidden auto;
   scrollbar-width: none;
   touch-action: pan-y;
   overscroll-behavior: contain;
 }
-#sheet:empty {
+#sheet:empty,
+#sheet:empty + #swoop {
   display: none;
 }
+/* The stripes run along the ground and climb to one side. ui/sheet.js says which with data-edge: up to the right, like a
+   plane taking off, or up to the left over the map. */
+#swoop {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% - 1px);
+  width: 100%;
+  height: 112px;
+  overflow: visible;
+  pointer-events: none;
+  fill: none;
+  stroke-width: 10.5; /* a little more than they show, so no light gets between them */
+}
+#swoop path {
+  vector-effect: non-scaling-stroke;
+}
+[data-edge='left'] #sheet {
+  max-height: 64vh;
+  max-height: 64dvh; /* the map needs more room than a plane does */
+}
+[data-edge='left'] #swoop {
+  transform: scaleX(-1);
+}
+[data-edge='none'] #swoop {
+  display: none;
+}
+#swoop .a {
+  stroke: var(--amber);
+}
+#swoop .r {
+  stroke: var(--red);
+}
+#swoop .m {
+  stroke: var(--maroon);
+}
+#swoop .w {
+  fill: var(--white);
+}
+/* A whole page instead of a panel, for the yearly report */
+#panel[data-view='report'] #sheet {
+  height: 100vh;
+  height: 100dvh;
+  max-height: none;
+  padding-top: calc(70px + env(safe-area-inset-top, 0px));
+}
+/* The start page draws itself over the whole screen. Only its buttons catch a touch, so you can still turn the view. */
+#panel[data-view='start'] {
+  top: 0;
+  pointer-events: none;
+}
+#panel[data-view='start'] #sheet {
+  height: 100%;
+  max-height: none;
+  background: none;
+}
+#panel[data-view='start'] :is(button, a) {
+  pointer-events: auto;
+}
+/* On a wide screen the panel is a column, and the stripes run down its side */
 @media (min-width: 900px) {
-  #sheet {
-    left: 24px;
+  #panel:not([data-edge='none']),
+  #panel[data-view='report'] {
+    top: 0;
     right: auto;
-    bottom: 24px;
     width: 440px;
-    border-radius: 8px;
-    max-height: 86%;
+    background: var(--white);
+    box-shadow:
+      9px 0 var(--maroon),
+      18px 0 var(--red),
+      27px 0 var(--amber);
+  }
+  #panel:has(#sheet:empty) {
+    display: none;
+  }
+  #panel #sheet {
+    max-height: none;
+    height: 100%;
+    padding-top: 28px;
+  }
+  #panel #swoop {
+    display: none;
   }
 }
 
-/* ---- the counters at the top ---- */
+/* ---- the year and the money, on a stripe of their own ---- */
 #hud {
   position: fixed;
   top: env(safe-area-inset-top, 0px);
@@ -253,43 +326,43 @@ input:focus-visible {
   right: 0;
   display: flex;
   gap: 8px;
-  padding: 10px 12px;
+  padding: 12px 12px 0 0;
   pointer-events: none;
   z-index: 3;
 }
 #hud .plate {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 11px;
   height: 44px;
-  padding: 0 8px;
-  border-radius: 7px;
-  background: var(--panel);
-  box-shadow:
-    inset 0 1px 0 var(--edge),
-    0 2px 5px #0007;
-  font-size: 15px;
-  font-weight: 700;
+  margin-right: auto;
+  padding: 0 18px 0 var(--side);
+  border-radius: 0 22px 22px 0;
+  background: var(--white);
+  font: 400 20px/44px var(--title);
 }
-/* A number on little drums, like the miles in an old car. Each one rolls when its digit changes. */
-.drums {
+#cash {
+  color: var(--bad);
+}
+/* A number whose digits each roll when they change. While it counts they all get the same room, so it
+   doesn't shiver. */
+.digits {
   display: flex;
-  gap: 1px;
 }
-.drums i {
-  width: 17px;
-  height: 30px;
+.digits i {
   overflow: hidden;
-  border-radius: 2px;
-  background: linear-gradient(#000, #3a3f3e 45%, #3a3f3e 55%, #000);
+  font-style: normal;
   text-align: center;
-  font: 700 18px/30px var(--text);
 }
-.drums i.dot {
-  width: 9px;
+#hud:has(#season) .n {
+  width: 0.62em;
 }
-.drums i span {
+.digits i span {
   display: block;
+}
+#season {
+  min-width: 4em;
+  font: 600 15px/44px var(--text);
 }
 #hud button {
   pointer-events: auto;
@@ -297,254 +370,326 @@ input:focus-visible {
   place-items: center;
   min-width: 44px;
   min-height: 44px;
-  padding: 0 10px;
-  font-size: 14px;
+  padding: 0;
+  border-radius: 22px;
+  background: var(--white);
+  box-shadow: none;
 }
-#hud .plate + button {
-  margin-left: auto;
+#hud #back {
+  padding: 0 15px;
+  font-size: 15px;
+}
+@media (min-width: 900px) {
+  #panel:not([data-edge='none']):has(#sheet:not(:empty)) ~ #hud,
+  #panel[data-view='report'] ~ #hud {
+    left: 467px;
+  }
 }
 
 /* ---- picking one of a few ---- */
 .tabs {
   display: flex;
-  gap: 6px;
-  margin: 0 -14px 10px;
-  padding: 1px 14px 5px;
+  gap: 7px;
+  margin: 0 calc(-1 * var(--side)) 12px;
+  padding: 0 var(--side);
   overflow-x: auto;
   scrollbar-width: none;
   touch-action: pan-x;
 }
 .tabs button {
-  flex: 1 0 106px;
-  min-height: 46px;
-  padding: 4px 6px;
-  font-size: 13.5px;
+  flex: 1 0 104px;
+  min-height: 47px;
+  padding: 3px 10px;
+  font-size: 14.5px;
+}
+.tabs button:not(.on),
+.picks button:not(.on) {
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px var(--dots);
 }
 .tabs i {
   display: block;
   margin-top: 2px;
-  font: 400 11.5px/1.15 var(--text);
+  font: 400 12.5px/1.1 var(--text);
   color: var(--soft);
+}
+.tabs i:empty {
+  display: none;
 }
 .picks {
   display: flex;
-  gap: 6px;
-  margin-top: 7px;
+  gap: 7px;
+  margin-top: 8px;
 }
 .picks button {
   flex: 1;
   min-height: 44px;
-  padding: 0 3px;
-  font-size: 13.5px;
+  padding: 0 4px;
+  font-size: 14.5px;
 }
 /* More than four choices wrap onto two rows */
 .picks.many {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
 }
-/* An icon with its name under it */
+/* An icon with its name under it. The three stripes underline the one that's picked. */
 .parts {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
-  gap: 4px;
+  margin: 0 -6px;
 }
 .parts button,
 .bar button:not(.go) {
   display: grid;
   justify-items: center;
   align-content: center;
-  gap: 3px;
-  min-height: 50px;
+  gap: 5px;
+  min-height: 56px;
   padding: 0;
-  font-size: 11px;
+  border-radius: 12px;
+  background: none;
+  box-shadow: none;
+  font-size: 12.5px;
   line-height: 1;
-  letter-spacing: -0.02em;
+}
+.parts button {
+  color: var(--soft);
+}
+.parts .on {
+  color: var(--maroon);
+}
+.parts .on::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: -4px;
+  height: 9px;
+  border-radius: 0 5px 5px 0;
+  background: var(--stripes);
 }
 
-/* ---- the dials: see ui/dials.js ---- */
-.dl .rim {
-  fill: #8b9593;
+/* ---- bars: see ui/stripes.js ---- */
+/* How far something reaches, with a mark at the limit. --v is the least it might be, --w the most, and --l the limit. */
+.gauge {
+  display: block;
+  position: relative;
+  height: 8px;
+  border-radius: 0 4px 4px 0;
+  background: var(--pale);
+  color: var(--maroon);
 }
-.dl .face {
-  fill: #101313;
+.gauge::before,
+.gauge::after,
+.gauge i {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 0 4px 4px 0;
+  background: currentColor;
 }
-.dl path {
-  fill: none;
-  stroke: var(--ink);
+.gauge::before {
+  width: var(--w);
+  opacity: 0.4; /* it might get this far */
 }
-.dl .good {
-  stroke: var(--good);
+.gauge::after {
+  width: var(--v);
 }
-.dl .red {
-  stroke: var(--bad);
+.gauge .limit,
+.gauge .was {
+  z-index: 1;
+  left: var(--l);
+  top: -3px;
+  bottom: -3px;
+  width: 3px;
+  margin-left: -1.5px;
+  border-radius: 0;
+  background: var(--ink);
 }
-.dl .mark {
-  stroke: var(--maybe);
+.gauge .was {
+  left: var(--l);
+  top: 1px;
+  bottom: 1px;
+  background: #fff; /* your last version */
 }
-.dl .was {
-  stroke: #9aa5a2;
+.maybe .gauge {
+  color: var(--amber);
 }
-.dl .might {
-  fill: #f1efe44d;
-  stroke: none;
+.bad .gauge {
+  color: var(--red);
 }
-.dl .needle {
-  stroke: #fff;
-  stroke-linecap: round;
+/* Three stripes, a plane's length behind it, and dots for the way still to go. --v is how far along the plane is. */
+.trail {
+  --plane: 86px;
+  display: block;
+  position: relative;
+  height: 32px;
+  margin: 0 0 0 calc(-1 * var(--side));
 }
-.dl .hub {
-  fill: #59625f;
+.trail::before {
+  content: '';
+  position: absolute;
+  left: var(--side);
+  right: 0;
+  bottom: 8px;
+  height: 3px;
+  background: repeating-linear-gradient(90deg, var(--dots) 0 3px, transparent 3px 9px);
 }
-.dl rect {
-  fill: #000;
-  stroke: #59625f;
+.trail i {
+  position: absolute;
+  left: 0;
+  bottom: 4px;
+  width: calc(var(--side) + var(--v) * (100% - var(--side) - var(--plane)) + var(--plane) * 0.2);
+  height: 12px;
+  background: var(--stripes);
 }
-.dl text {
-  fill: var(--ink);
-  font: 700 18px var(--text);
-  text-anchor: middle;
+.trail .side {
+  position: absolute;
+  left: calc(var(--side) + var(--v) * (100% - var(--side) - var(--plane)));
+  bottom: 0;
+  width: var(--plane);
+}
+/* Cracked: the stripes are broken through */
+.trail .ic {
+  position: absolute;
+  left: calc((var(--side) + var(--v) * (100% - var(--side) - var(--plane))) * 0.55);
+  bottom: -1px;
+  color: var(--ink);
+  background: var(--white);
+}
+/* A side-on picture of a plane, made by play/portrait.js. It fades in when it's ready. */
+.side {
+  display: block;
+  aspect-ratio: 5 / 2;
+  pointer-events: none;
+  background: center bottom / 100% auto no-repeat;
+  transition: opacity 0.2s;
+}
+.side:not([style*='url']) {
+  opacity: 0;
+}
+
+/* ---- the slider: your plane, trailing its stripes ---- */
+.slide {
+  --plane: 104px;
+  height: 50px;
+  margin: 2px calc(-1 * var(--side) + 6px) 2px calc(-1 * var(--side));
+}
+.slide::before {
+  bottom: 12px;
+  right: calc(var(--side) - 6px);
+}
+.slide i {
+  bottom: 7px;
+  height: 13px;
+}
+.slide .side {
+  bottom: 1px;
+}
+input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  position: absolute;
+  inset: 0 0 0 var(--side);
+  width: calc(100% - var(--side));
+  height: 100%;
+  margin: 0;
+  background: none;
+  touch-action: pan-x;
+  cursor: grab;
+}
+/* The thumb is there but can't be seen: the plane is drawn on top of it */
+input[type='range']::-webkit-slider-runnable-track {
+  height: 50px;
+}
+input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 104px;
+  height: 50px;
+  background: none;
+}
+input[type='range']::-moz-range-thumb {
+  width: 104px;
+  height: 50px;
+  border: 0;
+  background: none;
 }
 
 /* ---- the design screen ---- */
-/* Up to four checks sit side by side. More of them, or a short phone, and they go in two columns with the words beside. */
 .checks {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  align-items: start;
-  gap: 8px 6px;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px var(--side);
   margin-bottom: 9px;
-}
-.checks.many {
-  grid-template-columns: repeat(2, 1fr);
 }
 .ck {
   min-height: 0;
   padding: 0;
-  background: none;
+  border-radius: 4px;
   box-shadow: none;
-  border-radius: 6px;
-  text-align: center;
-  text-wrap: balance;
-  font: 400 11.5px/1.25 var(--text);
+  text-align: left;
+  font: 400 13px/1.2 var(--text);
   color: var(--soft);
 }
-.ck .dl {
-  width: 66px;
-  height: 66px;
-  margin: 0 auto 4px;
-}
-.ck.bad {
-  color: var(--soft);
+.ck .gauge {
+  margin: 3px 0 5px;
 }
 .ck b {
   display: block;
-  letter-spacing: -0.015em;
+  font-size: 16px;
+  line-height: 1.15;
   color: var(--ink);
-  font-size: 12.5px;
-  line-height: 1.2;
 }
 .ck.bad b {
-  color: var(--red);
+  color: var(--bad);
 }
 .ck.maybe b {
-  color: var(--amber);
-}
-.checks.many .ck {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  text-align: left;
-}
-.checks.many .dl {
-  width: 44px;
-  height: 44px;
-  margin: 0;
+  color: var(--maybe);
 }
 #about,
 #version {
   margin: 0 0 8px;
-  font-size: 13px;
-  line-height: 1.35;
+  font-size: 14px;
+  line-height: 1.3;
 }
 #about:empty,
 #version:empty {
   display: none;
 }
 #version {
-  margin: 6px 0 0;
+  margin: 8px 0 0;
 }
 .dial {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-top: 10px;
+  margin-top: 14px;
 }
 .num {
   flex: none;
-  font: 700 19px/1.1 var(--text);
+  max-width: 52%;
+  font: 400 26px/1 var(--title);
 }
 .dial span {
-  font-size: 12px;
-  line-height: 1.3;
+  font-size: 13.5px;
+  line-height: 1.25;
   color: var(--soft);
-}
-/* A lever in a slot, with marks along it */
-input[type='range'] {
-  -webkit-appearance: none;
-  appearance: none;
-  display: block;
-  width: 100%;
-  height: 46px;
-  margin: 0;
-  background:
-    linear-gradient(var(--black), var(--black)) 0 18px / 100% 7px no-repeat,
-    linear-gradient(#7f8987, #7f8987) 0 25px / 100% 1px no-repeat,
-    repeating-linear-gradient(90deg, var(--soft) 0 1px, transparent 1px 5%) 15px 33px / calc(100% - 29px) 7px no-repeat;
-  touch-action: pan-x;
-}
-input[type='range']::-webkit-slider-runnable-track {
-  height: 40px;
-}
-input[type='range']::-moz-range-track {
-  height: 40px;
-}
-input[type='range']::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 30px;
-  height: 40px;
-  border-radius: 6px;
-  background:
-    repeating-linear-gradient(90deg, #0002 0 2px, transparent 2px 5px),
-    linear-gradient(90deg, #d9d4c4, #fffdf3 40%, #b9b4a4);
-  box-shadow: 0 3px 5px #000a;
-}
-input[type='range']::-moz-range-thumb {
-  width: 30px;
-  height: 40px;
-  border: 0;
-  border-radius: 6px;
-  background:
-    repeating-linear-gradient(90deg, #0002 0 2px, transparent 2px 5px),
-    linear-gradient(90deg, #d9d4c4, #fffdf3 40%, #b9b4a4);
-  box-shadow: 0 3px 5px #000a;
 }
 /* On a short phone the design screen scrolls, so keep its two buttons under your thumb. */
 #version + .row {
   position: sticky;
   z-index: 2;
-  bottom: calc(-14px - env(safe-area-inset-bottom, 0px));
-  align-items: center;
-  margin: 6px -14px calc(-14px - env(safe-area-inset-bottom, 0px));
-  padding: 6px 14px calc(12px + env(safe-area-inset-bottom, 0px));
-  background: var(--panel);
-}
-#version + .row button {
-  min-height: 60px;
+  bottom: calc(-16px - var(--under));
+  margin: 6px calc(-1 * var(--side)) calc(-16px - var(--under));
+  padding: 6px var(--side) calc(16px + var(--under));
+  background: var(--white);
 }
 
 /* ---- lists of words and numbers ---- */
 .lines {
-  margin: 0 0 10px;
+  margin: 0 0 12px;
   padding: 0;
   list-style: none;
 }
@@ -554,28 +699,18 @@ input[type='range']::-moz-range-thumb {
   justify-content: space-between;
   gap: 12px;
   padding: 7px 0;
-  border-top: 1px solid #1b1f1f;
-  box-shadow: var(--groove);
 }
-.lines li:first-child {
-  border: 0;
-  box-shadow: none;
+.lines li + li {
+  background: repeating-linear-gradient(90deg, var(--dots) 0 2px, transparent 2px 7px) top / 100% 2px no-repeat;
 }
 .lines b {
-  font-size: 15px;
+  font: 400 17px/1.2 var(--title);
   white-space: nowrap;
 }
 .neg,
 .bad,
 p b.bad {
-  color: var(--red);
-}
-/* How tired one plane is: a dial, with the words beside it */
-.wear {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  color: var(--soft);
+  color: var(--bad);
 }
 
 /* ---- in the air ---- */
@@ -583,48 +718,64 @@ p b.bad {
   position: fixed;
   left: 0;
   right: 0;
-  top: calc(68px + env(safe-area-inset-top, 0px));
+  top: calc(72px + env(safe-area-inset-top, 0px));
   padding: 0 16px;
   text-align: center;
   z-index: 2;
   pointer-events: none;
   color: #fff;
   text-shadow:
-    0 2px 3px #0b0d0daa,
-    0 0 16px #0b0d0d99;
+    0 2px 3px #3d0a2099,
+    0 0 18px #3d0a2088;
 }
 #big b {
   display: block;
-  font-size: 50px;
-  line-height: 1.05;
-  letter-spacing: -0.02em;
+  font: 400 56px/1.02 var(--title);
 }
 #big span {
   display: block;
   margin-top: 6px;
-  font-weight: 700;
-  font-size: 15px;
+  font-weight: 600;
+  font-size: 17px;
 }
-/* The big g-meter, with a few words on each side of it */
-.meter {
+/* How hard the wings are being pulled: three thick stripes, growing toward the part where they might let go */
+.pull {
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: 1fr auto;
   align-items: end;
-  gap: 6px;
-  margin: 6px 0 10px;
-  font-size: 12px;
-  line-height: 1.3;
+  gap: 0 12px;
+  margin: 2px 0 14px;
 }
-.meter .soon {
-  color: var(--amber);
+.pull > b {
+  grid-column: 1 / 3;
+  font: 400 44px/1 var(--title);
 }
-.meter .bad {
-  text-align: right;
+.pull > span {
+  font-size: 13.5px;
+  line-height: 1.25;
+}
+.pull .gauge {
+  grid-column: 1 / 3;
+  height: 30px;
+  margin: 8px 0 8px calc(-1 * var(--side));
+  border-radius: 0 15px 15px 0;
+}
+.pull .gauge::before {
+  display: none;
+}
+.pull .gauge::after {
+  border-radius: 0 15px 15px 0;
+  background: var(--stripes);
+}
+.pull .gauge .red {
+  left: var(--l);
+  right: 0;
+  border-radius: 0 15px 15px 0;
+  background: repeating-linear-gradient(-55deg, var(--red) 0 5px, #f3b9a8 5px 10px);
 }
 #hold {
-  width: 100%;
+  width: calc(100% + var(--side));
   min-height: 74px;
-  font-size: 21px;
   touch-action: none;
 }
 
@@ -633,91 +784,86 @@ p b.bad {
   position: fixed;
   z-index: 1;
   transform: translate(-50%, -100%);
-  background: #1f2423;
-  box-shadow:
-    inset 0 0 0 1px var(--line),
-    0 2px 4px #0006;
-  padding: 6px 8px;
-  border-radius: 4px;
-  font: 700 12px/1 var(--text);
+  background: var(--white);
+  padding: 0 12px;
+  border-radius: 14px;
+  font: 600 13.5px/27px var(--text);
   white-space: nowrap;
   pointer-events: none;
 }
 .tag.home {
   color: #fff;
-  background: #c22c1f;
-  box-shadow: 0 2px 4px #0006;
+  background: var(--maroon);
+}
+.tag.hurt {
+  color: #fff;
+  background: var(--red);
 }
 #boot {
   position: fixed;
   inset: 0;
-  display: grid;
-  place-content: center;
-  text-align: center;
-  color: #fff;
   z-index: 5;
-  background: var(--sky);
-  padding: 20px;
-}
-#boot p {
   color: #fff;
 }
 #notice {
   position: fixed;
-  top: calc(64px + env(safe-area-inset-top, 0px));
-  left: 12px;
+  top: calc(66px + env(safe-area-inset-top, 0px));
+  left: 0;
   right: 12px;
   max-width: 536px;
-  margin: auto;
   display: flex;
-  gap: 10px;
+  gap: 12px;
   align-items: center;
   justify-content: space-between;
-  background: var(--panel);
-  box-shadow:
-    inset 0 1px 0 var(--edge),
-    0 2px 8px #0009;
-  border-radius: 7px;
-  padding: 8px 8px 8px 12px;
+  background: var(--amber);
+  border-radius: 0 31px 31px 0;
+  padding: 8px 8px 8px var(--side);
+  font-weight: 500;
+  line-height: 1.25;
   z-index: 4;
 }
 #notice button {
   flex: none;
   min-height: 44px;
+  background: var(--white);
+  box-shadow: none;
 }
 /* Short phones: a little less air, so there's still room to see the plane */
 @media (max-height: 700px) {
   h1 {
-    font-size: 20px;
+    font-size: 24px;
+  }
+  #sheet {
+    padding-top: 6px;
+  }
+  #swoop {
+    height: 78px;
+    stroke-width: 7.5;
   }
   .tabs {
-    margin-bottom: 6px;
+    margin-bottom: 8px;
   }
-  .tabs button,
-  .parts button {
+  .tabs button {
     min-height: 44px;
   }
+  .parts button {
+    min-height: 46px;
+    gap: 3px;
+  }
   .checks {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 4px 6px;
-    margin-bottom: 7px;
+    gap: 6px var(--side);
+    margin-bottom: 5px;
   }
-  .checks .ck {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    text-align: left;
-  }
-  .checks .ck .dl {
-    width: 40px;
-    height: 40px;
-    margin: 0;
+  .ck b {
+    font-size: 15px;
   }
   .dial {
-    margin-top: 7px;
+    margin-top: 10px;
   }
-  .meter .dl {
-    width: 128px;
-    height: 128px;
+  .row {
+    margin-top: 10px;
+  }
+  .num {
+    font-size: 23px;
   }
 }

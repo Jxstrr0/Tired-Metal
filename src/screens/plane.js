@@ -10,7 +10,7 @@ import { showInspect } from './inspect.js';
 import { sendTo } from './place.js';
 import { showRefits } from './tech.js';
 import { app } from '../state.js';
-import { wearDial, wearWords } from '../ui/dials.js';
+import { wearBar } from '../ui/stripes.js';
 import { onTap, show } from '../ui/sheet.js';
 import { money, yearsText } from '../util.js';
 
@@ -36,7 +36,7 @@ export function showPlane(id) {
       : 'Parked, with nothing to do.';
   show(
     'plane',
-    `<h1>${sim.planeName(p)}, built ${p.built}</h1><p>${doing}${p.out ? ` It misses ${months(p.out)} of this year.` : ''}</p><div class="wear">${wearDial([p])}${wearWords([p])}</div>
+    `<h1>${sim.planeName(p)}, built ${p.built}</h1><p>${doing}${p.out ? ` It misses ${months(p.out)} of this year.` : ''}</p>${wearBar([p])}
     ${crack ? `<button class="opt" id="crack">Look at the crack<small>${sim.worry(game, p).words}</small></button>` : ''}
     ${p.looked === game.year ? '' : `<button class="opt" id="look">Look it over yourself<small>${lookWords(p)}</small></button>`}
     ${moves.map((m) => `<button class="opt" data-to="${m.r.id}">Send it to ${m.r.name}<small>${signed(m.gain)} a year in all.${crack ? '' : ` Cracks in ${yearsText(m.years)} there.`}</small></button>`).join('')}
@@ -45,7 +45,7 @@ export function showPlane(id) {
     ${sim.roomLeft(game) > 0 && game.cash >= price ? `<button class="opt" id="more">Buy another one<small>${money(price)}. It shares parts and training with this one.</small></button>` : ''}
     ${sim.refits(game, p.d).length ? '<button class="opt" id="refit">Put new parts on it<small>Every plane of this design gets them.</small></button>' : ''}
     <button class="opt" id="sell">Sell it<small>${money(value)}. ${game.loan > sim.loanLimit({ ...game, planes: game.planes.filter((q) => q !== p) }) ? 'The bank may want some of its loan back.' : 'New planes always cost more.'}</small></button>
-    <div class="row"><button class="alt" id="back">Back</button><button class="alt" id="all">All planes</button></div>`,
+    <div class="row"><button id="back">Back</button><button id="all">All planes</button></div>`,
   );
   onTap('[data-to]', (b) => {
     sendTo(p, b.dataset.to);

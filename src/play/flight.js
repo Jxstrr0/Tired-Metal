@@ -8,7 +8,7 @@ import { renderer, setPlane, strip } from './stage.js';
 import { gauge, showPull } from '../screens/test-flight.js';
 import { app, lens } from '../state.js';
 import * as THREE from 'three';
-import { readMeter } from '../ui/dials.js';
+import { readPull } from '../ui/stripes.js';
 import { $, paintHud, say, sheet } from '../ui/sheet.js';
 import { calm, clamp, lerp, whole } from '../util.js';
 
@@ -174,7 +174,7 @@ function gees(dt, f) {
       snapWing();
     }
   } else {
-    readMeter($('#gauge'), g, f.top);
+    readPull($('#gauge'), g, f.top);
     if (f.fail && g >= Math.min(f.limit, f.peak * 0.97)) {
       tearTip();
       f.fail = false;

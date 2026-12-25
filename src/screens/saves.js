@@ -57,7 +57,7 @@ async function showBackup() {
     'backup',
     `<h1>Your backup code</h1><p>Keep all of it. Restore it here on any phone.</p>
     <textarea id="code" rows="4" readonly aria-label="Backup code"></textarea>
-    <div class="row"><button class="alt" id="copy">Copy</button><button class="alt" id="file">Save as a file</button></div>
+    <div class="row"><button id="copy">Copy</button><button id="file">Save as a file</button></div>
     <div class="row"><button class="go" id="back">Done</button></div>`,
   );
   $('#code').value = code;
@@ -106,8 +106,8 @@ function showCloud() {
     'cloud',
     `<h1>Cloud backup</h1><p>${online.on ? "This code is the only way to bring your airline back on a new phone, so keep it somewhere safe. Don't share it." : 'Sends a copy of your airline to Longlight after each year, under a private code. Nothing about you goes with it.'}</p>
     ${online.on ? `<p class="code">${showCode(online.code)}</p><p>${online.failed ? "The last copy didn't go. It'll try again." : online.last ? `Last copy ${day(online.last)}.` : ''}</p>` : ''}
-    <div class="row">${online.on ? '<button class="alt" id="off">Turn off</button><button class="alt" id="copy">Copy the code</button>' : '<button class="go" id="on">Turn it on</button>'}</div>
-    <div class="row"><button class="${online.on ? 'go' : 'alt'}" id="back">Done</button></div>`,
+    <div class="row">${online.on ? '<button id="off">Turn off</button><button id="copy">Copy the code</button>' : '<button class="go" id="on">Turn it on</button>'}</div>
+    <div class="row"><button class="${online.on ? 'go' : ''}" id="back">Done</button></div>`,
   );
   onTap('#on', async (b) => {
     b.disabled = true;
@@ -131,7 +131,7 @@ function showRestore() {
     'restore',
     `<h1>Restore an airline</h1><p id="why">Paste a backup code${canGoOnline ? ', or type a cloud code' : ''}.</p>
     <textarea id="code" rows="4" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Code"></textarea>
-    <div class="row"><button class="alt" id="back">Back</button><button class="go" id="find">Find it</button></div>`,
+    <div class="row"><button id="back">Back</button><button class="go" id="find">Find it</button></div>`,
   );
   onTap('#back', showSaves);
   onTap('#find', async (b) => {
@@ -151,7 +151,7 @@ function showFound(found, theirs) {
   show(
     'found',
     `<h1>Found an airline</h1><p>${summary(theirs.game)}${theirs.at ? `, saved ${day(+theirs.at)}` : ''}.</p><p>The one on this phone (${summary(app.game)}) is put aside.</p>
-    <div class="row"><button class="alt" id="back">Keep mine</button><button class="go" id="use">Use this one</button></div>`,
+    <div class="row"><button id="back">Keep mine</button><button class="go" id="use">Use this one</button></div>`,
   );
   onTap('#back', showSaves);
   onTap('#use', () => {

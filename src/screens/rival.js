@@ -52,7 +52,7 @@ export function showRival(id) {
     ${mine ? `<button class="opt ${c.slower ? 'go' : ''}" id="fast">Design something faster<small>Opens the bench at ${r.name}, with ${whole(target(c))} km/h to beat.</small></button>` : ''}
     ${harder ? `<button class="opt" id="flat">Fly it flat out<small>${name} would take ${sim.inTen(harder.share)}. ${signed(harder.gain)} a year for you, and the metal tires faster.</small></button>` : ''}
     <button class="opt" id="place">${mine ? `See your planes at ${r.name}` : `See ${r.name}`}<small>${mine ? 'Another plane means more flights, and people like that.' : 'What it asks of a plane, and which of yours could go.'}</small></button>
-    <div class="row"><button class="alt" id="back">Back</button></div>`,
+    <div class="row"><button id="back">Back</button></div>`,
   );
   onTap('#fast', () => {
     app.route = id;

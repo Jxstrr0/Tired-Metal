@@ -23,7 +23,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="A white and red propeller plane climbing away from a mine and a forest, with the words Tired Metal">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#14171a">
+<meta name="theme-color" content="#6d1539">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Tired Metal">
@@ -51,6 +51,7 @@
 <link rel="modulepreload" href="src/play/flight.js">
 <link rel="modulepreload" href="src/play/hangar.js">
 <link rel="modulepreload" href="src/play/pace.js">
+<link rel="modulepreload" href="src/play/portrait.js">
 <link rel="modulepreload" href="src/play/ready.js">
 <link rel="modulepreload" href="src/play/stage.js">
 <link rel="modulepreload" href="src/play/start.js">
@@ -114,11 +115,11 @@
 <link rel="modulepreload" href="src/sound.js">
 <link rel="modulepreload" href="src/sound/engines.js">
 <link rel="modulepreload" href="src/state.js">
-<link rel="modulepreload" href="src/ui/dials.js">
 <link rel="modulepreload" href="src/ui/gestures.js">
 <link rel="modulepreload" href="src/ui/icons.js">
 <link rel="modulepreload" href="src/ui/notice.js">
 <link rel="modulepreload" href="src/ui/sheet.js">
+<link rel="modulepreload" href="src/ui/stripes.js">
 <link rel="modulepreload" href="src/util.js">
 <link rel="modulepreload" href="src/version.js">
 <link rel="modulepreload" href="src/view/cracks.js">
@@ -155,8 +156,10 @@
 <div id="boot"><h1>Tired Metal</h1><div><svg class="dl" width="66" height="66" viewBox="0 0 66 66" aria-hidden="true"><circle class="rim" cx="33" cy="33" r="33"/><circle class="face" cx="33" cy="33" r="31"/><path stroke-width="1.6" d="M16.7 49.3L13.2 52.8M10.8 39.0L6.0 40.2M10.8 27.0L6.0 25.8M16.7 16.7L13.2 13.2M27.0 10.8L25.8 6.0M39.0 10.8L40.2 6.0M49.3 16.7L52.8 13.2M55.2 27.0L60.0 25.8M55.2 39.0L60.0 40.2M49.3 49.3L52.8 52.8"/><g class="hand"><path class="needle" stroke-width="2.6" d="M33 38V9"/></g><circle class="hub" cx="33" cy="33" r="3.6"/></svg><p id="bootmsg" role="status">Opening the hangar…</p></div></div>
 <canvas id="c" aria-label="3D view of the plane and airfield"></canvas>
 <div id="still"></div>
-<div id="hud"></div><div id="big" aria-live="polite"></div><div id="tags"></div>
-<main id="sheet"></main>
+<div id="big" aria-live="polite"></div><div id="tags"></div>
+<div id="panel"><main id="sheet"></main>
+<svg id="swoop" viewBox="0 0 390 112" preserveAspectRatio="none" aria-hidden="true"><path class="w" d="M0 105H150C270 105 300 75 396 -10V112H0z"/><path class="a" d="M-9 91H146C264 91 296 59 399 -31"/><path class="r" d="M-9 100H150C268 100 300 69 399 -20"/><path class="m" d="M-9 109H154C272 109 304 79 399 -8"/></svg></div>
+<div id="hud"></div>
 <script src="src/boot.js"></script>
 <script type="module" src="src/main.js"></script>
 <!-- Counts visits without cookies. Cloudflare's free plan is out of counters, so this shares Scrapline's; visits are told

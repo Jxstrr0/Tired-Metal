@@ -1,58 +1,54 @@
-/* Running the airline: what needs you, the routes, one place, one plane, the bank, the workshop and the ending. */
+/* Running the airline: what needs you, the routes, one place, one plane, the bank, the workshop, the report and the ending. */
 
-/* What needs you: warning lights on a black panel. Red can't wait, amber can. */
-.lights {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 3px;
-  margin-bottom: 7px;
-  padding: 3px;
-  border-radius: 6px;
-  background: var(--black);
-  box-shadow: 0 1px 0 #7f8987;
+/* What needs you: up to three stripes, one under the other. Red can't wait, amber can. */
+.needs {
+  margin: 0 var(--side) 12px calc(-1 * var(--side));
 }
 .need {
-  min-height: 62px;
-  padding: 8px 10px;
-  text-align: left;
-  font-size: 14px;
-  color: #1b1503;
-  background: radial-gradient(ellipse at 50% 45%, #ffd166, #f0a019);
-  border-radius: 3px;
+  display: block;
+  width: 100%;
+  min-height: 42px;
+  padding: 7px 26px 8px var(--side);
+  border-radius: 0 28px 28px 0;
+  background: var(--amber);
   box-shadow: none;
+  color: var(--ink);
+  text-align: left;
+  font: 400 18px/1.12 var(--title);
 }
 .need.now {
+  background: var(--red);
   color: #fff;
-  background: radial-gradient(ellipse at 50% 45%, #ea4a3a, #c92617);
-  box-shadow: 0 0 14px #ff4b3a77;
 }
 .need small {
+  margin-top: 2px;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.25;
+}
+.need + .need {
   margin-top: 3px;
-  font-size: 12px;
-  line-height: 1.28;
 }
-/* An odd one gets the whole width */
-.need.whole {
-  grid-column: 1 / 3;
+.need:nth-child(2) {
+  width: calc(100% - 12px);
 }
-/* One light by itself */
+.need:nth-child(3) {
+  width: calc(100% - 24px);
+}
+/* One by itself */
 #sheet > .need {
-  width: 100%;
-  margin-top: 8px;
-  border-radius: 7px;
+  width: calc(100% + var(--side));
+  margin: 8px 0 0 calc(-1 * var(--side));
 }
+
 /* Another airline flies here too */
 .rival {
-  display: flex;
+  display: flex !important;
   align-items: center;
   gap: 11px;
-  margin: 0 0 10px;
 }
 .rival span {
   flex: 1;
-}
-.rival small {
-  margin-top: 0;
 }
 /* A rival's colour, on the map and beside its name */
 .tag i,
@@ -61,203 +57,303 @@ i.who {
   display: inline-block;
   width: 10px;
   height: 10px;
-  border: 1.5px solid #fff;
   border-radius: 50%;
 }
 .tag i {
-  margin: -2px 5px -1px 0;
+  margin-right: 6px;
 }
 i.who {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
 }
 
-/* A route, or a plane: a dial for how tired the metal is, its name, and what it makes */
-.place {
+/* A route: what it makes, and one of its planes as far along the line as the share of people it carries */
+button.place {
   display: grid;
-  grid-template-columns: 44px 1fr auto 16px;
-  align-items: center;
-  gap: 2px 10px;
-  width: calc(100% + 28px);
-  margin: 0 -14px;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 0 12px;
+  width: 100%;
   min-height: 60px;
-  padding: 7px 12px 8px 14px;
-  text-align: left;
-  font-size: 15px;
-  background: none;
+  padding: 6px 0 0;
   border-radius: 0;
-  border-top: 1px solid #1b1f1f;
-  box-shadow: var(--groove);
-}
-.place:active:enabled {
-  transform: none;
-  background: #0003;
-}
-.lead + .place,
-.lights + .place {
-  border: 0;
   box-shadow: none;
+  color: var(--ink);
+  text-align: left;
+  font-size: 18px;
 }
-.place > :first-child {
-  grid-row: 1 / 3;
-  justify-self: center;
+.place > b + b {
+  font: 400 21px/1.1 var(--title);
 }
 .place small {
-  grid-column: 2 / 4;
+  grid-column: 1 / 3;
+  margin-top: 1px;
   color: var(--soft);
 }
-.place > .ic:last-child {
-  grid-column: 4;
+.place .trail {
+  grid-column: 1 / 3;
+  margin-top: 1px;
+}
+.place.empty {
+  padding-bottom: 9px;
+  color: var(--soft);
+  background: repeating-linear-gradient(90deg, var(--dots) 0 3px, transparent 3px 9px) bottom / 100% 3px no-repeat;
+}
+/* One plane in a list: its picture, its name, and how worn it is */
+button.place.one {
+  grid-template-columns: 92px 1fr;
+  align-items: center;
+  gap: 0 14px;
+  min-height: 66px;
+  padding: 5px 0;
+}
+.place.one .side {
   grid-row: 1 / 3;
+  width: 92px;
 }
-.place.empty b,
-.place.empty .ic {
-  color: var(--soft);
+.place.one b {
+  align-self: end;
+}
+.place.one small {
+  grid-column: 2;
+  align-self: start;
+}
+/* How tired the metal is: a short bar before the words, with a mark where it's about to crack */
+.wear {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.wear .gauge {
+  flex: none;
+  width: 54px;
+}
+p + .wear {
+  margin: -4px 0 12px;
+}
+p + .wear .gauge {
+  width: 110px;
 }
 .lead {
-  color: var(--ink);
+  font-weight: 500;
 }
 .sub {
-  margin: 14px 0 0;
+  margin: 16px 0 0;
 }
 .or {
-  margin-top: 15px;
+  margin-top: 18px;
 }
 
-/* The row at the bottom of the airline screen */
+/* The row at the bottom of the airline screen. Its stripe comes in from the right. */
 .bar {
   position: sticky;
   z-index: 2;
-  bottom: calc(-14px - env(safe-area-inset-bottom, 0px));
-  margin: 0 -14px calc(-14px - env(safe-area-inset-bottom, 0px));
-  padding: 9px 10px calc(12px + env(safe-area-inset-bottom, 0px));
-  background: var(--panel);
-  box-shadow: inset 0 1px 0 var(--edge);
+  bottom: calc(-16px - var(--under));
+  margin: 12px calc(-1 * var(--side)) calc(-16px - var(--under));
+  padding: 10px 0 calc(12px + var(--under)) 6px;
+  background: var(--white);
+  box-shadow: 0 -1.5px var(--pale);
   display: grid;
-  grid-template-columns: repeat(4, 1fr) 2.1fr;
-  gap: 5px;
+  grid-template-columns: repeat(4, 1fr) 2.6fr;
+  align-items: center;
 }
 .bar button:not(.go) {
-  min-height: 60px;
-  font-size: 10.5px;
+  font-size: 12px;
 }
-.bar .go {
-  padding: 0 2px;
-  font-size: 18px;
-  line-height: 1.1;
+.bar button.go {
+  min-height: 62px;
+  margin: 0 0 0 6px;
+  padding: 0 8px 0 22px;
+  border-radius: 31px 0 0 31px;
+  font-size: 22px;
 }
-.bar small {
+.bar button.go:active:enabled {
+  transform: translateX(6px);
+}
+.bar .go small {
   margin-top: 2px;
-  font-size: 11.5px;
-  line-height: 1.1;
+  font-size: 13px;
+  white-space: nowrap;
 }
 /* Something in the workshop you can buy now */
 .bar .new::after {
   content: '';
   position: absolute;
-  top: 6px;
-  right: 7px;
+  top: 5px;
+  right: calc(50% - 18px);
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  background: var(--maybe);
-  box-shadow: 0 0 6px var(--maybe);
+  background: var(--red);
 }
 
 /* How hard to fly a place */
 .pace {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
+  gap: 7px;
   margin: 4px 0 11px;
 }
 .pace button {
-  padding: 8px 3px;
+  padding: 9px 3px 10px;
+  border-radius: 26px;
+}
+.pace button:not(.on) {
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px var(--dots);
 }
 .pace small {
   margin-top: 3px;
-  font-size: 12px;
-  color: var(--soft);
+  font-size: 13px;
+  line-height: 1.25;
 }
-/* What somebody asks for: an engraved placard */
+/* What somebody asks for: an amber stripe */
 .ask {
-  margin: 0 0 11px;
-  padding: 11px 14px;
-  border-radius: 4px;
-  color: var(--ink);
-  background: #161a1a;
-  box-shadow:
-    inset 0 0 0 1px #0b0d0d,
-    inset 0 0 0 2px var(--line),
-    0 1px 0 #7f8987;
-  font-weight: 700;
-  font-size: 15px;
-  line-height: 1.3;
+  margin: 0 0 12px calc(-1 * var(--side));
+  padding: 11px 24px 11px var(--side);
+  border-radius: 0 28px 28px 0;
+  background: var(--amber);
+  font-weight: 600;
+  font-size: 16.5px;
+  line-height: 1.25;
 }
 .asks {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px 6px;
+  gap: 6px;
 }
 .asks:empty {
   display: none;
 }
 .asks span {
-  padding: 4px 8px;
-  border-radius: 4px;
-  background: #161a1a;
-  color: var(--ink);
-  font-size: 12.5px;
+  padding: 4px 11px;
+  border-radius: 14px;
+  background: var(--pale);
+  font-size: 13.5px;
+  font-weight: 500;
 }
 
-/* The workshop: what's yours keeps its light on */
+/* The workshop: what's yours is underlined with the stripes */
 .tech.owned:disabled {
+  padding-bottom: 19px;
   color: var(--ink);
-  background: #0003;
-  box-shadow: inset 4px 0 0 var(--good), inset 0 0 0 1px var(--line);
+  background: var(--stripes) 0 100% / 62% 9px no-repeat;
+  box-shadow: none;
 }
-.tech.owned:disabled small {
-  color: var(--soft);
+
+/* The report: a bar for each route, as long as the money it made */
+.made {
+  margin-bottom: 0;
+  font: 600 19px/1.2 var(--text);
+}
+.sum {
+  display: block;
+  margin-left: -3px;
+  font: 400 min(21vw, 80px) / 1.02 var(--title);
+}
+#panel[data-view='report'] .side {
+  width: 200px;
+  margin: 0 -8px -3px auto;
+}
+.earned {
+  margin: 0 calc(-1 * var(--side)) 14px;
+  padding: 0;
+  list-style: none;
+}
+.earned li {
+  display: flex;
+  align-items: center;
+  height: var(--tall, 36px);
+  font-weight: 600;
+  font-size: 16.5px;
+  white-space: nowrap;
+}
+.earned u {
+  flex: none;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  width: calc(var(--side) + var(--v) * (100% - 112px));
+  padding-left: var(--side);
+  border-radius: 0 18px 18px 0;
+  text-decoration: none;
+  transform-origin: 0;
+}
+.earned span {
+  padding-left: 10px;
+}
+.earned b {
+  margin-left: auto;
+  padding-right: var(--side);
+  font: 400 18px/1 var(--title);
+}
+.costs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 24px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+  font-size: 14.5px;
+}
+.costs li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.costs b {
+  white-space: nowrap;
+}
+#panel[data-view='report'] #sheet {
+  display: flex;
+  flex-direction: column;
+}
+#panel[data-view='report'] #sheet > .row {
+  position: sticky;
+  bottom: calc(-16px - var(--under));
+  margin: auto calc(-1 * var(--side)) calc(-16px - var(--under));
+  padding: 10px var(--side) calc(16px + var(--under));
+  background: var(--white);
+}
+#panel[data-view='report'] #sheet > * {
+  flex: none;
 }
 
 /* The ending: a bar for each year, and a row of every plane you designed */
 .years {
-  margin: 0 0 13px;
+  margin: 4px 0 14px;
 }
 .years svg {
   display: block;
   width: 100%;
-  padding: 8px;
-  border-radius: 6px;
-  background: #101313;
-  box-shadow: 0 0 0 2px #8b9593;
 }
 .years rect {
-  fill: var(--good);
+  fill: var(--maroon);
 }
 .years rect.lost {
-  fill: var(--bad);
-}
-.years figcaption span {
-  text-wrap: balance;
+  fill: var(--red);
 }
 .years figcaption {
   display: flex;
   justify-content: space-between;
   gap: 8px;
   margin-top: 7px;
-  font-size: 12.5px;
+  font-size: 13.5px;
   color: var(--soft);
+}
+.years figcaption span {
+  text-wrap: balance;
 }
 .hall {
   display: flex;
-  gap: 6px;
-  margin: 7px -14px 8px;
-  padding: 1px 14px 5px;
+  gap: 7px;
+  margin: 8px calc(-1 * var(--side)) 10px;
+  padding: 0 var(--side);
   overflow-x: auto;
   scrollbar-width: none;
+  touch-action: pan-x;
 }
 .hall button {
   flex: none;
-  min-width: 64px;
+  min-width: 72px;
 }
