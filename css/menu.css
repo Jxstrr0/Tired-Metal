@@ -192,6 +192,7 @@ textarea,
 .code {
   -webkit-user-select: text;
   user-select: text;
+  -webkit-touch-callout: default;
 }
 #sheet .code {
   color: var(--ink);
