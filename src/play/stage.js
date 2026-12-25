@@ -7,6 +7,7 @@ import { app, lens } from '../state.js';
 import * as THREE from 'three';
 import { $, say, tags } from '../ui/sheet.js';
 import { buildPlane } from '../view/plane.js';
+import { setUpRenderer } from '../view/light.js';
 import { makeStrip } from '../view/strip.js';
 
 export const renderer = new THREE.WebGLRenderer({
@@ -20,9 +21,7 @@ export const sharpest = () => Math.min(2, devicePixelRatio);
 export const camera = new THREE.PerspectiveCamera(42, 1, 0.3, 6000);
 
 renderer.setPixelRatio(sharpest()); // pace.js lowers it if the phone can't keep up
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.NoToneMapping;
+setUpRenderer(renderer);
 
 export const strip = makeStrip();
 
@@ -40,10 +39,7 @@ export function setPlane(d = app.design, mk = app.game.mk + 1, tired = 0, paint)
 
 // The sun only draws shadows in a square around the plane. Make it big enough for the widest ones.
 function fitShadow() {
-  const half = Math.max(26, Math.max(app.plane.span, app.plane.L) * 0.62),
-    view = strip.sun.shadow.camera;
-  Object.assign(view, { left: -half, right: half, top: half, bottom: -half });
-  view.updateProjectionMatrix();
+  strip.light.aim(app.plane.root.position, Math.max(26, Math.max(app.plane.span, app.plane.L) * 0.62));
 }
 
 // Back to the airstrip, in good weather, at the place you're designing for.

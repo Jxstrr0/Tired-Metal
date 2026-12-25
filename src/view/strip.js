@@ -1,6 +1,7 @@
 // The airfields: where you look over a plane, test it and watch it meet the weather.
 // One scene is kept and dressed again for each place.
 import * as T from 'three';
+import { daylight } from './light.js';
 import {
   TAU,
   reseed,
@@ -683,16 +684,7 @@ export function makeStrip() {
     dyn = new T.Group(),
     o = new T.Object3D();
   scene.add(dome, dyn);
-  scene.fog = new T.Fog('#fff', 350, 2300);
-  const hemi = new T.HemisphereLight('#dcefff', '#6d7a55', 1.7),
-    sun = new T.DirectionalLight('#fff0d2', 2.9);
-  sun.position.set(-40, 70, 45);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
-  Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 400 });
-  sun.shadow.bias = -0.0006;
-  sun.shadow.normalBias = 0.05;
-  scene.add(hemi, sun, sun.target);
+  const light = daylight(scene);
   const ground = new T.Mesh(new T.CircleGeometry(4400, 48), new T.MeshLambertMaterial());
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
@@ -832,20 +824,18 @@ export function makeStrip() {
     b.box(6.6, 0.6, 6.6, '#f1efe6', 60, -42, 14);
     windsock(b, 78, -30);
   }
-  function light() {
+  function dress() {
     const c = bad ? ['#39434f', '#8b98a3', '#83909b'] : [...look.sky, look.fog];
     dome.material.uniforms.a.value.set(c[0]);
     dome.material.uniforms.b.value.set(c[1]);
-    scene.fog.color.set(c[2]);
+    light.set(bad ? 'storm' : 'day', bad ? {} : { fog: c[2] });
     [scene.fog.near, scene.fog.far] = bad ? [120, 1200] : look.haze;
-    sun.intensity = bad ? 1 : 2.9;
-    hemi.intensity = bad ? 1.3 : 1.7;
     clouds.material.color.set(bad ? '#6d7883' : '#fff');
     clouds.material.emissiveIntensity = bad ? 0.05 : 0.35;
   }
   return {
     scene,
-    sun,
+    light,
     len: 800,
     end: 'trees',
     // Dress the scene for a route
@@ -885,11 +875,11 @@ export function makeStrip() {
       dyn.add(b.mesh({ side: T.DoubleSide }));
       if (w.pos.length) dyn.add(w.mesh(layer(1)));
       trees(r);
-      light();
+      dress();
     },
     weather(storm) {
       bad = storm;
-      light();
+      dress();
     },
   };
 }

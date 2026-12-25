@@ -8,16 +8,15 @@
     import * as T from "three";
     import { buildPlane } from "/src/view/plane.js";
     import { buildLittlePlane } from "/src/view/plane/little.js";
+    import { setUpRenderer } from "/src/view/light.js";
     import { makeStrip } from "/src/view/strip.js";
     import { ROUTES } from "/src/sim/places.js";
     // the same light as the airfield in the game
     const R = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-    R.shadowMap.enabled = true;
-    R.shadowMap.type = T.PCFSoftShadowMap;
-    R.toneMapping = T.NoToneMapping;
+    setUpRenderer(R);
     const strip = makeStrip(),
       scene = strip.scene,
-      sun = strip.sun;
+      sun = strip.light.sun;
     strip.set(ROUTES[0]);
     sun.shadow.mapSize.set(2048, 2048);
     window.shoot = (s) => {
@@ -32,10 +31,7 @@
       const shown = little ? little.root : P.root;
       scene.add(shown);
       window.P = P;
-      const S = Math.max(P.span, P.L) * 0.62,
-        c = sun.shadow.camera;
-      Object.assign(c, { left: -S, right: S, top: S, bottom: -S, near: 1, far: 400 });
-      c.updateProjectionMatrix();
+      const S = Math.max(P.span, P.L) * 0.62;
       P.root.position.y = s.air ? 120 : 0;
       if (s.air) {
         P.gearUp(0);
@@ -62,8 +58,7 @@
         bits.push(f, k);
       }
       shown.position.copy(P.root.position);
-      sun.position.copy(P.root.position).add({ x: -40, y: 70, z: 45 });
-      sun.target.position.copy(P.root.position);
+      strip.light.aim(P.root.position, S);
       scene.updateMatrixWorld(true);
       const cam = new T.PerspectiveCamera(s.fov || 32, w / h, 0.1, 5000),
         [a, tilt, zoom] = s.cam || [2.35, 0.2, 1],
