@@ -199,6 +199,8 @@ airliner's side. The same three stripes, amber, red and maroon, are the edge of 
 - `show()` puts the three stripes along the top of the panel: up to the right over a plane, up to the left over the map. A screen that fills
   the page goes in `PAGES` (`ui/sheet.js`). `covers()` is how much of the view the panel takes, stripes included.
 - `turnTo(id, words)` (`ui/sheet.js`) rolls the year and the money. Never set their text yourself.
+- The start page draws its own three stripes (`.band` in `css/menu.css`), which widen into its buttons. The loading screen uses the same ones,
+  lying low, and `rise()` (`screens/menu.js`) lifts them into place. The crack in the title is cut to fit Righteous's letters.
 - Check new words at 360 px wide. A new icon is one path in `ui/icons.js`, and always has words beside it or an `aria-label`.
 
 ## Adding a place

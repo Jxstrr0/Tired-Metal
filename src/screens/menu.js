@@ -77,7 +77,7 @@ function showFresh() {
     'fresh',
     `<h1>Start a new airline?</h1><p>It's 1980 again, with $10M and one plane that can't clear the trees.</p>
     <p>The airline you have now (${summary(app.game)}) is put aside. You can bring it back from Saves until you start another.</p>
-    <div class="row"><button class="alt" id="back">Keep flying</button><button class="go" id="new">Start in 1980</button></div>`,
+    <div class="row"><button id="back">Keep flying</button><button class="go" id="new">Start in 1980</button></div>`,
   );
   onTap('#back', () => showStart());
   onTap('#new', () => {
@@ -148,8 +148,8 @@ function showSettings() {
 const TOPICS = [
   ['Design a plane for a place', "Each place asks for something different: a short runway, a long trip, thin ice. The bars on the design screen show what your plane can do, and the dark mark is what the place needs."],
   ['Test it before you build it', "The pale end of a bar means you're not sure yet. Test flights turn guesses into numbers, and only cost you a test plane if you break one."],
-  ['Fly a year at a time', 'Tap a place on the map to send planes there and set how hard they work.'],
-  ['Watch the metal', 'Every storm wears a plane out, and cracks grow until somebody finds them. Look your planes over, then drill, patch or rebuild. If the same joint keeps cracking, change the design.'],
+  ['Fly a year at a time', 'Tap a place on the map to send planes there and set how hard they work. The further a plane is along its line, the more of the crowd it carries.'],
+  ['Watch the metal', 'Every storm wears a plane out, and cracks grow until somebody finds them. A break in the stripes behind a plane is a crack you know about. Look your planes over, then drill, patch or rebuild. If the same joint keeps cracking, change the design.'],
   ['Beat the calendar', `You have until ${sim.END_YEAR} to build the best airline you can.`],
 ];
 
@@ -164,5 +164,5 @@ function showHelp() {
 }
 
 // The line under the ending
-export const endRow = () => `<p class="foot">${canStamp() ? '<button class="alt" id="stamp">Add to Longlight Passport</button><br>' : ''}${SUPPORT}</p>`;
+export const endRow = () => `<p class="foot">${canStamp() ? '<button id="stamp">Add to Longlight Passport</button><br>' : ''}${SUPPORT}</p>`;
 export const bindEndRow = () => onTap('#stamp', openPassport);
