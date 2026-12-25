@@ -28,7 +28,7 @@ const eye = new THREE.Vector3(),
 // You walk in from the side that `facing` (a spot id) is on, and the camera glides from there.
 export function goToHangar(p, facing = 'R') {
   leaveHangar();
-  setPlane(p.d, p.mk, p.tired);
+  setPlane(p.d, p.mk, p.tired, p.paint); // only a plane you sold has its own paint
   hall = makeHangar(Math.max(app.plane.span, app.plane.L));
   hall.scene.add(app.plane.root);
   app.plane.root.rotation.set(0, 0, 0);

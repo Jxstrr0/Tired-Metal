@@ -33,6 +33,8 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `sim/economy.js` | one plane's year on one route, resale, worth | tech tree and eras |
 | `sim/manage.js` | who flies where, how hard, standby planes, hangars, the year's forecast | airline management |
 | `sim/bank.js`, `sim/contracts.js` | the loan; jobs people pay for, each one a design brief | airline management |
+| `sim/rivals.js`, `screens/rival.js` | the other airlines: who comes where, and the share of the crowd each takes | rivals |
+| `sim/sales.js`, `screens/order.js` | rivals asking for planes, selling them your designs, and what happens if those crack | rivals |
 | `sim/desk.js` | the three things that most need the player this year | airline management; any subject can add a line |
 | `sim/wear.js`, `sim/fatigue.js` | storms; the six joints that crack, why, and how fast | metal fatigue |
 | `sim/finding.js`, `sim/repairs.js` | who knows about which crack; drill, patch, rebuild | metal fatigue |
@@ -79,6 +81,8 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
   the game it needs isn't built yet, list its id in `WAITING` so nobody can buy a dud.
 - Something that depends on the year: read `market(game, year)`, never the year itself.
 - A card at the start of a year: a function in `CARDS` (`screens/cards.js`).
+- Another airline: a row in `RIVALS` (`sim/rivals.js`). At most one flies to any place. What it wants in a plane (`wants`) is a
+  way of scoring a design in `SCORE` (`sim/contracts.js`), with words in `ASK_WORDS` (`sim/sales.js`) and `ASKS` (`screens/bench.js`).
 - Something that happens every year: a step in `sim/year.js`.
 - Something the player should deal with this year: a line in `desk()` (`sim/desk.js`), with a rank and a screen to open. It shows the top three.
 - Planned work on a plane: `sendToShop()` (`sim/manage.js`) takes the money and the time, and knows if the hangar is full.

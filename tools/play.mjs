@@ -191,7 +191,8 @@ async function years(tag = '') {
         seen.add('storm');
         await run(8, 'stormdone');
       }
-    } else if (v === 'out' || v === 'year') await run(25, 'quit'); // an engine quit on the way
+    } else if (v === 'out' || v === 'year')
+      await run(25, 'quit'); // an engine quit on the way
     else if (v === 'quit' || v === 'stormdone') await tap('#ok');
     else if (v === 'report') await tap('#nx');
     else if (v === 'news' && looked !== (await year())) {
@@ -221,7 +222,7 @@ async function lastYears() {
   await run(0.5);
   await years('late-');
   must((await year()) === 2026, 'a good airline should get to fly 2025');
-  must(await page.locator('.years rect').count() === 46, 'the ending should have a bar for each year');
+  must((await page.locator('.years rect').count()) === 46, 'the ending should have a bar for each year');
   await tap('.hall button');
   await run(0.5);
   await picture('late-first-plane');
@@ -352,6 +353,7 @@ async function manage() {
   await see('[data-how="patch"]', 'mended');
   await see('#ok', 'air');
   await see('#bank', 'bank');
+  await rivals(see, cash);
   // out of money: it has to be sorted out before you can fly
   await page.evaluate(() => Object.assign(TM.app.game, { cash: -3, loan: TM.sim.loanLimit(TM.app.game) }));
   await see('#back', 'air');
@@ -361,7 +363,13 @@ async function manage() {
   // later on, with many places to choose from
   await page.evaluate(() => {
     const { app } = TM;
-    Object.assign(app.game, { cash: 60, loan: 0, year: 1993, seen: { news1993: 1 }, open: ['ice', 'ridge', 'capital', 'isle'] });
+    Object.assign(app.game, {
+      cash: 60,
+      loan: 0,
+      year: 1993,
+      seen: { news1993: 1 },
+      open: ['ice', 'ridge', 'capital', 'isle'],
+    });
     TM.home();
   });
   await run(1);
@@ -373,6 +381,72 @@ async function manage() {
   must((await page.evaluate(() => TM.app.game.cash)) === 57, 'opening a place should cost its setup');
   await see('#des', 'bench');
   await picture('bench-many');
+}
+
+// Another airline turns up, buys one of our designs, and its metal gives out too soon.
+async function rivals(see, cash) {
+  await see('#back', 'air');
+  await page.evaluate(() => {
+    const { app, sim } = TM,
+      { game } = app;
+    game.planes.forEach((p, i) => (p.route = ['gravel', 'river', 'river'][i]));
+    sim.arrive(game, 'sundog', 'river', 1989);
+    sim.arrive(game, 'tamarack', 'gravel', 1990);
+    game.orders = [
+      {
+        id: 'o',
+        who: 'nickel',
+        place: 'point',
+        n: 4,
+        asks: [
+          { key: 'seats', min: 20 },
+          { key: 'price', max: 9 },
+        ],
+        made: 1989,
+        until: 1991,
+      },
+    ];
+    app.mode = '';
+    TM.home();
+  });
+  await run(1);
+  await picture('rivals');
+  await cost('the map with rivals');
+  await see('#sheet [data-place="river"]', 'place');
+  await picture('rival-here');
+  await see('#rival', 'rival');
+  await picture('rival');
+  if (await page.locator('#flat').count()) await see('#flat', 'rival');
+  await see('#fast', 'bench');
+  await picture('beat-them');
+  await page.evaluate(() => TM.home());
+  await run(0.1);
+  await page.evaluate(() => TM.order('o'));
+  await picture('order');
+  await see('#des', 'bench');
+  await picture('order-bench');
+  await page.evaluate(() => TM.home());
+  await page.evaluate(() => TM.order('o'));
+  must(await page.locator('[data-p]').count(), 'none of our planes would do for the order');
+  await see('[data-p]', 'promise');
+  await picture('promise');
+  const had = await cash();
+  await see('[data-i="2"]', 'sold');
+  must((await cash()) > had, 'the sale paid nothing');
+  await run(1);
+  await picture('sold');
+  await page.evaluate(() => {
+    const { game } = TM.app,
+      [x] = game.sold;
+    x.metal = TM.sim.metal(TM.sim.soldPlane(x));
+    x.metal.wing.crack = 30;
+    x.trouble = 'wing';
+  });
+  await see('#ok', 'trouble');
+  await run(1.5);
+  await picture('trouble');
+  await see('[data-how="all"]', 'air');
+  await see('#bank', 'bank');
 }
 
 // Real clock, real thumb: the slider follows a drag, holding the button pulls harder, and a reload keeps the airline.

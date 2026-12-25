@@ -12,6 +12,7 @@ import { showAirline } from './screens/airline.js';
 import { showBench } from './screens/bench.js';
 import { showDeal } from './screens/deal.js';
 import { showIntro } from './screens/intro.js';
+import { showOrder } from './screens/order.js';
 import { showPlace } from './screens/place.js';
 import { showTestResult } from './screens/test-flight.js';
 import { showQuitResult, showStormResult, yearTick } from './screens/year.js';
@@ -92,7 +93,7 @@ addEventListener('pointercancel', () => (drag = tapped = null));
 
 // Tap a place on the map to open it, on any screen about running the airline.
 function tapMap(x, y) {
-  if (app.mode !== 'map' || !['air', 'place', 'plane', 'fleet', 'bank', 'deal'].includes(app.view)) return;
+  if (app.mode !== 'map' || !['air', 'place', 'plane', 'fleet', 'bank', 'deal', 'rival', 'order'].includes(app.view)) return;
   const id = stage.map.pick(x, y, camera, innerWidth, innerHeight);
   if (sim.place(id)) showPlace(id);
 }
@@ -105,6 +106,7 @@ const TM = (window.TM = {
   skip: false, // true to move the world without drawing it
   home: showAirline,
   deal: showDeal,
+  order: showOrder,
   set(d) {
     Object.assign(app.design, d);
     showBench();

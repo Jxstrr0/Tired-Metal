@@ -18,6 +18,7 @@ export const STYLES = {
 };
 const SLOTS = ['engine', 'wing', 'skin', 'tip', 'deck', 'flaps', 'radar', 'sensors'];
 
+const noRivals = process.env.RIVALS === 'off'; // to see what rivals do to the money
 let dice = 1;
 const rand = () => (dice = (dice * 16807) % 2147483647) / 2147483647;
 const pick = (list) => list[Math.floor(rand() * list.length)];
@@ -66,7 +67,21 @@ export function bestPlane(game, r, left, style, budget = Infinity, tries = style
 export function play(style, seed, log, until = sim.END_YEAR + 1) {
   dice = seed;
   const game = { ...sim.newGame(), seed, era: seed },
-    out = { game, cracks: 0, broke: 0, refits: 0, built: 0, tech: 0, called: 0, worth: {}, fleet: {}, cash: {} };
+    out = {
+      game,
+      fees: 0,
+      comebacks: 0,
+      left: 0,
+      cracks: 0,
+      broke: 0,
+      refits: 0,
+      built: 0,
+      tech: 0,
+      called: 0,
+      worth: {},
+      fleet: {},
+      cash: {},
+    };
   while (game.year < until) {
     const { year } = game,
       spare = () => game.cash - (game.planes.length ? 1.5 + 0.25 * game.planes.length : 0.3),
@@ -78,6 +93,8 @@ export function play(style, seed, log, until = sim.END_YEAR + 1) {
       bought.push(t.id);
     }
     fixCracks(game, out);
+    if (!noRivals) out.fees += trade(game);
+    else Object.assign(game, { rivals: [], orders: [] });
     sim.assign(game, true);
     if (style.loan) lend(game, style, spare);
     if (style.refit) out.refits += refitFleet(game, spare);
@@ -91,6 +108,10 @@ export function play(style, seed, log, until = sim.END_YEAR + 1) {
       out.worth[year] = sim.worth(game);
       out.fleet[year] = game.planes.length;
       out.cash[year] = game.cash;
+    }
+    for (const n of report.rivals) {
+      if (n.type === 'cracked') out.comebacks++;
+      if (n.type === 'left') out.left++;
     }
     if (log)
       console.log(
@@ -135,6 +156,22 @@ function lend(game, style, spare) {
   else sim.repay(game, Math.min(game.loan - want, Math.max(0, spare())));
 }
 
+// Sell a plane it already flies to any rival that wants one, for as long as it dares to promise. And make good on it.
+function trade(game) {
+  let won = 0;
+  for (let x; (x = sim.troubled(game));) {
+    const how = game.cash > sim.troubleBill(x) * 2 ? 'all' : 'none';
+    won -= sim.troubleBill(x) * sim.ANSWERS[how].pay;
+    sim.answerFor(game, x, how);
+  }
+  for (const o of [...game.orders]) {
+    const p = sim.showroom(game).find((p) => sim.answers(o, p.d).ok),
+      promise = p && sim.PROMISES.findLast((x) => x.years <= sim.theirYears(game, o, p.d)[0]);
+    if (promise) won += sim.sellTo(game, o, p, promise);
+  }
+  return won;
+}
+
 // New parts on old planes, where they'd pay for themselves twice over within eight years.
 function refitFleet(game, spare) {
   let done = 0;
@@ -166,7 +203,8 @@ function retire(game, style) {
     if ((style.sell && age > style.sell) || (age > 4 && loses && m.people > 1)) sim.sell(game, p);
   }
 }
-const demandAt = (game, r) => sim.demand(r, game.year, game);
+// People there who aren't already flying with another airline
+const demandAt = (game, r) => sim.demand(r, game.year, game) * (1 - sim.forecast(game, game.year, [r])[0].rival);
 // Landings a crowded airport still has free for this airline
 const slotsFree = (game, r) => {
   if (!r.slots) return Infinity;
@@ -274,7 +312,7 @@ function showStyle(name, count) {
   const worth = [...new Set(years)].map(
       (y) => `${y} $${mid(runs, 'worth', y)}M (${mid(runs, 'fleet', y)} planes, $${mid(runs, 'cash', y)}M idle)`,
     ),
-    count2 = ['cracks', 'broke', 'refits', 'built', 'tech', 'called'].map(
+    count2 = ['cracks', 'broke', 'refits', 'built', 'tech', 'called', 'left', 'fees', 'comebacks'].map(
       (k) => `${k} ${middle(runs.map((r) => r[k])).toFixed(0)}`,
     );
   console.log(

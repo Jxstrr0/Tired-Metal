@@ -5,6 +5,7 @@ import * as sim from '../sim/index.js';
 import { app } from '../state.js';
 import { showCracks } from './cracks.js';
 import { showComplaint } from './inspect.js';
+import { showTrouble } from './order.js';
 import { showNews } from './tech.js';
 
 export const CARDS = [
@@ -17,6 +18,11 @@ export const CARDS = [
     const p = sim.nextComplaint(game);
     if (p) showComplaint(p);
     return !!p;
+  },
+  function trouble(game) {
+    const x = sim.troubled(game);
+    if (x) showTrouble(x);
+    return !!x;
   },
   function news(game) {
     return showNews(game);

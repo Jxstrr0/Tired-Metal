@@ -5,6 +5,7 @@ import { credit } from './bank.js';
 import { completeDesign, stats } from './design.js';
 import { limits } from './tech.js';
 import { demand } from './eras.js';
+import { lasts } from './fatigue.js';
 import { fit } from './fit.js';
 import { forecast } from './manage.js';
 import { openPlaces, place, trips } from './places.js';
@@ -12,10 +13,12 @@ import { storm } from './wear.js';
 
 const nice = (v, step) => Math.round(v / step) * step;
 // how a design scores on the thing being asked for
-const SCORE = {
+export const SCORE = {
   kmh: (d, s) => s.kmh,
   seats: (d) => d.seats,
   limit: (d, s, r) => s.limit / storm(s, r),
+  lasts: (d, s, r) => lasts(d, r, s), // years before the metal cracks there
+  price: (d, s) => s.price,
 };
 // tag: who has to live there (places.js lists them). sure: missed flights count against you too.
 export const KINDS = {
@@ -87,7 +90,7 @@ const MISS = 0.12; // the share of a year's flights a "can't miss" customer forg
 
 // Look at designs you could really build for this place, so nobody asks for the impossible.
 // Goes through the save's own dice, so a saved game always gets the same offers.
-function possible(game, r, n = 260) {
+export function possible(game, r, n = 260) {
   const lim = limits(game),
     out = [],
     cap = Math.max(4, game.cash + credit(game) + 1);
@@ -215,7 +218,11 @@ export const brief = (o) => ({ place: o.place, asks: [{ key: o.key, min: o.need,
 export const askChecks = (b) => (d, s) =>
   b.asks
     .filter((a) => !SHARED.includes(a.key))
-    .map((a) => {
-      const value = SCORE[a.key](d, s, place(b.place));
-      return { id: 'ask', key: a.key, worry: true, value, limit: a.min, ok: value >= a.min - 1e-6 };
+    .map((a, i) => {
+      const value = SCORE[a.key](d, s, place(b.place)),
+        less = a.max != null; // most asks are for at least this much, a price is for at most
+      return {
+        ...{ id: 'ask' + (i || ''), key: a.key, worry: true, value, less, limit: less ? a.max : a.min },
+        ok: less ? value <= a.max + 1e-6 : value >= a.min - 1e-6,
+      };
     });

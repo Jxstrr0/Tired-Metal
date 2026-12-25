@@ -206,6 +206,7 @@ export function showReport() {
       tips.push(
         `${sim.KINDS[x.o.kind].who} at ${sim.place(x.o.place).name} ${x.lost ? 'gave up on you' : "isn't happy"}. ${x.why}.`,
       );
+  tips.push(...rivalTips(r.rivals.filter((n) => n.type === 'left' || n.type === 'kept')));
   if (r.ev[0]?.type === 'failed')
     tips.push('Cracks only grow. Fix them early, or design the next plane so they never start.');
   else if (r.ev.length) tips.push('A stronger frame or shorter wings would have ridden that storm out.');
@@ -221,6 +222,7 @@ export function showReport() {
       `${whole(left.n)} people a day were left behind at ${left.r.name}. More seats or another plane would catch them.`,
     );
   if (empty) tips.push(`You flew a lot of empty seats to ${empty.x.r.name}. A smaller plane would do.`);
+  tips.push(...rivalTips(r.rivals.filter((n) => n.type === 'grew' || n.type === 'new')));
   if (un && tips.length < 2) tips.push(`Nobody flies ${un.r.name} yet.`);
   show(
     'report',
@@ -241,4 +243,18 @@ export function showReport() {
   onTap('#nx', showAirline);
   onTap('#re', () => redesign());
   save();
+}
+
+// What the other airlines did this year, only where it touches you
+function rivalTips(news) {
+  const flown = (n) => app.game.planes.some((p) => p.route === (n.s || n.x).place);
+  const say = {
+    left: (who, at) => `${who} gave up on ${at}. Its passengers are yours again.`,
+    grew: (who, at) => `${who} sent another plane to ${at}.`,
+    new: (who, at, s) => `${who} has newer planes at ${at}. They do ${whole(s.kmh)} km/h.`,
+    kept: (who, at, x) => `The planes you sold ${who} lasted as long as you promised. People noticed.`,
+  };
+  return news
+    .filter((n) => n.type === 'kept' || flown(n))
+    .map((n) => say[n.type](sim.rivalOf(n.s || n.x).name, sim.place((n.s || n.x).place).name, n.s || n.x));
 }

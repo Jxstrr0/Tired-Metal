@@ -9,6 +9,8 @@ import { engineTrouble } from './engine-out.js';
 import { ageing, JOINTS, rebuildJoint, wearYear, wornMost } from './fatigue.js';
 import { forecast, overheads, routeOf, wearPace } from './manage.js';
 import { learnService } from './project.js';
+import { rivalsYear } from './rivals.js';
+import { newOrders, salesYear } from './sales.js';
 import { storm } from './wear.js';
 
 export function flyYear(game) {
@@ -18,6 +20,7 @@ export function flyYear(game) {
   const report = pay(game, routes, ev, quits);
   for (const p of game.planes) if (p.route != null) learnService(game, p.d, p.worst); // flying teaches, too
   age(game, ev);
+  report.rivals = [...rivalsYear(game, routes), ...salesYear(game)];
   nextYear(game, report);
   return report;
 }
@@ -109,4 +112,5 @@ function nextYear(game, report) {
   remember(game, report);
   report.called = settle(game); // the bank may want some of its money back
   newOffers(game);
+  newOrders(game);
 }

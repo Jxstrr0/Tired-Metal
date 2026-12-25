@@ -11,14 +11,24 @@ import { showEnd } from './end.js';
 import { canBuyTech, showTech } from './tech.js';
 import { showFleet } from './fleet.js';
 import { showPlace } from './place.js';
+import { showOrder } from './order.js';
 import { showPlane } from './plane.js';
+import { showRival } from './rival.js';
 import { startYear } from './year.js';
 import { app } from '../state.js';
 import { onTap, show } from '../ui/sheet.js';
 import { clamp, money, plural, whole } from '../util.js';
 
 // Where each line of the "needs you" list goes when it's tapped
-const GO = { bank: showBank, deal: showDeal, fleet: showFleet, place: showPlace, plane: showPlane };
+const GO = {
+  bank: showBank,
+  deal: showDeal,
+  fleet: showFleet,
+  order: showOrder,
+  place: showPlace,
+  plane: showPlane,
+  rival: showRival,
+};
 
 export function showAirline() {
   const game = app.game;
@@ -66,12 +76,13 @@ function flownRow(t) {
     left > 12 ? `${whole(t.carried)} of ${whole(t.want)} people a day` : `all ${whole(t.want)} people a day`,
     pace === sim.PACES.steady ? '' : pace.name.toLowerCase(),
     deal ? 'contract' : '',
+    t.rival ? `against ${sim.rivalOf(sim.rivalAt(app.game, t.r.id)).name}` : '',
   ];
   return `<button class="place" data-place="${t.r.id}"><b>${t.r.name}</b><b class="${t.profit < 0 ? 'bad' : ''}">${signed(t.profit)}</b><small>${facts.filter(Boolean).join(', ')}</small>${wearBar(t.planes.map(([p]) => p))}</button>`;
 }
 
 const emptyRow = (t) =>
-  `<button class="place empty" data-place="${t.r.id}"><b>${t.r.name}</b><span></span><small>${sim.isOpen(app.game, t.r) ? 'Nobody flies there.' : `Costs ${money(t.r.setup)} to open.`} ${whole(t.want)} people a day want to go</small></button>`;
+  `<button class="place empty" data-place="${t.r.id}"><b>${t.r.name}</b><span></span><small>${sim.isOpen(app.game, t.r) ? 'Nobody flies there.' : `Costs ${money(t.r.setup)} to open.`} ${whole(t.want)} people a day want to go${t.rival ? `, after ${sim.rivalOf(sim.rivalAt(app.game, t.r.id)).name}` : ''}</small></button>`;
 
 // How worn the most tired of these planes is. A crack only shows here once somebody has found it.
 export const wearBar = (ps, words) => {

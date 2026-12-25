@@ -5,10 +5,13 @@ import { KINDS, standing } from './contracts.js';
 import { worry } from './finding.js';
 import { bestPlace, bother, forecast, roomLeft, saleValue, typeCosts, yearsLeft } from './manage.js';
 import { place } from './places.js';
+import { contest, rivalOf } from './rivals.js';
+import { answers, askWords, showroom } from './sales.js';
 
 const M = (v) => `$${Math.abs(v).toFixed(1)}M`,
   n0 = (v) => Math.round(v).toLocaleString('en-CA');
 const count = (n) => ['No', 'One', 'Two', 'Three'][n] || String(n);
+export const inTen = (share) => `${Math.max(1, Math.round(share * 10))} in 10`;
 export const planeName = (p) => `Mk ${p.mk || 1}`;
 
 // Each item is { key, rank, title, words, go: [screen, what] }, highest rank first.
@@ -60,6 +63,31 @@ export function desk(game, { max = 3 } = {}) {
       `${KINDS[o.kind].who} at ${place(o.place).name}`,
       `${M(o.pay)} a year for ${o.years} years. ${state}`,
       ['deal', o.id],
+    );
+  }
+  for (const o of game.orders || []) {
+    const p = showroom(game).find((p) => answers(o, p.d).ok);
+    add(
+      47,
+      'order' + o.id,
+      `${rivalOf(o).name} wants ${o.n} planes`,
+      `For ${place(o.place).name}: ${askWords(o)}. ${p ? `Your ${planeName(p)} would do.` : "You don't have one like that."}`,
+      ['order', o.id],
+    );
+  }
+  for (const t of fc) {
+    if (!t.planes.length) continue;
+    const c = contest(game, t);
+    if (!c || (!c.coming && c.drift < 1)) continue;
+    const name = rivalOf(c.s).name;
+    add(
+      c.coming ? 58 : 30,
+      'rival' + t.r.id,
+      c.coming ? `${name} is coming to ${t.r.name}` : `${name} is winning at ${t.r.name}`,
+      c.coming
+        ? `In ${c.s.from}, with a plane that does ${n0(c.s.kmh)} km/h. Yours ${c.slower ? `does ${n0(c.yours.kmh)}` : 'is as fast'}.`
+        : `It takes ${inTen(c.share)} people. ${c.slower ? 'Its planes are faster.' : c.fewer ? 'It flies more often.' : 'People trust it more.'}`,
+      ['rival', t.r.id],
     );
   }
   for (const p of game.planes) {
