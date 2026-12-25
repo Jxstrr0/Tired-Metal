@@ -12,8 +12,8 @@ const START = '<!-- every file of the game, written by tools/preload.mjs -->',
 export function modules(from = 'src/main.js', seen = new Set()) {
   if (seen.has(from)) return seen;
   seen.add(from);
-  for (const [, to] of fs.readFileSync(path.join(root, from), 'utf8').matchAll(/^(?:import|export|\})[^;]*?from '(\.[^']+)'|^import '(\.[^']+)'/gm))
-    if (to) modules(path.posix.join(path.posix.dirname(from), to), seen);
+  for (const [, named, plain] of fs.readFileSync(path.join(root, from), 'utf8').matchAll(/^(?:import|export|\})[^;]*?from '(\.[^']+)'|^import '(\.[^']+)'/gm))
+    modules(path.posix.join(path.posix.dirname(from), named || plain), seen);
   return seen;
 }
 
