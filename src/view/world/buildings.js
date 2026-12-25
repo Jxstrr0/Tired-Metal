@@ -1,6 +1,7 @@
 // Buildings: walls, windows and roofs cut from one picture, the building sheet, and all of a place's buildings melted
 // into one mesh. tools/world/sheet.py makes the picture in Blender.
 import * as T from 'three';
+import { HERE } from '../../load.js';
 
 // The sheet is 16 rows, one storey (3.2 m) tall and 25.6 m wide, and each repeats sideways without a seam.
 // Windows and doors sit every 3.2 m. Paint takes the colour you give it; glass and frames keep their own.
@@ -15,7 +16,7 @@ export const ROWS = [
   'plaster',
   'office',
   'glass',
-  'concrete',
+  'mirror',
   'shingles',
   'metalRoof',
   'tiles',
@@ -214,11 +215,11 @@ export class Builder {
 
 // One material for every building. The sheet's see-through channel says how much paint shows: 1 takes the wall's
 // colour, below that it keeps its own, and the lowest is glass, which mirrors the sky.
-export function buildingMaterial(sheet, light, { top = '#5f93c4', low = '#cfe2ec' } = {}) {
+// tiny: for the map, where a whole wall is a few dots and windows would wash its colour out.
+export function buildingMaterial(sheet, light, { top = '#5f93c4', low = '#cfe2ec', tiny = false } = {}) {
   const m = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }),
     u = (m.userData.u = {
       tSheet: { value: sheet },
-      uReady: { value: 0 },
       uTop: { value: new T.Color(top) },
       uLow: { value: new T.Color(low) },
       uSky: light.uniforms.uSky,
@@ -231,13 +232,14 @@ export function buildingMaterial(sheet, light, { top = '#5f93c4', low = '#cfe2ec
     sh.fragmentShader = sh.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nvarying vec2 vUv; uniform sampler2D tSheet; uniform float uReady; uniform vec3 uTop, uLow, uSky; float glass;',
+        '#include <common>\nvarying vec2 vUv; uniform sampler2D tSheet; uniform vec3 uTop, uLow, uSky; float glass;\n' + HERE,
       )
       .replace(
         '#include <color_fragment>',
         `vec4 s = texture2D(tSheet, vUv);
-float painted = smoothstep(.62, .95, s.a); glass = uReady * (1. - smoothstep(.3, .5, s.a));
-diffuseColor.rgb = mix(vColor, s.rgb * mix(vec3(max(vColor.r, max(vColor.g, vColor.b)) * .3 + .7), vColor * 1.25, painted), uReady);`,
+float painted = smoothstep(.62, .95, s.a); glass = here(tSheet) * (1. - smoothstep(.3, .5, s.a));
+diffuseColor.rgb = mix(vColor, s.rgb * mix(vec3(max(vColor.r, max(vColor.g, vColor.b)) * .3 + .7), vColor * 1.25, painted), here(tSheet));
+${tiny ? 'diffuseColor.rgb = mix(vColor, vColor * (.55 + s.g * .9), here(tSheet)); glass = 0.;' : ''}`,
       )
       .replace(
         '#include <opaque_fragment>',
@@ -249,6 +251,6 @@ diffuseColor.rgb = mix(vColor, s.rgb * mix(vec3(max(vColor.r, max(vColor.g, vCol
 #include <opaque_fragment>`,
       );
   };
-  m.customProgramCacheKey = () => 'building';
+  m.customProgramCacheKey = () => 'building' + tiny;
   return m;
 }

@@ -2,6 +2,7 @@
 import { host, startLoading } from '../load.js';
 import { app, stage } from '../state.js';
 import * as THREE from 'three';
+import { fetchHangar } from '../view/hangar.js';
 import { place } from '../sim/places.js';
 import { makeMap } from '../view/map.js';
 import { buildLittlePlane } from '../view/plane/little.js';
@@ -13,8 +14,9 @@ import { drawRate, isQuiet, wakeView } from './wake.js';
 
 host.upload = (texture) => (renderer.initTexture(texture), true);
 host.wake = wakeView;
-// In the air is when a stutter shows. Everywhere else the view stands still or sleeps.
-host.busy = () => !['start', 'bench', 'map', 'hangar', ''].includes(app.mode) && drawRate() > 0;
+// In the air is when a stutter shows. Everywhere else the view stands still or sleeps. A storm can be over a place you haven't
+// seen today, though, and a bare plain for the whole flight is worse than a stutter as it starts.
+host.busy = () => !['start', 'bench', 'map', 'hangar', ''].includes(app.mode) && drawRate() > 0 && performance.now() - strip.newAt > 2500;
 
 // The graphics chip has to translate each kind of paint before it can draw it. three.js can wait for that without
 // freezing the page, so do it while the title is still up. Never wait long: drawing it anyway works too.
@@ -50,6 +52,7 @@ const jobs = [
     stage.map.scene.add(plane.root);
     return translate(stage.map.scene).then(() => plane.dispose());
   },
+  () => fetchHangar(),
 ];
 export function getReady() {
   startLoading();

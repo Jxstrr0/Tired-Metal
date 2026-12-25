@@ -11,6 +11,18 @@ export const SHEETS = {
     [0.6377, 0.1797, 0.3594],
     [0.8193, 0.1475, 0.2949],
   ],
+  leafy: [
+    [0.0, 0.4287, 0.8574],
+    [0.4307, 0.4629, 0.9258],
+  ],
+  palm: [
+    [0.0, 0.3398, 0.6797],
+    [0.3418, 0.3418, 0.6836],
+  ],
+  desert: [
+    [0.0, 0.2129, 0.4258], // a saguaro
+    [0.2148, 0.5, 1.0], // a bush
+  ],
 };
 
 // list: numbers in a row for each tree: x, y, z, height, which card, shade (1 is as photographed)

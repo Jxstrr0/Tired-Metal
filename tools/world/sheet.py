@@ -134,6 +134,10 @@ def door(row, x, w=0.95, h=2.15, mat='door', light=True, frame='white'):
 
 for i, c in enumerate([(0.02, 0.03, 0.04), (0.035, 0.05, 0.06), (0.015, 0.02, 0.03), (0.06, 0.075, 0.08)]):
     material('glass%d' % i, c, paint=0.2, rough=0.3)
+for i, c in enumerate([0.36, 0.45, 0.55, 0.41]):
+    material('mirror%d' % i, (c * 0.93, c, c * 1.06), paint=0.88, rough=0.4)
+material('mirrorLow', (0.24, 0.25, 0.26), paint=0.9)
+material('mirrorFrame', (0.72, 0.72, 0.72), paint=0.8)
 material('blind', (0.42, 0.4, 0.35), paint=0.3)
 material('white', (0.78, 0.77, 0.73), paint=0.55)
 material('dark', (0.06, 0.065, 0.07), paint=0.55)
@@ -195,12 +199,14 @@ for i, (x, z, w, h) in enumerate(holes):
             for k in range(12):
                 block(6, a + 0.06, z + 0.1 + k * 0.15, 0.48, 0.05, 0.07, 'shutter')
 block(6, 0, 3.05, WIDE, 0.15, 0.1, 'stone')
-# 7 and 10: plain walls
+# 7: a plain wall
 wall(7, 'plaster')
-wall(10, 'render')
-for x in bays:
-    block(10, x - 0.02, 0, 0.04, STOREY, 0.002, 'dark')
-block(10, 0, 0, WIDE, 0.04, 0.002, 'dark')
+# 10: the mirror glass of a tall tower, which takes nearly all of its colour from the paint
+for i in range(16):
+    block(10, i * 1.6, 0.55, 1.6, 2.65, -0.03, 'mirror%d' % rng.integers(4), -0.4)
+    block(10, i * 1.6 - 0.05, 0, 0.1, STOREY, 0.05, 'mirrorFrame')
+block(10, 0, 0, WIDE, 0.55, 0, 'mirrorLow')
+block(10, 0, 0.53, WIDE, 0.06, 0.04, 'mirrorFrame')
 # 8: offices with a long band of windows
 wall(8, 'render', [(0, 1.0, WIDE, 1.6)])
 for i in range(16):

@@ -8,7 +8,7 @@ All from [Poly Haven](https://polyhaven.com), free for any use (CC0). They're ch
 in `tools/world/`.
 
 - Skies: Kloofendal 48d Partly Cloudy, Kloofendal 38d Partly Cloudy, Qwantani Noon, Sunflowers, Overcast Soil (all "pure sky").
-- Ground: Leafy Grass, Rocky Gravel, Asphalt 02, Rock Face 03, Snow 02, Sandy Gravel 02, Concrete Pavement.
+- Ground: Leafy Grass, Rocky Gravel, Asphalt 02, Rock Face 03, Sandy Gravel 02, Concrete Pavement.
 - Buildings: Weathered Plank Siding, Corrugated Iron, Corrugated Iron 02, Red Brick 03, Plastered Wall, Concrete Wall 006, Grey Roof 01,
   Clay Roof Tiles 02, Wood Planks Grey.
 - Hangar: Hangar Concrete Floor, Box Profile Metal Sheet, Metal Plate.

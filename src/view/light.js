@@ -16,7 +16,7 @@ const DAY = {
 };
 const LIGHTS = {
   day: DAY,
-  storm: { ...DAY, sun: ['#dfe6ee', 0.9], sky: ['#c3d0de', 1.35], bounce: '#5a5f5c', fog: '#83909b', reflect: 0.4 },
+  storm: { ...DAY, sun: ['#dfe6ee', 0.55], sky: ['#bccbdb', 1.15], bounce: '#4d5452', fog: '#6f7c87', reflect: 0.45 },
 };
 
 // Tone mapping keeps colours true and only softens the brightest highlights, so white paint in the sun still has a shape.
@@ -46,6 +46,7 @@ export function daylight(scene, { shadows = 1024 } = {}) {
     uBounce: { value: new T.Color() },
     uSunFrom: { value: SUN_FROM.clone().normalize() },
   };
+  let calm = 1; // how bright the sky is between flashes
   const light = {
     sun,
     uniforms,
@@ -55,13 +56,18 @@ export function daylight(scene, { shadows = 1024 } = {}) {
       sun.color.set(l.sun[0]);
       sun.intensity = l.sun[1];
       hemi.color.set(l.sky[0]);
-      hemi.intensity = l.sky[1];
+      hemi.intensity = calm = l.sky[1];
       hemi.groundColor.set(l.bounce);
       uniforms.uSun.value.copy(sun.color).multiplyScalar(sun.intensity);
       uniforms.uSky.value.copy(hemi.color).multiplyScalar(hemi.intensity);
       uniforms.uBounce.value.copy(hemi.groundColor).multiplyScalar(hemi.intensity);
       scene.fog.color.set(l.fog);
       scene.environmentIntensity = l.reflect;
+    },
+    // Lightning lights everything from above for a moment. 0 when it's over.
+    flash(bright) {
+      hemi.intensity = calm * (1 + 1.5 * bright);
+      uniforms.uSky.value.copy(hemi.color).multiplyScalar(hemi.intensity);
     },
     // Follow something. Shadows are only drawn in a square around it, `half` metres each way.
     aim(point, half) {

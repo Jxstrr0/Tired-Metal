@@ -6,7 +6,9 @@
 // On top of those goes a small tile of fine detail (grass, gravel, asphalt...) that repeats. Until the pictures
 // arrive the ground is drawn in plain colours, one for each corner of the mesh.
 import * as T from 'three';
+import { HERE } from '../../load.js';
 
+export const LAKE = -1.4; // how high the water is in lakes and rivers
 export const FAR = 4200; // metres from the strip to the edge of the world
 const TAU = Math.PI * 2;
 
@@ -52,7 +54,7 @@ export function rough(x, y, times) {
   return h;
 }
 // Like rough(), but with sharp crests: mountains
-function crests(x, y, times) {
+export function crests(x, y, times) {
   let h = 0,
     k = 0.5,
     last = 1;
@@ -110,11 +112,15 @@ export function chart(len) {
 // ---- height ----
 // `land` is part of a place's look:
 //   rise     how lumpy it is close by, metres          hills   [lowest, tallest] of the ring of hills far away
-//   sharp    true for mountains instead of hills        lakes   [x, z, across, along] each, x from the middle of the strip
+//   sharp    true for mountains instead of hills        lakes   [x, z, across, along] each, x from the middle of the strip. A fifth number
+//            makes the shore that much steeper: a huge lake is a sea, and wants 6 or so
+//   rivers   [width, x, z, x, z...] each
+//   frozen   like lakes, but flat ice at height 0
+//   shape    (x, z, h, len, fine) gives the height where a place needs land of its own, such as a ridge with a gap in it
 //   sea      metres down to the water, for places by it
 // Around the strip and its buildings it's dead flat, because planes, crashes and houses all stand at height 0.
 export function shapeOf(land, len) {
-  const { rise = 9, hills = [60, 200], sharp = false, lakes = [], start = 1500 } = land,
+  const { rise = 9, hills = [60, 200], sharp = false, lakes = [], rivers = [], frozen = [], shape, start = 1500 } = land,
     mid = len / 2,
     seed = land.seed || 0;
   return function height(x, z, fine = 0) {
@@ -126,28 +132,55 @@ export function shapeOf(land, len) {
       const k = smooth(0, 420, off);
       h = k * rise * (0.5 + 1.6 * rough(x / 310 + seed, z / 310, 4 + fine));
       const far = smooth(start * 0.75, start * 1.75, off);
+      let valley = 1; // hills keep back from rivers, which would cut a slot through them
+      if (far > 0) for (const river of rivers) valley = Math.min(valley, 0.03 + 0.97 * smooth(river[0] / 2, 1000, offLine(river, x, z, 1000)));
       if (far > 0)
         h +=
           far *
+          valley *
           (hills[0] +
             (hills[1] - hills[0]) *
               (sharp
                 ? crests(x / 1500 + seed, z / 1500 + 3, 5 + fine)
                 : 0.5 + 0.9 * rough(x / 850 + seed + 9, z / 850, 4 + fine)));
     }
-    for (const [lx, lz, a, b] of lakes) {
+    for (const [lx, lz, a, b, steep = 1] of frozen) {
       const q = Math.hypot((x - mid - lx) / a, (z - lz) / b);
-      if (q > 1.7) continue;
-      const shore = q + 0.32 * rough(x / 130 + 4, z / 130 + seed, 3 + fine);
-      h = h * smooth(0.95, 1.35, shore) - 7 * (1 - smooth(0.55, 1.12, shore));
+      if (q < 1.7) h *= smooth(0.98, 1.4, 1 + (q - 1) * steep + 0.3 * rough(x / 160 + 4, z / 160 + seed, 3 + fine));
+    }
+    if (shape) h = shape(x, z, h, len, fine);
+    const dig = (shore) => (h = h * smooth(0.95, 1.35, shore) - 7 * (1 - smooth(0.55, 1.12, shore)));
+    for (const [lx, lz, a, b, steep = 1] of lakes) {
+      const q = Math.hypot((x - mid - lx) / a, (z - lz) / b);
+      if (q < 1.7) dig(1 + (q - 1) * steep + 0.32 * rough(x / 130 + 4, z / 130 + seed, 3 + fine));
+    }
+    for (const river of rivers) {
+      const q = offLine(river, x, z, river[0]) / (river[0] / 2);
+      if (q < 1.7) dig(q + 0.22 * rough(x / 60 + 4, z / 60 + seed, 2 + fine));
     }
     return h;
   };
 }
 
+// Metres from a line [width, x, z, x, z...] to a spot, or `far` if it's further than that
+export function offLine(p, x, z, far) {
+  let near = far;
+  for (let i = 1; i + 3 < p.length; i += 2) {
+    const x0 = p[i],
+      z0 = p[i + 1],
+      dx = p[i + 2] - x0,
+      dz = p[i + 3] - z0;
+    if ((x < x0 - far && x < x0 + dx - far) || (x > x0 + far && x > x0 + dx + far)) continue;
+    if ((z < z0 - far && z < z0 + dz - far) || (z > z0 + far && z > z0 + dz + far)) continue;
+    const q = Math.min(1, Math.max(0, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz)));
+    near = Math.min(near, Math.sqrt((x - x0 - dx * q) ** 2 + (z - z0 - dz * q) ** 2));
+  }
+  return near;
+}
+
 // ---- the mesh ----
 // Rings around the strip: close together near it, far apart by the hills. paint(x, y, z, steep) gives a stand-in colour, as a T.Color.
-const RINGS = [0, 14, 30, 48, 70, 95, 125, 160, 200, 250, 310, 380, 460, 550, 650, 760, 880, 1010, 1150, 1300, 1460, 1630];
+const RINGS = [0, 14, 30, 48, 70, 95, 125, 160, 200, 240, 280, 320, 360, 400, 440, 480, 530, 590, 635, 680, 725, 775, 835, 910, 1010, 1150, 1300, 1460, 1630];
 for (let r = 1810; r < FAR; r += 190) RINGS.push(r);
 RINGS.push(FAR);
 const AROUND = 240;
@@ -208,7 +241,6 @@ export function groundMaterial({ tile, tile2 = tile, size = 5, colour, light, ra
       tLight: { value: light },
       tColour: { value: colour || light },
       uSize: { value: size },
-      uReady: { value: 0 }, // 1 once the colour picture is here
     });
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
@@ -221,8 +253,9 @@ export function groundMaterial({ tile, tile2 = tile, size = 5, colour, light, ra
         `#include <common>
 varying vec3 vAt; varying vec2 vMap;
 uniform sampler2D tTile, tTile2, tLight, tColour;
-uniform float uSize, uReady;
-vec3 lit;`,
+uniform float uSize;
+vec3 lit;
+${HERE}`,
       )
       .replace(
         '#include <color_fragment>',
@@ -234,7 +267,7 @@ if (blend < 1.) fine = texture2D(tTile, p).rgb; // nobody can see blades of gras
 ${colour ? 'float rocky = lit.b; if (rocky > .02) { if (blend < 1.) fine = mix(fine, texture2D(tTile2, p * .22).rgb, rocky); wide = mix(wide, texture2D(tTile2, p * .031).rgb, rocky); }' : ''}
 vec3 detail = 2. * mix(mix(fine, wide, .35), wide, blend);
 ${ragged ? 'if (vColor.a + (detail.g - 1.) * .55 + (wide.r - .5) * .9 < .5) discard;' : ''}
-diffuseColor.rgb = ${colour ? 'mix(vColor.rgb, texture2D(tColour, vMap).rgb, uReady)' : 'vColor.rgb'} * detail;`,
+diffuseColor.rgb = ${colour ? 'mix(vColor.rgb, texture2D(tColour, vMap).rgb, here(tColour))' : 'vColor.rgb'} * detail;`,
       )
       .replace(
         '#include <lights_fragment_end>',
