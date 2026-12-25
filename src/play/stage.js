@@ -2,6 +2,7 @@
 import * as sim from '../sim/index.js';
 import * as sound from '../sound.js';
 import { clearBits } from './effects.js';
+import { wakeView } from './wake.js';
 import { app, lens } from '../state.js';
 import * as THREE from 'three';
 import { $, say, tags } from '../ui/sheet.js';
@@ -14,9 +15,11 @@ export const renderer = new THREE.WebGLRenderer({
   powerPreference: 'high-performance',
 });
 
+export const sharpest = () => Math.min(2, devicePixelRatio);
+
 export const camera = new THREE.PerspectiveCamera(42, 1, 0.3, 6000);
 
-renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+renderer.setPixelRatio(sharpest()); // pace.js lowers it if the phone can't keep up
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.NoToneMapping;
@@ -25,6 +28,7 @@ export const strip = makeStrip();
 
 // Swap the plane on the strip for one built from this design.
 export function setPlane(d = app.design, mk = app.game.mk + 1, tired = 0) {
+  wakeView();
   app.plane?.dispose();
   app.plane = buildPlane(d, mk, tired);
   strip.scene.add(app.plane.root);
@@ -47,6 +51,7 @@ export function goToStrip(d = app.design) {
 addEventListener('resize', fitScreen);
 
 export function fitScreen() {
+  wakeView();
   renderer.setSize(innerWidth, innerHeight, false);
   lens.snap = true;
 }
