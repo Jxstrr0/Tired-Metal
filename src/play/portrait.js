@@ -6,7 +6,7 @@ import { buildPlane } from '../view/plane.js';
 import { ready } from '../view/plane/models.js';
 import { daylight } from '../view/light.js';
 import { renderer } from './stage.js';
-import { drawRate, sinceTouch, wakeView } from './wake.js';
+import { drawRate, sinceTouch } from './wake.js';
 
 const W = 300, // sharp enough for a phone, and about 25 KB each
   H = 120,
@@ -93,7 +93,6 @@ async function take(p) {
   renderer.setRenderTarget(before.film);
   plane.root.removeFromParent();
   plane.dispose();
-  wakeView(0.2);
   const pixels = new Uint8Array(film.width * film.height * 4);
   await renderer.readRenderTargetPixelsAsync(film, 0, 0, film.width, film.height, pixels);
   return develop(new ImageData(new Uint8ClampedArray(pixels.buffer), film.width, film.height));
