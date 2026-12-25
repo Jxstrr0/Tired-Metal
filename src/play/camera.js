@@ -95,7 +95,7 @@ export function moveCamera(dt) {
   app.flight.last = p.clone();
   look.lerp(L, k);
   eye.lerp(E, k);
-  eye.y = Math.max(1.6, eye.y);
+  eye.y = Math.max(1.6 + strip.heightAt(eye.x, eye.z), eye.y);
   camera.position.copy(eye);
   if (lens.shake > 0.02 && !calm) {
     camera.position.x += (Math.random() - 0.5) * lens.shake;
