@@ -7,6 +7,7 @@ import { buildLittlePlane } from '../view/plane/little.js';
 import { loadJets } from '../view/plane/models.js';
 import { warmEffects } from './effects.js';
 import { camera, renderer, strip } from './stage.js';
+import { start } from './start.js';
 import { drawRate, isQuiet, wakeView } from './wake.js';
 
 host.upload = (texture) => (renderer.initTexture(texture), true);
@@ -21,7 +22,20 @@ const translate = (scene, lights) =>
     renderer.compileAsync(scene, camera, lights).catch(() => {}),
     new Promise((go) => setTimeout(go, 4000)),
   ]);
-export const firstPicture = () => translate(strip.scene);
+// The start page is in the hangar, so get the airstrip ready behind the loading screen too. Then a quick tap on First flight
+// doesn't freeze. Shadows only get their paint when something is really drawn, so draw it once. The hangar goes on top.
+export async function firstPicture() {
+  const { root } = app.plane;
+  await Promise.all([translate(start.scene ?? strip.scene), translate(strip.scene), translate(root, strip.scene)]);
+  const home = root.parent;
+  strip.scene.add(root);
+  camera.position.set(30, 9, 30); // about where you stand before the first take-off
+  camera.lookAt(0, 3, 0);
+  renderer.setViewport(0, 0, 1, 1); // a dot is enough, and quick to fill
+  renderer.render(strip.scene, camera);
+  renderer.setViewport(0, 0, innerWidth, innerHeight);
+  home.add(root);
+}
 
 // One job at a time, each at a moment when nothing moves and nobody is touching the phone.
 const jobs = [

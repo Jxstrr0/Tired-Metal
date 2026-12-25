@@ -64,7 +64,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `css/style.css`, `css/airline.css`, `ui/icons.js`, `ui/dials.js`, `look/` | the look: colours, type, buttons, icons, dials, the panel's paint and wear (made by `tools/look.py`) | the interface thread |
 | `ui/sheet.js`, `state.js`, `main.js` | the page, what's going on now, the start | the build thread |
 | `screens/menu.js`, `screens/saves.js`, `css/menu.css` | the start page, Settings, Help, and the Saves screen | start page and settings |
-| `play/start.js` | the start page's view: your newest plane flying over the place it works, with its own camera | start page and settings |
+| `play/start.js` | the start page's view: your newest plane parked in the hangar, with its own camera. Call `leaveStart()` before going anywhere else | start page and settings |
 | `prefs.js` | what the player picked in Settings, handed to the part of the game each choice changes | start page and settings |
 | `site/` | everything that ties it to longlight.games (below) | the launch thread |
 | `version.js`, `boot.js`, `sw.js`, `manifest.webmanifest`, `icons/` | the version, what to say if it won't start, playing offline | the launch thread |
@@ -222,7 +222,7 @@ the studio needs a line in `CREDITS.md`, and has to be free for any use.
 
 `tools/world/hangar.py` builds it, lights it and bakes that light into `textures/world/hangar*.webp` (about 3 minutes, or 1 with `quick`).
 Nothing in it is lit while you play except by the torch, so after moving something, run it again, then `node tools/world/still.mjs` for the
-picture on the loading screen. That picture and the start page share one camera, `homeView()`, so the 3D takes over without a jump.
+picture on the loading screen (`#still`, which also stands in front of the start page's 3D until the hall's pictures are in). That picture and the start page share one camera, `homeView()`, so the 3D takes over without a jump.
 Call `show(camera)` before drawing it: it hides the walls you're looking through.
 
 ## Checking
