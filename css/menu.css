@@ -10,12 +10,7 @@
   gap: 12px;
   border-radius: 0;
   padding: calc(26px + env(safe-area-inset-top, 0px)) 20px calc(8px + env(safe-area-inset-bottom, 0px));
-<<<<<<< HEAD
-  background: linear-gradient(#0b0d0db3, #0b0d0d66 30%, #0b0d0d00 42%, #0b0d0d00 58%, #0b0d0da6);
-  box-shadow: none;
-=======
-  background: linear-gradient(#14243a59, #14243a00 34%, #14243a00 58%, #14243ab8);
->>>>>>> try-revert
+  background: linear-gradient(#14243ab3, #14243a66 30%, #14243a00 42%, #14243a00 58%, #14243ab8);
   pointer-events: none;
 }
 #sheet[data-view='start'] :is(button, a) {
@@ -28,16 +23,16 @@
 #title h1,
 #boot h1 {
   margin: 0;
-  color: var(--ink);
-  font-size: min(23vw, 14vh, 118px);
+  color: #fff;
+  font-size: min(25vw, 15vh, 128px);
   line-height: 0.82;
   letter-spacing: -0.01em;
   text-transform: uppercase;
 }
-/* A crack that ends at a drilled hole, as on the app icon: the shape that's left is everything except the crack */
+/* A crack through the letters: the shape that's left is everything except the crack */
 #title h1,
 #boot h1 {
-  --crack: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath fill-rule='evenodd' d='M0 0H100V100H0zM93 67.7L87.7 73.4L80 69.6L75 75.8L70 71.5L64 76.1L58 73.7L58 75.3L64 77.9L70 73.5L75 78.2L80 72.4L87.7 76.6L93 71.3zM55.8 74.5a1.1 2.1 0 1 1 2.2 0a1.1 2.1 0 1 1 -2.2 0z'/%3E%3C/svg%3E");
+  --crack: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath fill-rule='evenodd' d='M0 0H100V100H0zM101 72.5L93 78 88 71.5 79 82 73 74.5 62 85.4 61.4 84.6 73 71 79 77.5 88 66.5 93 72.5 101 66z'/%3E%3C/svg%3E");
   -webkit-mask: var(--crack) 0 0 / 100% 100% no-repeat;
   mask: var(--crack) 0 0 / 100% 100% no-repeat;
 }
@@ -51,14 +46,9 @@
 #title p {
   margin: 12px auto 0;
   max-width: 300px;
-<<<<<<< HEAD
-  color: var(--ink);
-  line-height: 1.4;
-=======
   color: #fff;
   font-weight: 600;
   line-height: 1.3;
->>>>>>> try-revert
   text-wrap: balance;
   text-shadow: 0 1px 6px #0b0d0d99;
 }
@@ -128,7 +118,7 @@
   place-content: space-between center;
   justify-items: center;
   padding: calc(26px + env(safe-area-inset-top, 0px)) 20px calc(34px + env(safe-area-inset-bottom, 0px));
-  background: linear-gradient(#0b0d0db3, #0b0d0d66 30%, #0b0d0d00 42%, #0b0d0d00 58%, #0b0d0da6); /* as on the start page */
+  background: linear-gradient(#14243ab3, #14243a66 30%, #14243a00 42%, #14243a00 58%, #14243ab8); /* as on the start page */
   transition: opacity 0.4s;
 }
 #boot.gone {
@@ -138,11 +128,18 @@
 #boot p {
   margin: 10px auto 0;
   max-width: 300px;
-<<<<<<< HEAD
-  color: var(--ink);
+  color: #fff;
+  font-weight: 600;
 }
 #boot .dl {
   margin: 0 auto;
+  fill: none;
+  stroke: #fff;
+  stroke-linecap: round;
+}
+#boot :is(.rim, .face) {
+  fill: #14243a;
+  stroke: none;
 }
 /* a dial whose needle keeps hunting. Nobody knows how long a download takes, so it doesn't pretend to */
 #boot .hand {
@@ -174,9 +171,6 @@
     justify-items: start;
     padding: 48px;
   }
-=======
-  font-weight: 600;
->>>>>>> try-revert
 }
 
 /* Settings */
@@ -220,17 +214,9 @@
   scrollbar-width: none;
 }
 .done {
-<<<<<<< HEAD
   flex: none;
   margin-top: 0;
   padding-top: 8px;
-=======
-  position: sticky;
-  bottom: calc(-14px - env(safe-area-inset-bottom, 0px));
-  margin: 10px -14px calc(-14px - env(safe-area-inset-bottom, 0px));
-  padding: 8px 14px calc(14px + env(safe-area-inset-bottom, 0px));
-  background: #fff;
->>>>>>> try-revert
 }
 .tip {
   margin: 14px 0 4px;
