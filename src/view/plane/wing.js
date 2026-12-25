@@ -46,7 +46,8 @@ function flapPiece(m, side, s0, s1, low) {
     rings.push(P); uv.push(U);
   }
   const g = loft(rings, { uv, closed: false, flip: side < 0, capStart: true, capEnd: true });
-  while (hinge.length < g.attributes.position.count * 3) { const i = hinge.length / 3, x = g.attributes.position.getX(i); let best = 0, d = 1e9; for (let j = 0; j < rings.length * rings[0].length; j++) { const q = Math.abs(g.attributes.position.getX(j) - x) + Math.abs(g.attributes.position.getZ(j) - g.attributes.position.getZ(i)); if (q < d) { d = q; best = j; } } hinge.push(hinge[best * 3], hinge[best * 3 + 1], 1); }
+  // the flat ends turn round the same hinge as the ring they close
+  for (const at of [0, rings.length - 1]) for (let j = 0; j <= rings[0].length; j++) hinge.push(...hinge.slice(at * rings[0].length * 3, at * rings[0].length * 3 + 3));
   g.setAttribute('aHinge', new T.Float32BufferAttribute(hinge, 3));
   return g;
 }

@@ -17,7 +17,7 @@ export function goToMap() {
   say('');
   sound.engine(0);
   fleet = app.game.planes.map((p, i) => {
-    const q = buildPlane(p.d, p.mk, p.tired);
+    const q = buildPlane(p.d, p.mk, p.tired, { far: true });
     q.root.scale.setScalar(0.15);
     q.root.traverse((o) => (o.frustumCulled = false));
     stage.map.scene.add(q.root);

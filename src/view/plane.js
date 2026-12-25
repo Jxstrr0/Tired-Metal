@@ -6,7 +6,7 @@ import { Kit, clamp, lerp, loft, turned } from './plane/geo.js';
 import { copyOf, give, lettering, parts, take } from './plane/paint.js';
 import { bodySkin, bullet, fairing, fin, tailplane, trinkets } from './plane/body.js';
 import { flapSpan, wingGeometry, wingPoint } from './plane/wing.js';
-import { fan, jetInsides, jetPod, propExtras, propPod, propeller, pylon } from './plane/engine.js';
+import { fan, jetInsides, jetPod, propExtras, propPod, propeller, propellerShapes, pylon } from './plane/engine.js';
 import { leg } from './plane/gear.js';
 import { innards, seats, split, tear } from './plane/break.js';
 
@@ -48,21 +48,23 @@ export function buildPlane(d, mk = 1, tired = 0, opts = {}) {
   // ---- engines ----
   const props = [], engines = [];
   const podPaint = paint('pod', { uLen: jet ? el : el * 1.06 + root * .62, uJet: jet ? 1 : 0, uElec: look.electric ? 1 : 0, uR: er });
+  // left and right share their shapes
+  const shared = {}, once = (key, make) => (shared[key] ||= make());
   function engine(parent, side, hold) {
     const e = group(parent), kit = new Kit();
     if (jet) {
-      e.add(mesh(jetPod(m, far), podPaint));
-      if (!far) jetInsides(kit, m);
-      const f = fan(Kit, parts(), m); own.push(f.mesh.geometry); e.add(f.turning);
-      props.push({ pr: f.turning, turning: f.turning, jet: true, speed: 0 });
+      e.add(mesh(once('pod', () => jetPod(m, far)), podPaint));
+      if (!far) e.add(mesh(once('insides', () => { const k = new Kit(); jetInsides(k, m); return k.geometry(); }), parts()));
+      const turning = group(e); turning.add(mesh(once('fan', () => fan(Kit, m, far)), parts(), false));
+      props.push({ pr: turning, jet: true, speed: 0 });
       if (hold === 'wing') { const g = pylon(m, m.drop + root * .02, el * .5 + root * .5); e.add(mesh(g, podPaint)); }
       if (hold === 'body') { const g = pylon(m, er * 1.45 + r * .3, el * .32); g.rotateX(-side * Math.PI / 2); e.add(mesh(g, podPaint)); }
     } else {
-      const pod = propPod(m, far); e.add(mesh(pod.geometry, podPaint));
+      const pod = once('pod', () => propPod(m, far)); e.add(mesh(pod.geometry, podPaint));
       if (!far) propExtras(kit, m, side);
-      const p = propeller(Kit, parts(), m); own.push(p.blades.geometry, p.spinner.geometry, p.disc.geometry);
+      const shapes = once('prop', () => propellerShapes(Kit, m)), p = propeller(shapes, parts(), m); own.push(...shapes);
       p.g.position.x = pod.front + er * .02; e.add(p.g);
-      props.push({ pr: p.turning, turning: p.turning, blades: p.blades, disc: p.disc, speed: 0 });
+      props.push({ pr: p.turning, blades: p.blades, disc: p.disc, speed: 0 });
     }
     if (!kit.empty) e.add(small(kit));
     engines.push(e);
@@ -125,9 +127,10 @@ export function buildPlane(d, mk = 1, tired = 0, opts = {}) {
   // ---- wheels ----
   const gear = group(plane), mainX = m.low ? wx - root * .42 : wx - L * .055, mainZ = m.low ? r * 1.42 : r * 1.16, hingeY = m.low ? wy + m.rise(mainZ / b) - root * .02 : -r * .58, noseX = L / 2 - m.nl * .98, noseY = -r * .74;
   const big = d.seats > 200, single = r < 1.32 || (d.fat && r < 1.5), wheels = [];
-  for (const side of [1, -1]) { const g = leg(Kit, parts(), m, { drop: hingeY + H - m.wheel, wheels: single ? 1 : 2, axles: big ? 2 : 1, brace: m.low ? .5 : 1 }); g.position.set(mainX, hingeY, side * mainZ); g.userData.fold = m.low ? [-side * 1.5, 0, 0] : [0, 0, -1.55]; wheels.push(g); }
-  { const g = leg(Kit, parts(), m, { drop: noseY + H - m.wheel * .78, wheels: r < 1.15 ? 1 : 2, steer: true, k: .78 }); g.position.set(noseX, noseY, 0); g.userData.fold = [0, 0, 1.6]; wheels.push(g); }
-  wheels.forEach(g => { own.push(g.children[0].geometry); gear.add(g); });
+  const standing = (shape, x, y, z) => { const g = group(gear, x, y, z); g.add(mesh(shape, parts())); return g; };
+  const mainLeg = leg(Kit, m, { drop: hingeY + H - m.wheel, wheels: single ? 1 : 2, axles: big ? 2 : 1, brace: m.low ? .5 : 1, low: far });
+  for (const side of [1, -1]) { const g = standing(mainLeg, mainX, hingeY, side * mainZ); g.userData.fold = m.low ? [-side * 1.5, 0, 0] : [0, 0, -1.55]; wheels.push(g); }
+  { const g = standing(leg(Kit, m, { drop: noseY + H - m.wheel * .78, wheels: r < 1.15 ? 1 : 2, steer: true, k: .78, low: far }), noseX, noseY, 0); g.userData.fold = [0, 0, 1.6]; wheels.push(g); }
   if (!m.low) for (const side of [1, -1]) {                                          // blisters the legs fold into
     const len = r * 3.6, g = loft(Array.from({ length: far ? 7 : 17 }, (_, i, n = far ? 6 : 16) => { const u = (1 - Math.cos(i / n * Math.PI)) / 2, k = Math.sin(Math.PI * u ** .72) ** .62 + .002; return Array.from({ length: far ? 8 : 18 }, (_, j, p = far ? 8 : 18) => { const a = j / p * Math.PI * 2; return [mainX + len * (.44 - u), -r * .60 + Math.cos(a) * r * .33 * k, side * (r * .80 + Math.sin(a) * r * .46 * k)]; }); }));
     body.add(mesh(g, bodyPaint));

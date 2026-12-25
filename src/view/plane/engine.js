@@ -37,17 +37,21 @@ function blurDisc() {
   });
 }
 
-export function propeller(Kit, material, m) {
-  const g = new T.Group(), turning = new T.Group(), { look, er, pr } = m, kit = new Kit(), hub = er * .34;
+// The shapes are made once and shared by every engine on the plane.
+export function propellerShapes(Kit, m) {
+  const { look, er, pr } = m, kit = new Kit(), hub = er * .34;
   const cone = [[er * 1.02, .001], [er * .98, er * .10], [er * .84, er * .22], [er * .58, er * .33], [er * .25, er * .405], [-er * .06, er * .43], [-er * .12, er * .42]];
   const b = bladeShape(look.blade, pr, hub), ink = look.blade === 'paddle' ? '#3a3f47' : '#1c1f24';
   for (let i = 0; i < look.blades; i++) kit.add(b, { rough: .42, metal: look.blade === 'paddle' ? .55 : .1, rot: [i / look.blades * Math.PI * 2, 0, 0], at: [er * .16, 0, 0], paint: (x, y) => (y > pr * .9 ? (look.electric ? '#27c4e8' : '#f2c230') : y > pr * .86 && look.blade === 'paddle' ? '#f4f4f0' : ink) });
-  const blades = new T.Mesh(kit.geometry(), material); blades.castShadow = true; turning.add(blades);
   const nose = new Kit(); nose.add(turned(cone, 24), { color: m.colors[0], rough: .22 });
-  const spinner = new T.Mesh(nose.geometry(), material); spinner.castShadow = true; turning.add(spinner);
   const cg = new T.PlaneGeometry(pr * 2, pr * 2); cg.rotateY(Math.PI / 2);
   cg.setAttribute('aInk', new T.Float32BufferAttribute(Array.from({ length: 4 }, () => [look.blades, .9, 1]).flat(), 3));
-  const disc = new T.Mesh(cg, blurDisc()); disc.position.x = er * .18; disc.visible = false; disc.renderOrder = 2;
+  return [kit.geometry(), nose.geometry(), cg];
+}
+export function propeller(shapes, material, m) {
+  const g = new T.Group(), turning = new T.Group(), { er } = m, blades = new T.Mesh(shapes[0], material), spinner = new T.Mesh(shapes[1], material);
+  blades.castShadow = spinner.castShadow = true; turning.add(blades, spinner);
+  const disc = new T.Mesh(shapes[2], blurDisc()); disc.position.x = er * .18; disc.visible = false; disc.renderOrder = 2;
   g.add(turning, disc);
   return { g, turning, blades, spinner, disc };
 }
@@ -111,18 +115,19 @@ export function jetInsides(kit, m) {
   }
 }
 
-export function fan(Kit, material, m) {
-  const { er, el, look } = m, kit = new Kit(), turning = new T.Group(), x = el * (.5 - .17) - er * .04;
+export function fan(Kit, m, low) {
+  const { er, el, look } = m, kit = new Kit(), x = el * (.5 - .17) - er * .04;
   const n = look.blades, wide = 1.75 * Math.PI * 2 / n, rings = [];
   for (let i = 0; i <= 6; i++) { const u = i / 6, R = lerp(.26, .955, u) * er, tw = lerp(.35, 1.05, u), c = wide * er * lerp(.34, .62, u), sw = Math.sin(u * Math.PI) * -.10 * er; rings.push([[c / 2 * Math.cos(tw) + sw, R, c / 2 * Math.sin(tw)], [sw + .02 * er, R, .015 * er], [-c / 2 * Math.cos(tw) + sw, R, -c / 2 * Math.sin(tw)], [sw - .02 * er, R, -.015 * er]]); }
   const b = loft(rings, { capEnd: true }), ink = look.long > 4 ? '#9aa0a8' : '#4b5059';
-  for (let i = 0; i < n; i++) kit.add(b, { color: ink, metal: .85, rough: .34, rot: [i / n * Math.PI * 2, 0, 0], at: [x, 0, 0] });
+  if (low) { const c = new T.CircleGeometry(er * .97, 14); c.rotateY(Math.PI / 2); kit.add(c, { color: '#2b2f36', rough: .5, at: [x, 0, 0] }); }
+  else for (let i = 0; i < n; i++) kit.add(b, { color: ink, metal: .85, rough: .34, rot: [i / n * Math.PI * 2, 0, 0], at: [x, 0, 0] });
   kit.add(turned([[x + er * .46, .001], [x + er * .42, er * .07], [x + er * .28, er * .18], [x + er * .08, er * .26], [x - er * .1, er * .29]], 24), { color: '#3c4047', metal: .3, rough: .35 });
+  if (low) return kit.geometry();
   // the white swirl painted on the nose, so ground crew can see it turning
   const swirl = []; for (let i = 0; i <= 16; i++) { const u = i / 16, a = u * 5.2, R = er * (.05 + .19 * u), px = x + er * (.455 - .37 * u ** 1.6), w = er * .022 * (1 + u); const p = k => [px + er * .012, Math.cos(a) * (R + k), Math.sin(a) * (R + k)]; swirl.push([p(-w), p(w)]); }
   kit.add(loft(swirl, { closed: false }), { color: '#f7f7f4', rough: .4 }); kit.add(loft(swirl, { closed: false, flip: true }), { color: '#f7f7f4', rough: .4 });
-  const mesh = new T.Mesh(kit.geometry(), material); turning.add(mesh);
-  return { turning, mesh };
+  return kit.geometry();
 }
 
 // The strut that holds a jet to the wing (points forward and up) or to the body.
