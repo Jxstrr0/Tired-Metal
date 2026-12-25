@@ -26,19 +26,22 @@ export function planeYear(p, r, year, left, daily = trips(r, [stats(p.d)])[0], m
     full = carried / room;
 
   // People pay more for a fast plane.
-  const ticket = r.fare * m.fare * fashion(d, year) * speedPay(r, s.kmh);
+  const ticket = r.fare * m.fare * fashion(d, year) * speedPay(r, s.kmh, m.usual);
   const useful = Math.min(1, 0.35 + 0.65 * full * 1.05); // empty flights get dropped
   const income = (carried * 2 * DAYS * ticket * work) / 1e6;
 
-  const hours = ((daily * 2 * r.dist) / s.kmh) * DAYS;
+  const hours = daily * 2 * DAYS * (r.dist / s.kmh + (engineOf(d).up || 0));
   const fuel = ((hours * s.burn * m.fuel * useful * work) / 1e6) * 1.05;
+  // Airports charge by weight, so a heavy frame costs a little on every flight.
+  const fees = (((daily * 2 * DAYS * s.mass) / 1000) * m.landing * useful * work) / 1e6;
   const pilots = 0.2 * Math.max(1, d.seats / 50) ** 0.8 * trait(d, 'crew'),
     crew = pilots + 0.0165 * d.seats;
   // Upkeep climbs with age. A strong frame ages slower, and a light one needs watching from the start.
-  const old = 1 + (0.22 * age(p, year)) / d.frame ** 0.7,
+  const old = 1 + (0.22 * age(p, year)) / d.frame ** 1.2,
     light = 1 + Math.max(0, 1 - d.frame) * 0.8;
   const care = s.price * 0.035 * old * light * (s.care ?? 1) * trait(d, 'shop');
-  return { carried, room, income, cost: fuel + crew + care, fuel, crew, care, profit: income - fuel - crew - care };
+  const cost = fuel + fees + crew + care;
+  return { carried, room, income, cost, fuel, fees, crew, care, profit: income - cost };
 }
 
 export const resale = (p, year) => stats(p.d).price * 0.62 * 0.92 ** (year - p.built);

@@ -84,7 +84,7 @@ const WARS = [
     text: 'New rivals sell seats for the price of lunch. Yours have to come down too.',
   },
 ];
-const GROWTH = 0.038,
+const GROWTH = 0.03,
   FARE = 0.995,
   LATER = [7, 11]; // people a year, fares a year, years between slumps once history runs out
 
@@ -95,6 +95,12 @@ function dice(seed, n) {
   x = Math.imul(x, 0xc2b2ae35);
   return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
 }
+// How fast people expect to go, km/h. Once everyone has jets, a jet is nothing special and a slow plane feels slow.
+const USUAL = [
+  [1984, 450],
+  [1996, 640],
+  [2010, 760],
+];
 const line = (list, year) => {
   const i = list.findIndex(([y]) => y >= year);
   if (i < 0) return list.at(-1)[1];
@@ -127,7 +133,8 @@ export const fuelPrice = (year, game) => {
     base = year <= past ? line(FUEL, year) : 1.1 + 0.4 * Math.sin((year - past) * 1.1);
   return game?.era ? base * (0.9 + dice(game.era, year + 7000) * 0.2) : base;
 };
-// People and fares against the opening year. grow is for places filling up faster (above 1) or slower.
+// People and fares against the opening year, `usual`, the speed people expect, and
+// `landing`, dollars an airport charges for each tonne that lands. grow is for places filling up faster (above 1) or slower.
 export function market(game, year = game.year, grow = 1) {
   const people = (1 + GROWTH * grow) ** (year - START_YEAR);
   let fare = FARE ** (year - START_YEAR);
@@ -171,6 +178,8 @@ export function market(game, year = game.year, grow = 1) {
     fare,
     news,
     loan: loanRate(year),
+    usual: line(USUAL, year),
+    landing: 10 * 1.02 ** (year - START_YEAR),
   };
 }
 // What the bank charges a year: steep in the early 80s, almost free in the 2010s
