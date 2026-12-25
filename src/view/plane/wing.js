@@ -273,7 +273,12 @@ function wingTip(p, side, R) {
     light = !far && part('tip_light');
   if (light) kit.put(light, { inks: inks({ lamp: [colour, 0, 0.08] }), at, scale: (tank ? 0.16 : 0.17) * m.size });
   else kit.add(new T.SphereGeometry(0.06 * m.size, 10, 8), { color: colour, rough: 0.1, at, scale: [1.7, 0.8, 0.8] });
-  if (tank) {
+  if (tank && !far && part('tank')) {
+    // the same tank as under the wing, all in the airline's colour
+    const own = inks({ main: [main, 0, 0.24], paint: [main, 0, 0.24], lamp: [colour, 0, 0.08] });
+    kit.put(part('tank'), { inks: own, at: [x, 0, 0], scale: [R, R, R * side] });
+    kit.put(part('tank_arm'), { inks: p.ink, at: [x - R * 4.2, 0, side * R * 0.3], scale: [R * 1.7, R * 1.1, R * 0.1], rot: [side * Math.PI / 2, 0, 0] });
+  } else if (tank) {
     const band = (at) => (Math.abs(at - R * 1.3) < R * 0.32 ? CREAM : main);
     kit.add(drop(R, 4.5, 5.4, 0.4, 0.96, far ? 10 : 24), { color: main, rough: 0.22, at: [x, 0, 0], paint: band });
     const fin = new T.BoxGeometry(R * 1.8, R * 0.07, R * 1.1);
@@ -289,6 +294,11 @@ function fuelPod(p, s, R) {
     c = m.chord(s),
     paint = (x) => (x > R * 2.2 ? m.colors[0] : CREAM);
   const at = [m.lead(s) - c * 0.42, -R * 1.05 - c * 0.05, 0];
+  if (!far && part('tank')) {
+    kit.put(part('tank'), { inks: p.ink, at, scale: R });
+    kit.put(part('tank_arm'), { inks: p.ink, at: [at[0] + c * 0.02, at[1] + R * 0.9, 0], scale: [c * 0.55, c * 0.06 + R * 0.2, c * 0.045] });
+    return p.small(kit);
+  }
   kit.add(drop(R, 4.6, 5.6, 0.36, 0.95, far ? 9 : 22), { color: CREAM, rough: 0.24, at, paint });
   const post = new T.BoxGeometry(c * 0.5, R * 0.7 + c * 0.06, 0.05);
   kit.add(post, { color: CREAM, rough: 0.3, at: [m.lead(s) - c * 0.4, -R * 0.3 - c * 0.03, 0] });
@@ -302,7 +312,8 @@ function strut(p, side) {
     s = 0.52,
     thick = 0.11 + m.d.frame * 0.05,
     up = new T.Vector3(0, 1, 0);
-  kit.add(new T.CylinderGeometry(0.5, 0.5, 1, 14), { color: '#eceae4', rough: 0.3 });
+  if (!p.far && part('brace')) kit.put(part('brace'), { inks: p.ink, at: [0, -0.5, 0] });
+  else kit.add(new T.CylinderGeometry(0.5, 0.5, 1, 14), { color: '#eceae4', rough: 0.3 });
   const mesh = p.small(kit);
   const follow = (B) => {
     const low = new T.Vector3(-m.root * 0.12, -m.wy - m.r * 0.42, side * m.r * 0.86),
@@ -351,7 +362,7 @@ export function addWing(p, side, engine) {
   mesh.frustumCulled = false;
   w.add(mesh);
 
-  const engines = m.mount === 'wing' ? m.es.map((s) => ({ s, g: engine(w, side, 'wing') })) : [],
+  const engines = m.mount === 'wing' ? m.es.map((s) => ({ s, g: engine(w, side, 'wing', s) })) : [],
     tankR = 0.13 + Math.cbrt(d.fuel) * 0.021,
     tk = group(w),
     tipOut = m.tip === 'tank' ? tankR * 0.55 : m.chord(1) * 0.06,

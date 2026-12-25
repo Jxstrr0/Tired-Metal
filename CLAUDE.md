@@ -77,7 +77,8 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
   how open it is to the sky, or nothing until the file has loaded, so always keep a simple shape to fall back on. The game puts parts
   together and stretches them to the design. Wings, tail and the tube of the body are made in code, with small Blender parts set into
   their skin by `hang()` (`view/plane/bits.js`), so they bend with the wing and cost no extra draw call. To change a part, edit its
-  script in `tools/planes/` and run `python tools/planes/make.py` (`wear.py` for the dirt, chips and dents). Never edit the files they make.
+  script in `tools/planes/` and run `python tools/planes/make.py` (`wear.py` for the dirt, chips and dents). Never edit the files they make. Jets are in a
+  file of their own (`loadJets()`), because nobody can build one in the first years.
 - **The plane model** (`buildPlane(d, mk, tired, opts)`): `bend`, `stress`, `flaps`, `gearUp` and `spin` move it; `breakWing(i)` and
   `breakBody()` hand you loose pieces to throw; `spots` are the places metal cracks. The map uses
   `buildLittlePlane` (`view/plane/little.js`), one shape per design. Everything built needs a `dispose()`.
