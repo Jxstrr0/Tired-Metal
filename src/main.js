@@ -1,0 +1,104 @@
+// Starts the game and runs its clock.
+import { moveCamera } from './play/camera.js';
+import { effectsTick, puff, worldPos } from './play/effects.js';
+import { placeFleet } from './play/fleet.js';
+import { flightTick, isFlying } from './play/flight.js';
+import { camera, fitScreen, renderer, setPlane, strip } from './play/stage.js';
+import { load } from './save.js';
+import { showAirline } from './screens/airline.js';
+import { showBench } from './screens/bench.js';
+import { showIntro } from './screens/intro.js';
+import { showTestResult } from './screens/test-flight.js';
+import { showStormResult, yearTick } from './screens/year.js';
+import * as sim from './sim/index.js';
+import * as sound from './sound.js';
+import { app, lens, stage } from './state.js';
+import { $, home } from './ui/sheet.js';
+import { calm, clamp } from './util.js';
+
+// Move the world on by dt seconds, then draw it.
+function frame(dt) {
+  if (app.mode === 'map') {
+    app.clock += dt;
+    placeFleet(dt, false);
+  } else if (app.mode === 'year') yearTick(dt);
+  else if (app.mode === 'over') overTick(dt);
+  else if (isFlying(app.mode)) flightTick(dt);
+
+  const f = app.flight;
+  if (f.smoke && f.torn && (app.mode === 'storm' || app.mode === 'over') && !calm && app.plane.wings[0])
+    puff(...worldPos(app.plane.wings[0].w).toArray(), 0.7, '#4b4f55');
+  effectsTick(dt);
+  moveCamera(dt);
+  const onMap = app.mode === 'map' || app.mode === 'year';
+  if (!TM.skip) renderer.render(onMap ? stage.map.scene : strip.scene, camera);
+}
+
+// The flight is over: a moment to look at it, then the screen that says what happened.
+function overTick(dt) {
+  const f = app.flight,
+    aloft = f.result === 'storm' || f.result === 'landed';
+  app.clock += dt;
+  sound.engine(aloft ? 0.4 : 0);
+  if (aloft) {
+    f.pos.x += Math.cos(f.head) * 6 * dt;
+    app.plane.root.position.copy(f.pos);
+    app.plane.root.rotation.x *= 1 - dt * 2;
+    app.plane.spin(20, dt);
+    app.plane.bend(app.design.span * 0.016);
+  }
+  if (app.view === 'result' || app.view === 'stormdone') return;
+  if (f.result === 'storm') {
+    if (app.clock > 0.3) showStormResult();
+  } else if (app.clock > 1.5) showTestResult();
+}
+
+// Drag to look around the plane.
+let drag = null;
+$('#c').onpointerdown = (e) => {
+  drag = [e.clientX, e.clientY];
+  lens.spinIdle = 0;
+};
+addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  lens.orbit += (e.clientX - drag[0]) * 0.009;
+  lens.tilt = clamp(lens.tilt + (e.clientY - drag[1]) * 0.005, 0.04, 1.2);
+  drag = [e.clientX, e.clientY];
+});
+addEventListener('pointerup', () => (drag = null));
+addEventListener('pointercancel', () => (drag = null));
+
+// For tools/play.mjs, which plays the game by itself: it steps the clock and reads what's on.
+const TM = (window.TM = {
+  app,
+  sim,
+  frame,
+  skip: false, // true to move the world without drawing it
+  set(d) {
+    Object.assign(app.design, d);
+    app.tested = null;
+    showBench();
+  },
+});
+
+home.show = showAirline;
+fitScreen();
+if (load()) {
+  strip.set(sim.place(app.route));
+  setPlane();
+  showAirline();
+} else showIntro();
+frame(0.016);
+$('#boot').remove();
+
+let prev = 0;
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (now - prev) / 1000);
+  prev = now;
+  frame(dt);
+}
+requestAnimationFrame((now) => {
+  prev = now;
+  loop(now);
+});

@@ -24,8 +24,8 @@ export const WINGS = {
   slim: { name: 'Long slim wing', lift: .95, weight: 1.05, drag: .7, strong: .84, price: 1.12, top: 880, needs: { skin: 'carbon' } },
 };
 export const TIPS = {
-  tank: { name: 'Tip tanks' },
-  plain: { name: 'Plain tips', drag: 1.03, strong: 1.03 },
+  plain: { name: 'Plain tips' },
+  tank: { name: 'Tip tanks', drag: 1.05, strong: 1.05, price: 1.01 },
   winglet: { name: 'Winglets', drag: .89, strong: .94 },
   raked: { name: 'Raked tips', drag: .84, strong: .9 },
 };
@@ -48,7 +48,9 @@ export const RADAR = [{}, { name: 'Storm radar', trim: .85, late: .08, price: 1.
 export const SENSORS = [{}, { name: 'Crack sensors', shop: 1.06, price: 1.015 }];
 
 // What a design is made of when it doesn't say
-export const BASIC = { engine: 't80', count: 2, mount: 'wing', wing: 'straight', tip: 'tank', skin: 'alu', deck: 'dials', flaps: 0, radar: 0, sensors: 0 };
+export const BASIC = { engine: 't80', count: 2, mount: 'wing', wing: 'straight', tip: 'plain', skin: 'alu', deck: 'dials', flaps: 0, radar: 0, sensors: 0 };
 export const SLOTS = { engine: ENGINES, wing: WINGS, tip: TIPS, skin: SKINS, deck: DECKS, flaps: FLAPS, radar: RADAR, sensors: SENSORS };
 // One yearly trait (crew or shop) multiplied across every part, engine included
 export const trait = (d, k) => Object.entries(SLOTS).reduce((a, [slot, t]) => a * (t[d[slot] ?? BASIC[slot]]?.[k] ?? 1), 1);
+
+export const engineOf = (d) => ENGINES[d.engine] || ENGINES[BASIC.engine];

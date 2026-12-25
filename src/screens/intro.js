@@ -1,0 +1,17 @@
+// The first screen: a plane that can't clear the trees.
+import * as sim from '../sim/index.js';
+import { takeoff } from '../play/flight.js';
+import { goToStrip } from '../play/stage.js';
+import { app, lens } from '../state.js';
+import { onTap, show } from '../ui/sheet.js';
+
+export function showIntro() {
+  app.mode = 'bench';
+  lens.orbit = 2.2;
+  goToStrip();
+  show(
+    'intro',
+    `<h1>This plane has 800 m of gravel to get off the ground</h1><p>Past that, it's trees. Think it'll make it?</p><button class="go" style="width:100%" id="go">Take off</button>`,
+  );
+  onTap('#go', () => takeoff(app.design, sim.place(app.route)));
+}

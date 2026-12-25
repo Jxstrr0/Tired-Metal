@@ -1,0 +1,59 @@
+// The page around the 3D view: the sheet at the bottom, the big words on top, the pills and the map tags.
+import * as sim from '../sim/index.js';
+import * as sound from '../sound.js';
+import { app } from '../state.js';
+import { money } from '../util.js';
+
+export const $ = (s) => document.querySelector(s);
+
+export const sheet = $('#sheet');
+
+export const big = $('#big');
+
+export const hud = $('#hud');
+
+export const tags = $('#tags');
+
+// Big words over the 3D view.
+export const say = (b, s = '') => {
+  big.innerHTML = b || s ? `<b>${b}</b><span>${s}</span>` : '';
+};
+
+// Put a screen on the sheet. `v` is its name; `m` changes what the 3D view does.
+export function show(v, html, m) {
+  app.view = v;
+  if (m) app.mode = m;
+  sheet.innerHTML = html;
+  sheet.scrollTop = 0;
+  paintHud();
+}
+
+// What happens when something on the sheet is tapped.
+export const onTap = (sel, fn) =>
+  sheet.querySelectorAll(sel).forEach(
+    (b) =>
+      (b.onclick = (e) => {
+        sound.wake();
+        sound.tick();
+        fn(b, e);
+      }),
+  );
+
+// The 'Airline' button at the top. main.js fills this in, so this file doesn't need to know the screens.
+export const home = { show() {} };
+
+export function paintHud() {
+  const air = app.view !== 'intro' && !['roll', 'climb', 'pull', 'fall', 'slide', 'storm'].includes(app.mode);
+  hud.innerHTML =
+    (app.view === 'intro'
+      ? '<span class="pill num">Tired Metal</span>'
+      : `<span class="pill">${Math.min(app.game.year, sim.END_YEAR)}</span><span class="pill" id="cash">${money(app.game.cash)}</span>`) +
+    `<button id="mute">${sound.on ? 'Sound on' : 'Sound off'}</button>` +
+    (air && app.game.planes.length && app.view === 'bench' ? '<button id="back">Airline</button>' : '');
+  $('#mute').onclick = () => {
+    sound.wake();
+    sound.setOn(!sound.on);
+    paintHud();
+  };
+  if ($('#back')) $('#back').onclick = home.show;
+}
