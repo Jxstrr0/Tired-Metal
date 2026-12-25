@@ -17,6 +17,8 @@
 //   salt     wear a year from sea air, however gently you fly
 //   season   share of the year it's open, and thaw: how much of that is lost each year after 1995
 //   grow     how fast it fills up, against 1 for everywhere else
+//            The rich places down south grow slowly, so they never crowd out the small ones up north. Before changing one,
+//            run tools/balance.mjs: no place should make more than about a third of the money.
 // opens = the first year you can go there, setup = what it costs to start ($ millions), map = its spot on the map.
 export const PLACES = [
   {
@@ -32,6 +34,7 @@ export const PLACES = [
     surface: 'gravel',
     soft: true,
     noFuel: true,
+    grow: 1.35,
     want: 78,
     fare: 98,
     gust: 1.15,
@@ -47,6 +50,7 @@ export const PLACES = [
     dist: 300,
     strip: 1500,
     surface: 'paved',
+    grow: 1.2,
     want: 190,
     fare: 43,
     gust: 0.95,
@@ -62,6 +66,7 @@ export const PLACES = [
     dist: 1400,
     strip: 1200,
     surface: 'paved',
+    grow: 1.35,
     want: 44,
     fare: 168,
     gust: 1.6,
@@ -80,6 +85,7 @@ export const PLACES = [
     ice: 9,
     season: 0.5,
     thaw: 0.008,
+    grow: 1.35,
     want: 60,
     fare: 215,
     gust: 1.2,
@@ -97,6 +103,7 @@ export const PLACES = [
     surface: 'paved',
     high: 2400,
     climb: 10,
+    grow: 1.35,
     want: 84,
     fare: 112,
     gust: 1.45,
@@ -114,10 +121,10 @@ export const PLACES = [
     surface: 'paved',
     slots: 8,
     gate: 30,
-    grow: 1.2,
+    grow: 0.7,
     want: 640,
     fare: 92,
-    gust: 1,
+    gust: 1.15,
   },
   {
     id: 'isle',
@@ -132,6 +139,7 @@ export const PLACES = [
     surface: 'paved',
     noFuel: true,
     salt: 0.09,
+    grow: 1.1,
     want: 70,
     fare: 118,
     gust: 1.5,
@@ -151,8 +159,8 @@ export const PLACES = [
     gate: 23,
     slots: 8,
     want: 170,
-    fare: 66,
-    gust: 1,
+    fare: 80,
+    gust: 1.15,
   },
   {
     id: 'commons',
@@ -167,7 +175,7 @@ export const PLACES = [
     surface: 'paved',
     often: 24,
     want: 230,
-    fare: 44,
+    fare: 56,
     gust: 0.95,
   },
   {
@@ -183,9 +191,10 @@ export const PLACES = [
     surface: 'paved',
     hurry: 1.4,
     often: 8,
+    grow: 0.9,
     want: 130,
-    fare: 76,
-    gust: 1.05,
+    fare: 112,
+    gust: 1.15,
   },
   {
     id: 'sandbar',
@@ -198,11 +207,11 @@ export const PLACES = [
     dist: 2600,
     strip: 2300,
     surface: 'paved',
-    salt: 0.04,
-    grow: 1.25,
-    want: 620,
-    fare: 215,
-    gust: 1.1,
+    salt: 0.05,
+    grow: 0.4,
+    want: 500,
+    fare: 208,
+    gust: 1.3,
   },
   {
     id: 'mesa',
@@ -217,9 +226,10 @@ export const PLACES = [
     surface: 'paved',
     high: 2100,
     noFuel: true,
+    grow: 0.6,
     want: 260,
-    fare: 190,
-    gust: 1.25,
+    fare: 218,
+    gust: 1.45,
   },
   {
     id: 'shore',
@@ -232,9 +242,10 @@ export const PLACES = [
     dist: 5600,
     strip: 3000,
     surface: 'paved',
-    want: 480,
-    fare: 520,
-    gust: 1.35,
+    grow: 0.3,
+    want: 340,
+    fare: 460,
+    gust: 1.55,
   },
 ];
 export const ROUTES = PLACES;
