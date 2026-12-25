@@ -10,7 +10,8 @@ import { onTap, show } from '../ui/sheet.js';
 export function showIntro() {
   tune();
   app.mode = 'bench';
-  lens.orbit = 2.2;
+  lens.orbit = 0.7; // from the front, at its best. The take-off swings round behind it
+  lens.tilt = 0.2;
   goToStrip();
   show(
     'intro',

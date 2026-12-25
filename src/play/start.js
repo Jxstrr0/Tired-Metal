@@ -10,7 +10,7 @@ const RADIUS = 230; // m, the wide circle it flies
 const HEIGHT = 74; // m, clear of the trees and the mine
 const SPEED = 38; // m/s, slow enough to admire
 const LEAN = 0.3; // radians, into the turn
-const LOOK_BACK = 0.62; // radians: the camera sits off the nose, so you see the plane coming
+const LOOK_BACK = 0.55; // radians: the camera sits off the nose, so you see the plane coming
 
 const at = new THREE.Vector3(),
   aim = new THREE.Vector3();
@@ -54,14 +54,14 @@ function look(turn) {
     middle = W >= 900 ? H / 2 : (top + bottom) / 2,
     { plane } = app,
     size = Math.max(plane.span, plane.L),
-    around = turn + LOOK_BACK + lens.orbit + Math.sin(app.clock * 0.11) * 0.35;
+    around = turn + LOOK_BACK + lens.orbit + Math.sin(app.clock * 0.11) * 0.25;
   camera.aspect = W / H;
   camera.fov = W < H ? 46 : 36;
   const wide = 2 * Math.tan((camera.fov * Math.PI) / 360) * camera.aspect, // how much fits across, at 1 m
-    d = (size * (W < H ? 1.2 : 1.9)) / wide;
+    d = (size * (W < H ? 0.97 : 1.75)) / wide;
   camera.setViewOffset(W, H, W >= 900 ? -W * 0.16 : 0, H / 2 - middle, W, H);
   camera.updateProjectionMatrix();
-  const tilt = clamp(lens.tilt - 0.06, -0.35, 0.8);
+  const tilt = clamp(lens.tilt + 0.02, -0.35, 0.8);
   aim.copy(at).y += plane.H;
   // the nose points along +x when turn is 0
   camera.position.set(
