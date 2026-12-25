@@ -76,11 +76,14 @@
   padding: 8px 14px calc(12px + env(safe-area-inset-bottom, 0px));
   background: #fff;
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr 1.7fr;
-  gap: 6px;
+  grid-template-columns: 1fr 1fr 1fr 0.8fr 1.7fr;
+  gap: 5px;
+}
+.bar .new {
+  box-shadow: inset 0 -4px #f28a1e;
 }
 .bar button {
-  padding: 0 4px;
+  padding: 0 2px;
   font-size: 18px;
   line-height: 1.1;
 }

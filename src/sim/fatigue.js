@@ -3,8 +3,8 @@
 //
 // A joint is a group of places on the plane that wears out because of one design choice. That is the point of the game:
 // a crack should send you back to the bench knowing which slider did it.
-import { stats, LIMITS } from './design.js';
-import { engineOf } from './engines.js';
+import { stats } from './design.js';
+import { engineOf, SKINS } from './parts.js';
 import { fit } from './fit.js';
 import { trips } from './places.js';
 import { saltYear, storm } from './wear.js';
@@ -69,6 +69,21 @@ export const JOINTS = {
 };
 export const IDS = Object.keys(JOINTS);
 const ONE_OF = ['door', 'belly', 'tail', 'stab']; // places with no left and right
+// What to call a place in a sentence, from its spot id
+const PLACES = {
+  root: 'wing root',
+  spar: 'mid wing',
+  mount: 'engine mount',
+  gear: 'wheel leg',
+  door: 'door',
+  window: 'window',
+  belly: 'belly',
+  cockpit: 'cockpit',
+  tank: 'fuel tank',
+  tail: 'tail base',
+  stab: 'tailplane',
+};
+export const placeName = (id) => PLACES[id] || PLACES[id.slice(0, -1)];
 const spotId = (place, side) => (place === 'door' ? 'doorL' : ONE_OF.includes(place) ? place : place + side);
 
 // How a plane ages: its skin, how its frame is built, and the tools the airline owns, as one set of numbers.
@@ -98,8 +113,8 @@ export const mixAgeing = (skin = {}, build = {}, tech = []) => ({
   eyes: tech.includes('scan') ? 2 : tech.includes('probe') ? 1 : 0,
   glue: tech.includes('patch'),
 });
-// The numbers for one design in this airline. The tech tree's skins and the bench's frame types plug in here.
-export const ageing = (game, _d) => mixAgeing({}, {}, game.tech);
+// The numbers for one design in this airline
+export const ageing = (game, d) => mixAgeing(SKINS[d.skin], {}, game.tech);
 
 const FIRST = 4; // mm: how long a crack is when it starts
 const STRONG = 1.3; // a rebuilt joint takes this much more, the same as the wing brace in design.js
@@ -108,7 +123,7 @@ const STRONG = 1.3; // a rebuilt joint takes this much more, the same as the win
 export function strain(d, r, s = stats(d)) {
   const tough = d.frame ** 0.45, // a light frame hurts the wings most; the wing number has its own share in s.limit
     gust = storm(s, r),
-    power = (d.hp * 2 * engineOf(d).pull) / s.mass;
+    power = (d.hp * (d.count || 2) * engineOf(d).pull) / s.mass;
   return {
     wing: gust / s.limit,
     engine: (0.49 * (power / 0.24) ** 0.9) / tough,
@@ -291,7 +306,7 @@ export const saleShare = (p) =>
 
 // ---- back to the bench ----
 // What would have saved it: the smallest move of each guilty slider that makes this spot last, and still flies the route.
-export function lesson(d, r, id, t = PLAIN) {
+export function lesson(d, r, id, t = PLAIN, limits = {}) {
   const now = jointLasts(d, r, id, t),
     want = Math.max(12, now * 2),
     out = [];
@@ -304,7 +319,7 @@ export function lesson(d, r, id, t = PLAIN) {
       }
       continue;
     }
-    const [lo, hi, step] = LIMITS[part];
+    const [lo, hi, step] = limits[part];
     let best = null;
     for (let k = 1; k * step <= hi - lo; k++)
       for (const sign of [1, -1]) {

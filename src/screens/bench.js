@@ -80,7 +80,7 @@ export function showBench(msg) {
     app.mode = 'bench';
     goToStrip();
   }
-  const lim = sim.limits(app.game)[app.part];
+  const lim = sim.limits(app.game, app.design)[app.part];
   show(
     'bench',
     `${msg ? `<p style="color:var(--ink);font-weight:600">${msg}</p>` : ''}<div class="tabs">${places()
@@ -148,9 +148,9 @@ export function showBench(msg) {
 export const lastDesign = () => app.game.planes.at(-1)?.d || app.design;
 
 export function redesign(msg) {
-  const d = { ...lastDesign(), engine: sim.newestEngine(app.game.year), brace: 0 };
+  const d = { ...sim.newest(app.game, lastDesign()), brace: 0 };
   // an overhaul can leave odd numbers, so bring them back inside the sliders
-  for (const [k, [min, max]] of Object.entries(sim.limits(app.game))) d[k] = clamp(d[k], min, max);
+  for (const [k, [min, max]] of Object.entries(sim.limits(app.game, d))) d[k] = clamp(d[k], min, max);
   app.design = d;
   app.tested = null;
   app.mode = '';

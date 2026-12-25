@@ -8,9 +8,8 @@ import { app, lens } from '../state.js';
 import * as THREE from 'three';
 import { say, sheet, tags } from '../ui/sheet.js';
 import { clamp } from '../util.js';
-import { axes, dress, skins } from '../view/cracks.js';
+import { axes, dress } from '../view/cracks.js';
 import { makeHangar } from '../view/hangar.js';
-import { spotsOf } from '../view/spots.js';
 
 export const hangar = {
   scene: null, // only there while you're in it
@@ -33,9 +32,9 @@ export function goToHangar(p, facing = 'R') {
   hall = makeHangar(Math.max(app.plane.span, app.plane.L));
   hall.scene.add(app.plane.root);
   app.plane.root.rotation.set(0, 0, 0);
-  Object.assign(hangar, { scene: hall.scene, p, spots: spotsOf(app.plane), near: null, scuffs: [], onTap: null });
+  Object.assign(hangar, { scene: hall.scene, p, spots: app.plane.spots, near: null, scuffs: [], onTap: null });
   app.plane.root.updateWorldMatrix(true, true);
-  targets = app.plane.pickables ?? skins(app.plane);
+  targets = app.plane.pickables;
   lit = null;
   showMarks();
   tags.innerHTML = '';
@@ -66,13 +65,13 @@ export function showMarks() {
   wakeView();
 }
 
-// Bring the camera up close to a spot. `view` is how far away it stops, in metres.
-export function leanIn(spotId, view) {
+// Bring the camera up close to a spot. `near` under 1 gets closer than usual.
+export function leanIn(spotId, near = 1) {
   const spot = hangar.spots.find((s) => s.id === spotId);
   if (!spot) return;
   const { at, z } = axes(spot),
     from = eye.clone().sub(at).normalize();
-  leanTo(at, z, from, view ?? spot.view ?? 2.6);
+  leanTo(at, z, from, spot.view * near);
 }
 function leanTo(at, out, from, view) {
   hangar.near = { at, out, from, view, start: at.clone() };
@@ -94,8 +93,8 @@ export function nearestSpot(point) {
 // Lean in where the thumb landed. Close to a weak place it lines you up, so a thumb needn't be exact. Returns that spot, if any.
 export function leanInAt(hit) {
   const near = nearestSpot(hit.point),
-    spot = near && near.gap < 1.5 ? near.spot : null;
-  if (near && near.gap < 1.1) leanIn(spot.id);
+    spot = near && near.gap < near.spot.view * 0.4 ? near.spot : null;
+  if (spot) leanIn(spot.id);
   else {
     const from = eye.clone().sub(hit.point).normalize(),
       out = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);

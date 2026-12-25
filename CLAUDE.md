@@ -23,8 +23,10 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 |---|---|---|
 | `sim/places.js` | the places and what each asks for | routes and airfields |
 | `sim/fit.js` | can this design fly there? One rule per reason | plane engineering; places add rules |
-| `sim/design.js` | a design's fields, limits, `stats()`, overhauls | plane engineering (formulas), tech tree (limits, overhaul) |
-| `sim/engines.js`, `sim/eras.js` | engines; years, fuel, crowds | tech tree and eras |
+| `sim/design.js` | a design's fields and `stats()` | plane engineering |
+| `sim/parts.js` | every engine, wing, tip, skin and cockpit, and its numbers | tech tree and eras |
+| `sim/tech.js` | the tech tree, `limits()`, `choices()`, refits | tech tree and eras |
+| `sim/eras.js` | the span of years, fuel, crowds, fares, loans, news: `market(game, year)` | tech tree and eras |
 | `sim/economy.js` | one plane's year on one route, resale, worth | tech tree and eras |
 | `sim/manage.js` | who flies where, how hard, standby planes, hangars, the year's forecast | airline management |
 | `sim/bank.js`, `sim/contracts.js` | the loan; jobs people pay for, each one a design brief | airline management |
@@ -33,9 +35,10 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `sim/finding.js`, `sim/repairs.js` | who knows about which crack; drill, patch, rebuild | metal fatigue |
 | `sim/year.js` | flies one year, in named steps | shared: add a step, keep it short |
 | `sim/airline.js` | the saved airline, buying, the dice | shared: add a field with a default |
-| `view/plane.js`, `sound.js` | the 3D plane; all sound | planes for every era |
+| `view/plane.js`, `view/plane/` | the 3D plane, one file per kind of part; `paint.js` draws livery, windows, rivets, dirt | planes for every era |
+| `sound.js` | all sound, made in code | planes for every era |
 | `view/strip.js`, `view/map.js`, `view/kit.js` | airstrip, route map, shared 3D pieces | routes and airfields |
-| `view/cracks.js`, `view/hangar.js`, `view/spots.js`, `play/hangar.js` | cracks and patches on the plane, and the hangar to see them in | metal fatigue |
+| `view/cracks.js`, `view/hangar.js`, `play/hangar.js` | cracks and patches on the plane, and the hangar to see them in | metal fatigue |
 | `play/` | the stage, camera, effects, flights, how a place can end one (`endings.js`), the fleet on the map | flights: plane engineering; endings: routes and airfields |
 | `screens/` | one file per screen | whoever owns the subject |
 | `ui/sheet.js`, `state.js`, `main.js` | the page, what's going on now, the start | the build thread |
@@ -49,12 +52,18 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 - **Metal.** `metal(p)` (`sim/fatigue.js`) holds each joint of a plane: how worn, how long its crack is, whether anyone
   has found it. Read it through that function, which fills it in for old saves. Show the player only what's been found:
   `worry(game, p)` and `hasKnownCrack(p)` are safe. `p.tired` is just the worst of it, for the paint and the wear bar.
+- **The plane model** (`buildPlane(d, mk, tired, opts)`): `bend`, `stress`, `flaps`, `gearUp` and `spin` move it; `breakWing(i)` and
+  `breakBody()` hand you loose pieces to throw; `spots` are the places metal cracks. Use `{ far: true }` for small planes on the
+  map. Everything built needs a `dispose()`.
 - **Ids are for ever.** Saves point at places, engines and tech by id.
 - Random things in the rules use `roll(game)`, never `Math.random()`, so a reload doesn't change your luck.
 
 ## Adding things without getting in each other's way
 
 - A reason a plane can't fly somewhere: a rule in `RULES` (`sim/fit.js`).
+- A part or a tech item: a row in `sim/parts.js`, unlocked by a row in `TECH` (`sim/tech.js`). Give it a catch. If the part of
+  the game it needs isn't built yet, list its id in `WAITING` so nobody can buy a dud.
+- Something that depends on the year: read `market(game, year)`, never the year itself.
 - A tile on the design screen: a function in `TILES` (`screens/bench.js`).
 - A card at the start of a year: a function in `CARDS` (`screens/cards.js`).
 - Something that happens every year: a step in `sim/year.js`.
@@ -93,7 +102,10 @@ turns a tap into a place's id, and `drag` moves the view.
 ## Checking
 
 - `node --test tests/*.test.mjs` for the rules.
-- `node tools/balance.mjs` plays thousands of airlines and says which plans win.
+- `node tools/balance.mjs` plays whole airlines in five styles, and `node tools/balance.mjs planes 1994` shows the best plane
+  for each place that year and what each tech item is worth.
+- `node tools/studio.mjs shots.json /tmp/pictures` photographs any design from any angle: bent, worn, broken or `far`.
+  The shot list is explained at the top of the file.
 - `node tools/play.mjs /tmp/pictures` plays the real page at iPhone size to the end, and fails on any error. Look at the
   pictures. It taps the first choice on any card it doesn't know, so new screens need a button that moves on.
 - `node tools/phone.mjs` checks saves, the sleeping view and sound coming back. All of this is Chrome on a computer: real

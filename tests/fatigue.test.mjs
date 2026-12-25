@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as sim from '../src/sim/index.js';
-import { completeDesign, fit, LIMITS, place, stats, storm } from '../src/sim/index.js';
+import { completeDesign, fit, limits, place, stats, storm } from '../src/sim/index.js';
 import * as F from '../src/sim/fatigue.js';
 const R = place('gravel'),
   D = completeDesign({ seats: 24, span: 22, hp: 1100, fuel: 1000, frame: 1 });
@@ -137,14 +137,14 @@ test('the lesson really makes it last longer, and the plane still flies the rout
   let n = 0;
   for (let i = 0; i < 300; i++) {
     const d = completeDesign({});
-    for (const k in LIMITS) {
-      const [a, b, st] = LIMITS[k];
+    for (const k in limits()) {
+      const [a, b, st] = limits()[k];
       d[k] = +(a + (((i * 7919 + k.length * 31) % 97) / 97) * (b - a)).toFixed(2);
       d[k] = Math.round(d[k] / st) * st;
     }
     if (!fit(d, R).ok) continue;
     for (const id in F.JOINTS)
-      for (const x of F.lesson(d, R, id).fixes) {
+      for (const x of F.lesson(d, R, id, F.PLAIN, limits()).fixes) {
         const e = { ...d, [x.part]: x.to };
         assert.ok(fit(e, R).ok);
         assert.ok(life(e, id) > life(d, id));

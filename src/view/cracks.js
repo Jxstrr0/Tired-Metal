@@ -109,11 +109,17 @@ function paint() {
   g.beginPath();
   g.arc(320, 320, 29, 0, 7);
   g.fill();
-  g.strokeStyle = '#e0291d';
-  g.lineWidth = 7;
-  g.beginPath();
-  g.ellipse(320, 448, 54, 50, 0.3, 0.2, 6.6);
-  g.stroke();
+  // red, with a pale edge so it shows on red paint too
+  for (const [colour, width] of [
+    ['#fff6e6', 13],
+    ['#e0291d', 7],
+  ]) {
+    g.strokeStyle = colour;
+    g.lineWidth = width;
+    g.beginPath();
+    g.ellipse(320, 448, 54, 50, 0.3, 0.2, 6.6);
+    g.stroke();
+  }
   g.globalAlpha = 0.5;
   g.lineWidth = 4;
   g.beginPath();
@@ -184,7 +190,10 @@ function sticker(targets, spot, cell, w, h, { dx = 0, dy = 0, turn = 0, mat = 'f
       ray.far = 0.7;
       return ray.intersectObjects(on, false)[0];
     },
-    panel = drop(at, targets)?.object;
+    under = drop(at, targets),
+    panel = under?.object,
+    // Wings bend while they're being drawn, so the shape the ray hits can be a little off from the skin you see.
+    bent = under ? V().copy(at).sub(under.point) : V();
   for (let i = 0; i < p.count; i++) {
     const a = p.getX(i) * w,
       b = p.getY(i) * h,
@@ -199,7 +208,7 @@ function sticker(targets, spot, cell, w, h, { dx = 0, dy = 0, turn = 0, mat = 'f
       if (!panel) break;
       hit = drop(q, [panel]);
       if (hit) {
-        q.copy(hit.point);
+        q.copy(hit.point).add(bent);
         break;
       }
     }

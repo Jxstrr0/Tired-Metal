@@ -116,12 +116,12 @@ function leanIn(hit) {
   begin();
   looks--;
   const spot = leanInAt(hit);
-  if (spot) seen.add(spot.name);
+  if (spot) seen.add(sim.placeName(spot.id));
   hangar.onTap = knock;
   sound.tick();
   show(
     'lean',
-    `<h2>${spot ? spot.name[0].toUpperCase() + spot.name.slice(1) : 'Plain skin'}</h2>
+    `<h2>${spot ? spot.name : 'Plain skin'}</h2>
     <p>Drag to look around. Tap the metal to knock on it.</p>
     <button class="alt" style="width:100%" id="back">Step back${looks ? `, ${plural(looks, 'look')} left` : ''}</button>`,
   );

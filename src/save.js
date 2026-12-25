@@ -10,6 +10,7 @@ import { offer } from './ui/notice.js';
 
 const KEY = 'tired-metal-1';
 const DESIGNING = ['bench', 'build', 'result'];
+const UNTOUCHED = ['intro', 'air', 'bench', 'news', 'crack']; // the screens a game can open on
 
 let last = ''; // the last thing saved, without its time
 let openedAt = 0; // when the save we opened with was made
@@ -115,7 +116,7 @@ export async function load(restart) {
       return to;
     };
     if (waiting) screen = take();
-    else if (JSON.stringify(pack()) === started && ['intro', 'air', 'bench'].includes(app.view)) restart(take());
+    else if (JSON.stringify(pack()) === started && UNTOUCHED.includes(app.view)) restart(take());
     else offer(`Your airline from ${theirs.game.year} is here too.`, 'Go back to it', () => restart(take()));
   });
   // nothing in this browser: give the account a few seconds before calling it a new game

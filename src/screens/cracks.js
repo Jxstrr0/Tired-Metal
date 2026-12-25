@@ -35,7 +35,7 @@ const lifeText = (y) => (y >= 20 ? 'more than 20 years' : yearsText(y));
 export function moral(p, id) {
   const r = sim.routeOf(p);
   if (!r) return sim.JOINTS[id].why;
-  const { now, fixes } = sim.lesson(p.d, r, id, sim.ageing(app.game, p.d)),
+  const { now, fixes } = sim.lesson(p.d, r, id, sim.ageing(app.game, p.d), sim.limits(app.game, p.d)),
     fix = fixes[0],
     cracks = `This design cracks here after ${lifeText(now)}.`;
   if (now >= 20) return "The design isn't to blame. This metal is just old.";
@@ -64,7 +64,7 @@ export function showCracks(id, planes, next = back) {
   if (hangar.p === p) showMarks();
   else goToHangar(p, g.spot);
   hangar.onTap = null;
-  leanIn(g.spot, 1.4); // the sheet covers most of the screen, so get close
+  leanIn(g.spot, 0.5); // the sheet covers most of the screen, so get close
   choose(id, sorted, true);
 }
 
@@ -74,7 +74,6 @@ function choose(id, planes, all) {
     t = sim.ageing(app.game, p.d),
     group = all ? planes : [p],
     jobs = sim.repairs(app.game, group, id, t),
-    spot = hangar.spots.find((s) => s.id === g.spot),
     note = notes(t),
     others = planes.length - 1,
     sisters =
@@ -82,7 +81,7 @@ function choose(id, planes, all) {
     full = jobs.some((j) => j.away) ? 'Your hangar is short of room, so another shop charges more.' : '';
   show(
     'crack',
-    `<h1>${crackLength(g.crack)} crack at the ${spot?.name || sim.JOINTS[id].name}</h1>
+    `<h1>${crackLength(g.crack)} crack at the ${sim.placeName(g.spot)}</h1>
     <p>${timeLeft(p, id)} ${sim.because(p.d, sim.routeOf(p), id)}</p>
     ${others ? `<p><b style="color:var(--red)">${sisters}</b> ${full}</p><div class="tabs"><button data-all="1" class="${all ? 'on' : ''}">Fix all ${planes.length}</button><button data-all="" class="${all ? '' : 'on'}">Just this one</button></div>` : full && `<p>${full}</p>`}
     ${jobs.map((j) => `<button class="opt" data-how="${j.how}">${j.name}, ${cheap(j.cost)}<small>${shopTime(j.out)}. ${note[j.how]}</small></button>`).join('')}
