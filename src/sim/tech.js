@@ -4,7 +4,6 @@
 //   gives   the parts it unlocks, as 'slot:id' (see parts.js)      seats   the biggest plane the hall can build
 //   needs   what you must own first                                risk    how unproven it is when new, 0 to 1
 //   cost    $ millions in its first year. It gets cheaper as everyone else learns how.
-//   off     true while the part of the game it belongs to isn't built yet, so nobody can buy a dud
 import { stats } from './design.js';
 import { age } from './economy.js';
 import { BASIC, engineOf, ENGINES, SLOTS, WINGS } from './parts.js';
@@ -294,7 +293,14 @@ export const TECH = [
     catch: "It finds things you'd have to fix.",
   },
 ];
-const ON = TECH.filter((t) => !t.off);
+// Not for sale until the part of the game they belong to is built, so nobody can buy a dud. To switch one on, take its id
+// out of this list: the first group waits for the new formulas in design.js, the second for hunting cracks.
+const WAITING = [
+  ...['jet1', 'fan2', 'fan3', 'gear4', 'hybrid', 'swept', 'flaps', 'winglet', 'slim', 'bonded', 'lithium', 'carbon'],
+  ...['radar', 'wire', 'mid', 'big', 'wide'],
+  ...['probe', 'scan', 'patch', 'sensors'],
+];
+const ON = TECH.filter((t) => !WAITING.includes(t.id));
 export const tree = (branch) => ON.filter((t) => !branch || t.branch === branch);
 export const tech = (id) => TECH.find((t) => t.id === id);
 export const has = (game, id) => !!game.tech?.includes(id);
@@ -314,7 +320,7 @@ export const newThisYear = (game) => ON.filter((t) => t.year === game.year && te
 export function buyTech(game, id) {
   const t = tech(id),
     c = techCost(t, game.year);
-  if (!t || t.off || techState(game, t) !== 'ready' || game.cash < c) return false;
+  if (!ON.includes(t) || techState(game, t) !== 'ready' || game.cash < c) return false;
   game.cash -= c;
   (game.tech ??= []).push(id);
   return true;
@@ -404,7 +410,7 @@ export const refits = (game, d, price = stats(d).price) =>
   Object.keys(BOLTS)
     .flatMap((slot) =>
       choices(game, slot)
-        .filter((v) => v && v !== (d[slot] ?? BASIC[slot]))
+        .filter((v) => !FREE[slot].includes(v) && v !== (d[slot] ?? BASIC[slot]))
         .map((to) => ({ slot, to, name: SLOTS[slot][to].name, ...refit(game, d, slot, to, price) })),
     )
     .filter((r) => r.ok);

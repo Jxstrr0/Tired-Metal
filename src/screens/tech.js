@@ -36,7 +36,7 @@ export function showTech(msg) {
       })
       .join(
         '',
-      )}${game.planes.some((p) => sim.refits(game, p.d).length) ? '<button class="opt" id="old">Put new parts on old planes<small>Cheaper than a new plane, if the frame has room.</small></button>' : ''}<div class="row"><button class="go" id="done">Back to the airline</button></div>`,
+      )}${game.planes.some((p) => sim.refits(game, p.d).length) ? '<button class="opt" id="old">Put new parts on old planes<small>Cheaper than a new plane, if the frame has room.</small></button>' : ''}<div class="row"><button class="go" id="a">Back to the airline</button></div>`,
   );
   onTap('[data-b]', (b) => {
     branch = b.dataset.b;
@@ -44,7 +44,7 @@ export function showTech(msg) {
   });
   onTap('[data-t]', (b) => showItem(sim.tech(b.dataset.t)));
   onTap('#old', () => showRefits());
-  onTap('#done', showAirline);
+  onTap('#a', showAirline);
 }
 
 // One item: what it gives, what it costs you, and whether waiting would be cheaper.
@@ -55,7 +55,7 @@ function showItem(t, back = showTech) {
     short = cost > game.cash;
   show(
     'item',
-    `<h1>${t.name}</h1><p>${t.what}</p><p><b>The catch:</b> ${t.catch}</p><button class="go" style="width:100%" id="buy" ${short ? 'disabled' : ''}>${short ? `It costs ${money(cost)}` : `Buy it, ${money(cost)}`}</button><button class="alt" style="width:100%;margin-top:8px" id="wait">Not now${later < cost ? `. About ${money(later)} in five years` : ''}</button>`,
+    `<h1>${t.name}</h1><p>${t.what}</p><p><b>The catch:</b> ${t.catch}</p><button class="go" style="width:100%" id="buy" ${short ? 'disabled' : ''}>${short ? `It costs ${money(cost)}` : `Buy it, ${money(cost)}`}</button><button class="alt" style="width:100%;margin-top:8px" id="a">Not now${later < cost ? `. About ${money(later)} in five years` : ''}</button>`,
   );
   onTap('#buy', () => {
     if (!sim.buyTech(game, t.id)) return;
@@ -64,7 +64,7 @@ function showItem(t, back = showTech) {
     save();
     bought(t);
   });
-  onTap('#wait', () => back());
+  onTap('#a', () => back());
 }
 
 // Something new is yours: fit it to an old plane, draw a new one around it, or leave it for later.
@@ -73,11 +73,11 @@ function bought(t) {
   if (!t.gives && !t.seats) return showTech(`${t.name}: yours.`);
   show(
     'bought',
-    `<h1>${t.name}: yours</h1><p>${t.seats ? `You can now draw planes with up to ${t.seats} seats.` : 'It’s on the design screen from now on.'}</p>${groups.length ? '<button class="opt" id="fit">Fit it to a plane you own<small>See what it costs, and how long it takes.</small></button>' : ''}<button class="opt" id="draw">Design a new plane with it</button><button class="opt" id="later">Back to the workshop</button>`,
+    `<h1>${t.name}: yours</h1><p>${t.seats ? `You can now draw planes with up to ${t.seats} seats.` : 'It’s on the design screen from now on.'}</p>${groups.length ? '<button class="opt" id="fit">Fit it to a plane you own<small>See what it costs, and how long it takes.</small></button>' : ''}<button class="opt" id="draw">Design a new plane with it</button><button class="opt" id="a">Back to the workshop</button>`,
   );
   onTap('#fit', () => showRefits(groups.length === 1 ? groups[0].mk : undefined));
   onTap('#draw', () => redesign());
-  onTap('#later', () => showTech());
+  onTap('#a', () => showTech());
 }
 
 // ---- new parts on old planes ----
@@ -92,7 +92,7 @@ function fleetGroups() {
 }
 const ROOM = ['No room left in this frame', 'A little room left in this frame', 'Plenty of room left in this frame'];
 const HOW = ['A tight squeeze', 'Fits with some bracing', 'Bolts right on'];
-const title = (g) => `${plural(g.planes.length, `${g.d.seats}-seater`)}, built ${g.planes[0].built}`;
+const title = (g) => `${plural(g.planes.length, 'plane')}, ${g.d.seats} seats, built ${g.planes[0].built}`;
 
 export function showRefits(mk) {
   const groups = fleetGroups(),
@@ -100,10 +100,10 @@ export function showRefits(mk) {
   if (!group) {
     show(
       'refits',
-      `<h1>Which plane?</h1>${groups.map((g) => `<button class="opt" data-g="${g.mk}" ${g.refits.length ? '' : 'disabled'}>${title(g)}<small>${sim.engineOf(g.d).name}. ${g.refits.length ? ROOM[sim.roomLevel(g.d)] : 'Nothing new fits it'}.</small></button>`).join('')}<div class="row"><button class="alt" id="done">Back to the workshop</button></div>`,
+      `<h1>Which plane?</h1>${groups.map((g) => `<button class="opt" data-g="${g.mk}" ${g.refits.length ? '' : 'disabled'}>${title(g)}<small>${sim.engineOf(g.d).name}. ${g.refits.length ? ROOM[sim.roomLevel(g.d)] : 'Nothing new fits it'}.</small></button>`).join('')}<div class="row"><button class="alt" id="a">Back to the workshop</button></div>`,
     );
     onTap('[data-g]', (b) => showRefits(+b.dataset.g));
-    onTap('#done', () => showTech());
+    onTap('#a', () => showTech());
     return;
   }
   const n = group.planes.length;
@@ -115,7 +115,7 @@ export function showRefits(mk) {
           power = f.d.hp < group.d.hp ? ` Turned down to ${Math.round((f.d.hp / group.d.hp) * 100)}% power.` : '';
         return `<button class="opt" data-f="${i}" ${cost > app.game.cash ? 'disabled' : ''}>${f.name}<small>${money(cost)}. ${HOW[f.level]}, about ${plural(Math.max(1, Math.round(f.out * 52)), 'week')} in the shop.${power}</small></button>`;
       })
-      .join('')}<div class="row"><button class="alt" id="done">Back to the workshop</button></div>`,
+      .join('')}<div class="row"><button class="alt" id="a">Back to the workshop</button></div>`,
   );
   onTap('[data-f]', (b) => {
     const f = group.refits[+b.dataset.f];
@@ -125,7 +125,7 @@ export function showRefits(mk) {
     goToMap();
     showRefits(group.mk);
   });
-  onTap('#done', () => showTech());
+  onTap('#a', () => showTech());
 }
 
 // ---- the start of a year ----
@@ -142,10 +142,10 @@ export function showNews(game) {
     return false;
   }
   const again = () => showNews(game),
-    head = news[0]?.title || (fresh.length ? `New in ${game.year}` : 'Word going around');
+    head = news[0]?.title || (fresh.length ? 'new in the shops' : 'word going around');
   show(
     'news',
-    `<h1>${game.year}: ${head}</h1>${news.map((n, i) => `<p>${i ? `<b>${n.title}.</b> ` : ''}${n.text}</p>`).join('')}${hint ? `<p>${hint}</p>` : ''}${fresh.map((t) => `<button class="opt" data-t="${t.id}">${t.name}, ${money(sim.techCost(t, game.year))}<small>${t.what}</small></button>`).join('')}${offer ? `<button class="opt" id="lock">Buy three years of fuel ahead<small>Free to sign. You pay 12% over today’s price until ${offer.until}, whatever happens.</small></button>` : ''}<div class="row"><button class="go" id="on">On with ${game.year}</button></div>`,
+    `<h1>${game.year}: ${head}</h1>${news.map((n, i) => `<p>${i ? `<b>${n.title}.</b> ` : ''}${n.text}</p>`).join('')}${hint ? `<p>${hint}</p>` : ''}${fresh.map((t) => `<button class="opt" data-t="${t.id}">${t.name}, ${money(sim.techCost(t, game.year))}<small>${t.what}</small></button>`).join('')}${offer ? `<button class="opt" id="lock">Buy three years of fuel ahead<small>Free to sign. You pay 12% over today’s price until ${offer.until}, whatever happens.</small></button>` : ''}<div class="row"><button class="go" id="a">On with ${game.year}</button></div>`,
   );
   onTap('[data-t]', (b) => showItem(sim.tech(b.dataset.t), again));
   onTap('#lock', () => {
@@ -153,7 +153,7 @@ export function showNews(game) {
     save();
     again();
   });
-  onTap('#on', () => {
+  onTap('#a', () => {
     game.seen[id] = 1;
     showAirline();
   });

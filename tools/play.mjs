@@ -60,6 +60,17 @@ const tap = (sel) =>
     if (!e) throw Error(`nothing to tap: ${sel}, on the ${TM.app.view} screen`);
     e.click();
   }, sel);
+const year = () => page.evaluate(() => TM.app.game.year);
+// Tap the first of these that can be tapped, or the second choice if none can.
+const tapFirst = async (sel, otherwise) =>
+  tap(
+    (await page.locator(sel).and(page.locator(':enabled')).count())
+      ? sel
+          .split(', ')
+          .map((s) => s + ':enabled')
+          .join(', ')
+      : otherwise,
+  );
 // Move the clock on, up to `seconds`, stopping early once a mode or screen called `until` comes up.
 const run = (seconds, until) =>
   page.evaluate(
@@ -129,6 +140,8 @@ async function play() {
   await run(0.5);
   await picture('airline');
   const seen = new Set();
+  let refitted = 0,
+    looked = 0;
   for (let step = 0; step < 500; step++) {
     const v = await view();
     if (!seen.has(v)) {
@@ -148,13 +161,26 @@ async function play() {
       }
     } else if (v === 'stormdone') await tap('#ok');
     else if (v === 'report') await tap('#nx');
+    else if (v === 'news' && looked !== (await year())) {
+      looked = await year(); // look at one new thing a year
+      await tapFirst('[data-t]', '#a');
+    } else if (v === 'news') await tap('#a');
+    else if (v === 'item') await tapFirst('#buy', '#a');
+    else if (v === 'bought') await tapFirst('#fit', '#a');
+    else if (v === 'refits' && refitted !== (await year())) {
+      refitted = await year(); // one refit a year is plenty
+      await tapFirst('[data-f], [data-g]', '#a');
+    } else if (v === 'tech') await tap('#a');
     else await tap('#a, #sheet button'); // any other card: take the first choice
     await run(0.2);
   }
   must((await view()) === 'end', 'never reached the end of the game');
 
   // a phone shouldn't be able to scroll sideways
-  must((await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0, 'the page is wider than the phone');
+  must(
+    (await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0,
+    'the page is wider than the phone',
+  );
 }
 
 // Real clock, real thumb: the slider follows a drag, holding the button pulls harder, and a reload keeps the airline.
