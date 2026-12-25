@@ -411,7 +411,47 @@ export function fan(m, low) {
   return kit.geometry();
 }
 
-// The strut that holds a jet to the wing (points forward and up) or to the body.
+// The arm that holds a jet under the wing at s: it grows out of the cover's back, meets the front edge, and ends in a fairing
+// behind the engine. Built from slices, front to back, each with a top, a bottom and a width.
+export function wingPylon(m, s, low) {
+  const { er, el, drop } = m,
+    c = m.chord(s),
+    edge = c * 0.12 - el * 0.34, // the wing's front edge, seen from the middle of the engine
+    front = Math.max(el * 0.24, edge + er * 0.5),
+    back = edge - c * 0.66,
+    hollow = -el * 0.42, // behind here it reaches down to the engine's core
+    n = low ? 7 : 18,
+    sides = low ? 8 : 20,
+    rings = [],
+    uv = [];
+  const ease = (v) => v * v * (3 - 2 * v),
+    part01 = (v) => Math.min(1, Math.max(0, v));
+  for (let i = 0; i <= n; i++) {
+    const u = i / n,
+      x = lerp(front, back, u),
+      top = lerp(er * 1.1, drop + c * 0.012, ease(part01((front - x) / (front - edge)))),
+      under = x > hollow ? er * 1.04 : lerp(er * 0.62, drop - c * 0.02, part01((hollow - x) / (hollow - back)) ** 1.3),
+      wide = er * 0.14 * Math.min(1, Math.sqrt(u * 5) + 0.05) * (1 - 0.86 * part01((u - 0.45) / 0.55) ** 1.7),
+      mid = (top + under) / 2,
+      high = Math.max((top - under) / 2, er * 0.01),
+      soft = Math.min(1, wide / high); // round corners, flat sides
+    const P = [],
+      U = [];
+    for (let j = 0; j < sides; j++) {
+      const a = (j / sides) * Math.PI * 2,
+        up = Math.cos(a),
+        out = Math.sin(a),
+        flat = (v, k) => Math.sign(v) * Math.abs(v) ** k;
+      P.push([x, mid + flat(up, 0.35 + 0.65 * soft) * high, flat(out, 0.6) * wide]);
+      U.push([0.64 + 0.2 * u, 0.5 + up * 0.1]);
+    }
+    rings.push(P);
+    uv.push(U);
+  }
+  return loft(rings, { uv, capStart: true, capEnd: true });
+}
+
+// The strut that holds a jet to the body.
 export function pylon(m, up, reach) {
   const { er, el } = m,
     rings = [];
@@ -431,7 +471,7 @@ export function pylon(m, up, reach) {
   return loft(rings);
 }
 
-// Gives you a function that puts one engine on the plane. hold: 'wing', 'body' or null (sitting in the fin).
+// Gives you a function that puts one engine on the plane. hold: 'wing', 'body' or null (sitting in the fin). s: how far out on the wing.
 export function engineMaker(p) {
   const { m, far, mesh, group } = p,
     { er, el, root, r } = m;
@@ -450,15 +490,33 @@ export function engineMaker(p) {
     return kit.geometry();
   };
 
-  function jet(e, side, hold) {
-    const pod = once('pod', () => jetPod(m, far)),
-      turning = group(e);
-    e.add(mesh(pod, cover));
-    if (!far) e.add(mesh(once('insides', insides), parts()));
-    const blades = once('fan', () => fan(m, far));
+  // Blender's jet: the cover, what's inside it, and the fan
+  const made = m.jet && !far && part('jet_' + m.engine);
+  // How far back a point is, for the paint. The inside of the mouth counts as the metal lip.
+  const skinAt = (x, out) => (out < 0.99 && x > 0.38 ? 0 : 0.5 - x);
+  const jetSkin = () =>
+    skinOf(made, {
+      scale: er,
+      uv: (x, y, z) => [skinAt(x / el, Math.hypot(y, z) / er), Math.atan2(z, y) / (Math.PI * 2) + 0.5],
+    });
+  const jetBits = () => p.kit().put(part(`jet_${m.engine}_bits`), { inks: p.ink, scale: er }).geometry();
+  const jetFan = () => {
+    const kit = p.kit(),
+      { blades } = m.look;
+    for (let i = 0; i < blades; i++)
+      kit.put(part('fan_' + m.engine), { inks: p.ink, scale: er, rot: [(i / blades) * Math.PI * 2, 0, 0] });
+    return kit.put(part('nose_' + m.engine), { inks: p.ink, scale: er }).geometry();
+  };
+
+  function jet(e, side, hold, s) {
+    const turning = group(e);
+    e.add(mesh(once('pod', () => (made ? jetSkin() : jetPod(m, far))), cover));
+    if (!far) e.add(mesh(once('insides', made ? jetBits : insides), parts()));
+    const blades = once('fan', () => (made ? jetFan() : fan(m, far)));
+    if (made) turning.position.set(made.about.fan * er, made.about.down * er, 0);
     turning.add(mesh(blades, parts(), false));
     p.props.push({ pr: turning, jet: true, speed: 0 });
-    if (hold === 'wing') e.add(mesh(pylon(m, m.drop + root * 0.02, el * 0.5 + root * 0.5), cover));
+    if (hold === 'wing') e.add(mesh(wingPylon(m, s, far), cover));
     if (hold === 'body') {
       const strut = pylon(m, er * 1.45 + r * 0.3, el * 0.32);
       strut.rotateX((-side * Math.PI) / 2);
@@ -484,9 +542,9 @@ export function engineMaker(p) {
     p.props.push({ pr: prop.turning, blades: prop.blades, disc: prop.disc, speed: 0 });
   }
 
-  return (parent, side, hold) => {
+  return (parent, side, hold, s) => {
     const e = group(parent);
-    m.jet ? jet(e, side, hold) : turboprop(e, side);
+    m.jet ? jet(e, side, hold, s) : turboprop(e, side);
     p.engines.push(e);
     return e;
   };
