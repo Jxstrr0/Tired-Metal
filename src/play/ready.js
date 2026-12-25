@@ -6,6 +6,7 @@ import { makeMap } from '../view/map.js';
 import { buildLittlePlane } from '../view/plane/little.js';
 import { warmEffects } from './effects.js';
 import { camera, renderer, strip } from './stage.js';
+import { start } from './start.js';
 import { drawRate, isQuiet, wakeView } from './wake.js';
 
 host.upload = (texture) => (renderer.initTexture(texture), true);
@@ -20,10 +21,12 @@ const translate = (scene, lights) =>
     renderer.compileAsync(scene, camera, lights).catch(() => {}),
     new Promise((go) => setTimeout(go, 4000)),
   ]);
-export const firstPicture = () => translate(strip.scene);
+export const firstPicture = () => translate(start.scene ?? strip.scene);
 
 // One job at a time, each at a moment when nothing moves and nobody is touching the phone.
 const jobs = [
+  () => translate(strip.scene), // the page opens in the hangar, so the first look outside comes later
+  () => translate(app.plane.root, strip.scene),
   () => translate(warmEffects(), strip.scene),
   () => (stage.map ??= makeMap()),
   () => {

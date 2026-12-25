@@ -8,7 +8,7 @@ import { hangar, hangarTick, tapHangar } from './play/hangar.js';
 import { run } from './play/pace.js';
 import { firstPicture, getReady } from './play/ready.js';
 import { camera, fitScreen, setPlane, strip } from './play/stage.js';
-import { startTick } from './play/start.js';
+import { leaveStart, start, startTick } from './play/start.js';
 import { glide, watchThumbs } from './play/thumb.js';
 import { watchPhone } from './phone.js';
 import { load } from './save.js';
@@ -44,8 +44,11 @@ function frame(dt) {
   if (f.smoke && f.torn && (app.mode === 'storm' || app.mode === 'over') && !calm && app.plane.wings[0])
     puff(...worldPos(app.plane.wings[0].w).toArray(), 0.7, '#4b4f55');
   effectsTick(dt);
-  if (app.mode === 'start') startTick(dt);
-  else if (app.mode === 'hangar') {
+  if (app.mode === 'start') {
+    startTick(dt);
+    if (!TM.skip) draw(start.scene);
+    return;
+  } else if (app.mode === 'hangar') {
     hangarTick(dt);
     if (!TM.skip) draw(hangar.scene);
     return;
@@ -100,6 +103,7 @@ const TM = (window.TM = {
 
 // Go to the screen a saved game was on.
 function goTo(screen) {
+  leaveStart();
   app.mode = '';
   if (screen === 'air') {
     strip.set(sim.place(app.route));

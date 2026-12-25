@@ -59,7 +59,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `screens/` | one file per screen | whoever owns the subject |
 | `ui/sheet.js`, `state.js`, `main.js` | the page, what's going on now, the start | the build thread |
 | `screens/menu.js`, `screens/saves.js`, `css/menu.css` | the start page, Settings, Help, and the Saves screen | start page and settings |
-| `play/start.js` | the start page's view: your newest plane flying over the place it works, with its own camera | start page and settings |
+| `play/start.js` | the start page's view: your newest plane parked in the hangar, with its own camera. Call `leaveStart()` before going anywhere else | start page and settings |
 | `prefs.js` | what the player picked in Settings, handed to the part of the game each choice changes | start page and settings |
 | `site/` | everything that ties it to longlight.games (below) | the launch thread |
 | `version.js`, `boot.js`, `sw.js`, `manifest.webmanifest`, `icons/` | the version, what to say if it won't start, playing offline | the launch thread |

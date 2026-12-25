@@ -2,7 +2,7 @@
 // Every Longlight game has these in the same order: carry on, the game's own extra, then Saves, Settings and Help, then the studio line.
 import * as sim from '../sim/index.js';
 import * as sound from '../sound.js';
-import { flyPast } from '../play/start.js';
+import { parkInHangar } from '../play/start.js';
 import { prefs, setPref } from '../prefs.js';
 import { startOver, underway } from '../save.js';
 import { playCountsPref, setPlayCounts, track } from '../site/analytics.js';
@@ -25,7 +25,7 @@ let where = ''; // the screen to carry on from, or '' for someone who hasn't pla
 
 export function showStart(screen = where) {
   where = screen;
-  flyPast();
+  parkInHangar();
   show(
     'start',
     `<div id="title"><h1>Tired Metal</h1><p>Run an airline. Design its planes. Keep them in one piece.</p></div>

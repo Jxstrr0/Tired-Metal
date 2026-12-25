@@ -1,4 +1,4 @@
-/* The start page: the title over the sky, the plane in the middle, and the buttons under your thumb. The sheet covers the
+/* The start page: the title up in the dark roof, the plane in the middle, and the buttons under your thumb. The sheet covers the
    whole screen here, but only its buttons catch a touch, so you can still turn the view. */
 #sheet[data-view='start'] {
   top: 0;
@@ -10,7 +10,7 @@
   gap: 12px;
   border-radius: 0;
   padding: calc(26px + env(safe-area-inset-top, 0px)) 20px calc(8px + env(safe-area-inset-bottom, 0px));
-  background: linear-gradient(#14243a59, #14243a00 34%, #14243a00 58%, #14243ab8);
+  background: linear-gradient(#0b0f1473, #0b0f1400 34%, #0b0f1400 58%, #0b0f14a6);
   pointer-events: none;
 }
 #sheet[data-view='start'] :is(button, a) {
@@ -50,7 +50,7 @@
   font-weight: 600;
   line-height: 1.3;
   text-wrap: balance;
-  text-shadow: 0 1px 6px #14243a99;
+  text-shadow: 0 1px 6px #0b0f1499;
 }
 @media (max-height: 700px) {
   #title p {
@@ -89,7 +89,7 @@
     bottom: 0;
     width: 520px;
     padding: 48px;
-    background: linear-gradient(90deg, #14243a80, #14243a00);
+    background: linear-gradient(90deg, #0b0f1499, #0b0f1400);
   }
   #title h1,
   #title p {
@@ -97,11 +97,11 @@
     text-align: left;
   }
 }
-/* Loading: the same title in the same place, so nothing jumps when the plane appears */
+/* Loading: the same hangar and the same title in the same place, so nothing jumps when the plane appears */
 #boot {
   place-content: start center;
   padding-top: calc(26px + env(safe-area-inset-top, 0px));
-  background: linear-gradient(#2f86cf, #d6ecf5 80%);
+  background: #121a26;
   transition: opacity 0.4s;
 }
 #boot.gone {
@@ -112,6 +112,16 @@
   margin: 12px auto 0;
   max-width: 300px;
   font-weight: 600;
+}
+@media (min-width: 900px) {
+  #boot {
+    place-content: start;
+    padding: 48px;
+    text-align: left;
+  }
+  #boot p {
+    margin-left: 0;
+  }
 }
 
 /* Settings */

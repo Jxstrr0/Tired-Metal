@@ -1,74 +1,90 @@
-// The start page's view: your newest plane, out flying over the place it works.
+// The start page's view: your newest plane, parked in the hangar. The loading screen shows a still of the same hall from
+// the same spot, so when the game is ready the plane fades in and nothing else moves.
 import * as THREE from 'three';
-import * as sim from '../sim/index.js';
+import * as sound from '../sound.js';
 import { app, lens } from '../state.js';
-import { $ } from '../ui/sheet.js';
+import { $, say, tags } from '../ui/sheet.js';
 import { calm, clamp } from '../util.js';
-import { camera, goToStrip, strip } from './stage.js';
+import { makeHangar } from '../view/hangar.js';
+import { cut } from './cut.js';
+import { camera, setPlane } from './stage.js';
 
-const RADIUS = 230; // m, the wide circle it flies
-const HEIGHT = 74; // m, clear of the trees and the mine
-const SPEED = 38; // m/s, slow enough to admire
-const LEAN = 0.3; // radians, into the turn
-const LOOK_BACK = 0.55; // radians: the camera sits off the nose, so you see the plane coming
+const DRIFT = 0.07; // radians, the slow walk from side to side
+const TURN = 0.6; // radians, how far a thumb can turn the view before it meets a wall
 
-const at = new THREE.Vector3(),
-  aim = new THREE.Vector3();
+export const start = { scene: null }; // only there while you're on the page
+let hall,
+  slide = 0; // how far the picture has moved to make room for the words, in pixels: up and down, or across a wide screen
+const from = new THREE.Vector3(),
+  look = new THREE.Vector3(),
+  spot = new THREE.Spherical();
 
-// Put the plane in the air. Coming back to the page from Settings or Help carries on where it was.
-export function flyPast() {
+// Park the plane. Coming back to the page from Settings or Help carries on where it was.
+export function parkInHangar() {
   if (app.mode === 'start') return;
-  const p = app.game.planes.at(-1),
-    designing = app.route;
-  if (sim.place(p?.route)) app.route = p.route; // over the place it works, just for the view
-  goToStrip(p?.d, p?.mk, p?.tired);
-  app.route = designing;
-  const { plane } = app;
-  plane.gearUp(0);
-  plane.root.rotation.order = 'YXZ'; // turn first, then lean into the turn
-  plane.root.rotation.x = -LEAN;
+  leaveStart();
+  cut();
+  const p = app.game.planes.at(-1);
+  setPlane(p?.d, p?.mk, p?.tired);
+  hall = makeHangar(size());
+  hall.scene.add(app.plane.root);
+  start.scene = hall.scene;
+  tags.innerHTML = '';
+  say('');
+  sound.engine(0);
   app.mode = 'start';
-  app.clock = 0;
-  lens.orbit = lens.tilt = 0;
+  app.clock = slide = 0;
+  Object.assign(lens, { orbit: 0, tilt: 0, zoom: 1 });
 }
+
+// Call it before going anywhere else. It does nothing if you weren't on the start page.
+export function leaveStart() {
+  if (!hall) return;
+  cut();
+  app.plane.root.removeFromParent();
+  hall.dispose();
+  hall = start.scene = null;
+}
+
+// Where the camera stands. A stand-in: view/hangar.js gets its own homeView() along with the new hangar and its still.
+function homeView(size, aspect) {
+  const tall = aspect < 1,
+    fov = tall ? 50 : 40,
+    far = (size * (tall ? 0.95 : 1.25)) / (2 * Math.tan((fov * Math.PI) / 360) * Math.min(aspect, 1.4)),
+    look = new THREE.Vector3(0, size * 0.09, 0),
+    eye = new THREE.Vector3(Math.cos(0.75), 0.16, Math.sin(0.75)).normalize().multiplyScalar(far).add(look);
+  return { eye, look, fov };
+}
+
+const size = () => Math.max(app.plane.span, app.plane.L);
 
 export function startTick(dt) {
-  const { plane } = app;
   if (!calm) app.clock += dt;
-  const turn = 0.55 + (app.clock * SPEED) / RADIUS, // how far around the circle
-    swell = Math.sin(app.clock * 0.7);
-  at.set(strip.len / 2 + Math.sin(turn) * RADIUS, HEIGHT + swell * 1.2, 60 + Math.cos(turn) * RADIUS);
-  plane.root.position.copy(at);
-  plane.root.rotation.y = turn;
-  plane.bend(plane.span * (0.022 + swell * 0.004)); // the wings breathe a little
-  plane.spin(20, dt);
-  look(turn);
-}
-
-// Between the title and the buttons, wherever they end up on this phone.
-function look(turn) {
   const W = innerWidth,
     H = innerHeight,
-    top = $('#title')?.getBoundingClientRect().bottom ?? 0,
-    bottom = ($('#doors') ?? $('#sheet')).getBoundingClientRect().top,
-    middle = W >= 900 ? H / 2 : (top + bottom) / 2,
-    { plane } = app,
-    size = Math.max(plane.span, plane.L),
-    around = turn + LOOK_BACK + lens.orbit + Math.sin(app.clock * 0.11) * 0.25;
+    wide = W >= 900,
+    view = homeView(size(), W / H);
+  lens.orbit = clamp(lens.orbit, -TURN, TURN);
+  // The same camera as the still, then turned by your thumb and the drift
+  look.copy(view.look);
+  spot.setFromVector3(from.subVectors(view.eye, look));
+  spot.theta -= lens.orbit + Math.sin(app.clock * 0.16) * DRIFT;
+  spot.phi = clamp(spot.phi - Math.max(0, lens.tilt - 0.04), 0.9, spot.phi);
+  camera.position.setFromSpherical(spot).add(look);
+  camera.lookAt(look);
   camera.aspect = W / H;
-  camera.fov = W < H ? 46 : 36;
-  const wide = 2 * Math.tan((camera.fov * Math.PI) / 360) * camera.aspect, // how much fits across, at 1 m
-    d = (size * (W < H ? 0.97 : 1.75)) / wide;
-  camera.setViewOffset(W, H, W >= 900 ? -W * 0.16 : 0, H / 2 - middle, W, H);
-  camera.updateProjectionMatrix();
-  const tilt = clamp(lens.tilt + 0.02, -0.35, 0.8);
-  aim.copy(at).y += plane.H;
-  // the nose points along +x when turn is 0
-  camera.position.set(
-    aim.x + Math.cos(around) * Math.cos(tilt) * d,
-    aim.y + Math.sin(tilt) * d,
-    aim.z - Math.sin(around) * Math.cos(tilt) * d,
-  );
-  camera.lookAt(aim);
-  strip.light.aim(at);
+  camera.fov = view.fov;
+  camera.clearViewOffset();
+  camera.updateMatrixWorld();
+  const to = wide ? W * 0.16 : middle() - planeAt(H);
+  slide = calm ? to : slide + (to - slide) * (1 - Math.exp(-dt * 2.5));
+  camera.setViewOffset(W, H, wide ? -slide : 0, wide ? 0 : -slide, W, H);
+  hall.show?.(camera);
 }
+
+// The middle of the space between the title and the buttons, wherever they end up on this phone. Settings and Help have
+// neither, so there it's what the panel leaves.
+const middle = () =>
+  (($('#title')?.getBoundingClientRect().bottom ?? 0) + ($('#doors') ?? $('#sheet')).getBoundingClientRect().top) / 2;
+// and how far down the screen the plane is
+const planeAt = (H) => ((1 - from.set(0, app.plane.H, 0).project(camera).y) / 2) * H;
