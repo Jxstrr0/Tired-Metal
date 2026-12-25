@@ -314,14 +314,15 @@ async function manage() {
   await run(2);
   await picture('inspect');
   // tap in the middle of the plane, then knock on whatever is there
-  const thumb = async (x, y) => {
-    await page.touchscreen.tap(x, y);
+  const thumb = async () => {
+    const top = await page.evaluate(() => document.querySelector('#sheet').getBoundingClientRect().top);
+    await page.touchscreen.tap(width / 2, top / 2); // the plane sits halfway up the space over the sheet
     await run(1.5);
   };
-  await thumb(width / 2, 230);
+  await thumb();
   must((await view()) === 'lean', 'a tap on the plane should lean in');
   await picture('lean');
-  await thumb(width / 2, 200);
+  await thumb();
   await see('#back', 'inspect');
   await tap('#crew');
   await run(2, 'crack');
