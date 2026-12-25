@@ -70,6 +70,5 @@ function look(turn) {
     aim.z - Math.sin(around) * Math.cos(tilt) * d,
   );
   camera.lookAt(aim);
-  strip.sun.position.copy(at).add({ x: -40, y: 70, z: 45 });
-  strip.sun.target.position.copy(at);
+  strip.light.aim(at);
 }
