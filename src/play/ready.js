@@ -3,6 +3,7 @@ import { host, startLoading } from '../load.js';
 import { app, stage } from '../state.js';
 import * as THREE from 'three';
 import { fetchHangar } from '../view/hangar.js';
+import { place } from '../sim/places.js';
 import { makeMap } from '../view/map.js';
 import { buildLittlePlane } from '../view/plane/little.js';
 import { loadJets } from '../view/plane/models.js';
@@ -24,10 +25,12 @@ const translate = (scene, lights) =>
     renderer.compileAsync(scene, camera, lights).catch(() => {}),
     new Promise((go) => setTimeout(go, 4000)),
   ]);
-// The start page is in the hangar, so get the airstrip ready behind the loading screen too. Then a quick tap on First flight
-// doesn't freeze. Shadows only get their paint when something is really drawn, so draw it once. The hangar goes on top.
+// The start page is in the hangar, so dress the airstrip and get it ready behind the loading screen too. Then a quick tap on
+// First flight doesn't freeze, and the ground's pictures come in while you're still on the start page. Shadows only get
+// their paint when something is really drawn, so draw it once. The hangar goes on top.
 export async function firstPicture() {
   const { root } = app.plane;
+  strip.set(place(app.route));
   await Promise.all([translate(start.scene ?? strip.scene), translate(strip.scene), translate(root, strip.scene)]);
   const home = root.parent;
   strip.scene.add(root);

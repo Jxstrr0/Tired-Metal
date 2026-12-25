@@ -112,13 +112,8 @@ function showSettings() {
       <p>${thanks() || link(SIGN_IN_URL, 'Longlight Supporter? Sign in')}</p>
       <p>${SUPPORT} · ${link('https://longlight.games/privacy.html', 'Privacy')}</p>
       <p>${link('https://longlight.games/', '<img src="icons/longlight.svg" alt="Longlight Interactive" width="150" height="48">')}</p>
-<<<<<<< HEAD
-      <p>Tired Metal ${VERSION}<br>© 2026 Kelbo / Longlight Interactive<br>Made with three.js and the B612 typeface</p>
-    </div></div>
-=======
       <p>Tired Metal ${VERSION}<br>© 2026 Kelbo / Longlight Interactive<br>Made with three.js and the Barlow typeface</p>
-    </div>
->>>>>>> try-revert
+    </div></div>
     <div class="row done"><button class="go" id="back">Done</button></div>`,
   );
   onTap('[data-set]', (b) => {
