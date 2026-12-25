@@ -5,7 +5,7 @@
 import * as sim from '../sim/index.js';
 import * as sound from '../sound.js';
 import { takeoff } from '../play/flight.js';
-import { goToStrip, setPlane, strip } from '../play/stage.js';
+import { goToStrip, setPlaneSoon, strip } from '../play/stage.js';
 import { save } from '../save.js';
 import { showBuild } from './build.js';
 import { catchOf, findFixes, knownChecks } from './lesson.js';
@@ -273,7 +273,7 @@ export function showBench(msg) {
     for (const [k, [min, max]] of Object.entries(sim.limits(app.game, d))) d[k] = clamp(d[k], min, max);
     tune(d);
     repaint();
-    setPlane();
+    setPlaneSoon();
     if (v !== last) {
       sound.tick();
       last = v;

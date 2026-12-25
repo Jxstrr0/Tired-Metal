@@ -25,9 +25,19 @@ setUpRenderer(renderer);
 
 export const strip = makeStrip();
 
+export function setShadowSize(n) {
+  const { shadow } = strip.sun;
+  if (shadow.mapSize.x === n) return;
+  shadow.mapSize.set(n, n);
+  shadow.map?.dispose();
+  shadow.map = null; // three.js makes a new one of this size
+}
+
 // Swap the plane on the strip for one built from this design.
 // `paint` is for another airline's plane: { colors, name }.
 export function setPlane(d = app.design, mk = app.game.mk + 1, tired = 0, paint) {
+  clearTimeout(soon);
+  soon = 0;
   wakeView();
   app.plane?.dispose();
   app.plane = buildPlane(d, mk, tired, paint);
@@ -35,6 +45,18 @@ export function setPlane(d = app.design, mk = app.game.mk + 1, tired = 0, paint)
   strip.scene.add(app.plane.root);
   app.plane.root.position.set(0, 0, 0);
   fitShadow();
+}
+
+// For a slider: shows your design as it is a moment from now. The phone gets as long a rest between planes as each one
+// took to build, so the slider and its numbers keep up with your thumb.
+let soon = 0,
+  took = 0;
+export function setPlaneSoon() {
+  soon ||= setTimeout(() => {
+    const start = performance.now();
+    setPlane();
+    took = Math.min(150, performance.now() - start);
+  }, took);
 }
 
 // The sun only draws shadows in a square around the plane. Make it big enough for the widest ones.

@@ -9,6 +9,9 @@ try {
   on = localStorage.getItem(KEY) !== 'off';
 } catch {}
 
+let volume = 1; // 0 to 1, from Settings
+const loudness = () => (on ? 0.7 * volume : 0);
+
 let build; // makes the sounds that are always there, like the engine
 let stuck = false; // a tap didn't bring the sound back, so the next one starts fresh
 
@@ -27,7 +30,7 @@ function start() {
   } catch {}
   ac = new Context();
   out = ac.createGain();
-  out.gain.value = 0.7;
+  out.gain.value = loudness();
   const squeeze = ac.createDynamicsCompressor(); // keeps loud moments from crackling
   out.connect(squeeze);
   squeeze.connect(ac.destination);
@@ -53,9 +56,15 @@ export function setOn(v) {
     localStorage.setItem(KEY, v ? 'on' : 'off');
   } catch {}
   if (v) wake();
-  out?.gain.setTargetAtTime(v ? 0.7 : 0, ac.currentTime, 0.03);
+  turnTo(loudness());
   if (!v) setTimeout(() => on || ac?.suspend().catch(() => {}), 200); // off means off: no battery spent on silence
 }
+
+export function setVolume(v) {
+  volume = Math.min(1, Math.max(0, v));
+  turnTo(loudness());
+}
+const turnTo = (level) => out?.gain.setTargetAtTime(level, ac.currentTime, 0.03);
 
 for (const touch of ['pointerup', 'touchend', 'click', 'keydown'])
   addEventListener(touch, () => ready() || wake(), { capture: true, passive: true });
