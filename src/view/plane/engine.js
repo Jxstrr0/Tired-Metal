@@ -36,7 +36,7 @@ function bladeShape(kind, R, hub) {
 
 // The blur you see when it's turning fast: a soft disc with a hint of each blade.
 let blur;
-function blurDisc() {
+export function blurDisc() {
   return (blur ||= new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,

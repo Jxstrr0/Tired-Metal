@@ -46,8 +46,8 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 - **The airline** (`sim/airline.js`): a new field needs a default in `newGame()`. A plane has `id`, `d`, `mk`, `built`,
   `route` (a place's id, or null when parked), `out`. Old saves must load, and there's a test for it.
 - **The plane model** (`buildPlane(d, mk, tired, opts)`): `bend`, `stress`, `flaps`, `gearUp` and `spin` move it; `breakWing(i)` and
-  `breakBody()` hand you loose pieces to throw; `spots` are the places metal cracks. Use `{ far: true }` for small planes on the
-  map. Everything built needs a `dispose()`.
+  `breakBody()` hand you loose pieces to throw; `spots` are the places metal cracks. The map uses
+  `buildLittlePlane` (`view/plane/little.js`), one shape per design. Everything built needs a `dispose()`.
 - **Ids are for ever.** Saves point at places, engines and tech by id.
 - Random things in the rules use `roll(game)`, never `Math.random()`, so a reload doesn't change your luck.
 
