@@ -1,17 +1,20 @@
 // The body: skin, wing fairing, tail fin, tailplane, and the small things bolted on.
 import * as T from 'three';
-import { curve, lerp, loft } from './geo.js';
+import { curve, join, lerp, loft, skinOf } from './geo.js';
+import { part } from './models.js';
 
 const ring = (n, f) => Array.from({ length: n }, (_, j) => f((j / n) * Math.PI * 2));
 
+// The front comes from Blender, with real windows in it. The rest is a tube, however long the design makes it.
 export function bodySkin(m, low) {
+  const front = !low && part('nose_' + m.deck);
   const { L, r, nl, tl } = m,
     sides = low ? 20 : 48,
     xs = [];
   const nose = low ? 9 : 26,
     mid = low ? 3 : 10,
     tail = low ? 8 : 20;
-  for (let i = 0; i <= nose; i++) {
+  for (let i = front ? nose : 0; i <= nose; i++) {
     const w = i / nose;
     xs.push(L / 2 - w * w * nl);
   } // rings bunch up at the tip
@@ -21,11 +24,12 @@ export function bodySkin(m, low) {
     xs.push(...m.cuts);
     xs.sort((p, q) => q - p);
   }
-  xs[0] -= 0.0004 * nl;
-  return loft(
+  if (!front) xs[0] -= 0.0004 * nl;
+  const tube = loft(
     xs.map((x) => ring(sides, (a) => m.skinAt(x, a))),
-    { capStart: true, capEnd: true },
+    { capStart: !front, capEnd: true },
   );
+  return front ? join([skinOf(front, { at: [L / 2, 0, 0], scale: r }), tube]) : tube;
 }
 
 // Where wing meets body: a hump over a high wing, or a deep keel under a low one.

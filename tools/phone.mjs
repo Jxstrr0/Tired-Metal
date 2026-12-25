@@ -207,6 +207,7 @@ const CHECKS = {
   'the view sleeps when nothing moves, and wakes to a touch': [
     { local: { [KEY]: airline(1990) } },
     async (p) => {
+      await p.evaluate(async () => (await import('/src/load.js')).allLoaded()); // a picture coming in wakes it, as it should
       await p.waitForTimeout(4500);
       assert.equal(await countFrames(p, 1000), 0, 'the map kept drawing');
       await p.mouse.move(100, 200);
@@ -340,6 +341,8 @@ const CHECKS = {
         const { allLoaded, drop, host, picture, pictureMemory } = await import('/src/load.js'),
           T = await import('three'),
           { renderer } = await import('/src/play/stage.js');
+        await allLoaded(); // the planes have pictures of their own
+        const before = pictureMemory();
         const target = new T.WebGLRenderTarget(1, 1), scene = new T.Scene(), eye = new T.OrthographicCamera(-1, 1, 1, -1, 0, 2);
         eye.position.z = 1;
         const look = (map) => {
@@ -358,9 +361,9 @@ const CHECKS = {
         all.push(look(map));
         host.busy = really;
         await allLoaded();
-        all.push(look(map), pictureMemory() > 16000);
+        all.push(look(map), pictureMemory() - before > 16000);
         drop(map);
-        return [...all, pictureMemory()];
+        return [...all, pictureMemory() - before];
       });
       assert.deepEqual(seen, ['plain', 'plain', 'red', true, 0]);
     },

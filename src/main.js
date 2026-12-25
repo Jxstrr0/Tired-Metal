@@ -28,6 +28,7 @@ import * as sound from './sound.js';
 import { app, stage } from './state.js';
 import { $, home, menu } from './ui/sheet.js';
 import { calm } from './util.js';
+import { loadModels } from './view/plane/models.js';
 
 // Move the world on by dt seconds, then draw it.
 function frame(dt) {
@@ -125,7 +126,8 @@ menu.show = showStart;
 resume.go = goTo;
 fitScreen();
 joinSite();
-open(await load(open));
+const [screen] = await Promise.all([load(open), loadModels()]);
+open(screen);
 await firstPicture();
 frame(0.016);
 $('#boot').classList.add('gone'); // fades out over the start page

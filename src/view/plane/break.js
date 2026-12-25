@@ -219,7 +219,7 @@ export function breakWing(p, wing) {
 }
 
 // Breaks the body behind the cockpit and in front of the tail. Gives you the front and the back; the middle keeps the wings.
-export function breakBody(p, { skin, trims, tail, paint }) {
+export function breakBody(p, { skin, trims, cabin, tail, paint }) {
   const { m, body } = p,
     [x0, x1] = m.cuts,
     front = p.group(p.plane),
@@ -228,6 +228,7 @@ export function breakBody(p, { skin, trims, tail, paint }) {
     behind = (v) => v.x > x1;
   front.add(p.mesh(split(skin, inFront), paint));
   back.add(p.mesh(split(skin, behind), paint), tail);
+  if (cabin) front.add(cabin);
   if (trims) {
     front.add(p.mesh(split(trims, inFront), parts()));
     back.add(p.mesh(split(trims, behind), parts()));

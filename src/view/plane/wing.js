@@ -1,6 +1,6 @@
 // The wings: one smooth skin each, with real flaps, tips and tracks.
 import * as T from 'three';
-import { Kit, clamp, lerp, loft, turned } from './geo.js';
+import { Kit, clamp, join, lerp, loft, turned } from './geo.js';
 
 const CREAM = '#f3f1ea';
 const yt = (x) => 5 * (0.2969 * Math.sqrt(x) - 0.126 * x - 0.3516 * x * x + 0.2843 * x ** 3 - 0.1036 * x ** 4);
@@ -176,36 +176,6 @@ export function wingGeometry(m, side, low) {
     for (let i = 0; i < n; i++) list.push(track(m, side, lerp(s0 + 0.09, s1 - 0.03, (i + 0.35) / (n - 0.3)), fuel));
   }
   return join(list);
-}
-
-// Several skins, one draw call.
-export function join(list) {
-  const P = [],
-    N = [],
-    U = [],
-    H = [],
-    I = [];
-  for (const g of list) {
-    const o = P.length / 3,
-      a = g.attributes,
-      n = a.position.count;
-    for (const v of a.position.array) P.push(v);
-    for (const v of a.normal.array) N.push(v);
-    for (const v of a.uv.array) U.push(v);
-    if (a.aHinge) for (const v of a.aHinge.array) H.push(v);
-    else for (let i = 0; i < n * 3; i++) H.push(0);
-    for (const i of g.index.array) I.push(o + i);
-  }
-  const g = new T.BufferGeometry();
-  for (const [k, v, s] of [
-    ['position', P, 3],
-    ['normal', N, 3],
-    ['uv', U, 2],
-    ['aHinge', H, 3],
-  ])
-    g.setAttribute(k, new T.Float32BufferAttribute(v, s));
-  g.setIndex(I);
-  return g;
 }
 
 // A drop shape for tanks and pods. R: how fat, front and back: how long, peak: where it's fattest.
