@@ -25,7 +25,7 @@ document.addEventListener('visibilitychange', () => wakeView());
 function standingStill() {
   if (['bench', 'map', 'hangar'].includes(app.mode)) return true;
   const crashed = app.mode === 'over' && app.view === 'result' && app.flight.result !== 'landed';
-  return crashed && bits.every((b) => b.still) && chutes.every((c) => c.o.position.y <= 1);
+  return crashed && bits.every((b) => b.still) && chutes.every((c) => c.down);
 }
 
 // How often to draw: 60 times a second in the air, 30 when only the scenery drifts, 0 to sleep.

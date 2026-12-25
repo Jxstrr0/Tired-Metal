@@ -1,6 +1,6 @@
 // Models and pictures from files. Nothing here holds the game up: a picture is a plain colour until its file arrives.
 //   parts('models/engines.bin')                    a promise of the file's bytes, unpacked if it was gzipped
-//   picture('textures/gravel.webp', { color })     a texture you can use straight away
+//   picture('textures/gravel.webp', { color })     a texture you can use straight away. then(texture) is called once it's here
 //   drop(texture)                                  gives its memory back. Ask for the picture again to have it again.
 //   ahead(['textures/snow.webp'])                  fetch now, quietly, so it's quick to get later
 // Paths start from the game's own folder. Pictures aren't flipped, so v runs down from the top, as in glTF files.
@@ -50,8 +50,12 @@ let idle = []; // called once there's nothing left to do
 
 // color: what it looks like until it arrives. repeat: for tiling. data: true if it holds numbers, not colours.
 // mipmaps: false saves a quarter of the memory, for a sky that's never far away.
-export function picture(path, { color = '#8a8f94', repeat = false, data = false, mipmaps = true, sharp = 4 } = {}) {
-  if (pictures.has(path)) return pictures.get(path).texture;
+export function picture(path, { color = '#8a8f94', repeat = false, data = false, mipmaps = true, sharp = 4, then } = {}) {
+  const had = pictures.get(path);
+  if (had) {
+    if (then) had.bytes ? queueMicrotask(() => then(had.texture)) : had.then.push(then);
+    return had.texture;
+  }
   const plain = document.createElement('canvas');
   plain.width = plain.height = 1;
   const pen = plain.getContext('2d');
@@ -66,7 +70,7 @@ export function picture(path, { color = '#8a8f94', repeat = false, data = false,
   if (!mipmaps) texture.minFilter = T.LinearFilter;
   texture.anisotropy = sharp;
   texture.needsUpdate = true;
-  const p = { path, texture, plain, bytes: 0, tries: 0 };
+  const p = { path, texture, plain, bytes: 0, tries: 0, then: then ? [then] : [] };
   pictures.set(path, p);
   queue.push({ path, p });
   next();
@@ -137,6 +141,7 @@ async function put(p, image) {
     texture.image = p.plain; // it's on the graphics chip now, so the phone needn't keep a second copy
     image.close();
   }
+  p.then.splice(0).forEach((go) => go(texture));
   host.wake();
   await pause(30); // a frame in between, so two never land in the same one
 }

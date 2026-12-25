@@ -39,8 +39,16 @@ export function daylight(scene, { shadows = 1024 } = {}) {
   scene.fog = new T.Fog('#fff', 350, 2300);
   scene.environment = reflections();
   scene.add(hemi, sun, sun.target);
+  // The same light for materials with their own shaders
+  const uniforms = {
+    uSun: { value: new T.Color() },
+    uSky: { value: new T.Color() },
+    uBounce: { value: new T.Color() },
+    uSunFrom: { value: SUN_FROM.clone().normalize() },
+  };
   const light = {
     sun,
+    uniforms,
     // A name from LIGHTS. `own` is anything this place does differently, such as { bounce: '#dfe8ee' } on snow.
     set(name, own = {}) {
       const l = { ...LIGHTS[name], ...own };
@@ -49,6 +57,9 @@ export function daylight(scene, { shadows = 1024 } = {}) {
       hemi.color.set(l.sky[0]);
       hemi.intensity = l.sky[1];
       hemi.groundColor.set(l.bounce);
+      uniforms.uSun.value.copy(sun.color).multiplyScalar(sun.intensity);
+      uniforms.uSky.value.copy(hemi.color).multiplyScalar(hemi.intensity);
+      uniforms.uBounce.value.copy(hemi.groundColor).multiplyScalar(hemi.intensity);
       scene.fog.color.set(l.fog);
       scene.environmentIntensity = l.reflect;
     },

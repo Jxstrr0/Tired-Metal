@@ -236,9 +236,10 @@ function fall(dt, f) {
   if (!calm) puff(f.pos.x, f.pos.y, f.pos.z, 1.1, '#5d636b');
   sound.engine(0.5, 1);
   if (app.clock > 0.7 && !chutes.length) for (let i = 0; i < 2; i++) chute(i);
-  if (f.pos.y < 2) {
-    f.pos.y = 0;
-    breakUp(f, new THREE.Vector3(Math.cos(f.head) * 24, 12, Math.sin(f.head) * 24));
+  const ground = strip.heightAt(f.pos.x, f.pos.z);
+  if (f.pos.y < ground + 2) {
+    f.pos.y = ground;
+    breakUp(f, new THREE.Vector3(Math.cos(f.head) * 24, 12, Math.sin(f.head) * 24), ground);
     endFlight('broke');
     say('Snapped', `at ${s.limit.toFixed(1)} g`);
   }

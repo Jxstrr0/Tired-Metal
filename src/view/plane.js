@@ -274,7 +274,8 @@ function addTail(p) {
   stab.add(...sides);
   if (m.tTail) {
     const kit = p.kit();
-    kit.add(bullet(m), { color: m.colors[0], rough: 0.25 });
+    if (!far && part('bullet')) kit.put(part('bullet'), { inks: p.ink, scale: [m.finTip * 1.5, m.finTip * 0.125, m.finTip * 0.125] });
+    else kit.add(bullet(m), { color: m.colors[0], rough: 0.25 });
     stab.add(p.small(kit));
   }
   return { tail, stab, skins: [upright, ...sides] };
