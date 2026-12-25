@@ -60,7 +60,8 @@ export function choices(S, slot) {
 // Why a design can't be built yet, or '' if it can
 export function blocked(S, d) {
   for (const slot in FREE) if (!choices(S, slot).includes(d[slot] ?? BASIC[slot])) { const t = TECH.find(t => t.gives?.includes(`${slot}:${d[slot]}`)); return `You haven't bought ${t?.name || 'that'} yet.`; }
-  const w = WINGS[d.wing ?? BASIC.wing]; if (w.needs && (d.skin ?? BASIC.skin) !== w.needs.skin) return 'That wing only works in carbon.';
+  const w = WINGS[d.wing ?? BASIC.wing]; if (w.needs?.skin && (d.skin ?? BASIC.skin) !== w.needs.skin) return 'That wing only works in carbon.';
+  if (w.needs?.kind && ENGINES[d.engine ?? BASIC.engine].kind !== w.needs.kind) return 'A swept wing is for jets. Props never go fast enough to need one.';
   return '';
 }
 // How far each dial on the design screen goes. A bigger hall builds bigger planes.

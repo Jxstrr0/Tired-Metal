@@ -3,7 +3,7 @@
 export const SPAN = { start: 1980, end: 2025 };
 
 // The price of fuel in each year named; the years between are filled in.
-const FUEL = [[1975, .6], [1978, .7], [1980, 1.1], [1981, 1.15], [1983, .95], [1985, .85], [1986, .5], [1989, .55], [1990, .85], [1991, 1], [1993, .7], [1996, .7], [1998, .45], [2000, .8], [2002, .7], [2004, .95], [2007, 1.45], [2008, 1.9], [2009, 1.05], [2011, 1.65], [2014, 1.55], [2016, .8], [2018, 1.15], [2020, .6], [2022, 1.8], [2025, 1.2]];
+const FUEL = [[1975, .6], [1978, .7], [1980, 1.1], [1981, 1.15], [1983, .95], [1985, .85], [1986, .5], [1989, .55], [1990, .85], [1991, 1], [1993, .7], [1996, .7], [1998, .45], [2000, .8], [2002, .7], [2004, .9], [2007, 1.25], [2008, 1.65], [2009, .95], [2011, 1.4], [2014, 1.35], [2016, .7], [2018, 1], [2020, .55], [2022, 1.55], [2025, 1.05]];
 // Bad stretches: how much of the crowd still flies each year, from the first year on.
 const SLUMPS = [
   { id: 'slump82', year: 1982, people: [.86, .92], title: 'Money is tight', text: 'Interest rates are sky high and people are staying home.' },
@@ -14,10 +14,10 @@ const SLUMPS = [
 ];
 // Fare wars: a new crowd of cheap rivals pushes every ticket down for good.
 const WARS = [
-  { id: 'war88', year: 1988, fare: .94, title: 'Anyone can fly anywhere now', text: 'The rules on who flies where are gone. Rivals cut their fares, and you have to follow.' },
-  { id: 'war03', year: 2003, fare: .92, title: 'Bargain airlines', text: 'New rivals sell seats for the price of lunch. Yours have to come down too.' },
+  { id: 'war88', year: 1988, fare: .95, title: 'Anyone can fly anywhere now', text: 'The rules on who flies where are gone. Rivals cut their fares, and you have to follow.' },
+  { id: 'war03', year: 2003, fare: .94, title: 'Bargain airlines', text: 'New rivals sell seats for the price of lunch. Yours have to come down too.' },
 ];
-const GROWTH = .038, FARE = .989, LATER = [7, 11];   // people a year, fares a year, years between slumps once history runs out
+const GROWTH = .038, FARE = .995, LATER = [7, 11];   // people a year, fares a year, years between slumps once history runs out
 
 // A steady random number from the game's own seed, so asking twice gives the same answer.
 function dice(seed, n) { let x = Math.imul((seed || 0) ^ Math.imul(n + 1, 0x9e3779b1), 0x85ebca6b); x ^= x >>> 13; x = Math.imul(x, 0xc2b2ae35); return ((x ^ x >>> 16) >>> 0) / 4294967296; }
@@ -31,7 +31,7 @@ function slumps(S, year) {
   return list;
 }
 export const fuelPrice = (year, S) => {
-  const past = FUEL.at(-1)[0], base = year <= past ? line(FUEL, year) : 1.25 + .45 * Math.sin((year - past) * 1.1);
+  const past = FUEL.at(-1)[0], base = year <= past ? line(FUEL, year) : 1.1 + .4 * Math.sin((year - past) * 1.1);
   return S?.era ? base * (.9 + dice(S.era, year + 7000) * .2) : base;
 };
 // People and fares against the opening year. grow is for places filling up faster (above 1) or slower.
