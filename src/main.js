@@ -5,8 +5,8 @@ import { placeFleet } from './play/fleet.js';
 import { flightTick, isFlying } from './play/flight.js';
 import { dragHangar, hangar, hangarTick, tapHangar } from './play/hangar.js';
 import { run } from './play/pace.js';
+import { firstPicture, getReady } from './play/ready.js';
 import { camera, fitScreen, renderer, setPlane, strip } from './play/stage.js';
-import { wakeView } from './play/wake.js';
 import { watchPhone } from './phone.js';
 import { load } from './save.js';
 import { showAirline } from './screens/airline.js';
@@ -26,7 +26,6 @@ import { app, lens, stage } from './state.js';
 import { $, home, menu } from './ui/sheet.js';
 import { calm, clamp } from './util.js';
 import { loadModels } from './view/plane/models.js';
-import { loadWear } from './view/plane/paint.js';
 
 // Move the world on by dt seconds, then draw it.
 function frame(dt) {
@@ -149,9 +148,10 @@ fitScreen();
 joinSite();
 const [screen] = await Promise.all([load(open), loadModels()]);
 open(screen);
+await firstPicture();
 frame(0.016);
 $('#boot').remove();
 run(frame);
-loadWear(wakeView);
 watchPhone();
+getReady();
 track('game_ready');

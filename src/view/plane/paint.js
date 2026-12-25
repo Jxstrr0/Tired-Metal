@@ -1,7 +1,8 @@
 // The plane's paint. Livery, windows, panel lines, rivets and dirt are all worked out by the
-// graphics chip, straight from where each point sits on the plane. There are no pictures to
-// store, so it stays sharp however close you look and dragging a slider costs no memory.
+// graphics chip, straight from where each point sits on the plane, so it stays sharp however
+// close you look and dragging a slider costs no memory. Only the marks of age come from pictures.
 import * as T from 'three';
+import { picture } from '../../load.js';
 
 // ---- the airline's name, drawn once and shared by every plane ----
 let titles, titlesText;
@@ -301,28 +302,11 @@ vec3 flex(vec3 p, inout vec3 n){
 const CORNERS = `float open = clamp(vOpen, 0., 1.) * pOpen; reflectedLight.indirectDiffuse *= open; reflectedLight.directDiffuse *= mix(1., open, .45);
 reflectedLight.indirectSpecular *= smoothstep(.1, .9, open);`;
 
-// The pictures of wear from tools/planes/wear.py. Plain grey until they've loaded.
-const grey = () => {
-  const t = new T.DataTexture(new Uint8Array([128, 115, 128, 255]), 1, 1);
-  t.needsUpdate = true;
-  return t;
-};
-// Fetches them. `then` is called once planes look different.
-export async function loadWear(then) {
-  const get = (name) => new T.TextureLoader().loadAsync(`textures/${name}.webp`);
-  try {
-    wearPictures(await get('plane-wear'), await get('plane-dents'));
-    then?.();
-  } catch {} // the plain grey ones will do
-}
-const wear = { uWear: { value: grey() }, uDents: { value: grey() } };
-export function wearPictures(grime, dents) {
-  for (const t of [grime, dents]) {
-    t.wrapS = t.wrapT = T.RepeatWrapping;
-    t.anisotropy = 4;
-  }
-  wear.uWear.value = grime;
-  wear.uDents.value = dents;
+// The pictures of wear from tools/planes/wear.py, shared by every plane. Until they arrive they're plain: no marks at all.
+let wear;
+export function wearPictures() {
+  const get = (name, color) => ({ value: picture(`textures/${name}.webp`, { color, repeat: true, data: true }) });
+  return (wear ??= { uWear: get('plane-wear', '#807380'), uDents: get('plane-dents', '#999999') });
 }
 
 const pools = {};
@@ -344,7 +328,7 @@ function build(kind) {
   for (const k in U) u[k] = { value: U[k] };
   if (flexes) Object.assign(u, { uBend: { value: 0 }, uBm: { value: 1 }, uFlap: { value: 0 } });
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, u, wear);
+    Object.assign(sh.uniforms, u, wearPictures());
     sh.vertexShader = sh.vertexShader
       .replace(
         '#include <common>',

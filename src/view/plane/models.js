@@ -1,6 +1,7 @@
 // The plane parts made in Blender (tools/planes/). One small file holds them all, already the right way round and shaded.
 // Until it has loaded, part() gives nothing and the plane is built from the simple shapes made in code.
 import * as T from 'three';
+import { parts } from '../../load.js';
 
 // What each kind of surface looks like, in the same order as MATS in tools/planes/kit.py.
 // `main` is the airline's own colour, and skin and glass have paint of their own.
@@ -45,12 +46,8 @@ export function readModels(file) {
 // Fetches the parts. If they can't be had, or take longer than `patience` ms, the game goes on with the simple shapes.
 export async function loadModels(patience = 6000) {
   const late = new Promise((done) => setTimeout(done, patience));
-  const get = async () => {
-    const file = await fetch('models/planes.bin.gz'),
-      unpacked = file.body.pipeThrough(new DecompressionStream('gzip'));
-    if (file.ok) readModels(await new Response(unpacked).arrayBuffer());
-  };
-  await Promise.race([get().catch(() => {}), late]);
+  const get = parts('models/planes.bin.gz').then(readModels);
+  await Promise.race([get.catch(() => {}), late]);
 }
 
 function unpack(file, start, { at, points, corners, lo, size, about }) {

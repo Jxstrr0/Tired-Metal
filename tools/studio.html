@@ -8,8 +8,9 @@
     import * as T from "three";
     import { buildPlane } from "/src/view/plane.js";
     import { buildLittlePlane } from "/src/view/plane/little.js";
-    import { readModels } from "/src/view/plane/models.js";
+    import { loadModels } from "/src/view/plane/models.js";
     import { wearPictures } from "/src/view/plane/paint.js";
+    import { allLoaded, startLoading } from "/src/load.js";
     import { setUpRenderer } from "/src/view/light.js";
     import { makeStrip } from "/src/view/strip.js";
     import { ROUTES } from "/src/sim/places.js";
@@ -21,10 +22,10 @@
       sun = strip.light.sun;
     strip.set(ROUTES[0]);
     sun.shadow.mapSize.set(2048, 2048);
-    const file = await fetch("/models/planes.bin.gz");
-    readModels(await new Response(file.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
-    const load = (name) => new T.TextureLoader().loadAsync(`/textures/${name}.webp`);
-    wearPictures(await load("plane-wear"), await load("plane-dents"));
+    await loadModels();
+    wearPictures(); // asks for them
+    startLoading();
+    await allLoaded();
     window.shoot = (s) => {
       const w = s.w || 900,
         h = s.h || 600;

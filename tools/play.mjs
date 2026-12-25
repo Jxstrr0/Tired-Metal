@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { gzipSync } from 'node:zlib';
 import { play as simulate, STYLES } from './balance.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -46,6 +47,8 @@ async function openGame(before) {
   page.on('request', (r) => {
     const ours = r.url().startsWith('http://localhost') || /^(blob|data):/.test(r.url()) || r.url() === COUNTER;
     if (!ours) errors.push('asked for an outside file: ' + r.url());
+    const { pathname } = new URL(r.url());
+    if (r.url().startsWith('http://localhost')) asked.add(path.join(root, pathname === '/' ? 'index.html' : pathname));
   });
   await page.route(COUNTER, (r) => r.fulfill({ contentType: 'text/javascript', body: '' })); // a test isn't a visit
   if (before) await page.addInitScript(before);
@@ -96,21 +99,43 @@ const picture = async (name) => {
   await page.screenshot({ path: `${out}/${String(n++).padStart(2, '0')}-${name}.jpg`, type: 'jpeg', quality: 85 });
 };
 // What the phone has to draw for one frame. Lots of separate pieces (calls) slow a phone more than lots of triangles.
-const BUDGET = { calls: 700, triangles: 400000 };
+const BUDGET = { calls: 250, triangles: 400000 };
 const cost = async (name) => {
   const c = await page.evaluate(async () => {
     const { renderer } = await import('/src/play/stage.js');
+    const { pictureMemory } = await import('/src/load.js');
     const { info } = renderer;
     info.autoReset = false; // so the shadows are counted too
     info.reset();
     TM.frame(0.001);
     info.autoReset = true;
-    return { calls: info.render.calls, triangles: info.render.triangles, pictures: info.memory.textures };
+    return { calls: info.render.calls, triangles: info.render.triangles, pictures: info.memory.textures, chip: Math.round(pictureMemory() / 1024) };
   });
-  console.log(`to draw ${name}: ${c.calls} calls, ${c.triangles} triangles, ${c.pictures} pictures in memory`);
+  console.log(`to draw ${name}: ${c.calls} calls, ${c.triangles} triangles, ${c.pictures} pictures in memory, ${c.chip} KB from files`);
+  must(c.chip <= DOWNLOAD.chip, `${name} holds too many pictures: ${c.chip} KB, the most is ${DOWNLOAD.chip}`);
   for (const k in BUDGET)
     must(c[k] <= BUDGET[k], `${name} is too much for a phone: ${c[k]} ${k}, the most is ${BUDGET[k]}`);
 };
+// What a player has to download, in KB: before the first plane can fly, and for the whole game. Pictures come in later
+// (src/load.js), so they only count toward the whole. `chip` is all the pictures from files on the graphics chip at once.
+const DOWNLOAD = { first: 1500, whole: 12000, chip: 90000 };
+const PICTURE = /\.(webp|jpe?g|png|avif)$/;
+const sent = (file) => {
+  const bytes = fs.readFileSync(file);
+  return (/\.(js|css|html|svg|json)$/.test(file) ? gzipSync(bytes) : bytes).length / 1024; // GitHub Pages squeezes these
+};
+const asked = new Set(); // our own files the page has asked for
+function downloads() {
+  const files = (folder) =>
+    fs.readdirSync(path.join(root, folder), { recursive: true, withFileTypes: true })
+      .filter((f) => f.isFile())
+      .map((f) => path.join(f.parentPath, f.name));
+  const whole = ['src', 'css', 'fonts', 'vendor', 'models', 'textures'].filter((f) => fs.existsSync(path.join(root, f))).flatMap(files),
+    total = (list) => Math.round(list.reduce((sum, f) => sum + sent(f), 0));
+  const kb = { first: total([...asked].filter((f) => !PICTURE.test(f))), whole: total(whole) };
+  console.log(`to download: ${kb.first} KB before the first plane, ${kb.whole} KB for the whole game`);
+  for (const k in kb) must(kb[k] <= DOWNLOAD[k], `too much to download, ${k}: ${kb[k]} KB, the most is ${DOWNLOAD[k]}`);
+}
 const must = (ok, what) => {
   if (!ok) throw Error(what);
 };
@@ -119,6 +144,7 @@ const must = (ok, what) => {
 async function play() {
   await openGame(() => (window.requestAnimationFrame = () => 1)); // the clock only moves when run() says
   await page.evaluate(() => document.fonts.ready);
+  downloads();
   await run(0.3);
   await picture('intro');
 

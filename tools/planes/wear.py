@@ -101,6 +101,7 @@ def write(name, picture, quality):
     out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../textures')
     os.makedirs(out, exist_ok=True)
     path = os.path.join(out, name)
+    picture = picture[::-1]  # the game counts a picture's rows from the top (src/load.js)
     Image.fromarray((picture * 255 + 0.5).astype('u1')).save(path, quality=quality, method=6)
     print(f'{name}: {os.path.getsize(path) / 1024:.0f} KB, middle {picture.mean((0, 1))}')
 
