@@ -65,10 +65,17 @@ Need something changed in a part that isn't yours? Ask its thread, so it's only 
 - The page policy in `index.html` stays as strict as it is. A model loader that wants more should be changed, not the policy.
 - Anything that costs money needs Kelbo's yes first.
 
-## Starting limits
+## Limits
 
-The speed thread can change these once it has measured. `BUDGET` in `tools/play.mjs` is the one the check enforces.
+Set by the speed thread. They come from counting on a desktop, not from an iPhone. `tools/play.mjs` fails when one is passed.
 
-- 700 draw calls and 400,000 triangles in any view, shadows included.
-- About 3 MB to download before the first takeoff, and 12 MB for the whole game.
-- No picture wider than 2048 pixels, and 1024 where it isn't seen up close.
+| Shadows included | Most in one view | Of that, the plane | Of that, the place |
+|---|---|---|---|
+| Draw calls | 250 | 40 | 25 |
+| Triangles | 400,000 | 120,000 | 120,000 |
+
+- **Download:** 1.5 MB before the first plane, with pictures left out of that because they come in later, and 12 MB for the whole game.
+- **Pictures on the graphics chip:** 90 MB at once: about 60 for the place and 16 for the planes. Leave a place, give its pictures back.
+- **Files go through `src/load.js`.** Everything has to look fine before its pictures arrive.
+- **Pixels are likely what an iPhone runs out of first:** one light with shadows, no after-effects, few see-through layers.
+- **Building a plane or a place freezes the picture for that long.** On a desktop slowed down 4 times: 30 ms for a plane, 55 for a place.

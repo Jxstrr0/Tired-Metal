@@ -2,7 +2,7 @@
 import * as sim from '../sim/index.js';
 import * as sound from '../sound.js';
 import { app } from '../state.js';
-import { money } from '../util.js';
+import { calm, money } from '../util.js';
 import { icon } from './icons.js';
 
 export const $ = (s) => document.querySelector(s);
@@ -22,11 +22,23 @@ export const say = (b, s = '') => {
 
 // Put a screen on the sheet. `v` is its name; `m` changes what the 3D view does.
 export function show(v, html, m) {
+  const moved = v !== app.view,
+    was = sheet.offsetHeight;
   app.view = v;
   if (m) app.mode = m;
   sheet.innerHTML = html;
   sheet.scrollTop = 0;
+  if (moved && !calm) arrive(was);
   paintHud();
+}
+
+// A new screen: a taller panel slides up from where the last one ended, and what's on it fades in. It's quick, and
+// buttons work from the start.
+function arrive(was) {
+  const up = innerWidth < 900 ? Math.max(0, sheet.offsetHeight - was) : 0,
+    timing = { duration: 220, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' };
+  if (up) sheet.animate({ transform: [`translateY(${up}px)`, 'none'] }, timing);
+  for (const part of sheet.children) part.animate({ opacity: [0.2, 1] }, timing);
 }
 
 // What happens when something on the sheet is tapped.
