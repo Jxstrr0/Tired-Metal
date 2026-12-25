@@ -35,6 +35,7 @@
 <link rel="stylesheet" href="css/menu.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <link rel="modulepreload" href="vendor/three.module.min.js">
+<link rel="preload" href="textures/world/hangar-still.webp" as="image" fetchpriority="high">
 <link rel="preload" href="models/planes.bin.gz" as="fetch" crossorigin>
 <!-- every file of the game, written by tools/preload.mjs -->
 <link rel="modulepreload" href="src/audio.js">
@@ -149,6 +150,7 @@
 <body>
 <div id="boot"><h1>Tired Metal</h1><p id="bootmsg" role="status">Opening the hangar…</p></div>
 <canvas id="c" aria-label="3D view of the plane and airfield"></canvas>
+<div id="still"></div>
 <div id="hud"></div><div id="big" aria-live="polite"></div><div id="tags"></div>
 <main id="sheet"></main>
 <script src="src/boot.js"></script>

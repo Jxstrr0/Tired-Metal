@@ -26,3 +26,8 @@ test('the version has four numbers', () => {
 test('the page lists every file of the game, so a phone fetches them all at once', () => {
   assert.equal(withList(read('index.html')), read('index.html'), 'run node tools/preload.mjs');
 });
+
+test('the still of the hangar is in front of the 3D view, and behind the title and the buttons', () => {
+  const at = ['<canvas id="c"', '<div id="still"', '<main id="sheet"'].map((tag) => read('index.html').indexOf(tag));
+  assert.ok(at[0] > 0 && at[0] < at[1] && at[1] < at[2]);
+});

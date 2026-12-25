@@ -1,19 +1,26 @@
-// The start page's view: your newest plane, parked in the hangar. The loading screen shows a still of the same hall from
-// the same spot, so when the game is ready the plane fades in and nothing else moves.
+// The start page's view: your newest plane, parked in the hangar. Until the hall's own pictures have arrived, a still of it
+// (#still, also behind the loading screen) stands in front. It was taken from the same spot, so then the plane fades in and
+// nothing else moves. The buttons work all along.
 import * as THREE from 'three';
+import { first, parts, picture } from '../load.js';
 import * as sound from '../sound.js';
 import { app, lens } from '../state.js';
 import { $, say, tags } from '../ui/sheet.js';
 import { calm, clamp } from '../util.js';
-import { makeHangar } from '../view/hangar.js';
+import { homeView, makeHangar } from '../view/hangar.js';
 import { cut } from './cut.js';
 import { camera, setPlane } from './stage.js';
 
 const DRIFT = 0.07; // radians, the slow walk from side to side
-const TURN = 0.6; // radians, how far a thumb can turn the view before it meets a wall
+const TURN = 0.5; // radians, how far a thumb can turn the view before it meets a wall
+const ROOF = 1.36; // radians from straight up, as high as it can go
+const PICTURES = ['hangar', 'hangar-floor', 'hangar-around'].map((name) => `textures/world/${name}.webp`);
+const PATIENCE = 8000; // ms. With no signal the still goes anyway, and there's a plain dark hall
+const FADE = 500; // ms, as in css/menu.css
 
 export const start = { scene: null }; // only there while you're on the page
 let hall,
+  still = false, // the camera stays put until the still picture has faded
   slide = 0; // how far the picture has moved to make room for the words, in pixels: up and down, or across a wide screen
 const from = new THREE.Vector3(),
   look = new THREE.Vector3(),
@@ -35,10 +42,28 @@ export function parkInHangar() {
   app.mode = 'start';
   app.clock = slide = 0;
   Object.assign(lens, { orbit: 0, tilt: 0, zoom: 1 });
+  uncover(hall);
 }
+
+// Take the still away once there's something as good behind it.
+async function uncover(mine) {
+  still = true;
+  $('#still').classList.remove('gone');
+  first(PICTURES);
+  const arrived = [parts('models/hangar.bin.gz'), ...PICTURES.map((path) => new Promise((then) => picture(path, { then })))];
+  while ($('#boot')) await pause(100); // pictures only start coming once the game can be played
+  await Promise.race([Promise.all(arrived).catch(() => {}), pause(PATIENCE)]);
+  await pause(100); // it has to be drawn once
+  if (hall !== mine) return;
+  $('#still').classList.add('gone');
+  await pause(FADE);
+  if (hall === mine) still = false;
+}
+const pause = (ms) => new Promise((go) => setTimeout(go, ms));
 
 // Call it before going anywhere else. It does nothing if you weren't on the start page.
 export function leaveStart() {
+  $('#still').classList.add('gone');
   if (!hall) return;
   cut();
   app.plane.root.removeFromParent();
@@ -46,30 +71,20 @@ export function leaveStart() {
   hall = start.scene = null;
 }
 
-// Where the camera stands. A stand-in: view/hangar.js gets its own homeView() along with the new hangar and its still.
-function homeView(size, aspect) {
-  const tall = aspect < 1,
-    fov = tall ? 50 : 40,
-    far = (size * (tall ? 0.95 : 1.25)) / (2 * Math.tan((fov * Math.PI) / 360) * Math.min(aspect, 1.4)),
-    look = new THREE.Vector3(0, size * 0.09, 0),
-    eye = new THREE.Vector3(Math.cos(0.75), 0.16, Math.sin(0.75)).normalize().multiplyScalar(far).add(look);
-  return { eye, look, fov };
-}
-
 const size = () => Math.max(app.plane.span, app.plane.L);
 
 export function startTick(dt) {
-  if (!calm) app.clock += dt;
+  if (!calm && !still) app.clock += dt;
   const W = innerWidth,
     H = innerHeight,
     wide = W >= 900,
-    view = homeView(size(), W / H);
+    view = homeView(size());
   lens.orbit = clamp(lens.orbit, -TURN, TURN);
   // The same camera as the still, then turned by your thumb and the drift
   look.copy(view.look);
   spot.setFromVector3(from.subVectors(view.eye, look));
   spot.theta -= lens.orbit + Math.sin(app.clock * 0.16) * DRIFT;
-  spot.phi = clamp(spot.phi - Math.max(0, lens.tilt - 0.04), 0.9, spot.phi);
+  spot.phi = clamp(spot.phi - Math.max(0, lens.tilt - 0.04), ROOF, spot.phi);
   camera.position.setFromSpherical(spot).add(look);
   camera.lookAt(look);
   camera.aspect = W / H;
@@ -77,9 +92,9 @@ export function startTick(dt) {
   camera.clearViewOffset();
   camera.updateMatrixWorld();
   const to = wide ? W * 0.16 : middle() - planeAt(H);
-  slide = calm ? to : slide + (to - slide) * (1 - Math.exp(-dt * 2.5));
+  if (!still) slide = calm ? to : slide + (to - slide) * (1 - Math.exp(-dt * 2.5));
   camera.setViewOffset(W, H, wide ? -slide : 0, wide ? 0 : -slide, W, H);
-  hall.show?.(camera);
+  hall.show(camera);
 }
 
 // The middle of the space between the title and the buttons, wherever they end up on this phone. Settings and Help have
