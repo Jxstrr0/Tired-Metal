@@ -4,10 +4,10 @@
 // A joint is a group of places on the plane that wears out because of one design choice. That is the point of the game:
 // a crack should send you back to the bench knowing which slider did it.
 import { stats, LIMITS } from './design.js';
-import { flights } from './economy.js';
 import { engineOf } from './engines.js';
 import { fit } from './fit.js';
-import { storm } from './wear.js';
+import { trips } from './places.js';
+import { saltYear, storm } from './wear.js';
 
 // `bill` is what it costs when it breaks, as a share of the plane's price.
 // `places` are the spot ids on the 3D plane, without the L or R side letter. `parts` are the sliders to blame, worst first.
@@ -111,18 +111,26 @@ export function strain(d, r, s = stats(d)) {
     power = (d.hp * 2 * engineOf(d).pull) / s.mass;
   return {
     wing: gust / s.limit,
-    engine: (0.54 * (power / 0.24) ** 0.9) / tough,
-    gear: (0.5 * (s.vl / 38) * (r.soft ? 1.15 : 1) * (d.fat ? 1 : 1.15)) / tough,
-    body: (0.7 * ((d.seats * 95) / s.empty / 0.36) ** 1.2) / tough,
-    tank: (0.55 * (d.fuel / s.mass / 0.15) ** 0.6 * (gust / 2.1) ** 0.6) / tough,
-    tail: (0.6 * (s.kmh / 470) * (gust / 2.1) ** 0.6) / tough,
+    engine: (0.49 * (power / 0.24) ** 0.9) / tough,
+    gear: (0.46 * (s.vl / 38) * (r.soft ? 1.15 : 1) * (d.fat ? 1 : 1.15)) / tough,
+    body: (0.64 * ((d.seats * 95) / s.empty / 0.36) ** 1.2) / tough,
+    tank: (0.51 * (d.fuel / s.mass / 0.15) ** 0.6 * (gust / 2.1) ** 0.6) / tough,
+    tail: (0.55 * (s.kmh / 470) * (gust / 2.1) ** 0.6) / tough,
   };
 }
 // The wheels and the cabin tire with every flight. Storms and engines tire the rest with every year.
-const laps = (id, r, s) => (id === 'gear' || id === 'body' ? flights(s, r) / 2.6 : 1);
+const laps = (id, r, s) => (id === 'gear' || id === 'body' ? trips(r, [s])[0] / 2.6 : 1);
 const wearRate = (x, lap, t) => 0.5 * lap * (x / 0.9) ** 5 * t.tire;
+// Sea air gets into the cabin's skin and the wheel legs, however gently you fly
+const salt = (id, d, r) => (id === 'gear' || id === 'body' ? saltYear(d, r) : 0);
+// Why this joint is tiring on this route, in one line
+export const because = (d, r, id) =>
+  r && salt(id, d, r) * 2 * jointLasts(d, r, id) > 1
+    ? 'Sea air gets under the paint and eats the metal from inside.'
+    : JOINTS[id].why;
 // Years until this joint cracks on this route.
-export const jointLasts = (d, r, id, t = PLAIN, s = stats(d)) => 1 / wearRate(strain(d, r, s)[id], laps(id, r, s), t);
+export const jointLasts = (d, r, id, t = PLAIN, s = stats(d)) =>
+  1 / (wearRate(strain(d, r, s)[id], laps(id, r, s), t) + salt(id, d, r) * t.tire);
 // Years until the first crack anywhere.
 export const lasts = (d, r, s = stats(d)) => Math.min(...IDS.map((id) => jointLasts(d, r, id, PLAIN, s)));
 
@@ -171,8 +179,10 @@ function strainOf(p, r, s) {
 }
 
 // How much of a joint's life one year uses up. The edges of a riveted patch tire sooner.
-const yearOf = (g, id, x, r, s, t, pace) =>
-  wearRate(x[id], laps(id, r, s), t) * pace * (g.patched && !g.glued ? 1.6 : 1);
+const yearOf = (p, id, x, r, s, t, pace) => {
+  const g = metal(p)[id];
+  return (wearRate(x[id], laps(id, r, s), t) * pace + salt(id, p.d, r) * t.tire) * (g.patched && !g.glued ? 1.6 : 1);
+};
 
 // One plane's year. `luck` is how the year's worst storm compared with a normal one (about 0.8 to 1.12).
 // `pace` is how hard the route is flown (1 is normal). Returns the groups that broke. The caller turns those into bills and scenes.
@@ -185,7 +195,7 @@ export function wearYear(p, r, luck = 1, t = PLAIN, pace = 1) {
     const g = m[id];
     // A crack never breaks in the year it starts, so there is always a chance to find it first.
     if (!g.crack) {
-      g.worn += yearOf(g, id, x, r, s, t, pace) * quirk(p, id);
+      g.worn += yearOf(p, id, x, r, s, t, pace) * quirk(p, id);
       if (g.worn >= 1) {
         g.worn = 1;
         g.crack = FIRST;
@@ -225,14 +235,13 @@ export function yearsToCrack(p, r, t = PLAIN, pace = 1) {
   const s = stats(p.d),
     x = strainOf(p, r, s),
     m = metal(p);
-  return Math.min(...IDS.map((id) => (1 - m[id].worn) / yearOf(m[id], id, x, r, s, t, pace)));
+  return Math.min(...IDS.map((id) => (1 - m[id].worn) / yearOf(p, id, x, r, s, t, pace)));
 }
 // What a year of flying this route takes out of the metal, in the money it would cost to put back
 export function metalUsed(p, r, t = PLAIN, pace = 1) {
   const s = stats(p.d),
-    x = strainOf(p, r, s),
-    m = metal(p);
-  return IDS.reduce((a, id) => a + Math.min(3, yearOf(m[id], id, x, r, s, t, pace)) * rebuildCost(p, id, t), 0);
+    x = strainOf(p, r, s);
+  return IDS.reduce((a, id) => a + Math.min(3, yearOf(p, id, x, r, s, t, pace)) * rebuildCost(p, id, t), 0);
 }
 
 // ---- new metal ----

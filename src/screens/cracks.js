@@ -75,7 +75,7 @@ function choose(id, planes, all) {
   show(
     'crack',
     `<h1>${crackLength(g.crack)} crack at the ${spot?.name || sim.JOINTS[id].name}</h1>
-    <p>${timeLeft(p, id)} ${sim.JOINTS[id].why}</p>
+    <p>${timeLeft(p, id)} ${sim.because(p.d, sim.routeOf(p), id)}</p>
     ${others ? `<p><b style="color:var(--red)">${others === 1 ? 'Another plane of this design has one too.' : `${others} more of this design have one too.`}</b></p><div class="tabs"><button data-all="1" class="${all ? 'on' : ''}">Fix all ${planes.length}</button><button data-all="" class="${all ? '' : 'on'}">Just this one</button></div>` : ''}
     ${jobs.map((j) => `<button class="opt" data-how="${j.how}">${j.name}, ${cheap(j.cost)}<small>${shopTime(j.out)}. ${note[j.how]}${j.away ? ' Your hangar is full, so another shop does it for more.' : ''}</small></button>`).join('')}
     <p style="margin:10px 0 0">${moral(p, id)}</p>
@@ -91,7 +91,7 @@ function choose(id, planes, all) {
   onTap('#fly', back);
   onTap('#bench', () => {
     leaveHangar();
-    redesign(`${sim.JOINTS[id].why} ${moral(p, id)}`);
+    redesign(`${sim.because(p.d, sim.routeOf(p), id)} ${moral(p, id)}`);
   });
 }
 

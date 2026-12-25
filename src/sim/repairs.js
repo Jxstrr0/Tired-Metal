@@ -40,9 +40,9 @@ export function repairs(game, ps, id, t = PLAIN) {
     .filter((job) => job.n);
 }
 export function mend(game, ps, id, how, t = PLAIN) {
-  const job = repairs(game, ps, id, t).find((j) => j.how === how),
-    cost = each(ps, id, how, t);
+  const job = repairs(game, ps, id, t).find((j) => j.how === how);
   if (!job) return null;
+  const cost = each(ps, id, how, t);
   for (const p of ps) {
     const g = metal(p)[id];
     if (!canFix(g, how, t)) continue;

@@ -20,6 +20,13 @@ test('each slider wears out its own part', () => {
   ])
     assert.ok(life({ ...D, ...more }, id) < life(D, id), `${id} should tire sooner with ${JSON.stringify(more)}`);
 });
+test('sea air wears the cabin and the wheels, and says so', () => {
+  const sea = { ...R, salt: 0.09 };
+  assert.ok(F.jointLasts(D, sea, 'body') < life(D, 'body'));
+  assert.equal(F.jointLasts(D, sea, 'wing'), life(D, 'wing'));
+  assert.match(F.because(D, sea, 'body'), /Sea air/);
+  assert.equal(F.because(D, R, 'body'), F.JOINTS.body.why);
+});
 test('a stronger frame helps every part', () => {
   for (const id in F.JOINTS) assert.ok(life({ ...D, frame: 1.3 }, id) > life(D, id), id);
 });

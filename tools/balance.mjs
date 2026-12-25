@@ -80,7 +80,7 @@ function runGroup({ name, count, from, to }, size) {
   for (let i = 0; i < 60000 && results.length < size; i++) {
     const d = randomDesign(),
       price = sim.stats(d).price;
-    if (price < from || price > to || !sim.ROUTES.some((r) => sim.fit(d, r).ok)) continue;
+    if (price < from || price > to || !sim.openPlaces(sim.newGame()).some((r) => sim.fit(d, r).ok)) continue;
     const out = play(d, count, 'overhaul');
     if (out) results.push({ d, worth: out.worth });
   }
@@ -91,7 +91,7 @@ function runGroup({ name, count, from, to }, size) {
   for (const { d } of results.slice(0, 3)) {
     const s = sim.stats(d);
     console.log(
-      `${d.seats} seats, ${d.span} m wide, ${d.hp} hp, ${d.fuel} kg, frame ${d.frame.toFixed(2)}, ${d.fat ? 'fat' : 'skinny'} tires | $${s.price.toFixed(1)}M, ${s.limit.toFixed(1)} g, ${Math.round(s.kmh)} km/h, flies to ${sim.ROUTES.filter((r) => sim.fit(d, r).ok).map((r) => r.id)}`,
+      `${d.seats} seats, ${d.span} m wide, ${d.hp} hp, ${d.fuel} kg, frame ${d.frame.toFixed(2)}, ${d.fat ? 'fat' : 'skinny'} tires | $${s.price.toFixed(1)}M, ${s.limit.toFixed(1)} g, ${Math.round(s.kmh)} km/h, flies to ${sim.openPlaces(sim.newGame()).filter((r) => sim.fit(d, r).ok).map((r) => r.id)}`,
     );
     for (const plan of ['overhaul', 'replace', 'keep']) {
       const runs = Array.from({ length: 12 }, () => play(d, count, plan)),

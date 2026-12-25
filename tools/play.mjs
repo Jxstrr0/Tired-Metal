@@ -182,7 +182,7 @@ async function manage() {
   await page.evaluate(() => TM.home());
   await run(0.1);
   await picture('manage');
-  await see('[data-place="river"]', 'place');
+  await see('#sheet [data-place="river"]', 'place');
   await picture('place');
   const planned = () => page.evaluate(() => TM.sim.expected(TM.app.game));
   const before = await planned();
@@ -233,6 +233,20 @@ async function manage() {
   await picture('short');
   await see('#yr', 'bank');
   await picture('must-sell');
+  // later on, with many places to choose from
+  await page.evaluate(() => {
+    const { app } = TM;
+    Object.assign(app.game, { cash: 60, loan: 0, year: 1993, open: ['ice', 'ridge', 'capital', 'isle'] });
+    TM.home();
+  });
+  await run(1);
+  await picture('places');
+  await see('#sheet [data-place="money"]', 'place');
+  await picture('to-open');
+  await see('#open', 'place');
+  must((await page.evaluate(() => TM.app.game.cash)) === 57, 'opening a place should cost its setup');
+  await see('#des', 'bench');
+  await picture('bench-many');
 }
 
 // Real clock, real thumb: the slider follows a drag, holding the button pulls harder, and a reload keeps the airline.
