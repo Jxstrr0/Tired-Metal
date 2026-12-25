@@ -13,9 +13,10 @@ import { place, PLACES, trips } from './places.js';
 // speed: against what people expect that year.  trust: how people feel about it, as yours is game.name.
 // taste: how much it likes a place.  wants: what it asks of a plane when it buys one of yours (sales.js).
 // wear: how hard it flies its planes.  colors: its paint, in the same order as a livery in view/plane.js.
+// The names can change, the ids can't: saves point at them.
 export const RIVALS = {
   tamarack: {
-    name: 'Tamarack Air',
+    name: 'Plainsong Air',
     from: 1983,
     what: 'Old, careful, and in no hurry. It buys planes that last.',
     ...{ speed: 0.95, trust: 1, wear: 1, wants: 'lasts' },
@@ -31,7 +32,7 @@ export const RIVALS = {
     colors: ['#2b2f36', '#b9c0c7', '#111419'],
   },
   sundog: {
-    name: 'Sundog',
+    name: 'Hotfoot',
     from: 1991,
     what: 'New jets and people with somewhere to be. It pays for speed.',
     ...{ speed: 1.2, trust: 0.9, wear: 1.2, wants: 'kmh' },
