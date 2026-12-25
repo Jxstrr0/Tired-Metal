@@ -21,12 +21,21 @@ const translate = (scene, lights) =>
     renderer.compileAsync(scene, camera, lights).catch(() => {}),
     new Promise((go) => setTimeout(go, 4000)),
   ]);
-export const firstPicture = () => translate(start.scene ?? strip.scene);
+// The start page is in the hangar, so get the airstrip ready behind the loading screen too. Then a quick tap on First flight
+// doesn't freeze. Shadows only get their paint when something is really drawn, so draw it once. The hangar goes on top.
+export async function firstPicture() {
+  const { root } = app.plane;
+  await Promise.all([translate(start.scene ?? strip.scene), translate(strip.scene), translate(root, strip.scene)]);
+  const home = root.parent;
+  strip.scene.add(root);
+  camera.position.set(30, 9, 30); // about where you stand before the first take-off
+  camera.lookAt(0, 3, 0);
+  renderer.render(strip.scene, camera);
+  home.add(root);
+}
 
 // One job at a time, each at a moment when nothing moves and nobody is touching the phone.
 const jobs = [
-  () => translate(strip.scene), // the page opens in the hangar, so the first look outside comes later
-  () => translate(app.plane.root, strip.scene),
   () => translate(warmEffects(), strip.scene),
   () => (stage.map ??= makeMap()),
   () => {
