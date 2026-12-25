@@ -416,8 +416,12 @@ const CHECKS = {
         send('pointerup', 200); // straight after the last move
       });
       const [thrown] = await at();
-      await p.waitForTimeout(500);
-      const [glided] = await at();
+      // GitHub's machines can take half a second to draw one picture, so wait for it to glide instead of looking once
+      let glided = thrown;
+      for (let i = 0; i < 60 && glided <= thrown + 0.02; i++) {
+        await p.waitForTimeout(100);
+        [glided] = await at();
+      }
       assert.ok(glided > thrown + 0.02, `it didn't glide: ${thrown} to ${glided}`);
       await thumb('pointerdown', 1, 100);
       await thumb('pointermove', 1, 130);
