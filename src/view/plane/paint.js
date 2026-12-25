@@ -185,7 +185,8 @@ void paint(inout vec3 col){
   // ---- age ----
   float clean = 1. - glass, under = smoothstep(uR * .4, -uR * 1.2, h);
   float drip = in0 * smoothstep(.0, .10, -(wy + ws.y)) * smoothstep(.75, .1, -(wy + ws.y)) * smoothstep(ws.x * 1.3, 0., wk);
-  age(col, vec2(a, h + side * 1.7), max(smoothstep(.13, .0, min(frame, lap)), drip * .9), under, metalSkin, clean);
+  // both sides read the same marks, shifted by how far across they are: no join along the top, and no mirror image
+  age(col, vec2(a + vP.z * .6, h), max(smoothstep(.13, .0, min(frame, lap)), drip * .9), under, metalSkin, clean);
   // less light gets in under the wing
   pOpen = 1. - .5 * smoothstep(uWing.y, uWing.y * .4, abs(x - uWing.x)) * smoothstep(uR * 1.1, 0., abs(vP.y - uWing.z)) * step(0., (uWing.z - vP.y) * sign(uWing.z));
 }
