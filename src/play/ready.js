@@ -31,7 +31,9 @@ export async function firstPicture() {
   strip.scene.add(root);
   camera.position.set(30, 9, 30); // about where you stand before the first take-off
   camera.lookAt(0, 3, 0);
+  renderer.setViewport(0, 0, 1, 1); // a dot is enough, and quick to fill
   renderer.render(strip.scene, camera);
+  renderer.setViewport(0, 0, innerWidth, innerHeight);
   home.add(root);
 }
 
