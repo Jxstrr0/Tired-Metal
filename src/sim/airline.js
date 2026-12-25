@@ -16,6 +16,7 @@
 //   offers, deals     contracts you could sign, and ones you did (see contracts.js)
 //   log               { year, net } for each year flown       seed   for the dice
 import { completeDesign, overhaul, stats } from './design.js';
+import { metal } from './fatigue.js';
 import { START_CASH, START_YEAR } from './eras.js';
 import { place } from './places.js';
 
@@ -48,6 +49,7 @@ export function completeGame(old) {
     d: completeDesign(p.d),
     route: place(p.route) ? p.route : null, // a place that's gone: park the plane
   }));
+  game.planes.forEach(metal); // so a game that was only looked at still matches its save
   return game;
 }
 
