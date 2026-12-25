@@ -1,0 +1,95 @@
+// The body: skin, wing fairing, tail fin, tailplane, and the small things bolted on.
+import * as T from 'three';
+import { clamp, curve, lerp, loft } from './geo.js';
+
+const ring = (n, f) => Array.from({ length: n }, (_, j) => f(j / n * Math.PI * 2));
+
+export function bodySkin(m, low) {
+  const { L, r, nl, tl } = m, sides = low ? 20 : 48, xs = [];
+  const nose = low ? 9 : 26, mid = low ? 3 : 10, tail = low ? 8 : 20;
+  for (let i = 0; i <= nose; i++) { const w = i / nose; xs.push(L / 2 - w * w * nl); }       // rings bunch up at the tip
+  for (let i = 1; i < mid; i++) xs.push(lerp(L / 2 - nl, -L / 2 + tl, i / mid));
+  for (let i = 0; i <= tail; i++) xs.push(lerp(-L / 2 + tl, -L / 2, i / tail));
+  xs[0] -= .0004 * nl;
+  return loft(xs.map(x => ring(sides, a => m.skinAt(x, a))), { capStart: true, capEnd: true });
+}
+
+// Where wing meets body: a hump over a high wing, or a deep keel under a low one.
+export function fairing(m, low) {
+  const { r, wx, wy, root } = m, n = low ? 8 : 22, len = m.low ? root * 1.5 + r * .5 : root * 1.25 + r * .7, x0 = wx - root * (m.low ? .12 : .06);
+  const top = curve([0, .10, .28, .5, .72, .9, 1], m.low ? [0, .5, .9, 1, .92, .5, 0] : [0, .55, .95, 1, .86, .42, 0]);
+  const rings = [];
+  for (let i = 0; i <= n; i++) {
+    const u = i / n, x = x0 + len / 2 - u * len, k = top(u), [cy, hh, ww] = m.section(x);
+    rings.push(ring(low ? 14 : 36, a => {
+      const c = Math.cos(a), s = Math.sin(a), sq = (v, p) => Math.sign(v) * Math.abs(v) ** p;
+      if (m.low) return [x, cy - hh * .52 + sq(c, .8) * (hh * .30 + k * r * .30), sq(s, .62) * (ww * .70 + k * r * .34)];
+      const up = wy + m.root * m.thick(0) * .62 + .04 * r - cy - hh * .5;
+      return [x, cy + hh * .5 + sq(c, .8) * (hh * .28 + k * (up - hh * .28)), sq(s, .7) * (ww * .5 + k * r * .30)];
+    }));
+  }
+  return loft(rings, { capStart: true, capEnd: true });
+}
+
+// thickness of a plain, even-sided wing section, 0 at the front to 1 at the back
+const even = x => 2.97 * Math.sqrt(x) - 1.26 * x - 3.52 * x * x + 2.84 * x ** 3 - 1.03 * x ** 4;
+const CH = (n) => Array.from({ length: n + 1 }, (_, i) => (1 - Math.cos(i / n * Math.PI)) / 2);
+
+// Fin: vu is [front to back, height], both 0 to 1.
+export function fin(m, low) {
+  const { th, finRoot, finTip, finLean, finX, finY, r } = m, n = low ? 6 : 12, cs = CH(low ? 5 : 12), rings = [], uv = [];
+  for (let i = 0; i <= n; i++) {
+    const s = i / n, y = s * th, dorsal = Math.max(0, 1 - s / .28) ** 2.2 * r * (m.jet ? .9 : 1.7);   // the long fillet running up from the body
+    const c0 = lerp(finRoot, finTip, s), front = finX - s * th * finLean, back = front - c0, c = c0 + dorsal, tk = c0 * .105 * (1 - .15 * s), round = s > .97 ? .55 : 1;
+    const ringP = [], ringU = [];
+    const pt = (u, sg) => { const x = front + dorsal - u * c; ringP.push([x, finY + y - (1 - s) * .02, sg * even(u) * tk * round * .5]); ringU.push([clamp((front - x) / c0, 0, 1), s]); void back; };
+    for (let j = cs.length - 1; j >= 0; j--) pt(cs[j], 1);
+    for (let j = 1; j < cs.length - 1; j++) pt(cs[j], -1);
+    rings.push(ringP); uv.push(ringU);
+  }
+  return loft(rings, { uv, capEnd: true, flip: true });
+}
+
+export function tailplane(m, low) {
+  const { sb, sc, jet, tTail, th } = m, cs = CH(low ? 5 : 11), n = low ? 4 : 10, out = [];
+  const x = tTail ? m.finX - th * m.finLean - m.finTip * .42 : -m.L / 2 + m.r * .9 + sc * .55, y = tTail ? m.finY + th * .985 : m.section(-m.L / 2 + m.r * 1.6)[0] + m.r * .08;
+  for (const side of [1, -1]) {
+    const rings = [], uv = [];
+    for (let i = 0; i <= n; i++) {
+      const s = i / n, c = lerp(sc, sc * (jet ? .38 : .58), s), front = sc * .5 - s * sb * (jet ? .62 : .14), tk = c * .10 * (s > .96 ? .5 : 1), P = [], U = [];
+      const pt = (u, sg) => { P.push([front - u * c, sg * even(u) * tk * .5 + s * sb * (tTail ? 0 : .10), side * s * sb]); U.push([u, s]); };
+      for (let j = cs.length - 1; j >= 0; j--) pt(cs[j], 1);
+      for (let j = 1; j < cs.length - 1; j++) pt(cs[j], -1);
+      rings.push(P); uv.push(U);
+    }
+    out.push(loft(rings, { uv, flip: side < 0, capEnd: true }));
+  }
+  return { pieces: out, x, y };
+}
+
+// The bullet where a high tailplane sits on the fin.
+export function bullet(m) {
+  const len = m.finTip * 1.45, R = m.finTip * .13;
+  return loft(Array.from({ length: 13 }, (_, i) => { const u = i / 12, k = Math.sin(Math.PI * u ** .62) ** .7 * R + .002; return ring(14, a => [len * (.52 - u), Math.cos(a) * k, Math.sin(a) * k]); }), {});
+}
+
+// Aerials, lights, wipers, the exhaust in the tail: things you only notice up close, but would miss.
+export function trinkets(kit, m) {
+  const { L, r, nl, tl } = m, dark = { color: '#1b1e23', rough: .6 }, top = x => m.skinAt(x, 0)[1], bot = x => m.skinAt(x, Math.PI)[1];
+  const blade = (x, up, h = .3 * m.size, c = .22 * m.size) => {
+    const s = new T.Shape([new T.Vector2(c * .6, 0), new T.Vector2(-c * .5, 0), new T.Vector2(-c * .75, h), new T.Vector2(-c * .3, h)]);
+    const g = new T.ExtrudeGeometry(s, { depth: .03, bevelEnabled: true, bevelSize: .012, bevelThickness: .012, bevelSegments: 1 });
+    g.translate(0, 0, -.015);
+    kit.add(g, { color: '#eceae4', rough: .4, at: [x, (up ? top(x) : bot(x)) + (up ? -.02 : .02), 0], scale: [1, up ? 1 : -1, 1] });
+  };
+  blade(L / 2 - nl * 1.25, true); blade(-L / 2 + tl * 1.1, true); blade(L / 2 - nl * 1.05, false);
+  // beacons, top and bottom
+  for (const up of [true, false]) { const x = m.wx + (up ? -m.root * 1.25 : -m.root * .2), y = up ? top(x) : bot(x) - (m.low ? r * .12 : 0); kit.add(new T.SphereGeometry(.09 * m.size, 10, 8), { color: '#e2231a', rough: .15, at: [x, y, 0], scale: [1.4, 1, 1] }); }
+  // speed probes under the cockpit
+  for (const s of [1, -1]) for (const k of [0, 1]) { const x = L / 2 - nl * (.42 + k * .06), [px, py, pz] = m.skinAt(x, s * (1.75 + k * .14)); kit.rod([px, py, pz], [px + .02, py, pz + s * .09], .014, { color: '#8d9299', metal: .9, rough: .3 }, 6); kit.rod([px - .02, py, pz + s * .09], [px + .24, py, pz + s * .09], .012, { color: '#8d9299', metal: .9, rough: .3 }, 6); }
+  // the tail's exhaust
+  const [ey, eh, ew] = m.section(-L / 2);
+  kit.add(new T.CylinderGeometry(1, 1, .04, 16), { ...dark, at: [-L / 2 - .015, ey, 0], rot: [0, 0, Math.PI / 2], scale: [eh * .72, 1, ew * .72] });
+  if (m.d.radar) kit.add(new T.SphereGeometry(1, 18, 12), { color: '#23262b', rough: .5, at: [L / 2 - nl * .035, m.section(L / 2 - nl * .03)[0], 0], scale: [r * .17, r * .26, r * .26] });
+  if (m.d.sensors) for (let i = 0; i < 5; i++) blade(L / 2 - nl * 1.5 - i * r * .8, i % 2 === 0, .13 * m.size, .16 * m.size);
+}
