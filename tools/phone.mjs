@@ -104,6 +104,10 @@ const CHECKS = {
       assert.match(await p.evaluate((k) => localStorage.getItem(k), KEY + '-broken'), /^\{"game"/);
     },
   ],
+  'a save with a bent field falls back too, instead of never opening': [
+    { local: { [KEY]: { ...airline(1990), game: { ...airline(1990).game, log: null } }, [KEY + '-before']: airline(1989) } },
+    async (p) => assert.equal((await at(p)).year, 1989),
+  ],
   'a plane sent to a place that is gone gets parked': [
     { local: { [KEY]: { ...airline(1990), game: { ...airline(1990).game, planes: [{ mk: 1, built: 1988, route: 'atlantis', d: D }] } } } },
     async (p) => assert.equal(await p.evaluate(() => TM.app.game.planes[0].route), null),
@@ -371,7 +375,13 @@ const CHECKS = {
   'the map is built ahead of time, while nobody is touching anything': [
     {},
     async (p) => {
-      await p.waitForFunction(async () => (await import('/src/state.js')).stage.map, null, { polling: 300 });
+      // Not waitForFunction: it takes a promise as a yes, so it would never wait here.
+      const built = await p.evaluate(async () => {
+        const { stage } = await import('/src/state.js');
+        for (let n = 0; n < 100 && !stage.map; n++) await new Promise((go) => setTimeout(go, 300));
+        return !!stage.map;
+      });
+      assert.ok(built);
       assert.notEqual(await p.evaluate(() => TM.app.mode), 'map');
     },
   ],
