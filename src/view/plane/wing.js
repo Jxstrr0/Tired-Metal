@@ -1,7 +1,8 @@
 // The wings: one smooth skin each, with real flaps, tips and tracks.
 import * as T from 'three';
-import { Kit, clamp, join, lerp, loft, skinOf, turned } from './geo.js';
-import { INK, inks, part } from './models.js';
+import { hang, inksFor, shaded } from './bits.js';
+import { Kit, clamp, join, lerp, loft, turned } from './geo.js';
+import { INK, PART, inks, part } from './models.js';
 
 const CREAM = '#f3f1ea';
 const yt = (x) => 5 * (0.2969 * Math.sqrt(x) - 0.126 * x - 0.3516 * x * x + 0.2843 * x ** 3 - 0.1036 * x ** 4);
@@ -11,7 +12,6 @@ const FLAP = 0.71; // where the flap starts, front to back
 const LIP = 0.84; // the top skin reaches back over the flap this far
 const NIB = 0.745; // and over the aileron this far
 const AILERON = 0.935; // where the aileron ends, root to tip
-const PART = 10; // a point of the wing whose first uv number is over this is a part with its own colour: PART + INK
 const arch = (m) => (m.wing === 'straight' ? 0.022 : 0.014);
 
 // Where on the wing (s: root 0 to tip 1, c: front 0 to back 1, over: +1 top skin, -1 bottom).
@@ -117,11 +117,6 @@ function hollow(m, side, secs, top, under) {
   return shaded(g, 0.8);
 }
 
-const shaded = (g, dark) => {
-  g.setAttribute('aShade', new T.BufferAttribute(new Float32Array(g.attributes.position.count).fill(dark), 1));
-  return g;
-};
-
 // The wing without its flaps and ailerons.
 export function wingSkin(m, side, low) {
   const [s0, s1] = flapSpan(m),
@@ -175,29 +170,22 @@ function flapPiece(m, side, s0, s1, follow) {
   return g;
 }
 
-// A part from Blender that bends with the wing, because it's in the same skin. follow: how much it goes with the flap.
-function hang(name, side, s, m, at, scale, follow = 0) {
-  const from = part(name),
-    g = skinOf(from, { at, scale }),
-    { uv, position } = g.attributes,
-    hinge = new Float32Array(position.count * 3),
-    [hx, hy] = wingPoint(m, s, FLAP, 0);
-  for (let i = 0; i < position.count; i++) {
-    uv.setXY(i, PART + from.mat[i], s * m.b);
-    hinge.set([hx, hy - m.thick(s) * m.chord(s) * 0.3, follow], i * 3);
-  }
-  g.setAttribute('aHinge', new T.BufferAttribute(hinge, 3));
-  return g;
-}
-
 // Wicks, vortex generators, and what carries the flaps.
 function fittings(m, side, fuel) {
   const list = [],
     [s0, s1] = flapSpan(m),
     k = m.size;
-  const put = (name, s, c, over, scale, follow, dy = 0) => {
+  // follow: how much it goes with the flap
+  const put = (name, s, c, over, scale, follow = 0, dy = 0) => {
     const p = wingPoint(m, s, c, over, side);
-    list.push(hang(name, side, s, m, [p[0], p[1] + dy, p[2]], [scale[0], scale[1], side * scale[2]], follow));
+    const [hx, hy] = wingPoint(m, s, FLAP, 0);
+    list.push({
+      name,
+      at: [p[0], p[1] + dy, p[2]],
+      scale: [scale[0], scale[1], side * scale[2]],
+      v: s * m.b,
+      hinge: [hx, hy - m.thick(s) * m.chord(s) * 0.3, follow],
+    });
   };
   for (const s of [0.76, 0.84, 0.92, 0.97]) put('wick', s, 0.995, 0, [0.2 * k, 0.2 * k, 0.2 * k]);
   for (let i = 0; i < 14; i++) put('vane', lerp(s1 - 0.12, AILERON, i / 13), 0.16, 1, [0.075 * k, 0.07 * k, 0.075 * k], 0, -0.004);
@@ -211,7 +199,7 @@ function fittings(m, side, fuel) {
       put('canoe_back', s, 0.42, -0.75, size, 0.55);
     } else put('flap_arm', s, 0.6, -0.9, [c * 0.2, c * 0.15, c * 0.13], 0.3);
   }
-  return list;
+  return hang(list);
 }
 
 // The long pods under the wing that carry the flaps, and on fast wings some of the fuel.
@@ -254,7 +242,7 @@ export function wingGeometry(m, side, low) {
   if (m.wing === 'straight') list.push(flapPiece(m, side, s0 + 0.002, s1 - 0.002, 1));
   else list.push(flapPiece(m, side, s0 + 0.002, 0.368, 1), flapPiece(m, side, 0.372, s1 - 0.002, 1));
   list.push(flapPiece(m, side, s1 + 0.003, AILERON - 0.002, 0));
-  if (part('canoe_front')) list.push(...fittings(m, side, podFuel(m)));
+  if (part('canoe_front')) list.push(fittings(m, side, podFuel(m)));
   else if (m.flaps || m.jet)
     for (let i = 0; i < 3; i++) list.push(track(m, side, lerp(s0 + 0.09, s1 - 0.03, (i + 0.35) / 2.7), podFuel(m)));
   return join(list);
@@ -346,7 +334,7 @@ function wingPaint(p, braced) {
     uOpen: m.build === 'open' ? 1 : 0,
     uReal: p.far ? 0 : 1,
     uJet: m.jet ? 1 : 0,
-    uInk: p.ink.map(([r, g, b, metal, rough]) => new T.Vector4(r, g, b, metal > 0.5 ? -rough : rough)), // below 0 is metal
+    uInk: inksFor(p),
     uEz: new T.Vector4(props[0] || 0, props[1] || 0, 0, 0),
   });
 }

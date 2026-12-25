@@ -32,6 +32,9 @@ export const INKS = {
 const NAMES = Object.keys(INKS);
 export const INK = Object.fromEntries(NAMES.map((name, i) => [name, i])); // their numbers
 
+// In a painted skin, a point whose first uv number is over this is a small part with its own colour: PART + INK.steel, say.
+export const PART = 10;
+
 const shelf = new Map(); // name -> { pos, nor, mat, open, index, about }
 export const part = (name) => shelf.get(name);
 export const ready = () => shelf.size > 0;

@@ -111,14 +111,19 @@ function normals(pos, idx) {
     const x = uy * vz - uz * vy,
       y = uz * vx - ux * vz,
       z = ux * vy - uy * vx;
-    for (const o of [a, b, c]) {
-      out[o] += x;
-      out[o + 1] += y;
-      out[o + 2] += z;
-    }
+    // written out, because this runs for every triangle each time a slider moves
+    out[a] += x;
+    out[a + 1] += y;
+    out[a + 2] += z;
+    out[b] += x;
+    out[b + 1] += y;
+    out[b + 2] += z;
+    out[c] += x;
+    out[c + 1] += y;
+    out[c + 2] += z;
   }
   for (let o = 0; o < out.length; o += 3) {
-    const k = 1 / (Math.hypot(out[o], out[o + 1], out[o + 2]) || 1);
+    const k = 1 / (Math.sqrt(out[o] ** 2 + out[o + 1] ** 2 + out[o + 2] ** 2) || 1);
     out[o] *= k;
     out[o + 1] *= k;
     out[o + 2] *= k;
@@ -147,7 +152,8 @@ export function join(list) {
   let at = 0,
     o = 0;
   for (const q of list) {
-    for (const i of q.index.array) index[at++] = o + i;
+    const from = q.index.array;
+    for (let i = 0; i < from.length; i++) index[at++] = o + from[i];
     o += q.attributes.position.count;
   }
   g.setIndex(new T.BufferAttribute(index, 1));
