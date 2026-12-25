@@ -10,11 +10,14 @@ import { offer } from './ui/notice.js';
 
 const KEY = 'tired-metal-1';
 const DESIGNING = ['bench', 'build', 'result'];
-const UNTOUCHED = ['intro', 'air', 'bench', 'news', 'crack']; // the screens a game can open on
+const UNTOUCHED = ['start', 'intro', 'air', 'bench', 'news', 'crack']; // the screens a game can open on
 
 let last = ''; // the last thing saved, without its time
 let openedAt = 0; // when the save we opened with was made
 let keptYear = 0; // the year of the save in this browser, if it's a good one
+
+const watchers = []; // told about every save, with its text: the site's cloud backup and Passport (src/site/)
+export const onSave = (fn) => watchers.push(fn);
 
 // ---- this browser's storage. It can refuse, in private browsing or when it's full. ----
 function read(key) {
@@ -83,6 +86,22 @@ export function save() {
     whole = JSON.stringify({ ...now, at });
   write(KEY, whole);
   sendToCloud({ at, year: app.game.year, save: whole });
+  for (const tell of watchers) tell(whole);
+}
+
+// The airline as text, for a backup code.
+export const savedText = () => JSON.stringify({ ...pack(), at: Date.now() });
+
+// Puts a backup in place of this airline, and keeps the one it replaces beside it.
+// Returns the screen to go to, or null if the backup is broken.
+export function restore(text) {
+  const found = unpack(text);
+  if (!found) return null;
+  write(KEY + '-replaced', savedText());
+  const screen = open(found);
+  last = '';
+  save();
+  return screen || 'bench';
 }
 
 // The design screen changes with every slider, so it's saved as you leave.

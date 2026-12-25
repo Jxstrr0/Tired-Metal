@@ -2,12 +2,37 @@
 <html lang="en-CA">
 <head>
 <meta charset="utf-8">
+<!-- Page policy: the game's own files, and Longlight's services: cloud backup, Supporter sign-in, play counts and visits. A
+     new outside address has to be added here, or the browser blocks it. The sha256 is the import map below: change one
+     and tests/page.test.mjs prints the other. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-6p13ug9Y/2TWPZMF0aIT0xv2TqxNkp62hhuZFDN2uAM=' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://saves.longlight.games/v1/tiredmetal/ https://account.longlight.games/api/me https://us.i.posthog.com https://cloudflareinsights.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; upgrade-insecure-requests">
 <title>Tired Metal</title>
 <meta name="claude:search" content="Tired Metal, a playable 3D game. Run an airline in Northern Canada from 1980 to 2025, design the planes it flies with a few sliders, test fly them, and hunt for cracks as the metal wears out. Bright painted landscape, made for one thumb on a phone. Also called an airline manager, airline tycoon or plane design game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23d9352b'/%3E%3Cpath d='M16 4l2 9 11 6v3l-11-3-1 6 3 2v2l-4-1-4 1v-2l3-2-1-6-11 3v-3l11-6z' fill='%23fff'/%3E%3C/svg%3E">
+<meta name="description" content="Run an airline and design the planes it flies, from 1980 to 2025. The metal wears out. A free browser game in development by Longlight Interactive.">
+<!-- For Supporters while it's in development, so search engines are asked to skip it. Take this out when it's for everyone. -->
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://tiredmetal.longlight.games/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Longlight Interactive">
+<meta property="og:title" content="Tired Metal">
+<meta property="og:description" content="Run an airline and design the planes it flies. The metal wears out.">
+<meta property="og:url" content="https://tiredmetal.longlight.games/">
+<meta property="og:image" content="https://tiredmetal.longlight.games/icons/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A white and red propeller plane climbing away from a mine and a forest, with the words Tired Metal">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#5fa8d8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tired Metal">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/airline.css">
+<link rel="stylesheet" href="css/menu.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <link rel="modulepreload" href="vendor/three.module.min.js">
 </head>
@@ -16,7 +41,10 @@
 <canvas id="c" aria-label="3D view of the plane and airfield"></canvas>
 <div id="hud"></div><div id="big" aria-live="polite"></div><div id="tags"></div>
 <main id="sheet"></main>
-<script>window.onerror=(m)=>{const b=document.getElementById('bootmsg');if(b)b.textContent='It did not load: '+m}</script>
+<script src="src/boot.js"></script>
 <script type="module" src="src/main.js"></script>
+<!-- Counts visits without cookies. Cloudflare's free plan is out of counters, so this shares Scrapline's; visits are told
+     apart by address. The private play page leaves this line and the page policy out. -->
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "1ca537ec2a4f491c8da70d54d2f5319f"}'></script>
 </body>
 </html>

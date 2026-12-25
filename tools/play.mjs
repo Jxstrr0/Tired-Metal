@@ -33,6 +33,7 @@ const browser = await chromium.launch({
   channel: process.env.CHROME_CHANNEL, // CI uses the Chrome that's already on the machine
   args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
 });
+const COUNTER = 'https://static.cloudflareinsights.com/beacon.min.js'; // the one outside file the page may ask for
 const errors = [];
 let page;
 async function openGame(before) {
@@ -43,14 +44,18 @@ async function openGame(before) {
   page.on('console', (m) => m.type() === 'error' && errors.push(`${m.text()} ${m.location().url}`));
   page.on('response', (r) => r.status() >= 400 && errors.push(`${r.status()} ${r.url()}`));
   page.on('request', (r) => {
-    const ours = r.url().startsWith('http://localhost') || /^(blob|data):/.test(r.url());
+    const ours = r.url().startsWith('http://localhost') || /^(blob|data):/.test(r.url()) || r.url() === COUNTER;
     if (!ours) errors.push('asked for an outside file: ' + r.url());
   });
+  await page.route(COUNTER, (r) => r.fulfill({ contentType: 'text/javascript', body: '' })); // a test isn't a visit
   if (before) await page.addInitScript(before);
   await page.goto(`http://localhost:${server.address().port}/`);
   await ready();
 }
-const ready = () => page.waitForFunction(() => window.TM && !document.querySelector('#boot'), null, { polling: 100 });
+const ready = async () => {
+  await page.waitForFunction(() => window.TM && !document.querySelector('#boot'), null, { polling: 100 });
+  if ((await view()) === 'start') await tap('#on'); // carry on with the saved airline
+};
 
 // ---- the hands ----
 const view = () => page.evaluate(() => TM.app.view);

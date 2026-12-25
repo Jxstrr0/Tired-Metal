@@ -7,6 +7,7 @@ import { save } from '../save.js';
 import { cutEngine } from '../play/flight.js';
 import { showBench } from './bench.js';
 import { bindFixes, findFixes, fixButtons } from './lesson.js';
+import { track } from '../site/analytics.js';
 import { app } from '../state.js';
 import { $, onTap, say, show } from '../ui/sheet.js';
 import { clamp, money, whole, yearsText } from '../util.js';
@@ -82,6 +83,7 @@ export function showTestResult() {
     broke = f.why === 'wings',
     first = !app.tries++;
   say('');
+  track('test_flight', { result: f.result, place: r.id, tries: app.tries });
 
   // Any flight weighs it. Landing it again measures the fuel. Pulling measures the wings.
   const news = [sim.learnWeight(game, d)];

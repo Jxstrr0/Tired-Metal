@@ -10,6 +10,7 @@ import { redesign } from './bench.js';
 import { betterVersions, bindVersions } from './cracks.js';
 import { bindFixes, findFixes, fixButtons } from './lesson.js';
 import { cutEngine } from '../play/flight.js';
+import { track } from '../site/analytics.js';
 import { app, lens } from '../state.js';
 import * as THREE from 'three';
 import { $, hud, onTap, paintHud, say, sheet, show, tags } from '../ui/sheet.js';
@@ -240,6 +241,7 @@ export function showReport() {
       )}<div class="row"><button class="alt" id="re">Redesign</button><button class="go" id="nx">${app.game.year > sim.END_YEAR ? 'See how you did' : 'On to ' + app.game.year}</button></div>`,
   );
   if (app.game.year > sim.END_YEAR) $('#re').remove();
+  track('year_flown', { year: y, planes: app.game.planes.length, places: r.routes.filter((x) => x.planes.length).length, made_money: r.net >= 0 });
   onTap('#nx', showAirline);
   onTap('#re', () => redesign());
   save();

@@ -4,7 +4,9 @@ import { takeoff } from '../play/flight.js';
 import { goToStrip } from '../play/stage.js';
 import { tune } from './bench.js';
 import { app, lens } from '../state.js';
+import { track } from '../site/analytics.js';
 import { onTap, show } from '../ui/sheet.js';
+import { bindMenuRow, menuRow } from './menu.js';
 
 export function showIntro() {
   tune();
@@ -13,7 +15,11 @@ export function showIntro() {
   goToStrip();
   show(
     'intro',
-    `<h1>This plane has 800 m of gravel to get off the ground</h1><p>Past that, it's trees. Think it'll make it?</p><button class="go" style="width:100%" id="go">Take off</button>`,
+    `<h1>This plane has 800 m of gravel to get off the ground</h1><p>Past that, it's trees. Think it'll make it?</p><button class="go" style="width:100%" id="go">Take off</button>${menuRow()}`,
   );
-  onTap('#go', () => takeoff(app.design, sim.place(app.route)));
+  onTap('#go', () => {
+    track('game_started', { how: 'new' });
+    takeoff(app.design, sim.place(app.route));
+  });
+  bindMenuRow();
 }

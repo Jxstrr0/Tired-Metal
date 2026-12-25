@@ -5,11 +5,15 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 
 ## Rules
 
-- **The code is public, the game isn't yet.** No GitHub Pages or other public page, and don't list it on Kelbo's site until Kelbo
-  says it's done. It's played at a private link, which the "Build the full Tired Metal game" thread updates.
+- **Every merge goes live.** GitHub Pages serves `main` as it is at https://tiredmetal.longlight.games/. It's in development, so
+  longlight.games lists it for Supporters only, and `index.html` asks search engines to skip it (`noindex`) until Kelbo says it's
+  for everyone.
+- **Raise the version in `src/version.js` in every pull request that changes the game**: `Major.Minor.Patch.Build`, so usually
+  the last number. That makes the release, and tells people with the game open that there's a new one. Docs and tools don't need it.
 - **Merge on green.** Work on a branch, open a pull request, and merge once **Check** passes. Never push to `main`.
 - **Static only.** Plain HTML, CSS and JavaScript modules. No framework, build step or packages. No outside files at
-  runtime: three.js is in `vendor/`, fonts in `fonts/`. The check fails if the page asks for anything else.
+  runtime: three.js is in `vendor/`, fonts in `fonts/`. The page may only talk to the addresses in the policy at the top of
+  `index.html`, which are Longlight's own services. The check fails if it asks for anything else.
 - Made for one thumb on an upright iPhone (it must fit 360 px wide). Playing within seconds. No waiting in real time.
 - Keep numbers short and out of tables. Canadian spelling. Nobody dies: pilots parachute, damaged planes get down.
 - Use the name Kelbo only, and no secrets or personal details: the repo is public.
@@ -49,6 +53,9 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `play/` | the stage, camera, effects, flights, how a place can end one (`endings.js`), the fleet on the map | flights: plane engineering; endings: routes and airfields |
 | `screens/` | one file per screen | whoever owns the subject |
 | `ui/sheet.js`, `state.js`, `main.js` | the page, what's going on now, the start | the build thread |
+| `screens/menu.js`, `screens/saves.js`, `css/menu.css` | the start screen, Settings, Help, and the Saves screen | the launch thread |
+| `site/` | everything that ties it to longlight.games (below) | the launch thread |
+| `version.js`, `boot.js`, `sw.js`, `manifest.webmanifest`, `icons/` | the version, what to say if it won't start, playing offline | the launch thread |
 | `save.js`, `cloud.js`, `audio.js`, `phone.js`, `play/stage.js`, `play/camera.js`, `play/wake.js`, `play/pace.js` | saves, starting and stopping sound, speed | saves, speed and sound |
 
 ## The shared shapes
@@ -94,7 +101,23 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
   copy needs the private page published with the `db` and `user` capabilities. Anywhere else it does nothing.
 - Call `save()` when a screen has settled, never in the middle of a year. Anything new to remember goes in `game` or a
   design, with a default, and it's saved by itself.
+- The Saves screen makes a backup code (`site/backup.js`, starts `TM1:`) and keeps an online backup if the player turns it on
+  (`site/online.js`). Reading a code checks its shape strictly: anyone can write one, so nothing in it is ever run or shown raw.
+- Every key this game stores starts with `tired-metal-`. Never clear anything outside that.
 - Never rename the save key, and never delete a default: old airlines need them.
+
+## The site side
+
+`src/site/index.js` only wakes up at the live address, so tests and the private play page never touch the real services.
+
+- `analytics.js`: anonymous play counts, with a switch in Settings. `track('name', { ... })` takes plain words and short numbers.
+  Never a save, a code, a name or anything typed.
+- `supporter.js`: asks longlight.games "is this a Supporter?" and gets yes or no. There's a thank-you line and no perk yet.
+  A perk needs Kelbo's yes, looks only.
+- `passport.js`: writes the headline numbers for the Longlight Passport stamp. `passport-stamp.html` hands them to the site.
+  `passport-kit.js` is the studio's own file: copy it again, don't edit it.
+- `update.js`: the "new version" notice. `sw.js` always tries the network first, so an old copy only shows when you're offline.
+- Kelbo's private play page is the same files without two lines of `index.html`: the page policy and the visit counter at the end.
 
 ## Keeping the phone cool
 
