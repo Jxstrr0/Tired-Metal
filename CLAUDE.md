@@ -52,7 +52,10 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `tools/planes/`, `models/`, `textures/plane-*` | the scripts that make plane parts in Blender and paint the wear, and the files they make | planes for every era |
 | `view/plane.js`, `view/plane/` | the 3D plane, one file per kind of part; `paint.js` draws livery, windows, rivets, dirt | planes for every era |
 | `sound.js`, `sound/engines.js` | all sound, made in code; one voice per engine id | planes for every era |
-| `view/strip.js`, `view/map.js`, `view/kit.js` | airstrip, route map, shared 3D pieces | routes and airfields |
+| `view/strip.js` | dresses one scene for each airfield, and its weather | the world thread |
+| `view/world/` | what airfields are made of: `places.js` how each one looks, `plan.js` where everything stands, `land.js` hills and ground, `buildings.js`, `trees.js`, `runway.js`, `water.js`, `sky.js` | the world thread |
+| `tools/world/`, `textures/world/` | the scripts that make the ground, shadows, skies, trees and walls in Blender, and the pictures they make | the world thread |
+| `view/map.js`, `view/kit.js` | route map, shared 3D pieces | the world thread |
 | `view/light.js` | the light everywhere: sun, sky light, fog, tone mapping, reflections. Nothing else makes its own | the world thread |
 | `view/cracks.js`, `view/hangar.js`, `play/hangar.js` | cracks and patches on the plane, and the hangar to see them in | metal fatigue |
 | `play/` | the stage, camera, effects, flights, how a place can end one (`endings.js`), the fleet on the map | flights: plane engineering; endings: routes and airfields |
@@ -172,12 +175,25 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 
 1. A line in `PLACES` (`sim/places.js`) with one or two demands. The list of demands is at the top of that file.
    `opens` is its first year, and `setup` is what it costs to start there. Paid ones join `game.open`.
-2. A look in `LOOKS` (`view/strip.js`) and a few shapes in `MARKS` (`view/map.js`). Use `Baker` (`view/kit.js`), so the
-   whole scene stays a handful of meshes and smooth on a phone.
-3. No plane that's best at one place should be best at another.
+2. A look in `LOOKS` (`view/world/places.js`), and a few shapes in `MARKS` (`view/map.js`). `build(b)` puts up the buildings with a
+   `Builder` (`view/world/buildings.js`), so they stay one mesh. Everything within about 230 m of the strip stands on flat ground.
+3. Bake its ground and shadows (below).
+4. No plane that's best at one place should be best at another.
 
 Screens list `openPlaces(game)`, never all of `PLACES`. On the map, `show(ids, served)` frames places, `pick(x, y, ...)`
 turns a tap into a place's id, and `drag` moves the view.
+
+## Baking a place
+
+Each place has two pictures of its own, `<id>-colour` (the ground from above) and `<id>-light` (sun and sky, with every shadow in it).
+**After moving a building, a tree, a road or a hill, or changing a strip's length, bake it again**, or the shadows stay behind:
+
+- `python3 -m venv /tmp/bl && /tmp/bl/bin/pip install bpy numpy pillow scipy` once.
+- `node tools/world/plan.mjs /tmp/plan gravel && /tmp/bl/bin/python tools/world/ground.py /tmp/plan gravel`, about 20 seconds.
+
+`tests/world.test.mjs` fails when a place has changed since its bake. The rest (`pack.py`, `sheet.py`, `trees.py`) say how to run them at the top.
+The sun is always in the same place, `SUN_FROM` in `view/light.js`, because the shadows are baked for it. Anything taken from outside
+the studio needs a line in `CREDITS.md`, and has to be free for any use.
 
 ## Checking
 

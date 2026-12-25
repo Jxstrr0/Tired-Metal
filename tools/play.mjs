@@ -497,6 +497,9 @@ async function placeOf(sel) {
 // Real clock, real thumb: the slider follows a drag, holding the button pulls harder, and a reload keeps the airline.
 async function touch() {
   await openGame();
+  // Nothing is skipped here, so the test flight takes about 200 frames. GitHub's machines have no graphics chip and need
+  // up to half a second for each. How heavy a frame may be is checked by cost().
+  page.setDefaultTimeout(150000);
   const span = () => page.evaluate(() => TM.app.design.span);
   await page.evaluate(() => TM.set({}));
   const slider = await placeOf('#sl'),
