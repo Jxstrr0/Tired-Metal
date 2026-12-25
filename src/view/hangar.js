@@ -1,14 +1,12 @@
 // The hangar at night, where you look a plane over by torchlight.
 import * as T from 'three';
+import { lamplight } from './light.js';
 export function makeHangar(size) {
   const scene = new T.Scene(),
     std = (c, o) => new T.MeshStandardMaterial({ color: c, roughness: 0.9, ...o });
   scene.background = new T.Color('#0f1826');
   scene.fog = new T.Fog('#0f1826', size * 1.2, size * 4);
-  scene.add(new T.HemisphereLight('#a9c4e6', '#3a3630', 1.05));
-  const lamp = new T.DirectionalLight('#ffd9a0', 0.9);
-  lamp.position.set(-size, size * 0.9, size * 0.5);
-  scene.add(lamp);
+  lamplight(scene, size);
   const floor = new T.Mesh(new T.CircleGeometry(size * 3, 40), std('#4c545e', { roughness: 0.65 }));
   floor.rotation.x = -Math.PI / 2;
   scene.add(floor);

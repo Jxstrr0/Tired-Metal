@@ -49,9 +49,11 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `sim/year.js` | flies one year, in named steps | shared: add a step, keep it short |
 | `sim/career.js`, `screens/end.js` | what every year and design did, and the look back at the end | the build thread |
 | `sim/airline.js` | the saved airline, buying, the dice | shared: add a field with a default |
+| `tools/planes/`, `models/`, `textures/plane-*` | the scripts that make plane parts in Blender and paint the wear, and the files they make | planes for every era |
 | `view/plane.js`, `view/plane/` | the 3D plane, one file per kind of part; `paint.js` draws livery, windows, rivets, dirt | planes for every era |
 | `sound.js`, `sound/engines.js` | all sound, made in code; one voice per engine id | planes for every era |
 | `view/strip.js`, `view/map.js`, `view/kit.js` | airstrip, route map, shared 3D pieces | routes and airfields |
+| `view/light.js` | the light everywhere: sun, sky light, fog, tone mapping, reflections. Nothing else makes its own | the world thread |
 | `view/cracks.js`, `view/hangar.js`, `play/hangar.js` | cracks and patches on the plane, and the hangar to see them in | metal fatigue |
 | `play/` | the stage, camera, effects, flights, how a place can end one (`endings.js`), the fleet on the map | flights: plane engineering; endings: routes and airfields |
 | `screens/` | one file per screen | whoever owns the subject |
@@ -60,7 +62,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `screens/menu.js`, `screens/saves.js`, `css/menu.css` | the start screen, Settings, Help, and the Saves screen | the launch thread |
 | `site/` | everything that ties it to longlight.games (below) | the launch thread |
 | `version.js`, `boot.js`, `sw.js`, `manifest.webmanifest`, `icons/` | the version, what to say if it won't start, playing offline | the launch thread |
-| `save.js`, `cloud.js`, `audio.js`, `phone.js`, `play/stage.js`, `play/camera.js`, `play/wake.js`, `play/pace.js` | saves, starting and stopping sound, speed | saves, speed and sound |
+| `save.js`, `cloud.js`, `audio.js`, `phone.js`, `play/stage.js`, `play/camera.js`, `play/wake.js`, `play/pace.js`, `play/ready.js`, `load.js` | saves, starting and stopping sound, speed | saves, speed and sound |
 
 ## The shared shapes
 
@@ -70,6 +72,10 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 - **Metal.** `metal(p)` (`sim/fatigue.js`) holds each joint of a plane: how worn, how long its crack is, whether anyone
   has found it. Read it through that function, which fills it in for old saves. Show the player only what's been found:
   `worry(game, p)` and `hasKnownCrack(p)` are safe. `p.tired` is just the worst of it, for the paint and the wear bar.
+- **Blender's parts** (`view/plane/models.js`): `part('cowl_t80')` hands you points, triangles, what each point is made of and
+  how open it is to the sky, or nothing until the file has loaded, so always keep a simple shape to fall back on. The game puts parts
+  together and stretches them to the design. Wings, tail and the tube of the body are still made in code. To change a part, edit its
+  script in `tools/planes/` and run `python tools/planes/make.py` (`wear.py` for the dirt, chips and dents). Never edit the files they make.
 - **The plane model** (`buildPlane(d, mk, tired, opts)`): `bend`, `stress`, `flaps`, `gearUp` and `spin` move it; `breakWing(i)` and
   `breakBody()` hand you loose pieces to throw; `spots` are the places metal cracks. The map uses
   `buildLittlePlane` (`view/plane/little.js`), one shape per design. Everything built needs a `dispose()`.
@@ -123,7 +129,23 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 - `update.js`: the "new version" notice. `sw.js` always tries the network first, so an old copy only shows when you're offline.
 - Kelbo's private play page is the same files without two lines of `index.html`: the page policy and the visit counter at the end.
 
+## Files, loading and first times
+
+- **After adding, moving or removing a file in `src/`, run `node tools/preload.mjs`.** It lists every file in `index.html`, so a phone
+  fetches them all at once. The page test fails if the list is stale. In a merge conflict there, just run it again.
+- Models and pictures from files go through `src/load.js`: `parts(path)` for a model's bytes (gzip the file yourself, it's unpacked
+  for you), `picture(path, { color })` for a texture that's a plain colour until its file arrives, `drop(texture)` when you leave,
+  `ahead(paths)` for what might be next. Everything must look fine with only the plain colour.
+- `play/ready.js` builds the map and warms up the paint for smoke and wreckage while nobody touches the phone. Something slow the first time
+  it's shown? Add a job there.
+- `tools/play.mjs` fails over 250 draw calls or 400,000 triangles in a view, 1.5 MB before the first plane (pictures aside), 12 MB for the
+  whole game, or 90 MB of pictures on the graphics chip. A 1024 picture is about 5.6 MB there, whatever its file weighs.
+- A slider calls `setPlaneSoon()`, not `setPlane()`, so building planes never holds up the thumb.
+
 ## Keeping the phone cool
+
+- Settings change three things live: `setQuality('auto' | 'sharp' | 'saver')` (`play/pace.js`), `setVolume(0 to 1)` (`audio.js`) and
+  `setCalm(true | false | null)` (`util.js`). `calm` can change while you play, so read it when you need it and don't keep a copy.
 
 - **The 3D view sleeps** on the design screen and the map about 3 seconds after the last touch. If something there moves or
   loads by itself, call `wakeView()` (`play/wake.js`). A new mode is drawn all the time unless `standingStill()` knows it.

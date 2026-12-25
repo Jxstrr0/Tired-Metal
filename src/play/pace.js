@@ -1,12 +1,29 @@
 // Runs the clock at a pace the phone can keep up: fewer pixels while things move if it's struggling, full sharpness
 // as soon as they stop.
-import { renderer, sharpest } from './stage.js';
-import { drawRate, wakeView } from './wake.js';
+import { loadAgain } from '../load.js';
+import { renderer, setShadowSize, sharpest } from './stage.js';
+import { drawRate, setMostFrames, wakeView } from './wake.js';
 import { app } from '../state.js';
 
 const BATCH = 45; // frames to watch before deciding anything
 const SLOW = 21; // ms a frame. 60 a second is 16.7
 const SOFTEST = 1.25; // never fewer pixels than this
+
+// The Graphics choice in Settings. 'auto' softens the picture only while the phone can't keep up. 'sharp' never does.
+// 'saver' always draws fewer pixels, half as often.
+let quality = 'auto';
+const top = () => (quality === 'saver' ? Math.min(1.5, sharpest()) : sharpest());
+export function setQuality(q) {
+  quality = q;
+  setMostFrames(q === 'saver' ? 30 : 60);
+  setShadowSize(q === 'saver' ? 512 : 1024);
+  ratio = top();
+  batch = [];
+  before = null;
+  settled = q !== 'auto';
+  setRatio(ratio);
+  wakeView();
+}
 
 let ratio = sharpest(); // pixels per point while moving
 let batch = []; // how long each recent frame took, ms
@@ -56,7 +73,7 @@ export function run(frame) {
       if (asleep) return;
       asleep = true;
       batch = [];
-      setRatio(sharpest()); // one last frame, as sharp as it gets
+      setRatio(top()); // one last frame, as sharp as it gets
       frame(0.001);
       return;
     }
@@ -89,5 +106,6 @@ renderer.domElement.addEventListener('webglcontextlost', () => {
 });
 renderer.domElement.addEventListener('webglcontextrestored', () => {
   clearInterval(lost);
+  loadAgain();
   wakeView();
 });

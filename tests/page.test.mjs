@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { test } from 'node:test';
+import { withList } from '../tools/preload.mjs';
 
 const read = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 
@@ -20,4 +21,8 @@ test('no other script is written inside the page, because the policy would block
 
 test('the version has four numbers', () => {
   assert.match(read('src/version.js'), /^export const VERSION = '\d+\.\d+\.\d+\.\d+';$/m);
+});
+
+test('the page lists every file of the game, so a phone fetches them all at once', () => {
+  assert.equal(withList(read('index.html')), read('index.html'), 'run node tools/preload.mjs');
 });

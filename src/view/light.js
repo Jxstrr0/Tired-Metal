@@ -1,0 +1,115 @@
+// The light for the whole game: sun, sky light, fog, tone mapping and what shiny things reflect.
+// Every scene gets it from here, so a plane looks like the same plane on the strip, on the map and in the hangar.
+import * as T from 'three';
+
+// Where the sun is, from whatever it's shining on. The same everywhere outdoors: shadows are baked into the ground for it.
+export const SUN_FROM = new T.Vector3(-40, 70, 45);
+
+// Colours are what you see; sun and sky are how strong. bounce: light coming back up off the ground.
+// reflect: how much of the surroundings shows in paint and metal.
+const DAY = {
+  sun: ['#ffeed6', 3.3],
+  sky: ['#d3e6ff', 1.55],
+  bounce: '#75785a',
+  fog: '#cfe2ec',
+  reflect: 0.55,
+};
+const LIGHTS = {
+  day: DAY,
+  storm: { ...DAY, sun: ['#dfe6ee', 0.9], sky: ['#c3d0de', 1.35], bounce: '#5a5f5c', fog: '#83909b', reflect: 0.4 },
+};
+
+// Tone mapping keeps colours true and only softens the brightest highlights, so white paint in the sun still has a shape.
+export function setUpRenderer(renderer) {
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  renderer.toneMapping = T.NeutralToneMapping;
+  renderer.toneMappingExposure = 1;
+}
+
+// Daylight for a scene: { sun, set(name, ground), aim(point, half) }
+export function daylight(scene, { shadows = 1024 } = {}) {
+  const hemi = new T.HemisphereLight(),
+    sun = new T.DirectionalLight();
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(shadows, shadows);
+  sun.shadow.bias = -0.0006;
+  sun.shadow.normalBias = 0.05;
+  sun.position.copy(SUN_FROM);
+  scene.fog = new T.Fog('#fff', 350, 2300);
+  scene.environment = reflections();
+  scene.add(hemi, sun, sun.target);
+  const light = {
+    sun,
+    // A name from LIGHTS. `own` is anything this place does differently, such as { bounce: '#dfe8ee' } on snow.
+    set(name, own = {}) {
+      const l = { ...LIGHTS[name], ...own };
+      sun.color.set(l.sun[0]);
+      sun.intensity = l.sun[1];
+      hemi.color.set(l.sky[0]);
+      hemi.intensity = l.sky[1];
+      hemi.groundColor.set(l.bounce);
+      scene.fog.color.set(l.fog);
+      scene.environmentIntensity = l.reflect;
+    },
+    // Follow something. Shadows are only drawn in a square around it, `half` metres each way.
+    aim(point, half) {
+      sun.position.copy(point).add(SUN_FROM);
+      sun.target.position.copy(point);
+      const c = sun.shadow.camera;
+      if (!half || Math.abs(c.right - half) < 0.5) return;
+      Object.assign(c, { left: -half, right: half, top: half, bottom: -half, near: 1, far: 400 });
+      c.updateProjectionMatrix();
+    },
+  };
+  light.set('day');
+  return light;
+}
+
+// The hangar at night. The torch is the player's, so it's made in view/hangar.js.
+export function lamplight(scene, size) {
+  const lamp = new T.DirectionalLight('#ffd9a0', 0.9);
+  lamp.position.set(-size, size * 0.9, size * 0.5);
+  scene.add(new T.HemisphereLight('#a9c4e6', '#3a3630', 1.05), lamp);
+  scene.environment = reflections();
+  scene.environmentIntensity = 0.55;
+}
+
+// ---- what the shiny parts reflect: a small made-up sky ----
+let sky;
+function reflections() {
+  if (sky) return sky;
+  const W = 256,
+    H = 128,
+    px = new Uint16Array(W * H * 4),
+    h = T.DataUtils.toHalfFloat;
+  const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const el = ((y + 0.5) / H) * 2 - 1,
+        az = (x / W) * Math.PI * 2; // -1 straight down, 1 straight up
+      const hills = 0.035 + 0.02 * Math.sin(az * 5) + 0.012 * Math.sin(az * 13 + 1);
+      let c =
+        el > hills
+          ? mix([0.92, 0.98, 1.04], [0.13, 0.33, 0.72], Math.min(1, (el - hills) * 1.5) ** 0.6)
+          : el > 0
+            ? [0.1, 0.17, 0.13]
+            : mix([0.26, 0.29, 0.15], [0.17, 0.16, 0.1], Math.min(1, -el * 1.4));
+      const cloud = Math.sin(az * 4 + 2) * Math.sin(az * 7 + el * 9) * Math.max(0, 1 - Math.abs(el - 0.33) * 6);
+      if (cloud > 0.15) c = mix(c, [1.25, 1.25, 1.25], Math.min(1, (cloud - 0.15) * 2.4));
+      const sun = Math.exp(-((az - 3.9) ** 2 * 9 + (el - 0.62) ** 2 * 40)); // broad, so highlights stay soft
+      c = c.map((v, i) => v + sun * [5, 4.4, 3.4][i]);
+      const o = (y * W + x) * 4;
+      px[o] = h(c[0]);
+      px[o + 1] = h(c[1]);
+      px[o + 2] = h(c[2]);
+      px[o + 3] = h(1);
+    }
+  sky = new T.DataTexture(px, W, H, T.RGBAFormat, T.HalfFloatType);
+  sky.mapping = T.EquirectangularReflectionMapping;
+  sky.colorSpace = T.LinearSRGBColorSpace;
+  sky.minFilter = sky.magFilter = T.LinearFilter;
+  sky.wrapS = T.RepeatWrapping;
+  sky.needsUpdate = true;
+  return sky;
+}
