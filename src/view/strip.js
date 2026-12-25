@@ -36,6 +36,7 @@ export function makeStrip() {
     bad = false,
     water = null,
     shown = '', // the sky's picture
+    day = null, // { name, texture }: the sky this place has when there's no storm
     flashed = null; // which way the last lightning was
 
   const file = (name, options) => picture(`textures/world/${name}.webp`, options);
@@ -65,8 +66,13 @@ export function makeStrip() {
       water.uniforms.uLow.value.set(low);
     }
     const name = (shown = 'sky-' + (bad ? 'storm' : look.photo || 'fair'));
+    if (!bad && day?.name !== name) {
+      if (day) drop(day.texture); // the last place's sky: it's 16 MB
+      day = { name };
+    }
     sky.photo(null);
-    file(name, { ...SKY, then: (t) => shown === name && sky.photo(t) });
+    const photo = file(name, { ...SKY, then: (t) => shown === name && sky.photo(t) });
+    if (!bad) day.texture = photo;
   }
 
   return {

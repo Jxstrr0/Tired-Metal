@@ -37,22 +37,24 @@ SKIES = {
 }
 
 
-def skies(work):
+def skies(work, only=None):
     for name, (src, bright, rich, white) in SKIES.items():
+        if only and name not in only:
+            continue
         a = cv2.imread(f'{work}/hdr/{src}_4k.hdr', -1)[..., ::-1]
         H, W = a.shape[:2]
         lum = a @ np.array([0.2126, 0.7152, 0.0722], 'f4')
         blur = cv2.GaussianBlur(lum[: H // 2], (0, 0), 6)
         sx = np.unravel_index(blur.argmax(), blur.shape)[1] / W
         want = np.arctan2(SUN[2], SUN[0]) / (2 * np.pi)  # u = angle from +x toward +z
-        w, h = 4096, 1024
+        w, h = (2048, 512) if name == 'storm' else (4096, 1024)  # always in memory, and nothing in it is sharp
         u = (np.arange(w) + 0.5) / w
         el = 90 * (1 - (np.arange(h) + 0.5) / h) ** 1.5
         mx = ((u - want + sx) % 1) * W - 0.5
         my = (90 - el) / 180 * H - 0.5
         b = cv2.remap(a, np.tile(mx, (h, 1)).astype('f4'), np.tile(my[:, None], (1, w)).astype('f4'), cv2.INTER_LINEAR, borderMode=cv2.BORDER_WRAP)
         # expose so the blue away from the sun sits at a natural brightness, then roll off the glare
-        e = 0.3 * bright / np.median(b[200:800] @ np.array([0.2126, 0.7152, 0.0722]))
+        e = 0.3 * bright / np.median(b[h // 5 : h * 4 // 5] @ np.array([0.2126, 0.7152, 0.0722]))
         b = b * e * np.array(white, 'f4')
         g = (b @ np.array([0.2126, 0.7152, 0.0722]))[..., None]
         b = np.maximum(0, g + (b - g) * rich)
