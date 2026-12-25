@@ -11,6 +11,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 - **Raise the version in `src/version.js` in every pull request that changes the game**: `Major.Minor.Patch.Build`, so usually
   the last number. That makes the release, and tells people with the game open that there's a new one. Docs and tools don't need it.
 - **Merge on green.** Work on a branch, open a pull request, and merge once **Check** passes. Never push to `main`.
+- **The polish pass is on.** Anything that changes how the game looks goes into a shared branch, not `main`. Read `docs/POLISH.md`.
 - **Static only.** Plain HTML, CSS and JavaScript modules. No framework, build step or packages. No outside files at
   runtime: three.js is in `vendor/`, fonts in `fonts/`. The page may only talk to the addresses in the policy at the top of
   `index.html`, which are Longlight's own services. The check fails if it asks for anything else.
