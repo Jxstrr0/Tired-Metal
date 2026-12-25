@@ -99,8 +99,9 @@ export function play(style, seed, log) {
   return out;
 }
 
-// Have a plane looked at when its crew complains, and fix what's there. FIX=patch, drill, or none to ignore every crack.
-const FIX = process.env.FIX || 'rebuild';
+// Have a plane looked at when its crew complains, and fix what's there: a patch if it takes one, or else a rebuild.
+// FIX=rebuild or drill does only that, and FIX=none ignores every crack.
+const FIX = process.env.FIX || 'patch';
 function fixCracks(game, out) {
   for (let p; (p = sim.nextComplaint(game));) {
     game.cash -= sim.lookCost(p);
@@ -108,7 +109,14 @@ function fixCracks(game, out) {
   }
   for (let c; (c = sim.nextCrack(game));) {
     out.cracks += c.planes.length;
-    sim.mend(game, c.planes, c.id, FIX, sim.ageing(game, c.planes[0].d));
+    const t = sim.ageing(game, c.planes[0].d),
+      patchable = (p) => sim.canFix(sim.metal(p)[c.id], 'patch', t);
+    if (FIX !== 'patch') sim.mend(game, c.planes, c.id, FIX, t);
+    else
+      for (const how of ['patch', 'rebuild']) {
+        const planes = c.planes.filter((p) => patchable(p) === (how === 'patch') && sim.metal(p)[c.id].crack);
+        if (planes.length) sim.mend(game, planes, c.id, how, t);
+      }
   }
 }
 

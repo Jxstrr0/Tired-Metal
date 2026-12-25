@@ -114,17 +114,17 @@ const FIRST = 4; // mm: how long a crack is when it starts
 const STRONG = 1.3; // a rebuilt joint takes this much more, the same as the wing brace in design.js
 
 // How hard each group works, as a share of what it can take. 0.5 lasts decades, 0.9 lasts about two years.
-export function strain(d, r, s = stats(d)) {
+export function jointStrain(d, r, s = stats(d)) {
   const tough = d.frame ** 0.45, // a light frame hurts the wings most; the wing number has its own share in s.limit
     gust = storm(s, r),
     power = (d.hp * (d.count || 2) * engineOf(d).pull) / s.mass;
   return {
     wing: gust / s.limit,
     engine: (0.49 * (power / 0.24) ** 0.9) / tough,
-    gear: (0.46 * (s.vl / 38) * (r.soft ? 1.15 : 1) * (d.fat ? 1 : 1.15)) / tough,
-    body: (0.64 * ((d.seats * 95) / s.empty / 0.36) ** 1.2) / tough,
-    tank: (0.51 * (d.fuel / s.mass / 0.15) ** 0.6 * (gust / 2.1) ** 0.6) / tough,
-    tail: (0.55 * (s.kmh / 470) * (gust / 2.1) ** 0.6) / tough,
+    gear: (0.45 * (s.vl / 38) ** 0.6 * (r.soft ? 1.15 : 1) * (d.fat ? 1 : 1.15)) / tough,
+    body: (0.6 * ((d.seats * 95) / s.empty / 0.36) ** 0.6) / tough,
+    tank: (0.58 * (d.fuel / s.mass / 0.15) ** 0.4 * (gust / 2.1) ** 0.6) / tough,
+    tail: (0.55 * (s.kmh / 470) ** 0.5 * (gust / 2.1) ** 0.6) / tough,
   };
 }
 // The wheels and the cabin tire with every flight. Storms and engines tire the rest with every year.
@@ -139,7 +139,7 @@ export const because = (d, r, id) =>
     : JOINTS[id].why;
 // Years until this joint cracks on this route.
 export const jointLasts = (d, r, id, t = onPaper(d), s = stats(d)) =>
-  1 / (wearRate(strain(d, r, s)[id], laps(id, r, s), t) + salt(id, d, r) * t.tire);
+  1 / (wearRate(jointStrain(d, r, s)[id], laps(id, r, s), t) + salt(id, d, r) * t.tire);
 // Years until the first crack anywhere.
 export const lasts = (d, r, s = stats(d)) => Math.min(...IDS.map((id) => jointLasts(d, r, id, undefined, s)));
 
@@ -181,7 +181,7 @@ const breaks = (load, mm, t) => load * t.tear > strengthLeft(mm, t);
 const growth = (x, t) => Math.min(1.5, 0.15 + 0.8 * x * x) * t.grow; // e-folds a year, more when it works harder
 // The strain on this one plane, with any rebuilt joints. The wing's rebuild is already in stats(), as d.brace.
 function strainOf(p, r, s) {
-  const x = strain(p.d, r, s),
+  const x = jointStrain(p.d, r, s),
     m = metal(p);
   for (const id of IDS) if (m[id].strong && id !== 'wing') x[id] /= STRONG;
   return x;
