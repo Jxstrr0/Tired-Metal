@@ -1,5 +1,6 @@
 // How each place looks: its land, sky, trees and buildings. What it asks of a plane is in sim/places.js.
 import * as T from 'three';
+import { bridge, cars, downtown, homes, lotOf, streetsOf, tank, terminal } from './town.js';
 import { TAU, between, boat, city, house, island, parked, peak, pick, rnd, tower, wobble } from '../kit.js';
 
 // ---- the places ----
@@ -16,6 +17,10 @@ const NORTH = {
   trees: {},
   roof: '#d9352b',
 };
+// Rivertown's middle: its streets are in the ground's picture and its buildings stand between them
+const CITY = { x: 381, z: -666, cols: 6, rows: 4, lot: [88, 46], street: 14 };
+const height = (b, x, z) => b.height(x, z);
+
 export const LOOKS = {
   gravel: {
     ...NORTH,
@@ -50,41 +55,121 @@ export const LOOKS = {
   },
   river: {
     ...NORTH,
-    ground: '#8aa654',
+    kind: 'town',
+    pictures: true,
+    photo: 'puffy',
+    ground: '#6f7a49',
+    shoulder: '#7a8049',
     end: 'trees',
-    land: { rise: 7, hills: [40, 170], seed: 2 },
-    trees: { gaps: 0 },
-    build(b, len, w) {
-      city(b, 46, 250, 980, -600, -330, 14, 74, ['#d8d3c7', '#b7c4cd', '#c98f6b', '#e8e6df']);
-      w.flat(2600, 90, '#4c9cc4', 700, -270, 0.06);
-      for (const x of [420, 760]) {
-        b.box(12, 3, 120, '#c8c3b6', x, -272 + (x - 700) * -0.06, 6);
-        for (const k of [-30, 30]) b.box(8, 8, 6, '#a9a497', x, -272 + k);
+    land: { rise: 7, hills: [40, 170], seed: 2, rivers: [[125, -4200, -1500, -2300, -1050, -1200, -520, -300, -345, 420, -330, 1000, -372, 1500, -470, 1980, -330, 2350, 60, 2700, 520, 3300, 760, 4600, 900]] },
+    trees: { gaps: 0.02, many: 0.85, keep: clearOf([[60, 260, -110, -40]]) },
+    streets: [
+      ...streetsOf(CITY),
+      [9, 90, -96, 330, -96, 330, -520], // from the airport over the first bridge
+      [9, 330, -150, 1010, -150, 1010, -520], // along this shore, and back over the second
+      [7, 330, -205, 1010, -205],
+      [7, 500, -150, 500, -250],
+      [7, 760, -150, 760, -250],
+      [9, 1010, -150, 1700, -120, 2600, -300, 4000, -500],
+      [9, -900, -760, 40, -560, 240, -520],
+    ],
+    lots: [lotOf(CITY), [150, -84, 62, 20]],
+    build(b, len) {
+      terminal(b, 128, -66, 62, '#2f5f86');
+      cars(b, 102, -88, 22, 3);
+      // downtown, tallest in the middle, across the river
+      downtown(b, CITY, (x, z) => 2.2 + 13 * Math.exp(-(((x - 640) / 190) ** 2) - ((z + 590) / 120) ** 2), { skip: ['0,3'] });
+      railwayHotel(b, 384, -466);
+      bridge(b, 330, -255, 330, -418, { arches: 2 });
+      bridge(b, 1010, -285, 1010, -455, { arches: 0, high: 6, colour: '#8d8f8c' });
+      // this side of the river: streets of houses
+      const paint = { walls: ['#e3ddcc', '#a9bcc4', '#b5705a', '#c9b98f', '#8fa58a', '#d8d3c7', '#7f8f9a'], roofs: ['#4a4640', '#5d5148', '#6b4a3b', '#565c60'] };
+      homes(b, 345, -150, 1000, -150, paint);
+      homes(b, 345, -205, 1000, -205, { ...paint, sides: [-1, 1], gap: 0.15 });
+      homes(b, 1030, -148, 1500, -128, { ...paint, gap: 0.3 });
+      homes(b, 1000, -545, 1260, -545, paint);
+      homes(b, -60, -582, 200, -530, { ...paint, gap: 0.25 });
+      for (let i = 0; i < 6; i++) boat(b, between(100, 1300), -340 + between(-14, 14), between(9, 15), pick(['#a33a2c', '#f0eee6', '#2f5f86']), 0, between(-0.3, 0.3));
+      // grain elevators by the tracks: you can see them from an hour away
+      for (let i = 0; i < 3; i++) {
+        b.gabled(13, 21, 13, ['#9c3f2f', '#c9c4b4', '#5f7f6a'][i], '#59544c', 1330 + i * 34, -560, { row: 'planks', gable: 'planks', pitch: 0.5 });
+        b.gabled(7, 7, 8, ['#9c3f2f', '#c9c4b4', '#5f7f6a'][i], '#59544c', 1330 + i * 34, -560, { row: 'planks', gable: 'planks', pitch: 0.6, y: 22 });
+        b.gabled(12, 5, 9, ['#9c3f2f', '#c9c4b4', '#5f7f6a'][i], '#59544c', 1343 + i * 34, -560, { row: 'planks', gable: 'planks' });
       }
+    },
+    paving(b) {
+      b.flat(200, 27, '#8d9092', 80, -43);
+      b.flat(22, 26, '#7d8184', 40, -24);
+      b.flat(22, 26, '#7d8184', 150, -24);
     },
   },
   point: {
     ...NORTH,
-    ground: '#a9b48e',
-    shoulder: '#a6ad82',
+    kind: 'tundra',
+    pictures: true,
+    photo: 'wispy',
+    sky: ['#4f8fc6', '#dbe6ea'],
+    fog: '#d3dfe4',
+    ground: '#857d55',
+    shoulder: '#968c66',
     end: 'trees',
-    land: { rise: 8, hills: [50, 190], seed: 3 },
-    snowAt: 90,
-    trees: { many: 0.5, tall: [4, 8], gaps: 0.1 },
-    build(b, len, w) {
-      w.flat(3400, 900, '#5b9dbb', 700, -900, 0);
-      for (let i = 0; i < 26; i++)
-        b.box(between(14, 60), 3, between(12, 40), '#f2f7f9', between(-500, 1900), between(-1200, -480), 0, rnd());
-      for (let i = 0; i < 16; i++)
-        house(
-          b,
-          170 + (i % 8) * 24,
-          -120 - Math.floor(i / 8) * 34,
-          10,
-          ['#d9352b', '#f2c14e', '#3a78a8', '#4f8d6a'][i % 4],
-          '#eef2f2',
-        );
-      mast(b, 120, -150, 62);
+    land: { rise: 9, hills: [50, 210], seed: 3, lakes: [[300, -2900, 9000, 2430, 6], [-150, 420, 210, 120], [560, 620, 260, 170], [1150, 330, 190, 130], [1500, 900, 420, 240], [-900, 700, 300, 260], [-1100, 200, 160, 90], [250, 1050, 380, 190]] },
+    snowAt: 95,
+    trees: { many: 0.22, tall: [3, 6], gaps: 0.2, tint: '#b9b7a0', keep: clearOf([[90, 520, -330, -80]]) },
+    paths: [
+      [8, 30, -36, 90, -52, 122, -100, 420, -100],
+      [7, 122, -100, 122, -190, 420, -190],
+      [6, 122, -145, 420, -145],
+      [6, 420, -100, 420, -190, 470, -250, 640, -300],
+      [6, 122, -190, 60, -260, -140, -330],
+    ],
+    yards: [[8, -38, 36, 11], [52, -40, 30, 8], [58, -268, 46, 26], [655, -305, 44, 26], [190, -225, 40, 9]],
+    build(b, len) {
+      // the village: bright houses on posts, so the frozen ground under them stays frozen
+      const paint = {
+        walls: ['#a8443a', '#c79a4b', '#3f6f93', '#5c8a72', '#d9d3c2', '#d9d3c2', '#8f8494'], roofs: ['#8d979c', '#a6adb0', '#7a5148'],
+        up: 0.9, size: [11, 3, 7.4], every: 20, roofRow: 'metalRoof', pitch: 0.55, chimney: 0,
+      };
+      homes(b, 135, -100, 410, -100, { ...paint, back: 12 });
+      homes(b, 135, -145, 410, -145, paint);
+      homes(b, 135, -190, 410, -190, { ...paint, gap: 0.2 });
+      // the clinic and the co-op store
+      b.block(34, 4, 13, '#e6e1d3', 190, -224, { row: 'sidingWindows', first: 'sidingWindows', roof: '#7a8286', roofRow: 'metalRoof', parapet: 0.3 });
+      b.box(34.6, 0.6, 13.6, '#2f6d9c', 190, -224, 4.2);
+      b.gabled(26, 5, 14, '#c23a2c', '#8d979c', 238, -224, { row: 'metal', first: 'doors', gable: 'metal', roofRow: 'metalRoof', pitch: 0.35 });
+      // a year's fuel comes by ship and waits in these
+      for (let i = 0; i < 6; i++) tank(b, 28 + (i % 3) * 29, -254 - Math.floor(i / 3) * 27, 10.5, 9.5, i === 4 ? '#c9d2d4' : '#ecebe4');
+      // the radar station: white domes that watch the top of the world
+      for (const [x, z, r, h] of [[640, -300, 13, 9], [676, -312, 9, 6], [612, -318, 6.5, 5]]) {
+        b.block(r * 1.5, h, r * 1.5, '#9aa3a6', x, z, { row: 'metal', roof: '#7a8286' });
+        b.add(new T.IcosahedronGeometry(r, 2).translate(0, h + r * 0.78, 0), '#f3f4f1', x, 0, z);
+      }
+      b.block(46, 6.6, 11, '#b9bfbf', 652, -286, { row: 'sidingWindows', roof: '#7a8286', roofRow: 'metalRoof' });
+      mast(b, 700, -292, 62);
+      for (const [dx, dz] of [[30, 0], [-15, 26], [-15, -26]]) b.bar([700, 58, -292], [700 + dx, 0, -292 + dz], 0.18, '#cfd3d3', [700, 0, -292]);
+      // drift ice on the sea, thick along the shore and thinner out
+      for (let i = 0; i < 300; i++) {
+        const out = rnd() ** 1.7,
+          x = between(-1700, len + 1700),
+          z = -505 - out * 1500,
+          r = between(6, 17) * (1 + out * 2.2);
+        if (height(b, x, z) > -1.39) continue;
+        const g = new T.CylinderGeometry(r, r * 1.02, 1.5, 7);
+        g.rotateY(rnd() * 3).scale(1, 1, between(0.45, 0.95));
+        b.add(g, pick(['#f4f8f9', '#e6eff2', '#dbe8ed']), x, 0.15, z, rnd() * 3);
+      }
+      // a supply ship, and boats pulled up on the beach
+      const at = [300, -640];
+      b.box(74, 7, 13, '#2f5f86', ...at, 0, 0.16);
+      b.box(74.6, 1.6, 13.4, '#a33a2c', ...at, -0.2, 0.16);
+      b.box(13, 11, 11, '#efede4', at[0] - 27, at[1] + 4.4, 7, 0.16);
+      b.box(5, 5, 5, '#c9912f', at[0] - 29, at[1] + 4.7, 18, 0.16);
+      for (const k of [-2, 18]) b.bar([at[0] + k, 7, at[1] - k * 0.16], [at[0] + k + 9, 21, at[1] - k * 0.16], 0.7, '#d9a53a');
+      for (let i = 0; i < 7; i++) boat(b, 150 + i * 26, -452 + (i % 3) * 7, 9, pick(['#c23a2c', '#e6e1d3', '#2f6d9c']), 0, between(0.8, 2));
+    },
+    paving(b) {
+      b.flat(110, 25, '#8d9092', 34, -42);
+      b.flat(20, 26, '#7d8184', 30, -24);
     },
   },
   ice: {
@@ -713,6 +798,20 @@ function mine(b, x, z) {
   }
   // waste rock, tipped in heaps
   for (let i = 0; i < 7; i++) peak(b, x - 62 - (i % 4) * 26, z - 42 - Math.floor(i / 4) * 34, between(17, 27), between(9, 17), ['#8b8378', '#7c756c', '#968d80']);
+}
+// The old railway hotel: a castle with steep green copper roofs, by the bridge
+function railwayHotel(b, x, z) {
+  const stone = '#c9b48f',
+    copper = '#5f9a86',
+    wing = (w, h, d, a, c, turn = 0) => b.gabled(w, h, d, stone, copper, x + a, z + c, { turn, row: 'stoneWindows', gable: 'stoneWindows', roofRow: 'metalRoof', pitch: 1.35, over: 0.4 });
+  wing(58, 25.6, 16, 0, 0);
+  wing(20, 32, 18, 0, 0);
+  wing(26, 22.4, 14, -26, 8, Math.PI / 2);
+  wing(26, 22.4, 14, 26, 8, Math.PI / 2);
+  for (const [a, c, h, r] of [[-10, 9, 36, 3], [10, 9, 36, 3], [-33, 20, 25, 2.4], [33, 20, 25, 2.4], [-19, 20, 25, 2.4], [19, 20, 25, 2.4]]) {
+    b.add(new T.CylinderGeometry(r, r, h, 10, 1, true).translate(0, h / 2, 0), stone, x + a, 0, z + c);
+    b.add(new T.ConeGeometry(r * 1.25, r * 3.2, 10).translate(0, h + r * 1.6, 0), copper, x + a, 0, z + c);
+  }
 }
 function mast(b, x, z, h) {
   for (let i = 0; i < 6; i++) b.box(2.4 - i * 0.3, h / 6, 2.4 - i * 0.3, i % 2 ? '#fff' : '#d9352b', x, z, (i * h) / 6);

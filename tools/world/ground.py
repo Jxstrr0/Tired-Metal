@@ -38,16 +38,16 @@ def noise(size, times=4, seed=0, along=1):
     return np.clip((out / total - 0.5) * 1.5 + 0.5, 0, 1)
 
 
-def road_edge():
+def road_edge(paths='paths', yards='yards'):
     """Metres from the nearest road or yard (less than 0 is on it)"""
     d = np.full((N, N), 1e9)
-    for w, *p in look.get('paths', []):
+    for w, *p in look.get(paths, []):
         for i in range(0, len(p) - 3, 2):
             a, b = np.array(p[i : i + 2]), np.array(p[i + 2 : i + 4])
             v = b - a
             q = np.clip(((X - a[0]) * v[0] + (Z - a[1]) * v[1]) / (v @ v), 0, 1)
             d = np.minimum(d, np.hypot(X - a[0] - v[0] * q, Z - a[1] - v[1] * q) - w / 2)
-    for x, z, a, b in look.get('yards', []):
+    for x, z, a, b in look.get(yards, []):
         qx, qz = np.abs(X - x) - a, np.abs(Z - z) - b
         d = np.minimum(d, np.hypot(np.maximum(qx, 0), np.maximum(qz, 0)) + np.minimum(0, np.maximum(qx, qz)))
     return d
@@ -57,6 +57,8 @@ def road_edge():
 # Colours for each kind of country, as they look from above
 KINDS = {
     'north': dict(grass=['#76794c', '#5f6b41'], dry='#96875a', wet='#5c5a38', forest=['#39442b', '#4a5233'], canopy=['#26331f', '#37452a'], rock=['#8a877e', '#6d6a63'], shore='#a39a80', deep='#39443d', dirt=['#a48e6d', '#8b7555'], mown='#8d8c58'),
+    'town': dict(grass=['#727b4c', '#626f42'], dry='#948c58', mown='#7f864f'),
+    'tundra': dict(grass=['#8b8259', '#7a734d'], dry='#a8935f', wet='#75593a', forest=['#5a5a3c', '#6a6444'], canopy=['#565839', '#6a6846'], rock=['#a5a198', '#837f78'], shore='#b7af9b', deep='#36505b', dirt=['#a89f8e', '#8f8677'], mown='#978d68'),
 }
 
 
@@ -83,11 +85,14 @@ def colour():
     stone = mix(np.broadcast_to(k['rock'][0], c.shape), k['rock'][1], small)
     c = mix(c, stone, rocky * 0.9)
     # the shore: pebbles, then dark under water
-    if look['land'].get('lakes'):
+    if look['land'].get('lakes') or look['land'].get('rivers'):
         wet = high + (small - 0.5) * 0.7
         by_water = ndimage.maximum_filter((high < -1).astype('f4'), 25)
         c = mix(c, k['shore'], smooth(0.5, -0.5, wet) * by_water)
         c = mix(c, k['deep'], smooth(-1.1, -3.2, wet))
+    if look.get('snowAt'):  # on the hilltops, and drifts that last all summer
+        drifts = smooth(0.66, 0.74, noise(75, 4, 7, along=2.6)) * smooth(60, 260, off) * smooth(0.5, 1.5, high)
+        c = mix(c, hexa('#eef3f5'), np.maximum(drifts, smooth(-25, 25, high - look['snowAt'] + (mid - 0.5) * 90)))
     # what people have done to it: mown sides, tracks and yards
     ragged = (small - 0.5) * 7 + (mid - 0.5) * 5
     mown = smooth(6, -4, np.abs(Z) - 43 + ragged * 1.3 + (big - 0.5) * 14) * smooth(4, -6, np.maximum(-95 - X, X - LEN - 62) + ragged * 2)
@@ -96,6 +101,14 @@ def colour():
     edge = road_edge() + ragged * 0.18
     dirt = mix(np.broadcast_to(k['dirt'][0], c.shape), k['dirt'][1], noise(9, 3, 1))
     c = mix(c, dirt, smooth(1.1, -0.7, edge))
+    # towns: yards, gardens and car parks run together, with paved streets through them
+    town = road_edge('', 'lots')
+    ground = mix(mix(np.broadcast_to(hexa('#8d897e'), c.shape), hexa('#7b8257'), smooth(0.45, 0.6, noise(40, 3, 2))), hexa('#a39f94'), small * 0.5)
+    c = mix(c, ground, smooth(3, -6, town + ragged * 0.5))
+    street = road_edge('streets', '') + (small - 0.5) * 0.4
+    c = mix(c, hexa('#a5a297'), smooth(3.2, 1.8, street) * 0.8)
+    c = mix(c, hexa('#5d5f61') * (0.9 + 0.2 * small[..., None]), smooth(0.8, -0.8, street))
+    edge = np.minimum(edge, street)
     return np.clip(c, 0, 1), np.clip(rocky * smooth(0, 6, edge) * (1 - mown), 0, 1)
 
 

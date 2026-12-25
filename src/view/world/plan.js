@@ -3,7 +3,7 @@
 import * as T from 'three';
 import { TAU, between, peak, pick, reseed, rnd } from '../kit.js';
 import { Builder } from './buildings.js';
-import { bumps, chart, shapeOf, smooth } from './land.js';
+import { LAKE, bumps, chart, offLine, shapeOf, smooth } from './land.js';
 import { LOOKS, airfield } from './places.js';
 
 const plans = new Map(); // the last few, so going back to a place is quick
@@ -20,7 +20,7 @@ function work(r) {
     land = { ...look.land },
     height = look.sea ? () => 0 : shapeOf(land, len);
   reseed(11 + ([...r.id].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 9973));
-  const b = new Builder(height),
+  const b = new Builder(land.lakes || land.rivers ? (x, z) => Math.max(LAKE, height(x, z)) : height), // ships float
     w = new Builder();
   if (look.hangar !== false) airfield(b, look, r);
   if (look.ring) ring(b, look.ring, len);
@@ -58,22 +58,11 @@ export function woods(look, len, x, z) {
   return thick && thick * smooth(2, 9, offRoads(look, x, z));
 }
 // Metres from the nearest road or yard's edge, or 9 if there's none that close.
-// `paths` are [width, x, z, x, z...], `yards` are [x, z, half along, half across].
+// `paths` (dirt) and `streets` (paved) are [width, x, z, x, z...]. `yards` (dirt) and `lots` (town) are [x, z, half along, half across].
 function offRoads(look, x, z) {
   let near = 9;
-  for (const [X, Z, a, b] of look.yards || []) near = Math.min(near, Math.max(Math.abs(x - X) - a, Math.abs(z - Z) - b));
-  for (const p of look.paths || [])
-    for (let i = 1; i + 3 < p.length; i += 2) {
-      const x0 = p[i],
-        z0 = p[i + 1],
-        dx = p[i + 2] - x0,
-        dz = p[i + 3] - z0,
-        far = p[0] / 2 + 9;
-      if ((x < x0 - far && x < x0 + dx - far) || (x > x0 + far && x > x0 + dx + far)) continue;
-      if ((z < z0 - far && z < z0 + dz - far) || (z > z0 + far && z > z0 + dz + far)) continue;
-      const q = Math.min(1, Math.max(0, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz)));
-      near = Math.min(near, Math.sqrt((x - x0 - dx * q) ** 2 + (z - z0 - dz * q) ** 2) - p[0] / 2);
-    }
+  for (const [X, Z, a, b] of [...(look.yards || []), ...(look.lots || [])]) near = Math.min(near, Math.max(Math.abs(x - X) - a, Math.abs(z - Z) - b));
+  for (const p of [...(look.paths || []), ...(look.streets || [])]) near = Math.min(near, offLine(p, x, z, p[0] / 2 + 9) - p[0] / 2);
   return near;
 }
 // Where the trees go: six numbers each, see treeCards(). Thick by the strip and thinner far off, where the ground's own

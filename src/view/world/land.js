@@ -7,6 +7,7 @@
 // arrive the ground is drawn in plain colours, one for each corner of the mesh.
 import * as T from 'three';
 
+export const LAKE = -1.4; // how high the water is in lakes and rivers
 export const FAR = 4200; // metres from the strip to the edge of the world
 const TAU = Math.PI * 2;
 
@@ -110,11 +111,13 @@ export function chart(len) {
 // ---- height ----
 // `land` is part of a place's look:
 //   rise     how lumpy it is close by, metres          hills   [lowest, tallest] of the ring of hills far away
-//   sharp    true for mountains instead of hills        lakes   [x, z, across, along] each, x from the middle of the strip
+//   sharp    true for mountains instead of hills        lakes   [x, z, across, along] each, x from the middle of the strip. A fifth number
+//            makes the shore that much steeper: a huge lake is a sea, and wants 6 or so
+//   rivers   [width, x, z, x, z...] each
 //   sea      metres down to the water, for places by it
 // Around the strip and its buildings it's dead flat, because planes, crashes and houses all stand at height 0.
 export function shapeOf(land, len) {
-  const { rise = 9, hills = [60, 200], sharp = false, lakes = [], start = 1500 } = land,
+  const { rise = 9, hills = [60, 200], sharp = false, lakes = [], rivers = [], start = 1500 } = land,
     mid = len / 2,
     seed = land.seed || 0;
   return function height(x, z, fine = 0) {
@@ -135,19 +138,38 @@ export function shapeOf(land, len) {
                 ? crests(x / 1500 + seed, z / 1500 + 3, 5 + fine)
                 : 0.5 + 0.9 * rough(x / 850 + seed + 9, z / 850, 4 + fine)));
     }
-    for (const [lx, lz, a, b] of lakes) {
+    const dig = (shore) => (h = h * smooth(0.95, 1.35, shore) - 7 * (1 - smooth(0.55, 1.12, shore)));
+    for (const [lx, lz, a, b, steep = 1] of lakes) {
       const q = Math.hypot((x - mid - lx) / a, (z - lz) / b);
-      if (q > 1.7) continue;
-      const shore = q + 0.32 * rough(x / 130 + 4, z / 130 + seed, 3 + fine);
-      h = h * smooth(0.95, 1.35, shore) - 7 * (1 - smooth(0.55, 1.12, shore));
+      if (q < 1.7) dig(1 + (q - 1) * steep + 0.32 * rough(x / 130 + 4, z / 130 + seed, 3 + fine));
+    }
+    for (const river of rivers) {
+      const q = offLine(river, x, z, river[0]) / (river[0] / 2);
+      if (q < 1.7) dig(q + 0.22 * rough(x / 60 + 4, z / 60 + seed, 2 + fine));
     }
     return h;
   };
 }
 
+// Metres from a line [width, x, z, x, z...] to a spot, or `far` if it's further than that
+export function offLine(p, x, z, far) {
+  let near = far;
+  for (let i = 1; i + 3 < p.length; i += 2) {
+    const x0 = p[i],
+      z0 = p[i + 1],
+      dx = p[i + 2] - x0,
+      dz = p[i + 3] - z0;
+    if ((x < x0 - far && x < x0 + dx - far) || (x > x0 + far && x > x0 + dx + far)) continue;
+    if ((z < z0 - far && z < z0 + dz - far) || (z > z0 + far && z > z0 + dz + far)) continue;
+    const q = Math.min(1, Math.max(0, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz)));
+    near = Math.min(near, Math.sqrt((x - x0 - dx * q) ** 2 + (z - z0 - dz * q) ** 2));
+  }
+  return near;
+}
+
 // ---- the mesh ----
 // Rings around the strip: close together near it, far apart by the hills. paint(x, y, z, steep) gives a stand-in colour, as a T.Color.
-const RINGS = [0, 14, 30, 48, 70, 95, 125, 160, 200, 250, 310, 380, 460, 550, 650, 760, 880, 1010, 1150, 1300, 1460, 1630];
+const RINGS = [0, 14, 30, 48, 70, 95, 125, 160, 200, 240, 280, 320, 360, 400, 440, 480, 530, 590, 660, 760, 880, 1010, 1150, 1300, 1460, 1630];
 for (let r = 1810; r < FAR; r += 190) RINGS.push(r);
 RINGS.push(FAR);
 const AROUND = 240;

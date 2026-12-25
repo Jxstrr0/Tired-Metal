@@ -4,7 +4,7 @@ import * as T from 'three';
 import { drop, picture } from '../load.js';
 import { daylight } from './light.js';
 import { buildingMaterial } from './world/buildings.js';
-import { bumps, groundMaterial, landMesh } from './world/land.js';
+import { LAKE, bumps, groundMaterial, landMesh } from './world/land.js';
 import { LOOKS } from './world/places.js';
 import { layOut } from './world/plan.js';
 import { asphaltColour, blend, gravelColour, paintMesh, sheet } from './world/runway.js';
@@ -17,7 +17,6 @@ const GREY = '#bcbcbc'; // what a ground tile averages, so a stand-in for one ch
 // Stands in where a place has no picture of its own yet: full sun, open sky, no rock
 const PLAIN = new T.DataTexture(new Uint8Array([255, 255, 0, 255]), 1, 1);
 PLAIN.needsUpdate = true;
-const LAKE = -1.4; // how high the water is in lakes
 const STRIPS = { gravel: ['gravel', 2.3], ice: ['snow', 9], paved: ['asphalt', 7] }; // surface: [tile, metres each covers]
 
 export function makeStrip() {
@@ -76,14 +75,14 @@ export function makeStrip() {
       dyn.clear();
       own.splice(0).forEach(drop);
       place = r.id;
-      const l = layOut(r),
+      const l = shapes(r),
         { len, height, map } = l;
       look = l.look;
       this.len = len;
       this.end = look.end;
       this.sea = look.sea || 0;
       this.edge = look.edge;
-      this.heightAt = look.land?.lakes ? (x, z) => Math.max(LAKE, height(x, z)) : height;
+      this.heightAt = look.land?.lakes || look.land?.rivers ? (x, z) => Math.max(LAKE, height(x, z)) : height;
       const kind = r.surface === 'ice' ? 'ice' : r.surface === 'gravel' || r.soft ? 'gravel' : 'paved',
         mine = (what, options) => own[own.push(file(`${r.id}-${what}`, options)) - 1],
         lit = look.pictures ? mine('light', { color: '#ff0', data: true, sharp: 1 }) : PLAIN;
@@ -91,9 +90,7 @@ export function makeStrip() {
       // the land
       let painted = () => {}; // once the ground's own picture is here
       if (!look.sea) {
-        const [shore, rock, snow, grass] = ['#8b8468', look.rock || '#85837a', '#eef3f6', look.ground].map((c) => new T.Color(c)),
-          paint = (x, y, z, steep) => (y < -0.8 ? shore : steep > 0.12 ? rock : look.snowAt && y > look.snowAt ? snow : grass),
-          m = groundMaterial({ tile: tile(look.tile || 'grass'), tile2: tile('rock'), size: 4.5, colour: PLAIN, light: lit });
+        const m = groundMaterial({ tile: tile(look.tile || 'grass'), tile2: tile('rock'), size: 4.5, colour: PLAIN, light: lit });
         if (look.pictures)
           m.userData.u.tColour.value = mine('colour', {
             color: look.ground,
@@ -103,7 +100,7 @@ export function makeStrip() {
               painted();
             },
           });
-        add(landMesh(height, len, map, paint, m), 4);
+        add(wear(l.land, m), 4);
       }
       // the strip
       const side = flat(lit, look.tile || 'grass', 1),
@@ -134,7 +131,7 @@ export function makeStrip() {
       // buildings, trees, water
       const paint = file('sheet', { color: '#fff', repeat: true, then: () => (walls.userData.u.uReady.value = 1) }),
         walls = buildingMaterial(paint, light, { top: look.sky[0], low: look.sky[1] });
-      dyn.add(l.b.mesh(walls));
+      dyn.add(wear(l.walls, walls));
       if (l.trees.length) {
         const woods = treeCards(l.trees, 'north', light, {
           colour: file('trees-north', { color: '#000', then: () => (woods.visible = true) }),
@@ -145,7 +142,7 @@ export function makeStrip() {
         dyn.add(woods);
       }
       water = null;
-      const lakes = look.land?.lakes?.length;
+      const lakes = look.land?.lakes || look.land?.rivers;
       if (lakes || look.sea || l.w.pos.length) {
         water = waterMaterial(file('tile-waves', { color: '#808080', data: true, repeat: true }), light, look.water);
         Object.assign(water, look.sea || lakes ? {} : layer(1));
@@ -162,13 +159,28 @@ export function makeStrip() {
     },
     // Work out a place you may go to next, while nothing is moving. Half the wait is in here.
     ahead(r) {
-      layOut(r);
+      shapes(r);
     },
     tick(dt) {
       if (water) water.uniforms.uTime.value += dt;
     },
   };
 }
+
+// A place's plan, with its land and buildings as meshes. They stay with the plan, so coming back is quick.
+function shapes(r) {
+  const l = layOut(r),
+    { look } = l;
+  if (!l.land && !look.sea) {
+    const [shore, rock, snow, grass] = ['#8b8468', look.rock || '#85837a', '#eef3f6', look.ground].map((c) => new T.Color(c));
+    l.land = landMesh(l.height, l.len, l.map, (x, y, z, steep) =>
+      y < -0.8 ? shore : steep > 0.12 ? rock : look.snowAt && y > look.snowAt ? snow : grass,
+    );
+  }
+  l.walls ??= l.b.mesh();
+  return l;
+}
+const wear = (mesh, material) => ((mesh.material = material), mesh);
 
 function linesFor(kind, len) {
   const out = [];
