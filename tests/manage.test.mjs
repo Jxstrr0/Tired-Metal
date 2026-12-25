@@ -183,3 +183,37 @@ test('what you expect is what you get in a calm year', () => {
   assert.equal(r.ev.length, 0);
   assert.ok(Math.abs(r.net - next) < 1e-9);
 });
+test('a slump makes planes worth less, so a big loan gets called and a small one does not', () => {
+  const calm = airline([plane('river'), plane('river')], { year: 1990 });
+  const bad = { ...calm, year: 2020 };
+  assert.ok(sim.market(calm).slump === 1 && sim.market(bad).slump < 0.6);
+  const old = calm.planes.map((p) => ({ ...p, built: 2018 }));
+  const owe = (share, year) => {
+    const game = airline(old, { year, cash: 1 });
+    game.loan = share * sim.fleetValue({ ...game, year: 2019 });
+    return sim.settle(game);
+  };
+  assert.ok(owe(0.58, 2020) > 0);
+  assert.equal(owe(0.25, 2020), 0);
+  assert.equal(owe(0.58, 2019), 0);
+});
+test('the desk warns before the bank calls the loan', () => {
+  const game = airline([plane('river'), plane('river')]);
+  game.loan = sim.fleetValue(game) * 0.7;
+  assert.ok(sim.desk(game).some((n) => n.key === 'loan'));
+  game.loan = sim.fleetValue(game) * 0.4;
+  assert.ok(!sim.desk(game).some((n) => n.key === 'loan'));
+});
+test('fuel bought ahead costs more today and holds when prices jump', () => {
+  const game = airline([plane('river')], { year: 2007 }),
+    lock = sim.lockOffer(game),
+    bill = (year, more) => sim.fuelBill({ ...game, year, ...more });
+  assert.ok(bill(2007, { lock }) > bill(2007) && bill(2008, { lock }) < bill(2008));
+});
+test('a lean year shows up as less money once the planes are not all full', () => {
+  const game = airline(
+    Array.from({ length: 6 }, () => plane('river')),
+    { year: 1980 },
+  );
+  assert.ok(sim.leanYear(game) < sim.expected(game));
+});
