@@ -8,7 +8,7 @@ import { app, lens } from '../state.js';
 import * as THREE from 'three';
 import { say, sheet, tags } from '../ui/sheet.js';
 import { clamp } from '../util.js';
-import { axes, dress } from '../view/cracks.js';
+import { axes, dress, skins } from '../view/cracks.js';
 import { makeHangar } from '../view/hangar.js';
 
 export const hangar = {
@@ -69,6 +69,7 @@ export function showMarks() {
 function clearView(at, out, from, view) {
   const side = from.clone().addScaledVector(out, -from.dot(out)), // only the part along the skin
     turned = side.clone().cross(out),
+    parts = skins(app.plane),
     from0 = at.clone().addScaledVector(out, 0.25);
   const ways = [
     [0.55, 0],
@@ -82,7 +83,7 @@ function clearView(at, out, from, view) {
   const clear = (dir) => {
     ray.set(from0, dir);
     ray.far = view * 1.3;
-    const blocked = ray.intersectObjects(targets, false).length;
+    const blocked = ray.intersectObjects(parts, false).length;
     ray.far = Infinity;
     return !blocked && at.y + dir.y * view > 0.35; // and not under the floor
   };

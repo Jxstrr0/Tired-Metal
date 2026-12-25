@@ -3,7 +3,7 @@
 import { credit, short, strain } from './bank.js';
 import { KINDS, standing } from './contracts.js';
 import { worry } from './finding.js';
-import { bestPlace, forecast, roomLeft, saleValue, typeCosts, yearsLeft } from './manage.js';
+import { bestPlace, bother, forecast, roomLeft, saleValue, typeCosts, yearsLeft } from './manage.js';
 import { place } from './places.js';
 
 const M = (v) => `$${Math.abs(v).toFixed(1)}M`,
@@ -107,12 +107,26 @@ export function desk(game, { max = 3 } = {}) {
       );
   }
 
+  // Small earners stop paying their way once the airline is big
+  const small = fc
+    .flatMap((t) => t.planes.map(([p, y]) => ({ p, r: t.r, earns: y.profit })))
+    .filter((x) => x.earns > 0 && x.earns < bother(fc))
+    .sort((a, b) => a.earns - b.earns)[0];
+  if (small)
+    add(
+      30,
+      'small' + small.p.id,
+      `${planeName(small.p)} at ${small.r.name} isn't worth the trouble`,
+      `It earns ${M(small.earns)} a year, and one more plane in the air costs the office ${M(bother(fc))}.`,
+      ['plane', small.p.id],
+    );
+
   // p.standby means the player parked it on purpose
   const idle = game.planes.filter((p) => p.route == null && !p.standby);
   if (idle.length) {
     const one = idle.length === 1,
       b = bestPlace(game, idle[0]),
-      work = b && b.worth > 0.1;
+      work = b && b.worth > Math.max(0.1, bother(fc));
     add(
       work ? 52 : 22,
       'idle',

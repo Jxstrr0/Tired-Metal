@@ -8,9 +8,9 @@ import { $, onTap, sheet, show } from '../ui/sheet.js';
 import { clamp, money, whole } from '../util.js';
 
 const GRADES = [
-  [300, 'One of the great airlines.'],
-  [120, "That's a serious airline."],
-  [30, 'A solid little airline.'],
+  [200, 'One of the great airlines.'],
+  [80, "That's a serious airline."],
+  [25, 'A solid little airline.'],
   [10, 'It made it, and not every airline does.'],
   [-Infinity, 'It survived, just.'],
 ];

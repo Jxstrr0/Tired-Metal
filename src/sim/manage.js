@@ -33,7 +33,8 @@ export const BAYS = 2; // planes one hangar can work on in a year
 export const hangars = (game) => game.hangars || 1;
 export const fleetRoom = (game) => hangars(game) * PER_HANGAR; // the most planes you can own
 export const roomLeft = (game) => fleetRoom(game) - game.planes.length;
-export const hangarCost = (game) => 1.5 + hangars(game);
+// Each hangar costs more than the last, and it has to be big enough for your biggest plane.
+export const hangarCost = (game) => 1 + 0.07 * hangars(game) * Math.max(20, ...game.planes.map((p) => p.d.seats));
 export function buyHangar(game) {
   game.cash -= hangarCost(game);
   game.hangars = hangars(game) + 1;
@@ -124,8 +125,15 @@ export function forecast(game, year = game.year, places = PLACES) {
   });
 }
 export const PARKED = 0.1; // a year of keeping an idle plane ready to go
-// A bigger airline needs a bigger office: a share of ticket sales, so money doesn't pile up by itself
-export const office = (routes) => 0.1 + 0.05 * routes.reduce((a, t) => a + t.income, 0);
+// The office takes a share of ticket sales, and the share grows with every plane that flies: more crews to
+// place, more things to go wrong. So a dozen good planes can beat forty dull ones.
+const OFFICE = 0.02,
+  PER_PLANE = 0.003;
+const sales = (routes) => routes.reduce((a, t) => a + t.income, 0);
+export const officeShare = (routes) => OFFICE + PER_PLANE * routes.reduce((a, t) => a + t.planes.length, 0);
+export const office = (routes) => 0.1 + officeShare(routes) * sales(routes);
+// What one more plane adds to the office bill. A plane that earns less than this isn't worth the trouble.
+export const bother = (routes) => PER_PLANE * sales(routes);
 // What the airline costs to run in a year, on top of its flights. Takes the year's forecast.
 export function overheads(game, routes) {
   return {
