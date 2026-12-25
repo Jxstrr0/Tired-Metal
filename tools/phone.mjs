@@ -389,8 +389,7 @@ const CHECKS = {
     {},
     async (p) => {
       const fading = () => p.evaluate(() => document.getAnimations().filter((a) => a.effect.target.tagName === 'CANVAS').length);
-      await p.waitForTimeout(400);
-      assert.equal(await fading(), 0);
+      await p.waitForFunction(() => !document.getAnimations().length); // the fade from the start page has to finish first
       await p.evaluate(() => TM.home());
       assert.equal(await fading(), 1);
       await p.waitForFunction(() => !document.getAnimations().length);
