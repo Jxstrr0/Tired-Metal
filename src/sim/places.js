@@ -233,7 +233,7 @@ export const PLACES = [
     strip: 3000,
     surface: 'paved',
     want: 480,
-    fare: 620,
+    fare: 520,
     gust: 1.35,
   },
 ];
@@ -262,9 +262,9 @@ export function trips(r, planes, pace = 1) {
 }
 // How many of the people who'd fly will wait for you, when you go this many times a day
 export const turnout = (r, daily) => (r.often ? 0.3 + 0.7 * Math.min(1, daily / r.often) : 1);
-// What a seat is worth on a plane this fast, against the going fare
-export const speedPay = (r, kmh) =>
-  r.hurry ? Math.min(2.6, Math.max(0.5, (kmh / 450) ** r.hurry)) : 0.85 + 0.15 * Math.min(1.3, kmh / 450);
+// What a seat is worth on a plane this fast, against the going fare. `usual` is how fast people expect to go by now.
+export const speedPay = (r, kmh, usual = 450) =>
+  r.hurry ? Math.min(2, Math.max(0.5, (kmh / usual) ** r.hurry)) : 0.85 + 0.15 * Math.min(1.3, kmh / usual);
 
 // What to know before you design for it, hardest first. Short enough for a phone.
 export function asks(r) {

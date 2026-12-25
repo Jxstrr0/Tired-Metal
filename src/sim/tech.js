@@ -45,7 +45,7 @@ export const TECH = [
     branch: 'engines',
     name: 'F-50 big fan',
     year: 1992,
-    cost: 4,
+    cost: 7,
     needs: ['jet1'],
     gives: ['engine:fan2'],
     risk: 0.4,
@@ -57,7 +57,7 @@ export const TECH = [
     branch: 'engines',
     name: 'F-70 wide fan',
     year: 2002,
-    cost: 10,
+    cost: 18,
     needs: ['fan2'],
     gives: ['engine:fan3'],
     risk: 0.4,
@@ -69,7 +69,7 @@ export const TECH = [
     branch: 'engines',
     name: 'G-90 geared fan',
     year: 2015,
-    cost: 22,
+    cost: 40,
     needs: ['fan3'],
     gives: ['engine:gear4'],
     risk: 0.8,
@@ -81,7 +81,7 @@ export const TECH = [
     branch: 'engines',
     name: 'H-5 hybrid',
     year: 2021,
-    cost: 14,
+    cost: 24,
     needs: ['q90'],
     gives: ['engine:hybrid'],
     risk: 0.8,
@@ -127,7 +127,7 @@ export const TECH = [
     branch: 'wings',
     name: 'Long slim wing',
     year: 2011,
-    cost: 16,
+    cost: 26,
     needs: ['carbon'],
     gives: ['wing:slim', 'tip:raked'],
     risk: 0.6,
@@ -151,7 +151,7 @@ export const TECH = [
     branch: 'skin',
     name: 'Lithium alloy',
     year: 1993,
-    cost: 3,
+    cost: 4,
     gives: ['skin:lithium'],
     risk: 0.4,
     what: 'A tenth lighter than aluminum.',
@@ -162,7 +162,7 @@ export const TECH = [
     branch: 'skin',
     name: 'Carbon',
     year: 2005,
-    cost: 12,
+    cost: 24,
     gives: ['skin:carbon'],
     risk: 0.7,
     what: 'A fifth lighter, and it hardly tires.',
@@ -196,7 +196,7 @@ export const TECH = [
     branch: 'deck',
     name: 'Fly-by-wire',
     year: 1995,
-    cost: 6,
+    cost: 10,
     needs: ['glass'],
     gives: ['deck:wire'],
     risk: 0.6,
@@ -221,7 +221,7 @@ export const TECH = [
     branch: 'hangar',
     name: 'Bigger hall',
     year: 1983,
-    cost: 3,
+    cost: 3.5,
     seats: 110,
     what: 'Room to build planes up to 110 seats.',
     catch: 'Big planes need crowds.',
@@ -231,7 +231,7 @@ export const TECH = [
     branch: 'hangar',
     name: 'Long hall',
     year: 1991,
-    cost: 9,
+    cost: 14,
     needs: ['mid'],
     seats: 200,
     what: 'Up to 200 seats.',
@@ -242,7 +242,7 @@ export const TECH = [
     branch: 'hangar',
     name: 'The big shed',
     year: 2000,
-    cost: 28,
+    cost: 45,
     needs: ['big'],
     seats: 320,
     what: 'Two aisles, up to 320 seats.',
@@ -295,13 +295,9 @@ export const TECH = [
     catch: "It finds things you'd have to fix.",
   },
 ];
-// Not for sale until the part of the game they belong to is built, so nobody can buy a dud. To switch one on, take its id
-// out of this list: the first group waits for the new formulas in design.js, the second for hunting cracks.
-const WAITING = [
-  ...['jet1', 'fan2', 'fan3', 'gear4', 'hybrid', 'swept', 'flaps', 'winglet', 'slim', 'bonded', 'lithium', 'carbon'],
-  ...['radar', 'wire', 'mid', 'big', 'wide'],
-  ...['probe', 'scan', 'patch', 'sensors'],
-];
+// Not for sale until the part of the game they belong to is built, so nobody can buy a dud. These wait for hunting cracks.
+// To switch one on, take its id out of this list.
+const WAITING = ['probe', 'scan', 'patch', 'sensors'];
 const ON = TECH.filter((t) => !WAITING.includes(t.id));
 export const tree = (branch) => ON.filter((t) => !branch || t.branch === branch);
 export const tech = (id) => TECH.find((t) => t.id === id);

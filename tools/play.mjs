@@ -285,7 +285,7 @@ async function manage() {
   // later on, with many places to choose from
   await page.evaluate(() => {
     const { app } = TM;
-    Object.assign(app.game, { cash: 60, loan: 0, year: 1993, open: ['ice', 'ridge', 'capital', 'isle'] });
+    Object.assign(app.game, { cash: 60, loan: 0, year: 1993, seen: { news1993: 1 }, open: ['ice', 'ridge', 'capital', 'isle'] });
     TM.home();
   });
   await run(1);
