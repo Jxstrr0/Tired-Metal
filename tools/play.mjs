@@ -242,6 +242,7 @@ async function manage() {
   await run(1);
   await picture('places');
   await see('#sheet [data-place="money"]', 'place');
+  await run(1);
   await picture('to-open');
   await see('#open', 'place');
   must((await page.evaluate(() => TM.app.game.cash)) === 57, 'opening a place should cost its setup');
