@@ -133,3 +133,24 @@
   color: var(--ink);
   font-weight: 600;
 }
+.asks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+.asks span {
+  background: #eef2f6;
+  color: var(--ink);
+  border-radius: 5px;
+  padding: 2px 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+/* More places than fit across the bench: the row of names scrolls sideways */
+.tabs {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tabs button {
+  flex: 1 0 104px;
+}

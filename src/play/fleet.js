@@ -25,8 +25,26 @@ export function goToMap() {
   });
   app.mode = 'map';
   app.clock = 0;
-  tags.innerHTML =
-    sim.ROUTES.map((r) => `<div class="tag">${r.name}</div>`).join('') + '<div class="tag home">Home</div>';
+  tags.innerHTML = '';
+  showPlaces();
+}
+
+// Put the places you fly to on the map, and the few worth a look. Does nothing if they haven't changed.
+export function showPlaces() {
+  const game = app.game,
+    flown = sim.PLACES.filter((r) => game.planes.some((p) => p.route === r.id)),
+    others = sim.prospects(game).map((t) => t.r),
+    all = [...flown, ...others].map((r) => r.id).join(),
+    key = `${all}/${flown.length}`;
+  if (tags.innerHTML && tags.dataset.key === key) return;
+  tags.dataset.key = key;
+  stage.map.show(
+    [...flown, ...others].map((r) => r.id),
+    flown.map((r) => r.id),
+  );
+  tags.innerHTML = [...flown, ...others, sim.HOME]
+    .map((r) => `<div class="tag ${r.id === 'home' ? 'home' : ''}" data-place="${r.id}">${r.name}</div>`)
+    .join('');
 }
 
 export function placeFleet(dt, going) {
@@ -67,8 +85,8 @@ export function placeFleet(dt, going) {
   }
   const v = new THREE.Vector3(),
     H = innerHeight;
-  [...tags.children].forEach((e, i) => {
-    const c = (sim.ROUTES[i] || sim.HOME).map; // home's tag is the last one
+  [...tags.children].forEach((e) => {
+    const c = (sim.place(e.dataset.place) || sim.HOME).map;
     v.set(c[0], 2.6, c[1] - 1.2).project(camera);
     const x = ((v.x + 1) / 2) * innerWidth,
       y = ((1 - v.y) / 2) * H;
