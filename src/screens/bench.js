@@ -32,8 +32,70 @@ export const PARTS = {
 };
 
 // Choices that sit under a part's slider. Each option is { to, name, what }. A list with one option isn't shown.
+// They come from the parts you've unlocked in the workshop.
+const parts = (slot) => ({
+  field: slot,
+  options: () =>
+    sim
+      .choices(app.game, slot)
+      .filter((to) => !sim.blocked(app.game, { ...app.design, [slot]: to }))
+      .filter((to) => slot !== 'engine' || !outgrown(to))
+      .map((to) => {
+        const t = sim.TECH.find((t) => t.gives?.includes(`${slot}:${to}`)),
+          part = sim.SLOTS[slot][to];
+        return {
+          to,
+          name: SHORT[to] || (typeof to === 'number' ? (to ? part.name : NOT[slot]) : part.name),
+          what: t ? `${t.what} ${t.catch}` : BASICS[to],
+        };
+      }),
+});
+const SHORT = {
+  piston: 'Piston',
+  t80: 'T-80',
+  q90: 'Q-90',
+  jet1: 'J-30 jet',
+  fan2: 'F-50 fan',
+  fan3: 'F-70 fan',
+  gear4: 'G-90',
+  hybrid: 'Hybrid',
+  straight: 'Straight',
+  swept: 'Swept',
+  slim: 'Slim',
+  alu: 'Aluminum',
+  lithium: 'Lithium',
+  bonded: 'Bonded',
+};
+// Rivals have moved on from this engine, and you own a newer one of the same kind
+function outgrown(id) {
+  const old = sim.ENGINES[id],
+    own = sim.choices(app.game, 'engine').map((k) => sim.ENGINES[k]);
+  return (
+    id !== app.design.engine && old.until < app.game.year && own.some((e) => e.kind === old.kind && e.gen > old.gen)
+  );
+}
+const NOT = { flaps: 'Plain flaps', radar: 'No radar', sensors: 'No sensors' };
+const BASICS = {
+  piston: 'Cheap to buy. Slow, thirsty and often in the shop.',
+  tank: 'Weight at the tips makes the wings stronger. A bit more drag.',
+};
+const COUNTS = { 2: 'Two', 3: 'Three', 4: 'Four' };
 export const CHOICES = {
-  frame: [{ field: 'build', options: () => Object.entries(sim.BUILDS).map(([to, b]) => ({ to, ...b })) }],
+  seats: [parts('deck'), parts('radar'), parts('sensors')],
+  span: [parts('wing'), parts('tip'), parts('flaps')],
+  hp: [
+    parts('engine'),
+    {
+      field: 'count',
+      // more engines only make sense once planes get big
+      options: () =>
+        (sim.limits(app.game, app.design).seats[1] > 110 ? [2, 3, 4] : [2]).map((to) => ({ to, name: COUNTS[to] })),
+    },
+  ],
+  frame: [
+    { field: 'build', options: () => Object.entries(sim.BUILDS).map(([to, b]) => ({ to, ...b })) },
+    parts('skin'),
+  ],
   fat: [
     {
       field: 'fat',
@@ -55,7 +117,7 @@ const outlook = (r) => knownChecks(app.design, r);
 
 // What the route button says under its name.
 export const routeStatus = (d, r) => {
-  const bad = sim.outlook(app.game, d, r).filter((c) => !c.worry && c.state !== 'yes');
+  const bad = sim.likely(app.game, d, r).filter((c) => !c.worry && c.state !== 'yes');
   return bad.find((c) => c.state === 'no')?.short || (bad.length ? 'might make it' : 'can fly it');
 };
 
@@ -160,6 +222,14 @@ function versionLine() {
 const choicesFor = (part) =>
   (CHOICES[part] || []).map((c) => ({ ...c, options: c.options() })).filter((c) => c.options.length > 1);
 
+// What the choice you just tapped does, or else the first one worth explaining
+let picked = '';
+const aboutChoice = (choices) =>
+  [...choices]
+    .sort((a, b) => (b.field === picked) - (a.field === picked))
+    .map((c) => c.options.find((o) => o.to === app.design[c.field])?.what)
+    .find(Boolean);
+
 export function showBench(msg) {
   tune();
   if (app.mode !== 'bench' || !app.plane) {
@@ -170,7 +240,7 @@ export function showBench(msg) {
     lim = sim.limits(app.game, app.design)[app.part],
     choices = choicesFor(app.part),
     pickRow = (c) =>
-      `<div class="picks">${c.options.map((o, i) => `<button data-f="${c.field}" data-i="${i}" class="${app.design[c.field] === o.to ? 'on' : ''}">${o.name}</button>`).join('')}</div>`;
+      `<div class="picks${c.options.length > 4 ? ' many' : ''}">${c.options.map((o, i) => `<button data-f="${c.field}" data-i="${i}" class="${app.design[c.field] === o.to ? 'on' : ''}">${o.name}</button>`).join('')}</div>`;
   show(
     'bench',
     `${msg ? `<p class="note">${msg}</p>` : ''}<div class="tabs">${places()
@@ -180,7 +250,7 @@ export function showBench(msg) {
   <div class="parts">${Object.entries(PARTS)
     .map(([k, v]) => `<button data-p="${k}" class="${k === app.part ? 'on' : ''}">${v[0]}</button>`)
     .join('')}</div>
-  <div class="dial"><b class="num" id="val"></b><span>${choices.map((c) => c.options.find((o) => o.to === app.design[c.field])?.what).filter(Boolean)[0] || about}</span></div>
+  <div class="dial"><b class="num" id="val"></b><span>${aboutChoice(choices) || about}</span></div>
   ${lim ? `<input type="range" id="sl" aria-label="${name}" min="${lim[0]}" max="${lim[1]}" step="${lim[2]}" value="${app.design[app.part]}">` : ''}${choices.map(pickRow).join('')}
   <p id="version"></p><div class="row"><button id="test">Test fly</button><button id="build"></button></div>`,
     'bench',
@@ -189,7 +259,10 @@ export function showBench(msg) {
   $('.tabs .on')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   let last = app.design[app.part];
   const change = (field, v) => {
-    tune({ ...app.design, [field]: v });
+    const d = { ...app.design, [field]: v };
+    if (sim.blocked(app.game, d)) d.wing = 'straight'; // a prop can't use a swept wing
+    for (const [k, [min, max]] of Object.entries(sim.limits(app.game, d))) d[k] = clamp(d[k], min, max);
+    tune(d);
     repaint();
     setPlane();
     if (v !== last) {
@@ -209,7 +282,7 @@ export function showBench(msg) {
     };
   }
   onTap('[data-f]', (b) => {
-    const field = b.dataset.f;
+    const field = (picked = b.dataset.f);
     change(field, choices.find((c) => c.field === field).options[b.dataset.i].to);
     showBench();
   });
@@ -257,7 +330,7 @@ export const lastDesign = () => app.game.planes.at(-1)?.d || app.design;
 // `brief` is what a customer wants from it, if one does.
 export function redesign(msg, brief = null) {
   const from = lastDesign(),
-    d = { ...from, engine: sim.newestEngine(app.game.year), brace: 0 };
+    d = { ...sim.newest(app.game, from), brace: 0 };
   // an overhaul can leave odd numbers, so bring them back inside the sliders
   for (const [k, [min, max]] of Object.entries(sim.limits(app.game, d))) d[k] = clamp(d[k], min, max);
   app.game.home = sim.familyOf(app.game, from)?.id ?? null;

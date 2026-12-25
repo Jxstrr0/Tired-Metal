@@ -158,6 +158,7 @@ function gees(dt, f) {
         (0.16 * Math.max(0, g - 1)) / Math.max(2, f.limit) +
         (stress > 0.85 ? Math.sin(app.clock * 60) * 0.004 : 0)),
   );
+  app.plane.stress(clamp(stress, 0, 1));
   lens.shake = Math.max(lens.shake, clamp(stress - 0.7, 0, 0.4) * 1.6);
   sound.engine(0.8, 0.3 + stress * 0.6);
   f.creak = (f.creak || 0) - dt;
@@ -186,17 +187,10 @@ function gees(dt, f) {
 const OUT = 5; // seconds
 function oneOut(dt, f) {
   const pl = app.plane.root,
-    { pr, disc } = app.plane.props[0] || {},
-    was = pr?.rotation.x;
-  app.plane.spin(20, dt);
-  if (pr) {
-    const wind = Math.max(0, 1 - app.clock); // the dead propeller winds down
-    pr.rotation.x = was + dt * 40 * wind;
-    if (disc) disc.visible = wind > 0.7;
-  }
-  const up = f.s.climb1,
+    up = f.s.climb1,
     settle = clamp(app.clock / 1.2, 0, 1),
     swing = Math.sin((clamp(app.clock, 0, 1.6) * Math.PI) / 1.6) * 0.3;
+  app.plane.spin(20, dt, [0]); // the first one winds down
   f.head += (swing * 0.5 + 0.02) * dt;
   f.bank = lerp(f.bank, swing + 0.06, dt * 4);
   f.pos.x += Math.cos(f.head) * f.vfly * 0.8 * dt;
@@ -257,7 +251,12 @@ export function breakUp(f, v, floor = 0) {
   puff(f.pos.x, floor + 1, f.pos.z, 7, '#8d7f69', 14);
   puff(f.pos.x, floor + 3, f.pos.z, 5, '#4b4f55', 9);
   chips(pl.position.clone().setY(pl.position.y + 2), v, 26);
-  for (const o of [...app.plane.wings.map((w) => w.w), app.plane.tail, app.plane.body]) {
+  const halves = app.plane.breakBody(); // the front, and the back with the tail on it
+  for (const o of [
+    ...app.plane.wings.map((w) => w.w),
+    ...(halves.length ? halves : [app.plane.tail]),
+    app.plane.body,
+  ]) {
     if (!o.parent || bits.some((b) => b.o === o)) continue;
     throwPart(
       o,
@@ -315,11 +314,18 @@ function snapWing() {
   app.mode = 'fall';
   app.clock = 0;
   f.vy = 5;
-  const w = app.plane.wings[f.head % 2 > 1 ? 0 : 1];
+  const side = f.head % 2 > 1 ? 0 : 1,
+    w = app.plane.wings[side];
   f.side = -w.side;
   const dir = new THREE.Vector3(Math.cos(f.head), 0, Math.sin(f.head)).multiplyScalar(f.vfly * 0.55);
   chips(worldPos(w.e), dir, 22);
-  throwPart(w.w, dir.clone().add(new THREE.Vector3(0, 16, 0)), new THREE.Vector3(3, 2, 4), 0.6);
+  // the outer wing goes, and a torn stump stays on
+  throwPart(
+    app.plane.breakWing(side) || w.w,
+    dir.clone().add(new THREE.Vector3(0, 16, 0)),
+    new THREE.Vector3(3, 2, 4),
+    0.6,
+  );
   say('SNAP', `at ${f.s.limit.toFixed(1)} g`);
   sheet.innerHTML = '';
   try {

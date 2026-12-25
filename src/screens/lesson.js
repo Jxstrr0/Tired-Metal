@@ -10,7 +10,14 @@ const sentence = (t) => (t ? t[0].toUpperCase() + t.slice(1) + '.' : '');
 
 // Every check at a place, going by what you know, and what a customer asked for if you're designing for one.
 export const knownChecks = (d, r) =>
-  sim.outlook(app.game, d, r, app.brief?.place === r.id ? sim.askChecks(app.brief) : null);
+  sim.likely(app.game, d, r, app.brief?.place === r.id ? sim.askChecks(app.brief) : null);
+
+// May you build this design with that part instead? Jets and props need different planes, so a fix never swaps those.
+function unlocked(d, part, to) {
+  if (part === 'count') return sim.limits(app.game, d).seats[1] > 110;
+  if (part === 'engine' && sim.engineOf({ engine: to }).kind !== sim.engineOf(d).kind) return false;
+  return sim.choices(app.game, part).includes(to) && !sim.blocked(app.game, { ...d, [part]: to });
+}
 
 // Ways to fix one check at one place, going by what you know.
 //   id   a check from sim/fit.js      solved   your own test instead, given a design
@@ -18,7 +25,7 @@ export function findFixes(d, r, id, solved) {
   const judge = (x) => knownChecks(x, r);
   return sim.fixes(d, r, solved || ((x) => judge(x).find((c) => c.id === id)?.ok !== false), {
     limits: sim.limits(app.game, d),
-    can: (part, to) => !!sim.choices?.(app.game, part)?.includes(to),
+    can: (part, to) => unlocked(d, part, to),
     judge,
   });
 }

@@ -3,7 +3,7 @@
 // Nothing in here knows special cases. It moves one part of the design at a time until the problem
 // goes away, then says what that cost you somewhere else. So a new kind of check works by itself.
 import { stats } from './design.js';
-import { engineOf } from './parts.js';
+import { engineOf, ENGINES } from './parts.js';
 import { checks } from './fit.js';
 
 // Things you could change. Sliders go one step at a time, choices go straight there.
@@ -21,6 +21,7 @@ const MOVES = [
   { part: 'fat', to: false },
   { part: 'build', to: 'spare' },
   { part: 'flaps', to: 1 },
+  ...Object.keys(ENGINES).map((to) => ({ part: 'engine', to })),
   { part: 'tip', to: 'winglet' },
   { part: 'tip', to: 'raked' },
   { part: 'count', to: 3 },
@@ -144,7 +145,8 @@ const CHANGE = {
   fuel: (a, b) => `${n0(Math.abs(b.fuel - a.fuel))} kg ${b.fuel > a.fuel ? 'more' : 'less'} fuel`,
   fat: (a, b) => (b.fat ? 'Fat tires' : 'Skinny tires'),
   build: () => 'A second spar',
-  flaps: () => 'Bigger flaps',
+  flaps: () => 'Big flaps',
+  engine: (a, b) => `${engineOf(b).name} engines`,
   tip: (a, b) => (b.tip === 'winglet' ? 'Winglets' : 'Raked wing tips'),
   count: (a, b) => (b.count === 3 ? 'A third engine' : 'Four engines'),
 };

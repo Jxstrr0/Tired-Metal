@@ -35,16 +35,6 @@ export const FIRST_DESIGN = { ...DEFAULTS };
 
 export const completeDesign = (d) => ({ ...DEFAULTS, ...d });
 
-// Slider ranges: [smallest, biggest, step]. It takes the saved airline so a bigger factory can allow bigger planes.
-export const LIMITS = {
-  seats: [10, 50, 1],
-  span: [14, 34, 0.5],
-  hp: [600, 2600, 50],
-  fuel: [300, 3200, 50],
-  frame: [0.6, 1.8, 0.05],
-};
-export const limits = (_game) => LIMITS;
-
 // How the frame is put together. Always weight and money now against trouble later.
 //   grow   how fast a crack spreads          tear   the share of the load a cracked joint still has to carry
 //   fix    what a repair costs               look   extra close-up looks an inspection gets
@@ -166,7 +156,7 @@ export function stats(d) {
   const cabinCost = 0.07 * d.seats * (0.5 + 0.5 * d.frame ** 1.3) * size ** 0.25;
   const price =
     (0.5 + cabinCost + 0.022 * S * d.frame * size ** 0.3) * all('price') +
-    d.hp * count * (engine.price ?? engine.cost) +
+    d.hp * count * engine.price +
     d.fuel * 0.0001 +
     (d.fat ? 0.2 : 0.05) * size +
     (count - 2) * 0.15 * size;
@@ -176,25 +166,10 @@ export function stats(d) {
   return {
     ...{ S, mass, empty, vl, need, stop, kmh, burn, range, climb, climb1, limit, price, noise },
     trim: all('trim'), // share of a storm that reaches the wings
-    turn: build.turn, // hours on the ground at each end
+    turn: build.turn + parts.reduce((a, p) => a + (p.late || 0), 0), // hours on the ground at each end
     care: build.care * (1 + 0.08 * (count - 2)), // upkeep, 1 is normal
     grow: all('grow'), // how fast cracks grow, 1 is normal
     tear: all('tear'), // how likely a cracked wing is to give out
     fix: all('fix'), // what repairs cost
-  };
-}
-
-// Swapping in a newer engine: a frame with strength to spare just takes it.
-//   room 2: bolts on. room 1: needs bracing. room 0: turned down, and most of a year in the shop.
-export function overhaul(d, engine) {
-  const room = d.frame >= 1.2 ? 2 : d.frame >= 0.9 ? 1 : 0;
-  return {
-    room,
-    cost:
-      d.hp * 2 * (engineOf({ engine }).price ?? engineOf({ engine }).cost) +
-      [0.09, 0.05, 0.02][room] * stats(d).price +
-      0.2,
-    out: [0.6, 0.4, 0.2][room], // share of the year it can't fly
-    d: { ...d, engine, hp: Math.round(d.hp * [0.86, 0.93, 1][room]) },
   };
 }

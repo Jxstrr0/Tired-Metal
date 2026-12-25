@@ -9,17 +9,25 @@
 //     first   the first one built, and last, the newest built       luck   decides how it turns out
 //     know    the same shape as off, but each is [low, high]: what you know so far
 //   design.fam is the family's id, and design.off is the truth that stats() reads.
-import { partsOf, stats } from './design.js';
-import { engineOf } from './parts.js';
+import { stats } from './design.js';
 import { checks } from './fit.js';
+import { risk, TECH } from './tech.js';
 
 // How far off a new plane can be. Real ones come out heavy and thirsty far more often than light.
 const SPREAD = { heavy: [0.97, 1.08], strong: [0.87, 1.09], thirst: [0.96, 1.12] };
 const FIRST_OFF = { heavy: 1.03, strong: 0.96, thirst: 1.05 }; // the plane the game opens on, the same for everyone
 const engineId = (d) => d.engine || 't80';
 
-// New, unproven parts can go further wrong. Only the bad side grows.
-const risk = (d) => Math.max(0, ...[engineOf(d), ...partsOf(d)].map((p) => p.risk || 0));
+// New, unproven parts can go further wrong. Only the bad side grows. It fades as the world gets used to them.
+const unproven = (S, d, slots) =>
+  Math.max(
+    0,
+    ...TECH.filter((t) => t.gives?.some((g) => slots.includes(g.split(':')[0]) && g === given(g, d))).map((t) =>
+      risk(t, S.year),
+    ),
+  );
+const given = (g, d) => `${g.split(':')[0]}:${d[g.split(':')[0]]}`;
+const AIRFRAME = ['wing', 'tip', 'skin', 'deck'];
 function spread(what, r) {
   const [lo, hi] = SPREAD[what];
   return what === 'strong' ? [1 - (1 - lo) * (1 + r), hi] : [lo, 1 + (hi - 1) * (1 + r)];
@@ -46,16 +54,16 @@ function newFamily(S, d) {
       know: { thirst: {} },
     };
   for (const k of ['heavy', 'strong']) {
-    f.know[k] = spread(k, risk(d));
+    f.know[k] = spread(k, unproven(S, d, AIRFRAME));
     f.off[k] = f.opening ? FIRST_OFF[k] : within(f.know[k], luckOf(f, k));
   }
   return f;
 }
 // Each engine drinks differently on each airframe
-function meetEngine(f, d) {
+function meetEngine(S, f, d) {
   const e = engineId(d);
   if (f.off.thirst[e]) return;
-  f.know.thirst[e] = spread('thirst', engineOf(d).risk || 0);
+  f.know.thirst[e] = spread('thirst', unproven(S, d, ['engine']));
   f.off.thirst[e] = f.opening && !f.first ? FIRST_OFF.thirst : within(f.know.thirst[e], luckOf(f, e));
 }
 export const familyOf = (S, d) => S.projects?.find((f) => f.id === d.fam);
@@ -95,7 +103,7 @@ export function joinFamily(S, d, home) {
 export function trueTo(S, d) {
   const f = familyOf(S, d);
   if (!f) return d;
-  meetEngine(f, d);
+  meetEngine(S, f, d);
   return { ...d, off: { heavy: f.off.heavy, strong: f.off.strong, thirst: f.off.thirst[engineId(d)] } };
 }
 
@@ -119,6 +127,8 @@ export function engineering(S, d) {
     other('tip', 0.03) +
     other('flaps', 0.04) +
     other('deck', 0.04) +
+    other('radar', 0.02) +
+    other('sensors', 0.02) +
     (!!d.fat === !!a.fat ? 0 : 0.02);
   return work ? 0.05 + price * Math.min(0.2, work) : 0;
 }
@@ -164,7 +174,7 @@ export function guess(S, d, of) {
   return [lo, hi];
 }
 // The checks for a place, going by what you know. state: 'yes', 'no', or 'maybe' until you test.
-export function outlook(S, d, r, extra) {
+export function likely(S, d, r, extra) {
   const runs = outcomes(S, d).map((o) => {
     const s = stats(o);
     return [...checks(o, r, s), ...(extra ? extra(o, s) : [])];
@@ -237,7 +247,7 @@ export function learnService(S, d, worst) {
 export function reach(S, d, routes) {
   const out = { sure: [], maybe: [] };
   for (const r of routes) {
-    const must = outlook(S, d, r).filter((c) => !c.worry);
+    const must = likely(S, d, r).filter((c) => !c.worry);
     if (must.every((c) => c.state === 'yes')) out.sure.push(r);
     else if (must.every((c) => c.state !== 'no')) out.maybe.push(r);
   }

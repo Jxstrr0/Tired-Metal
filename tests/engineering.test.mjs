@@ -13,7 +13,7 @@ const {
   whyNew,
   familyOf,
   guess,
-  outlook,
+  likely,
   learnWeight,
   learnThirst,
   learnStrength,
@@ -21,7 +21,7 @@ const {
   why,
   place,
 } = sim;
-const LIMITS = sim.LIMITS;
+const LIMITS = sim.limits();
 const OPENER = { seats: 24, span: 18.5, hp: 1050, fuel: 1300, frame: 0.85, fat: true };
 const dice =
   (seed = 7) =>
@@ -39,7 +39,7 @@ const random = (roll) => {
 test('the opening plane still hits the trees, however it turns out', () => {
   const S = {},
     d = joinFamily(S, OPENER);
-  assert.equal(outlook(S, d, place('gravel')).find((c) => c.id === 'runway').state, 'no');
+  assert.equal(likely(S, d, place('gravel')).find((c) => c.id === 'runway').state, 'no');
   assert.equal(sim.fit(d, place('gravel')).ok, false);
 });
 
@@ -54,7 +54,7 @@ test('what the board says is always honest: the real plane is inside the range i
         real = of(stats(d));
       assert.ok(real >= lo - 1e-6 && real <= hi + 1e-6, `${lo} ${real} ${hi}`);
     }
-    for (const c of outlook(T, d, place('gravel'))) {
+    for (const c of likely(T, d, place('gravel'))) {
       const real = checks(d, place('gravel')).find((x) => x.id === c.id).ok;
       if (c.state !== 'maybe') assert.equal(real, c.state === 'yes', c.id);
     }
@@ -127,7 +127,7 @@ test('the fix finder really fixes it', () => {
   let n = 0;
   for (const id of ['gravel', 'river', 'point']) {
     const r = place(id),
-      judge = (x) => outlook(S, x, r);
+      judge = (x) => likely(S, x, r);
     for (const c of judge(d))
       if (!c.ok) {
         const solved = (x) => judge(x).find((k) => k.id === c.id)?.ok,
@@ -169,7 +169,8 @@ test('a new engine on an old plane brings its own thirst', () => {
     d = joinFamily(S, sim.FIRST_DESIGN);
   sim.buy(S, d, 1, 1);
   built(S, d);
-  sim.doOverhaul(S, S.planes, 'q90');
+  S.tech = ['q90'];
+  sim.doRefit(S, S.planes, 'engine', 'q90');
   assert.match(learnThirst(S, S.planes[0].d), /fuel|planned/);
 });
 
@@ -187,7 +188,7 @@ test("a customer's brief is one more thing the fixes can work on", () => {
         { key: 'daily', min: 90 },
       ],
     }),
-    judge = (x) => outlook(S, x, place('gravel'), asks);
+    judge = (x) => likely(S, x, place('gravel'), asks);
   assert.deepEqual(
     judge(d)
       .filter((c) => c.id === 'ask')

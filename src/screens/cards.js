@@ -4,7 +4,7 @@
 import * as sim from '../sim/index.js';
 import { app } from '../state.js';
 import { showCracks } from './cracks.js';
-import { showNewEngine } from './new-engine.js';
+import { showNews } from './tech.js';
 
 export const CARDS = [
   function cracks(game) {
@@ -12,12 +12,8 @@ export const CARDS = [
     if (found.length) showCracks(found);
     return found.length > 0;
   },
-  function newEngine(game) {
-    const id = sim.newestEngine(game.year);
-    if (sim.ENGINES[id].from !== game.year || game.seen[id]) return false;
-    game.seen[id] = game.year;
-    showNewEngine(id);
-    return true;
+  function news(game) {
+    return showNews(game);
   },
 ];
 
