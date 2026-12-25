@@ -3,45 +3,6 @@
 // store, so it stays sharp however close you look and dragging a slider costs no memory.
 import * as T from 'three';
 
-// ---- what the shiny parts reflect: a small made-up sky ----
-let sky;
-export function reflections() {
-  if (sky) return sky;
-  const W = 256,
-    H = 128,
-    px = new Uint16Array(W * H * 4),
-    h = T.DataUtils.toHalfFloat;
-  const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
-  for (let y = 0; y < H; y++)
-    for (let x = 0; x < W; x++) {
-      const el = ((y + 0.5) / H) * 2 - 1,
-        az = (x / W) * Math.PI * 2; // -1 straight down, 1 straight up
-      const hills = 0.035 + 0.02 * Math.sin(az * 5) + 0.012 * Math.sin(az * 13 + 1);
-      let c =
-        el > hills
-          ? mix([0.92, 0.98, 1.04], [0.13, 0.33, 0.72], Math.min(1, (el - hills) * 1.5) ** 0.6)
-          : el > 0
-            ? [0.1, 0.17, 0.13]
-            : mix([0.26, 0.29, 0.15], [0.17, 0.16, 0.1], Math.min(1, -el * 1.4));
-      const cloud = Math.sin(az * 4 + 2) * Math.sin(az * 7 + el * 9) * Math.max(0, 1 - Math.abs(el - 0.33) * 6);
-      if (cloud > 0.15) c = mix(c, [1.25, 1.25, 1.25], Math.min(1, (cloud - 0.15) * 2.4));
-      const sun = Math.exp(-((az - 3.9) ** 2 * 9 + (el - 0.62) ** 2 * 40)); // broad, so highlights stay soft
-      c = c.map((v, i) => v + sun * [5, 4.4, 3.4][i]);
-      const o = (y * W + x) * 4;
-      px[o] = h(c[0]);
-      px[o + 1] = h(c[1]);
-      px[o + 2] = h(c[2]);
-      px[o + 3] = h(1);
-    }
-  sky = new T.DataTexture(px, W, H, T.RGBAFormat, T.HalfFloatType);
-  sky.mapping = T.EquirectangularReflectionMapping;
-  sky.colorSpace = T.LinearSRGBColorSpace;
-  sky.minFilter = sky.magFilter = T.LinearFilter;
-  sky.wrapS = T.RepeatWrapping;
-  sky.needsUpdate = true;
-  return sky;
-}
-
 // ---- the airline's name, drawn once and shared by every plane ----
 let titles, titlesText;
 export function lettering(name, reg) {
@@ -320,10 +281,6 @@ vec3 flex(vec3 p, inout vec3 n){
 }
 `;
 
-// Bright paint in full sun would burn out to flat white. This eases it off, so curves still show.
-const EASE = `{ vec3 q = outgoingLight; outgoingLight = mix(q, .62 + .38 * (1. - exp(-(q - .62) / .55)), step(.62, q)); }
-#include <opaque_fragment>`;
-
 const pools = {};
 function build(kind) {
   const flexes = kind === 'wing',
@@ -338,7 +295,7 @@ function build(kind) {
       uC2: new T.Color(),
       uBase: new T.Color(),
     };
-  const m = new T.MeshStandardMaterial({ envMap: reflections(), envMapIntensity: 0.55 }),
+  const m = new T.MeshStandardMaterial(),
     u = (m.userData.u = {});
   for (const k in U) u[k] = { value: U[k] };
   if (flexes) Object.assign(u, { uBend: { value: 0 }, uBm: { value: 1 }, uFlap: { value: 0 } });
@@ -363,8 +320,7 @@ function build(kind) {
       .replace('#include <color_fragment>', 'paint(diffuseColor.rgb);')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = pRough;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = pMetal;')
-      .replace('#include <normal_fragment_maps>', 'normal = bumpy(normal, pHeight);')
-      .replace('#include <opaque_fragment>', EASE);
+      .replace('#include <normal_fragment_maps>', 'normal = bumpy(normal, pHeight);');
   };
   m.customProgramCacheKey = () => 'plane-' + kind;
   if (flexes) {
@@ -410,7 +366,7 @@ export const parts = (() => {
   let m;
   return () => {
     if (m) return m;
-    m = new T.MeshStandardMaterial({ vertexColors: true, envMap: reflections(), envMapIntensity: 0.55 });
+    m = new T.MeshStandardMaterial({ vertexColors: true });
     m.onBeforeCompile = (sh) => {
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec2 vMR;')
@@ -418,8 +374,7 @@ export const parts = (() => {
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying vec2 vMR;')
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vMR.y;')
-        .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vMR.x;')
-        .replace('#include <opaque_fragment>', EASE);
+        .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vMR.x;');
     };
     m.customProgramCacheKey = () => 'plane-parts';
     return m;

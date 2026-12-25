@@ -2,6 +2,7 @@
 import * as T from 'three';
 import { HOME as home, PLACES } from '../sim/places.js';
 import { Baker, TAU, between, pick, reseed, rnd } from './kit.js';
+import { daylight } from './light.js';
 
 const HOME = home.map;
 const FLOOR = 0.35; // how high the flat ground at a place sits
@@ -196,14 +197,8 @@ export function makeMap() {
     o = new T.Object3D(),
     C = new T.Color();
   scene.background = new T.Color('#4a9cc6');
-  scene.fog = new T.Fog('#a5d0e0');
-  const hemi = new T.HemisphereLight('#dcefff', '#6d7a55', 1.7),
-    sun = new T.DirectionalLight('#fff0d2', 2.9);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
-  sun.shadow.bias = -0.0006;
-  sun.shadow.normalBias = 0.05;
-  scene.add(hemi, sun, sun.target);
+  const light = daylight(scene);
+  light.set('day', { fog: '#a5d0e0' });
   // the land is one mesh, and each triangle picks its colour from where it is
   const wide = 100,
     deep = 92,
@@ -398,14 +393,7 @@ export function makeMap() {
       cam.updateMatrixWorld();
       scene.fog.near = view.far * 1.25;
       scene.fog.far = view.far * 3.2;
-      const s = Math.min(46, view.far * 0.62),
-        c = sun.shadow.camera;
-      if (Math.abs(c.right - s) > 1) {
-        Object.assign(c, { left: -s, right: s, top: s, bottom: -s, near: 1, far: 260 });
-        c.updateProjectionMatrix();
-      }
-      sun.target.position.set(view.x, 0, view.z);
-      sun.position.set(view.x - 40, 70, view.z + 45);
+      light.aim(v.set(view.x, 0, view.z), Math.min(46, view.far * 0.62));
     },
     // A thumb dragged this many pixels
     drag(dx, dy, H) {
