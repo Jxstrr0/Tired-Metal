@@ -3,7 +3,9 @@ import { moveCamera } from './play/camera.js';
 import { effectsTick, puff, worldPos } from './play/effects.js';
 import { placeFleet } from './play/fleet.js';
 import { flightTick, isFlying } from './play/flight.js';
+import { run } from './play/pace.js';
 import { camera, fitScreen, renderer, setPlane, strip } from './play/stage.js';
+import { watchPhone } from './phone.js';
 import { load } from './save.js';
 import { showAirline } from './screens/airline.js';
 import { showBench } from './screens/bench.js';
@@ -81,24 +83,21 @@ const TM = (window.TM = {
   },
 });
 
+// Go to the screen a saved game was on.
+function goTo(screen) {
+  app.mode = '';
+  if (screen === 'air') {
+    strip.set(sim.place(app.route));
+    setPlane();
+    showAirline();
+  } else if (screen === 'bench') showBench();
+  else showIntro();
+}
+
 home.show = showAirline;
 fitScreen();
-if (load()) {
-  strip.set(sim.place(app.route));
-  setPlane();
-  showAirline();
-} else showIntro();
+goTo(await load(goTo));
 frame(0.016);
 $('#boot').remove();
-
-let prev = 0;
-function loop(now) {
-  requestAnimationFrame(loop);
-  const dt = Math.min(0.05, (now - prev) / 1000);
-  prev = now;
-  frame(dt);
-}
-requestAnimationFrame((now) => {
-  prev = now;
-  loop(now);
-});
+run(frame);
+watchPhone();

@@ -34,7 +34,8 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `view/strip.js`, `view/map.js`, `view/kit.js` | airstrip, route map, shared 3D pieces | routes and airfields |
 | `play/` | the stage, camera, effects, flights, the fleet on the map | flights: plane engineering |
 | `screens/` | one file per screen | whoever owns the subject |
-| `ui/sheet.js`, `state.js`, `save.js`, `main.js` | the page, what's going on now, saving, the clock | the build thread |
+| `ui/sheet.js`, `state.js`, `main.js` | the page, what's going on now, the start | the build thread |
+| `save.js`, `cloud.js`, `audio.js`, `phone.js`, `play/stage.js`, `play/camera.js`, `play/wake.js`, `play/pace.js` | saves, starting and stopping sound, speed | saves, speed and sound |
 
 ## The shared shapes
 
@@ -52,9 +53,28 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 - Something that happens every year: a step in `sim/year.js`.
 - A new kind of moment in the air: a step in `STEPS` (`play/flight.js`).
 
+## Saves
+
+- Kept in the browser (`save.js`) and in Kelbo's Claude account (`cloud.js`), because iPhones clear page storage. The account
+  copy needs the private page published with the `db` and `user` capabilities. Anywhere else it does nothing.
+- Call `save()` when a screen has settled, never in the middle of a year. Anything new to remember goes in `game` or a
+  design, with a default, and it's saved by itself.
+- Never rename the save key, and never delete a default: old airlines need them.
+
+## Keeping the phone cool
+
+- **The 3D view sleeps** on the design screen and the map about 3 seconds after the last touch. If something there moves or
+  loads by itself, call `wakeView()` (`play/wake.js`). A new mode is drawn all the time unless `standingStill()` knows it.
+- So detail on a plane you're looking at is cheap. What costs is many separate pieces on screen at once: share geometry and
+  materials, use `InstancedMesh`, merge what never moves. `tools/play.mjs` prints the cost and fails past its `BUDGET`.
+- Free what you replace: `dispose()` geometry, materials, pictures and `InstancedMesh`es, and set a canvas's width to 0.
+- `sound.js` must make its lasting sounds inside `onStart()`, because iOS can take the sound away and it starts over.
+
 ## Checking
 
 - `node --test tests/*.test.mjs` for the rules.
 - `node tools/balance.mjs` plays thousands of airlines and says which plans win.
 - `node tools/play.mjs /tmp/pictures` plays the real page at iPhone size to the end, and fails on any error. Look at the
   pictures. It taps the first choice on any card it doesn't know, so new screens need a button that moves on.
+- `node tools/phone.mjs` checks saves, the sleeping view and sound coming back. All of this is Chrome on a computer: real
+  speed, heat and sound can only be known from Kelbo's iPhone.

@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { sheet } from '../ui/sheet.js';
 import { calm, clamp } from '../util.js';
 
+let sway = 0; // the slow drift over the map
+
 const look = new THREE.Vector3();
 
 const eye = new THREE.Vector3(-20, 8, 20);
@@ -28,7 +30,8 @@ export function moveCamera(dt) {
       0.8,
       2.3,
     );
-    camera.position.set(0 + Math.sin(app.clock * 0.1) * 0.6, 27 * f, 25 * f);
+    sway += dt * 0.1;
+    camera.position.set(Math.sin(sway) * 0.6, 27 * f, 25 * f);
     camera.lookAt(0, 0, -2.6);
     return;
   }

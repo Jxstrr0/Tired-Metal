@@ -10,6 +10,7 @@
 //   log               { year, net } for each year flown       seed   for the dice
 import { completeDesign, overhaul, stats } from './design.js';
 import { START_CASH, START_YEAR } from './eras.js';
+import { place } from './places.js';
 
 export const newGame = () => ({
   year: START_YEAR,
@@ -27,7 +28,12 @@ export const newGame = () => ({
 // Fills in whatever an older save is missing. If you add a field above, a default there is enough.
 export function completeGame(old) {
   const game = { ...newGame(), ...old };
-  game.planes = game.planes.map((p) => ({ ...p, id: p.id ?? game.nextId++, d: completeDesign(p.d) }));
+  game.planes = game.planes.map((p) => ({
+    ...p,
+    id: p.id ?? game.nextId++,
+    d: completeDesign(p.d),
+    route: place(p.route) ? p.route : null, // a place that's gone: park the plane
+  }));
   return game;
 }
 
