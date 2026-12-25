@@ -1,41 +1,9 @@
 // The airfields: where you look over a plane, test it and watch it meet the weather.
-// One scene is kept and dressed again for each place. Nearly everything still is baked into a few
-// big meshes, because a phone draws one mesh of 5,000 triangles far faster than 200 small ones.
+// One scene is kept and dressed again for each place.
 import * as T from 'three';
+import { TAU, reseed, rnd, between, pick, Baker, layer, peak, island, wobble, tower, city, house, boat, parked, windsock } from './bake.js';
 
-const TAU = Math.PI * 2;
-let seed = 5;
-const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-const between = (a, b) => a + rnd() * (b - a);
-const pick = list => list[Math.floor(rnd() * list.length)];
 const paint = new T.Color();
-
-// ---- baking ----
-// Collects shapes, each in its own colour, and turns them into one mesh.
-class Baker {
-  constructor() { this.pos = []; this.col = []; }
-  // colour is one colour, or a function of a triangle's middle (x, y, z) in the world
-  add(geo, colour, x = 0, y = 0, z = 0, turn = 0) {
-    const g = geo.index ? geo.toNonIndexed() : geo, p = g.attributes.position, c = Math.cos(turn), s = Math.sin(turn), at = this.pos.length;
-    for (let i = 0; i < p.count; i++) { const X = p.getX(i), Z = p.getZ(i); this.pos.push(X * c + Z * s + x, p.getY(i) + y, Z * c - X * s + z); }
-    const a = this.pos, mid = (i, k) => (a[i + k] + a[i + k + 3] + a[i + k + 6]) / 3;
-    if (typeof colour !== 'function') paint.set(colour);
-    for (let i = at; i < a.length; i += 9) {
-      if (typeof colour === 'function') paint.set(colour(mid(i, 0), mid(i, 1), mid(i, 2)));
-      for (let k = 0; k < 3; k++) this.col.push(paint.r, paint.g, paint.b);
-    }
-    g.dispose(); geo.dispose(); return this;
-  }
-  box(w, h, d, colour, x, z, y = 0, turn = 0) { return this.add(new T.BoxGeometry(w, h, d), colour, x, y + h / 2, z, turn); }
-  // a flat patch on the ground
-  flat(w, d, colour, x, z, turn = 0) { const g = new T.PlaneGeometry(w, d); g.rotateX(-Math.PI / 2); return this.add(g, colour, x, 0, z, turn); }
-  mesh(options) {
-    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(this.pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(this.col, 3)); g.computeVertexNormals();
-    const m = new T.Mesh(g, new T.MeshLambertMaterial({ vertexColors: true, ...options })); m.receiveShadow = true; return m;
-  }
-}
-// Flat layers share a height, so each is nudged toward the eye instead of raised.
-const layer = n => ({ polygonOffset: true, polygonOffsetFactor: -n, polygonOffsetUnits: -n * 4 });
 
 // ---- shapes ----
 const TREES = {
@@ -54,40 +22,6 @@ function join(list) {
   for (const k of ['position', 'color']) out.setAttribute(k, new T.Float32BufferAttribute(list.flatMap(g => [...g.attributes[k].array]), 3));
   out.computeVertexNormals(); return out;
 }
-// A mountain: a rough cone, snow above a line
-function peak(b, x, z, r, h, rock, snowAt = 1e9, snow = '#f3f7f9') {
-  const g = new T.ConeGeometry(r, h, 9, 5, true), p = g.attributes.position, ring = {};
-  for (let i = 0; i < p.count; i++) { const k = p.getX(i).toFixed(1) + p.getY(i).toFixed(1) + p.getZ(i).toFixed(1), j = ring[k] ??= between(.8, 1.2); p.setX(i, p.getX(i) * j); p.setZ(i, p.getZ(i) * (2 - j)); }
-  b.add(g, (X, Y, Z) => Y > snowAt * (1 + .22 * Math.sin(X * .031 + Z * .023)) ? snow : pick(rock), x, h / 2 - 4, z);
-}
-// Land that stands out of the sea: `edge(a)` is how far it reaches in direction a from the middle
-function island(b, cx, cz, edge, depth, top, side) {
-  const N = 72, v = [], w = []; let P = []; for (let i = 0; i < N; i++) { const a = i / N * TAU, [rx, rz] = edge(a); P.push([Math.cos(a) * rx, Math.sin(a) * rz]); }
-  P.forEach((p, i) => { const q = P[(i + 1) % N], k = 1.05 + depth * .0012; v.push(0, 0, 0, q[0], 0, q[1], p[0], 0, p[1]); w.push(p[0], 0, p[1], q[0], 0, q[1], q[0] * k, -depth, q[1] * k, p[0], 0, p[1], q[0] * k, -depth, q[1] * k, p[0] * k, -depth, p[1] * k); });
-  const geo = a => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(a, 3)); return g; };
-  b.add(geo(v), top, cx, 0, cz); b.add(geo(w), side, cx, 0, cz);
-}
-const wobble = (a, k = 1) => 1 + k * (.06 * Math.sin(a * 3 + 1) + .05 * Math.sin(a * 7 + 2) + .03 * Math.sin(a * 13));
-// A tall building with bands of windows
-function tower(b, x, z, w, h, d, wall, glass = '#4a6076') {
-  b.box(w, h, d, wall, x, z); const floors = Math.min(9, Math.floor(h / 9));
-  for (let i = 0; i < floors; i++) b.box(w + .5, h / floors * .42, d + .5, glass, x, z, (i + .35) * h / floors);
-}
-function city(b, n, x0, x1, z0, z1, h0, h1, walls, glass) { for (let i = 0; i < n; i++) tower(b, between(x0, x1), between(z0, z1), between(16, 32), between(h0, h1) * (rnd() < .25 ? 1.35 : 1), between(16, 30), pick(walls), glass); }
-function house(b, x, z, s, wall, roof, turn = 0) {
-  b.box(s * 1.5, s * .8, s, wall, x, z, 0, turn); const L = s * .82, W = s * .6, y = s * .8, t = s * 1.3, g = new T.BufferGeometry();
-  g.setAttribute('position', new T.Float32BufferAttribute([-L, y, W, L, y, W, L, t, 0, -L, y, W, L, t, 0, -L, t, 0, L, y, -W, -L, y, -W, -L, t, 0, L, y, -W, -L, t, 0, L, t, 0, L, y, W, L, y, -W, L, t, 0, -L, y, -W, -L, y, W, -L, t, 0], 3)); b.add(g, roof, x, 0, z, turn);
-}
-function boat(b, x, z, s, hull, y = 0, turn = 0) { b.box(s, s * .16, s * .3, hull, x, z, y, turn); b.box(s * .35, s * .16, s * .22, '#f4f2ea', x, z, y + s * .16, turn); b.box(s * .04, s * .5, s * .04, '#5b4a3b', x, z, y + s * .16, turn); }
-// Somebody else's airliner, parked
-function parked(b, x, z, s, trim, turn = 0) {
-  const part = (g, c, dx, dy, dz) => { g.translate(dx, dy, dz); b.add(g, c, x, 0, z, turn); };
-  const body = new T.CapsuleGeometry(s * .055, s * .8, 4, 10); body.rotateZ(Math.PI / 2); part(body, '#f4f3ee', 0, s * .1, 0);
-  for (const k of [1, -1]) { const w = new T.BoxGeometry(s * .16, s * .012, s * .46); w.rotateY(-k * .42); part(w, '#d9dde2', -s * .08, s * .085, k * s * .22); const e = new T.CylinderGeometry(s * .03, s * .025, s * .12, 8); e.rotateZ(Math.PI / 2); part(e, trim, 0, s * .055, k * s * .15); }
-  part(new T.BoxGeometry(s * .13, s * .16, s * .014), trim, -s * .4, s * .22, 0); part(new T.BoxGeometry(s * .08, s * .012, s * .3), '#d9dde2', -s * .42, s * .15, 0); part(new T.BoxGeometry(s * .03, s * .06, s * .03), '#23272e', 0, s * .03, 0);
-}
-function windsock(b, x, z) { b.box(.25, 7, .25, '#f4f4ee', x, z); for (let i = 0; i < 4; i++) { const g = new T.CylinderGeometry(.75 - i * .13, .62 - i * .13, 1.3, 8); g.rotateZ(Math.PI / 2); b.add(g, i % 2 ? '#fff' : '#f0561d', x + .8 + i * 1.3, 6.6 - i * .12, z); } }
-
 // ---- the places ----
 // end: what's waiting past the strip ('trees', 'rock', 'sea', 'houses', 'ice' or 'open'). The flight uses it to decide how a bad take-off finishes.
 // sea: how far below the strip the water is, for places standing in it.
@@ -252,7 +186,7 @@ export function makeStrip() {
     // Dress the scene for a route
     set(r) {
       dyn.traverse(m => { m.geometry?.dispose(); m.material?.dispose(); if (m.isInstancedMesh) m.dispose(); }); dyn.clear();
-      look = LOOKS[r.id] || LOOKS.gravel; seed = 11 + [...r.id].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 9973; len0 = this.len = r.strip; this.end = look.end;
+      look = LOOKS[r.id] || LOOKS.gravel; reseed(11 + [...r.id].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 9973); len0 = this.len = r.strip; this.end = look.end;
       ground.material.color.set(look.ground); ground.position.set(r.strip / 2, -(look.sea || 0), 0); dome.position.x = r.strip / 2; clouds.position.x = r.strip / 2 - 400;
       const b = new Baker(), w = new Baker(); strip(r); hills(b, r.strip); airport(b); look.build?.(b, r.strip, w);
       for (let x = 100; x <= r.strip; x += 100) for (const k of [-1, 1]) b.box(.8, 2.2, .8, '#f28a1e', x, k * 17);           // a post every 100 m
