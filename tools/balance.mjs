@@ -63,6 +63,15 @@ export function bestPlane(game, r, left, style, budget = Infinity, tries = style
   return best;
 }
 
+// Each place's share of what the routes made, and how many planes were flying there
+const LOOK = [1990, 2000, 2010, 2022];
+function shares(routes) {
+  const all = sum(routes.map((t) => Math.max(0, t.profit)));
+  return routes
+    .filter((t) => t.planes.length)
+    .map((t) => ({ id: t.r.id, planes: t.planes.length, share: all ? Math.max(0, t.profit) / all : 0 }));
+}
+
 // Plays one airline. Stops before flying `until` if you want it part way through: it's in the answer as `game`.
 export function play(style, seed, log, until = sim.END_YEAR + 1) {
   dice = seed;
@@ -79,6 +88,7 @@ export function play(style, seed, log, until = sim.END_YEAR + 1) {
       tech: 0,
       called: 0,
       worth: {},
+      places: {},
       fleet: {},
       cash: {},
     };
@@ -103,6 +113,7 @@ export function play(style, seed, log, until = sim.END_YEAR + 1) {
 
     const report = sim.flyYear(game);
     out.broke += report.ev.length;
+    if (LOOK.includes(year)) out.places[year] = shares(report.routes);
     if (report.called) out.called++;
     if (year % 10 === 9 || year === sim.END_YEAR) {
       out.worth[year] = sim.worth(game);
@@ -318,6 +329,20 @@ function showStyle(name, count) {
   console.log(
     `${name.padEnd(7)} ${worth.join('  ')} | bust ${runs.filter((r) => r.bust).length} of ${count}, ${count2.join(', ')}`,
   );
+  if (count > 1) showPlaces(runs);
+}
+
+// Who earns what along the way, averaged over the runs: how much of the money each place makes, and how often it's flown
+function showPlaces(runs) {
+  for (const year of LOOK) {
+    const all = runs.map((r) => r.places[year]).filter(Boolean),
+      mean = (id, of) => sum(all.map((list) => list.find((t) => t.id === id)?.[of] || 0)) / all.length;
+    const line = sim.PLACES.map((r) => ({ id: r.id, share: mean(r.id, 'share'), planes: mean(r.id, 'planes') }))
+      .filter((t) => t.planes)
+      .sort((a, b) => b.share - a.share)
+      .map((t) => `${t.id} ${Math.round(100 * t.share)}% (${t.planes.toFixed(1)})`);
+    console.log(`        ${year} ${line.join(', ')}`);
+  }
 }
 
 // The best plane for each place, then the same with one tech item missing at a time.
