@@ -6,7 +6,7 @@ import { save } from '../save.js';
 import { showAirline } from './airline.js';
 import { redesign } from './bench.js';
 import { app } from '../state.js';
-import { onTap, show } from '../ui/sheet.js';
+import { $, onTap, show } from '../ui/sheet.js';
 import { money, plural } from '../util.js';
 
 let branch = 'engines';
@@ -38,6 +38,7 @@ export function showTech(msg) {
         '',
       )}${game.planes.some((p) => sim.refits(game, p.d).length) ? '<button class="opt" id="old">Put new parts on old planes<small>Cheaper than a new plane, if the frame has room.</small></button>' : ''}<div class="row"><button class="go" id="a">Back to the airline</button></div>`,
   );
+  $('.tabs .on').scrollIntoView({ block: 'nearest', inline: 'center' });
   onTap('[data-b]', (b) => {
     branch = b.dataset.b;
     showTech();
@@ -90,7 +91,11 @@ function fleetGroups() {
     return { mk, planes, d, refits: sim.refits(game, d) };
   });
 }
-const ROOM = ['No room left in this frame', 'A little room left in this frame', 'Plenty of room left in this frame'];
+const ROOM = [
+  'This frame is full, so new parts cost more to fit',
+  'A little room left in this frame',
+  'Plenty of room left in this frame',
+];
 const HOW = ['A tight squeeze', 'Fits with some bracing', 'Bolts right on'];
 const title = (g) => `${plural(g.planes.length, 'plane')}, ${g.d.seats} seats, built ${g.planes[0].built}`;
 
@@ -112,7 +117,7 @@ export function showRefits(mk) {
     bill = (f) => f.cost * (Math.min(n, free) + 1.5 * Math.max(0, n - free));
   show(
     'refits',
-    `<h1>${title(group)}</h1><p>${ROOM[sim.roomLevel(group.d)]}. Every new part uses some up.${n > free ? ' Your hangar is full this year, so another shop does some of it for half as much again.' : ''}</p>${group.refits
+    `<h1>${title(group)}</h1><p>${ROOM[sim.roomLevel(group.d)]}.${sim.roomLevel(group.d) ? ' Every new part uses some up.' : ''}${n > free ? ' Your hangar is full this year, so another shop does some of it for half as much again.' : ''}</p>${group.refits
       .map((f, i) => {
         const cost = bill(f),
           power = f.d.hp < group.d.hp ? ` Turned down to ${Math.round((f.d.hp / group.d.hp) * 100)}% power.` : '';

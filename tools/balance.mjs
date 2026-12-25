@@ -8,11 +8,12 @@ import { spawn } from 'node:child_process';
 import * as sim from '../src/sim/index.js';
 
 export const STYLES = {
-  one: { frame: [1.2, 1.8], first: 9.7, fleet: 5, refit: true, thrift: 0.06 }, // few planes, built to last, refitted
-  many: { frame: [0.6, 0.9], first: 3.3, fleet: 16, sell: 16, share: 0.4, thrift: 0.1 }, // cheap ones, sold at 16
-  both: { frame: [0.6, 1.8], first: 9.7, fleet: 10, refit: true, thrift: 0.1 }, // whatever pays
-  late: { frame: [0.6, 1.8], first: 9.7, fleet: 10, refit: true, thrift: 0.1, wait: 7 }, // buys tech seven years late
-  notech: { frame: [0.6, 1.8], first: 9.7, fleet: 10, refit: true, thrift: 0.1, wait: 999 }, // never buys any
+  one: { frame: [1.2, 1.8], first: 9.7, fleet: 14, refit: true, thrift: 0.06 }, // few planes, built to last, refitted
+  many: { frame: [0.6, 0.9], first: 3.3, fleet: 20, sell: 16, share: 0.4, thrift: 0.1 }, // cheap ones, sold at 16
+  both: { frame: [0.6, 1.8], first: 9.7, fleet: 14, refit: true, thrift: 0.1 }, // whatever pays
+  late: { frame: [0.6, 1.8], first: 9.7, fleet: 14, refit: true, thrift: 0.1, wait: 7 }, // buys tech seven years late
+  notech: { frame: [0.6, 1.8], first: 9.7, fleet: 14, refit: true, thrift: 0.1, wait: 999 }, // never buys any
+  casual: { frame: [0.8, 1.4], first: 7, fleet: 8, refit: true, thrift: 0.1, wait: 3, tries: 12, every: 3 }, // rough designs, a new plane now and then
 };
 const SLOTS = ['engine', 'wing', 'skin', 'tip', 'deck', 'flaps', 'radar', 'sensors'];
 
@@ -26,7 +27,7 @@ const open = (r, year) => (r.opens || 0) <= year;
 const reach = (game, r) => sim.isOpen(game, r) || (open(r, game.year) && game.cash > 4 * r.setup);
 
 // The best plane this airline could draw for one place: guess for a while, then nudge the best guess.
-export function bestPlane(game, r, left, style, budget = Infinity, tries = 220) {
+export function bestPlane(game, r, left, style, budget = Infinity, tries = style.tries || 220) {
   const m = sim.market(game);
   let best = null;
   for (let i = 0; i < tries; i++) {
@@ -78,7 +79,7 @@ export function play(style, seed, log) {
     sim.assign(game, true);
     if (style.refit) out.refits += refitFleet(game, spare);
     retire(game, style);
-    out.built += expand(game, style, spare);
+    if (!((year - sim.START_YEAR) % (style.every || 1))) out.built += expand(game, style, spare);
 
     const report = sim.flyYear(game);
     out.broke += report.ev.length;

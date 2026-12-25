@@ -114,7 +114,7 @@ turns a tap into a place's id, and `drag` moves the view.
 ## Checking
 
 - `node --test tests/*.test.mjs` for the rules.
-- `node tools/balance.mjs` plays whole airlines in five styles, and `node tools/balance.mjs planes 1994` shows the best plane
+- `node tools/balance.mjs` plays whole airlines in six styles, and `node tools/balance.mjs planes 1994` shows the best plane
   for each place that year and what each tech item is worth.
 - `node tools/places.mjs` finds the best plane for each place and tries it everywhere else, with every invention switched on.
   Run it after changing a place, a design rule or the money (about 20 seconds).

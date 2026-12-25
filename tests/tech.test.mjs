@@ -77,3 +77,22 @@ test('fuel bought ahead holds its price until it runs out', () => {
   assert.equal(sim.market(game, 2008).fuel, game.lock.price);
   assert.equal(sim.market(game, 2009).fuel, sim.fuelPrice(2009, game));
 });
+
+test('airports charge heavy planes more, and a jet burns extra on short hops', () => {
+  const r = sim.place('river'),
+    year = (d) => sim.planeYear({ d: sim.completeDesign(d), built: 2000 }, r, 2000, 100);
+  assert.ok(year({ frame: 1.6 }).fees > year({ frame: 0.8 }).fees);
+  const short = { ...r, dist: 200 },
+    long = { ...r, dist: 1200 },
+    share = (place) => {
+      const fuel = (engine) =>
+        sim.planeYear({ d: sim.completeDesign({ engine }), built: 2000 }, place, 2000, 1e4, 4).fuel;
+      return fuel('fan2') / fuel('q90');
+    };
+  assert.ok(share(short) > share(long) * 1.2);
+});
+
+test('what counts as fast goes up over the years', () => {
+  const pay = (year) => sim.speedPay(sim.place('money'), 600, sim.market(null, year).usual);
+  assert.ok(pay(1993) > pay(2010));
+});

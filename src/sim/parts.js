@@ -6,7 +6,8 @@
 
 // pull: thrust. burn: kg per hp an hour. kg and price: per hp. noise: dB against a T-80. top: km/h.
 // until: the year rivals make it look old. soft: false can't use gravel. reach: the farthest it goes, whatever the tanks
-// hold. legs: the fan is so wide it needs tall ones. gen: refits only go up.
+// hold. up: extra hours of fuel each flight burns getting up high, so short hops suit props. legs: the fan is so wide it
+// needs tall ones. gen: refits only go up.
 export const ENGINES = {
   piston: {
     name: 'Old piston',
@@ -61,6 +62,7 @@ export const ENGINES = {
   jet1: {
     name: 'J-30 jet',
     kind: 'fan',
+    up: 0.25,
     gen: 1,
     pull: 1,
     burn: 0.185,
@@ -75,6 +77,7 @@ export const ENGINES = {
   fan2: {
     name: 'F-50 big fan',
     kind: 'fan',
+    up: 0.25,
     gen: 2,
     pull: 1.05,
     burn: 0.138,
@@ -88,6 +91,7 @@ export const ENGINES = {
   fan3: {
     name: 'F-70 wide fan',
     kind: 'fan',
+    up: 0.25,
     gen: 3,
     pull: 1.1,
     burn: 0.115,
@@ -102,6 +106,7 @@ export const ENGINES = {
   gear4: {
     name: 'G-90 geared fan',
     kind: 'fan',
+    up: 0.25,
     gen: 4,
     pull: 1.15,
     burn: 0.092,
@@ -117,7 +122,7 @@ export const ENGINES = {
 };
 // top: km/h before the air piles up on it
 export const WINGS = {
-  straight: { name: 'Straight wing' },
+  straight: { name: 'Straight wing', top: 750 },
   swept: {
     name: 'Swept wing',
     lift: 0.88,
@@ -142,8 +147,8 @@ export const WINGS = {
 export const TIPS = {
   plain: { name: 'Plain tips' },
   tank: { name: 'Tip tanks', drag: 1.05, strong: 1.05, price: 1.01 },
-  winglet: { name: 'Winglets', drag: 0.89, strong: 0.94 },
-  raked: { name: 'Raked tips', drag: 0.84, strong: 0.9 },
+  winglet: { name: 'Winglets', drag: 0.87, strong: 0.95 },
+  raked: { name: 'Raked tips', drag: 0.82, strong: 0.91 },
 };
 // tire: how fast it wears. grow: how fast a crack runs. hide: how much of one your eyes miss, 0 to 1.
 // spread: how many places go at once. fix: what repairs cost. patch: can you bolt a brace on?
@@ -163,8 +168,8 @@ export const SKINS = {
   },
   lithium: {
     name: 'Lithium alloy',
-    weight: 0.86,
-    price: 1.06,
+    weight: 0.84,
+    price: 1.05,
     tire: 0.85,
     grow: 2.2,
     hide: 0.15,
