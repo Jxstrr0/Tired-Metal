@@ -23,6 +23,7 @@ export function takeoff(d, r) {
     d,
     r,
     s,
+    fit: sim.fit(d, r, s),
     need: s.need(r),
     x: 0,
     v: 0,
@@ -51,7 +52,7 @@ function endFlight(result) {
 }
 
 // One step for each thing a flight can be doing. To add one, write a function and give it a mode here.
-const STEPS = { roll, climb, pull: gees, storm: gees, fall, slide };
+const STEPS = { roll, climb, pull: gees, storm: gees, out: oneOut, fall, slide };
 export const isFlying = (mode) => mode in STEPS;
 
 export function flightTick(dt) {
@@ -165,7 +166,6 @@ function gees(dt, f) {
     gauge();
     if (f.g >= f.limit) {
       f.why = 'wings';
-      app.tested = { exact: s.limit };
       snapWing();
     }
   } else {
@@ -177,6 +177,50 @@ function gees(dt, f) {
     }
     if (app.clock > 5.4) endFlight('storm');
   }
+}
+
+// One engine stopped. It swings toward the dead side, then either climbs away or sinks.
+const OUT = 5; // seconds
+function oneOut(dt, f) {
+  const pl = app.plane.root,
+    { pr, disc } = app.plane.props[0] || {},
+    was = pr?.rotation.x;
+  app.plane.spin(20, dt);
+  if (pr) {
+    const wind = Math.max(0, 1 - app.clock); // the dead propeller winds down
+    pr.rotation.x = was + dt * 40 * wind;
+    if (disc) disc.visible = wind > 0.7;
+  }
+  const up = f.s.climb1,
+    settle = clamp(app.clock / 1.2, 0, 1),
+    swing = Math.sin((clamp(app.clock, 0, 1.6) * Math.PI) / 1.6) * 0.3;
+  f.head += (swing * 0.5 + 0.02) * dt;
+  f.bank = lerp(f.bank, swing + 0.06, dt * 4);
+  f.pos.x += Math.cos(f.head) * f.vfly * 0.8 * dt;
+  f.pos.z += Math.sin(f.head) * f.vfly * 0.8 * dt;
+  f.pos.y = Math.max(app.plane.H, f.pos.y + clamp(up * 5, -16, 14) * settle * dt);
+  pl.position.copy(f.pos);
+  pl.rotation.order = 'YZX';
+  pl.rotation.set(f.bank, -f.head, lerp(0.05, clamp(up * 0.05, -0.2, 0.2), settle));
+  app.plane.bend(f.d.span * 0.015);
+  sound.engine(0.5, 0.75);
+  if (!calm && Math.random() < dt * 12) puff(...worldPos(app.plane.wings[0].e).toArray(), 0.5, '#5d636b');
+  if (app.clock > 1.3) say(up >= 0 ? 'Still climbing' : 'Sinking', "on the engine that's left");
+  else say('Engine out', '');
+  if (app.clock < OUT) return;
+  if (f.service) return endFlight('quit');
+  f.cut = true;
+  f.g = 1;
+  showPull();
+}
+
+// Called from the test flight's button, or when an engine quits in service.
+export function cutEngine() {
+  sound.pop();
+  lens.shake = 0.5;
+  app.mode = app.view = 'out';
+  app.clock = 0;
+  sheet.innerHTML = '';
 }
 
 // One wing gone. The pilots get out.

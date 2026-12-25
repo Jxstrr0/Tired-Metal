@@ -21,7 +21,6 @@ export function showEnd(broke) {
     app.game.seed = 1 + Math.floor(Math.random() * 1e6);
     app.design = { ...sim.FIRST_DESIGN };
     app.route = sim.ROUTES[0].id;
-    app.tested = null;
     app.stormSeen = false;
     app.mode = '';
     app.tries = 1;

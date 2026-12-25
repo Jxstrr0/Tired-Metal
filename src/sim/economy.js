@@ -23,7 +23,7 @@ export function planeYear(p, r, year, left, trips) {
   const hours = ((trips * 2 * r.dist) / s.kmh) * DAYS;
   const fuel = ((hours * s.burn * fuelPrice(year) * useful * work) / 1e6) * 1.05;
   const crew = 0.2 + 0.0165 * p.d.seats;
-  const care = s.price * 0.035 * (1 + 0.22 * (year - p.built)) + (p.d.frame < 1 ? (1 - p.d.frame) * 0.3 : 0);
+  const care = s.price * 0.035 * s.care * (1 + 0.22 * (year - p.built)) + (p.d.frame < 1 ? (1 - p.d.frame) * 0.3 : 0);
   return { carried, room, income, cost: fuel + crew + care, fuel, care, profit: income - fuel - crew - care };
 }
 

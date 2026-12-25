@@ -1,38 +1,50 @@
-// How many to build, and trading in the old ones.
+// How many to build, and trading in the old ones. Then the real plane turns up.
 import * as sim from '../sim/index.js';
 import * as sound from '../sound.js';
 import { save } from '../save.js';
 import { showAirline } from './airline.js';
 import { showBench } from './bench.js';
+import { bindFixes, findFixes, fixButtons } from './lesson.js';
 import { app } from '../state.js';
 import { onTap, show } from '../ui/sheet.js';
-import { money, plural } from '../util.js';
+import { money, plural, whole } from '../util.js';
+
+const names = (rs) =>
+  rs
+    .map((r) => r.name)
+    .join(', ')
+    .replace(/, ([^,]*)$/, ' and $1');
 
 export function showBuild() {
-  const s = sim.stats(app.design),
-    can = sim.openPlaces(app.game).filter((r) => sim.fit(app.design, r).ok),
-    old = app.game.planes,
-    gain = app.trade ? old.reduce((a, p) => a + sim.saleValue(app.game, p), 0) : 0,
-    max = Math.min(
-      app.trade ? sim.fleetRoom(app.game) : sim.roomLeft(app.game),
-      Math.floor((app.game.cash + gain) / s.price + 1e-6),
-    );
-  const why = !can.length
-    ? "It can't fly any of your routes yet. Check the red numbers."
-    : !app.trade && sim.roomLeft(app.game) < 1
-      ? 'Your hangar is full. Sell a plane, trade in the old ones, or build another hangar.'
-      : max < 1
-        ? `One costs ${money(s.price)} and you have ${money(app.game.cash + gain)}. Make it cheaper, or fly another year first.`
-        : '';
+  const { game, design } = app,
+    price = sim.drawnPrice(design),
+    work = sim.engineering(game, design),
+    { sure, maybe } = sim.reach(game, design, sim.openPlaces(game)),
+    old = game.planes,
+    gain = app.trade ? old.reduce((a, p) => a + sim.saleValue(game, p), 0) : 0,
+    purse = game.cash + gain - work,
+    max = Math.min(app.trade ? sim.fleetRoom(game) : sim.roomLeft(game), Math.floor(purse / price + 1e-6));
+  const why =
+    !sure.length && !maybe.length
+      ? "It can't fly any of your routes yet. Check the red numbers."
+      : !app.trade && sim.roomLeft(game) < 1
+        ? 'Your hangar is full. Sell a plane, trade in the old ones, or build another hangar.'
+        : max < 1
+          ? `One costs ${money(price + work)}${work ? ' with the engineering' : ''} and you have ${money(game.cash + gain)}. Make it cheaper, or fly another year first.`
+          : '';
+  const where = [
+    sure.length && `It can fly to ${names(sure)}.`,
+    maybe.length && `<b>It might not make it to ${names(maybe)}.</b> You'd find out when it's built.`,
+  ];
+  const loose = sim.known(game, design).strong;
+  const about = [
+    `Each one costs ${money(price)}${work ? `, plus ${money(work)} once to engineer it` : ''}.`,
+    ...where,
+    loose[1] - loose[0] > 0.2 && 'You never tested the wings.',
+  ].filter(Boolean);
   show(
     'build',
-    `<h1>${why ? 'Not yet' : 'How many?'}</h1><p>${
-      why ||
-      `Each one costs ${money(s.price)}. It can fly to ${can
-        .map((r) => r.name)
-        .join(', ')
-        .replace(/, ([^,]*)$/, ' and $1')}.${app.tested ? '' : ' You never tested the wings.'}`
-    }</p>${old.length ? `<button class="opt" id="tr">${app.trade ? '✓ Trading in' : 'Trade in'} the old ${old.length === 1 ? 'plane' : 'planes'}<small>Worth ${money(old.reduce((a, p) => a + sim.saleValue(app.game, p), 0))} toward the new ones.</small></button>` : ''}${why ? '' : Array.from({ length: Math.min(max, 4) }, (_, i) => `<button class="opt" data-n="${i + 1}">${plural(i + 1, 'plane')}<small>${money(s.price * (i + 1))}, leaves ${money(app.game.cash + gain - s.price * (i + 1))}</small></button>`).join('')}<div class="row"><button class="alt" id="no">Back to the plane</button></div>`,
+    `<h1>${why ? 'Not yet' : 'How many?'}</h1><p>${why || about.join(' ')}</p>${old.length ? `<button class="opt" id="tr">${app.trade ? '✓ Trading in' : 'Trade in'} the old ${old.length === 1 ? 'plane' : 'planes'}<small>Worth ${money(old.reduce((a, p) => a + sim.saleValue(game, p), 0))} toward the new ones.</small></button>` : ''}${why ? '' : Array.from({ length: Math.min(max, 4) }, (_, i) => `<button class="opt" data-n="${i + 1}">${plural(i + 1, 'plane')}<small>${money(price * (i + 1) + work)}, leaves ${money(purse - price * (i + 1))}</small></button>`).join('')}<div class="row"><button class="alt" id="no">Back to the plane</button></div>`,
   );
   onTap('#tr', () => {
     app.trade = !app.trade;
@@ -41,15 +53,39 @@ export function showBuild() {
   onTap('#no', () => showBench());
   onTap('[data-n]', (b) => {
     if (app.trade) {
-      app.game.cash += gain;
-      app.game.planes = [];
+      game.cash += gain;
+      game.planes = [];
     }
-    app.game.mk++;
-    sim.buy(app.game, app.design, +b.dataset.n, app.game.mk);
+    game.cash -= work;
+    game.mk++;
+    sim.buy(game, design, +b.dataset.n, game.mk);
+    sim.built(game, design);
+    game.home = design.fam;
     app.trade = false;
-    sim.assign(app.game);
-    sound.good();
-    save();
-    showAirline();
+    app.brief = null;
+    deliver(maybe);
   });
+}
+
+// The first one flies home, so you find out what it really weighs and drinks.
+function deliver(maybe) {
+  const { game, design } = app,
+    news = [sim.learnWeight(game, design), sim.learnThirst(game, design)].filter(Boolean);
+  sim.assign(game);
+  sound.good();
+  save();
+  const lost = maybe.find((r) => !sim.fit(design, r).ok);
+  if (!lost) return showAirline();
+  const c = sim.fit(design, lost).why,
+    list = findFixes(design, lost, c.id);
+  const gap = {
+    runway: `It needs ${whole(c.value)} m at ${lost.name}, and there are only ${whole(c.limit)}.`,
+    range: `It can fly ${whole(c.value)} km. ${lost.name} needs ${whole(c.limit)}.`,
+  };
+  show(
+    'surprise',
+    `<h1>It can't fly to ${lost.name} after all</h1><p>${[...news, gap[c.id] || sim.why(design, c.id, lost), 'A test flight would have shown it. The next version could fix it.'].join(' ')}</p><button class="opt go" id="a">Fly it somewhere else<small>${sim.reach(game, design, sim.openPlaces(game)).sure.length ? 'It still suits other routes.' : 'It has nowhere to go yet.'}</small></button>${fixButtons(list)}`,
+  );
+  onTap('#a', showAirline);
+  bindFixes(list);
 }

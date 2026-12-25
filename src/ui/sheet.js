@@ -43,7 +43,7 @@ export const onTap = (sel, fn) =>
 export const home = { show() {} };
 
 export function paintHud() {
-  const air = app.view !== 'intro' && !['roll', 'climb', 'pull', 'fall', 'slide', 'storm'].includes(app.mode);
+  const air = app.view !== 'intro' && !['roll', 'climb', 'pull', 'fall', 'slide', 'storm', 'out'].includes(app.mode);
   hud.innerHTML =
     (app.view === 'intro'
       ? '<span class="pill num">Tired Metal</span>'

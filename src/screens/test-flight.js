@@ -3,23 +3,34 @@
 import * as sim from '../sim/index.js';
 import * as sound from '../sound.js';
 import { save } from '../save.js';
+import { cutEngine } from '../play/flight.js';
 import { showBench } from './bench.js';
+import { bindFixes, findFixes, fixButtons } from './lesson.js';
 import { app } from '../state.js';
 import { $, onTap, say, show } from '../ui/sheet.js';
-import { clamp, whole, yearsText } from '../util.js';
+import { clamp, money, whole, yearsText } from '../util.js';
 
-// The hold button and the strength gauge.
+// The hold button and the strength gauge. The shaded part is where the wings might let go, as far as you know.
 export function showPull() {
-  const f = app.flight;
+  const f = app.flight,
+    [lo, hi] = sim.guess(app.game, f.d, (s) => s.limit),
+    top = (f.top = Math.max(5, hi * 1.1)),
+    at = (v) => clamp((v / top) * 100, 0, 100);
   f.limit = f.s.limit;
   f.hold = false;
-  const st = sim.storm(f.s, f.r);
-  f.st = st;
+  f.st = sim.storm(f.s, f.r);
+  if (!f.max) f.max = 1;
+  const title = !f.cut
+    ? 'Now find out how strong it is'
+    : f.s.climb1 >= 0
+      ? 'It climbs on one engine. Now the wings'
+      : "It can't stay up on one engine. Now the wings";
   show(
     'pull',
-    `<h2>Now find out how strong it is</h2><div id="gauge"><i></i><em style="left:${(st / 6) * 100}%"><span>Storms at ${f.r.name}, ${st.toFixed(1)} g</span></em></div><button class="go" id="hold">Hold to pull harder</button><button class="alt" style="width:100%;margin-top:8px" id="land">That's enough, land it</button>`,
+    `<h2>${title}</h2><div id="gauge"><u style="left:${at(lo)}%;width:${Math.max(1, at(hi) - at(lo))}%"></u><i></i><em style="left:${at(f.st)}%"><span>Storms at ${f.r.name}, ${f.st.toFixed(1)} g</span></em><em class="lo" style="left:${at((lo + hi) / 2)}%"><span>Might break in here</span></em></div><button class="go" id="hold">Hold to pull harder</button><div class="row">${f.cut ? '' : '<button class="alt" id="cut">Cut an engine</button>'}<button class="alt" id="land">Land it</button></div>`,
     'pull',
   );
+  onTap('#cut', cutEngine);
   const h = $('#hold');
   h.onpointerdown = (e) => {
     e.preventDefault();
@@ -39,7 +50,6 @@ export function showPull() {
   };
   h.onkeyup = () => (f.hold = false);
   onTap('#land', () => {
-    app.tested = app.tested?.exact ? app.tested : { safe: f.max };
     sound.good();
     app.mode = 'over';
     f.result = 'landed';
@@ -51,7 +61,7 @@ export function gauge() {
   const f = app.flight;
   const i = $('#gauge i');
   if (i) {
-    i.style.width = clamp((f.g / 6) * 100, 2, 100) + '%';
+    i.style.width = clamp((f.g / f.top) * 100, 2, 100) + '%';
     const s = f.g / f.limit;
     i.style.background = s > 0.85 ? 'var(--red)' : s > 0.65 ? '#f28a1e' : '';
   }
@@ -61,51 +71,109 @@ export function gauge() {
   );
 }
 
+// What the flight taught you, and what to do about it.
+const TESTS = 0.2; // the least a wrecked test plane costs, $ millions
 export function showTestResult() {
   const f = app.flight,
-    { r, s, why } = f;
-  app.tries++;
-  let h, p;
+    { d, r, s } = f,
+    game = app.game,
+    broke = f.why === 'wings',
+    first = !app.tries++;
   say('');
-  if (f.result === 'landed') {
-    const okS = f.max >= f.st;
-    h = okS ? 'It can take the weather' : `It held ${f.max.toFixed(1)} g`;
-    p = okS
-      ? `You pulled ${f.max.toFixed(1)} g and storms at ${r.name} reach about ${f.st.toFixed(1)}. Whatever it has past that is room to grow.`
-      : `Storms at ${r.name} reach about ${f.st.toFixed(1)} g, so you don't know yet. Pull harder next time, or build it stronger.`;
-  } else if (why === 'wings') {
-    const m = s.limit - f.st;
-    h = `The wings let go at ${s.limit.toFixed(1)} g`;
-    p =
-      m < 0
-        ? `Storms at ${r.name} reach ${f.st.toFixed(1)} g. In service, that would have been full of people. Shorter wings or a stronger frame would fix it.`
-        : m < 0.35
-          ? `That's only just past the ${f.st.toFixed(1)} g storms at ${r.name}. Every flight will tire the metal, and it'll crack in ${yearsText(sim.lasts(f.d, r, s))}.`
-          : `Storms at ${r.name} only reach ${f.st.toFixed(1)} g, so the metal should last ${yearsText(sim.lasts(f.d, r, s))} there. Both pilots landed safely.`;
-  } else if (why === 'tires') {
-    h = 'Skinny tires, soft gravel';
-    p = 'They dug in and tore the wheels off. Gravel needs fat tires.';
-    app.part = 'fat';
-  } else {
-    h = `It needed ${whole(f.need)} m. You had ${whole(r.strip)}.`;
-    p =
-      app.tries === 1
-        ? 'Everyone walked away. Bigger wings would lift it sooner. So would stronger engines, or less weight.'
-        : 'Bigger wings, more power or less weight. Pick one.';
-    app.part = 'span';
+
+  // Any flight weighs it. Landing it again measures the fuel. Pulling measures the wings.
+  const news = [sim.learnWeight(game, d)];
+  if (f.result === 'landed' || f.cut) news.push(sim.learnThirst(game, d));
+  if (f.result === 'landed' || broke) news.push(sim.learnStrength(game, d, f.max, broke));
+
+  const { title, text, bad } = verdict(f);
+  const list = bad ? findFixes(d, r, bad.id, bad.solved) : [];
+  if (bad?.gain) for (const f of list) f.gain = bad.gain(f.d);
+  let bill = '';
+  if (f.result !== 'landed' && !(first && !game.planes.length)) {
+    const cost = Math.max(TESTS, s.price * 0.04);
+    game.cash -= cost;
+    bill = `A new test plane costs ${money(cost)}.`;
   }
-  if (app.game.planes.length + app.tries > 1 && f.result !== 'landed') {
-    app.game.cash -= 0.2;
-    p += ' A new test plane costs $0.2M.';
-  }
+  if (bad) app.part = { tires: 'fat', wings: 'frame' }[bad.id] || 'span';
   show(
     'result',
-    `<h1>${h}</h1><p>${p}</p><button class="go" style="width:100%" id="fix">${f.result === 'landed' || (why === 'wings' && s.limit > f.st + 0.35) ? 'Back to the plane' : 'Fix the plane'}</button>`,
+    `<h1>${title}</h1><p>${[...news, text, bill].filter(Boolean).join(' ')}</p>${fixButtons(list)}<button class="${list.length ? 'opt' : 'go wide'}" id="fix">${list.length ? 'Change it myself' : 'Back to the plane'}</button>`,
     'over',
   );
+  bindFixes(list);
   onTap('#fix', () => {
     app.mode = '';
     showBench();
   });
   save();
+}
+
+// How a place says no, by check: [title, what happened]
+const t1 = (v) => v.toFixed(1);
+const ENDS = ['ice', 'climb', 'stop']; // these can end the flight
+const TURNED_AWAY = {
+  ice: (c) => [
+    `The ice holds ${c.limit} t. Your plane weighs ${t1(c.value)}`,
+    'It cracked underneath, and everyone got out before it settled.',
+  ],
+  climb: (c) => [
+    `The ridge needs ${c.limit}°. It climbs at ${t1(c.value)}°`,
+    'It clipped the top. Both pilots landed safely.',
+  ],
+  stop: (c) => [`It needed ${whole(c.value)} m to stop. You had ${whole(c.limit)}`, 'Everyone walked away.'],
+  noise: (c, r) => [`${r.name} won't have it`, `It makes ${whole(c.value)} dB and they allow ${whole(c.limit)}.`],
+  gate: (c) => ["It doesn't fit the gate", `It's ${t1(c.value)} m wide and the gates fit ${whole(c.limit)}.`],
+  range: (c, r) => [`It can't reach ${r.name}`, `It flies ${whole(c.value)} km and needs ${whole(c.limit)}.`],
+};
+
+// { title, text, bad }: bad is the check that needs fixing, if any
+function verdict(f) {
+  const { d, r, s, st } = f;
+  if (f.why === 'tires')
+    return { title: 'Skinny tires, soft gravel', text: 'They dug in and tore the wheels off.', bad: { id: 'tires' } };
+  if (f.why === 'runway')
+    return {
+      title: `It needed ${whole(f.need)} m. You had ${whole(r.strip)}`,
+      text: `Everyone walked away. ${sim.why(d, 'runway', r)}`,
+      bad: { id: 'runway' },
+    };
+  // A place turned it away. Some of these end the flight, and some you only hear about after landing.
+  const no = f.why === 'wings' ? null : f.why || (f.result === 'landed' && f.fit.why?.id),
+    c = no && TURNED_AWAY[no] && f.fit.checks.find((x) => x.id === no);
+  if (c) {
+    const [title, words] = TURNED_AWAY[no](c, r),
+      seen = f.why || !ENDS.includes(no), // don't tell a story the flight didn't show
+      text = seen ? words : '';
+    return { title, text: ['stop', 'range'].includes(no) ? `${text} ${sim.why(d, no, r)}` : text, bad: { id: no } };
+  }
+  const life = sim.lasts(d, r, s),
+    longer = {
+      id: 'wings',
+      gain: (x) => `lasts ${yearsText(sim.guess(app.game, x, (q) => sim.lasts(x, r, q))[0])}`,
+      solved: (x) => sim.guess(app.game, x, (q) => sim.lasts(x, r, q))[0] >= Math.max(6, life * 2),
+    },
+    sinks = f.cut && s.climb1 < 0 && { id: 'engine' };
+  if (f.why === 'wings') {
+    const title = `The wings let go at ${s.limit.toFixed(1)} g`;
+    if (s.limit < st)
+      return {
+        title,
+        text: `Storms at ${r.name} reach ${st.toFixed(1)}. In service, that would have been full of people. ${sim.why(d, 'wings', r)}`,
+        bad: { id: 'wings' },
+      };
+    const text = `Storms at ${r.name} reach ${st.toFixed(1)} g, so the metal should last ${yearsText(life)} there.`;
+    return { title, text: `${text} Both pilots landed safely.`, bad: life < 4 ? longer : sinks };
+  }
+  if (sinks)
+    return { title: "It can't stay up on one engine", text: `Engines do quit. ${sim.why(d, 'engine', r)}`, bad: sinks };
+  if (f.max >= st)
+    return {
+      title: 'It can take the weather',
+      text: `You pulled ${f.max.toFixed(1)} g, and storms at ${r.name} reach about ${st.toFixed(1)}. Whatever it has past that is room to grow.`,
+    };
+  return {
+    title: `It held ${f.max.toFixed(1)} g`,
+    text: `Storms at ${r.name} reach about ${st.toFixed(1)} g, so you don't know yet. Pull harder next time, or build it stronger.`,
+  };
 }

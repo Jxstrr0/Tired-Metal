@@ -49,7 +49,7 @@ export function moveCamera(dt) {
     L.copy(p).add({ x: 3, y: 2, z: 0 });
     E.set(p.x - 36 + app.clock * 3, p.y + 3, 26);
     k = 1 - Math.exp(-dt * 7);
-  } else if (app.mode === 'pull' || app.mode === 'storm') {
+  } else if (['pull', 'storm', 'out'].includes(app.mode)) {
     const a = app.flight.head + 3.5 + (app.mode === 'storm' ? 2.2 : 0),
       d = Math.max(26, app.plane.span * 1.55);
     L.copy(p);
@@ -70,7 +70,7 @@ export function moveCamera(dt) {
     k = 1;
     lens.snap = false;
   }
-  if (app.mode === 'pull' || app.mode === 'climb' || app.mode === 'roll' || app.mode === 'storm') {
+  if (['pull', 'climb', 'roll', 'storm', 'out'].includes(app.mode)) {
     const v = p.clone().sub(app.flight.last || p);
     eye.add(v);
     look.add(v);

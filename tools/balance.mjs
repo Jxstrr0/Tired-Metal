@@ -17,11 +17,12 @@ function randomDesign() {
 export function play(first, count, plan) {
   const game = sim.newGame();
   game.seed = 1 + Math.floor(Math.random() * 1e6);
-  let d = first;
+  let d = sim.joinFamily(game, first);
   const out = { broke: 0, cracks: 0, nets: [] };
 
   sim.buy(game, d, count, 1);
   if (game.planes.length < count) return null; // couldn't afford them
+  sim.built(game, d);
   while (game.year <= sim.END_YEAR) {
     const cracked = sim.newlyCracked(game);
     out.cracks += cracked.length;
@@ -31,11 +32,13 @@ export function play(first, count, plan) {
     if (sim.ENGINES[newest].from === game.year && game.year > sim.START_YEAR) {
       if (plan === 'overhaul') {
         sim.doOverhaul(game, game.planes, newest);
-        d = sim.overhaul(d, newest).d;
+        d = sim.trueTo(game, sim.overhaul(d, newest).d);
       } else if (plan === 'replace') {
         game.cash += sum(game.planes.map((p) => sim.resale(p, game.year)));
         game.planes = [];
-        d = { ...d, engine: newest };
+        d = sim.joinFamily(game, { ...d, engine: newest }, sim.familyOf(game, d));
+        game.cash -= sim.engineering(game, d);
+        sim.built(game, d);
         sim.buy(game, d, count, 2);
       }
     }

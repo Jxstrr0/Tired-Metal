@@ -12,8 +12,11 @@
 //   hangars, open     how many hangars, and the ids of places you paid to open
 //   loan              what you owe the bank
 //   offers, deals     contracts you could sign, and ones you did (see contracts.js)
+//   projects          families of planes and what you know about each, home: the one you're redesigning,
+//   sheet             a clean sheet you haven't built yet. See project.js.
 //   log               { year, net } for each year flown       seed   for the dice
 import { completeDesign, overhaul, stats } from './design.js';
+import { trueTo } from './project.js';
 import { START_CASH, START_YEAR } from './eras.js';
 
 export const newGame = () => ({
@@ -31,6 +34,9 @@ export const newGame = () => ({
   loan: 0,
   offers: [],
   deals: [],
+  projects: [],
+  home: null,
+  sheet: null,
   log: [],
   seed: 7,
 });
@@ -65,7 +71,7 @@ export function doOverhaul(game, planes, engine) {
   for (const p of planes) {
     const o = overhaul(p.d, engine);
     game.cash -= o.cost;
-    p.d = o.d;
+    p.d = trueTo(game, o.d);
     p.out = o.out;
   }
 }
