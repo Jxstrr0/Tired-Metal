@@ -32,7 +32,8 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `sim/wear.js` | storms, tired metal, repairs | metal fatigue |
 | `sim/year.js` | flies one year, in named steps | shared: add a step, keep it short |
 | `sim/airline.js` | the saved airline, buying, the dice | shared: add a field with a default |
-| `view/plane.js`, `sound.js` | the 3D plane; all sound | planes for every era |
+| `view/plane.js`, `view/plane/` | the 3D plane, one file per kind of part; `paint.js` draws livery, windows, rivets, dirt | planes for every era |
+| `sound.js` | all sound, made in code | planes for every era |
 | `view/strip.js`, `view/map.js`, `view/kit.js` | airstrip, route map, shared 3D pieces | routes and airfields |
 | `play/` | the stage, camera, effects, flights, how a place can end one (`endings.js`), the fleet on the map | flights: plane engineering; endings: routes and airfields |
 | `screens/` | one file per screen | whoever owns the subject |
@@ -44,6 +45,9 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 - **A design** (`sim/design.js`, `DEFAULTS`): plain data. A new field needs a default there that means "like before".
 - **The airline** (`sim/airline.js`): a new field needs a default in `newGame()`. A plane has `id`, `d`, `mk`, `built`,
   `route` (a place's id, or null when parked), `out`. Old saves must load, and there's a test for it.
+- **The plane model** (`buildPlane(d, mk, tired, opts)`): `bend`, `stress`, `flaps`, `gearUp` and `spin` move it; `breakWing(i)` and
+  `breakBody()` hand you loose pieces to throw; `spots` are the places metal cracks. Use `{ far: true }` for small planes on the
+  map. Everything built needs a `dispose()`.
 - **Ids are for ever.** Saves point at places, engines and tech by id.
 - Random things in the rules use `roll(game)`, never `Math.random()`, so a reload doesn't change your luck.
 
@@ -89,6 +93,8 @@ turns a tap into a place's id, and `drag` moves the view.
 
 - `node --test tests/*.test.mjs` for the rules.
 - `node tools/balance.mjs` plays thousands of airlines and says which plans win.
+- `node tools/studio.mjs shots.json /tmp/pictures` photographs any design from any angle: bent, worn, broken or `far`.
+  The shot list is explained at the top of the file.
 - `node tools/play.mjs /tmp/pictures` plays the real page at iPhone size to the end, and fails on any error. Look at the
   pictures. It taps the first choice on any card it doesn't know, so new screens need a button that moves on.
 - `node tools/phone.mjs` checks saves, the sleeping view and sound coming back. All of this is Chrome on a computer: real
