@@ -85,8 +85,8 @@ function join(list) {
   return out;
 }
 // ---- the places ----
-// end: what's waiting past the strip ('trees', 'rock', 'sea', 'houses', 'ice' or 'open'). The flight uses it to decide how a bad take-off finishes.
-// sea: how far below the strip the water is, for places standing in it.
+// end: what's waiting past the strip: 'trees', 'rock', 'sea', 'ice' or 'open'. play/endings.js uses it when a take-off goes wrong.
+// sea: how far below the strip the water is, for places standing in it.   edge: how far past the strip the land stops.
 // build(b, len, w) adds what makes the place itself. b is baked, w is for shiny water.
 const NORTH = {
   haze: [350, 2300],
@@ -242,6 +242,9 @@ const LOOKS = {
         peak(b, len + 560, k * 330, 130, 95, rock, 400);
       }
       peak(b, len + 700, 0, 260, 84, ['#7e8d74', '#76846f']);
+      // boulders where the strip runs out
+      for (let i = 0; i < 26; i++)
+        peak(b, len + between(80, 130), between(-60, 60), between(3, 8), between(4, 9), rock);
       for (let i = 0; i < 18; i++)
         house(
           b,
@@ -305,6 +308,7 @@ const LOOKS = {
     fog: '#cfe3ea',
     ground: '#3f86a6',
     sea: 16,
+    edge: 70,
     end: 'sea',
     ponds: null,
     shoulder: '#8fae5e',
@@ -313,7 +317,7 @@ const LOOKS = {
     build(b, len) {
       island(
         b,
-        len / 2 - 20,
+        len / 2 - 48,
         -45,
         (a) => [(len / 2 + 95) * wobble(a, 0.5), 185 * wobble(a, 1.3)],
         16,
@@ -368,7 +372,8 @@ const LOOKS = {
     fog: '#dfe5e2',
     ground: '#3f7f9c',
     sea: 6,
-    end: 'houses',
+    edge: 58,
+    end: 'sea',
     ponds: null,
     hills: { colours: ['#8aa0a4', '#98aaa8'], h: [30, 90] },
     trees: null,
@@ -517,7 +522,7 @@ const LOOKS = {
     fog: '#d3edef',
     ground: '#35b0bd',
     sea: 4,
-    end: 'sea',
+    end: 'open',
     shoulder: '#c9c07c',
     ponds: null,
     hills: null,
@@ -855,6 +860,8 @@ export function makeStrip() {
       reseed(11 + ([...r.id].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 9973));
       len0 = this.len = r.strip;
       this.end = look.end;
+      this.sea = look.sea || 0;
+      this.edge = look.edge;
       ground.material.color.set(look.ground);
       ground.position.set(r.strip / 2, -(look.sea || 0), 0);
       dome.position.x = r.strip / 2;

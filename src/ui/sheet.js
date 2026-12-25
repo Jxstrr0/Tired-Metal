@@ -42,8 +42,11 @@ export const onTap = (sel, fn) =>
 // The 'Airline' button at the top. main.js fills this in, so this file doesn't need to know the screens.
 export const home = { show() {} };
 
+const isBusy = () =>
+  ['roll', 'climb', 'pull', 'fall', 'slide', 'storm', 'sink', 'ridge', 'overrun', 'splash'].includes(app.mode);
+
 export function paintHud() {
-  const air = app.view !== 'intro' && !['roll', 'climb', 'pull', 'fall', 'slide', 'storm'].includes(app.mode);
+  const air = app.view !== 'intro' && !isBusy();
   hud.innerHTML =
     (app.view === 'intro'
       ? '<span class="pill num">Tired Metal</span>'
