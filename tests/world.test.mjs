@@ -10,6 +10,7 @@ registerHooks({ resolve: (name, from, next) => (name === 'three' ? { url: three,
 const { PLACES } = await import('../src/sim/places.js');
 const { LOOKS } = await import('../src/view/world/places.js');
 const { layOut, mark } = await import('../src/view/world/plan.js');
+const { asPlan } = await import('../src/view/world/country.js');
 const { chart } = await import('../src/view/world/land.js');
 
 const baked = JSON.parse(fs.readFileSync(new URL('tools/world/baked.json', root)));
@@ -25,6 +26,10 @@ test("a place's shadows were baked for the place as it is now", () => {
     for (const k of ['colour', 'light']) assert.ok(fs.existsSync(new URL(`textures/world/${p.id}-${k}.webp`, root)), `no ${k} for ${p.id}`);
     assert.equal(mark(layOut(p)), baked[p.id], `${p.id} has changed, so bake it again: ${HOW(p.id)}`);
   }
+});
+
+test("the map's picture was painted for the country as it is now", () => {
+  assert.equal(mark(asPlan()), baked.map, 'bake it again: node tools/world/map.mjs /tmp/plan && python tools/world/map.py /tmp/plan map');
 });
 
 test('the ground is dead flat where planes roll and crash', () => {

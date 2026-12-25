@@ -53,7 +53,7 @@ export function rough(x, y, times) {
   return h;
 }
 // Like rough(), but with sharp crests: mountains
-function crests(x, y, times) {
+export function crests(x, y, times) {
   let h = 0,
     k = 0.5,
     last = 1;

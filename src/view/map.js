@@ -1,276 +1,138 @@
 // The route map: the whole country your airline can grow into, home in the north and everything else a drag away.
+// What's on it is in world/country.js. Its colours, light and shadows are one picture, baked in Blender (tools/world/map.py).
 import * as T from 'three';
-import { HOME as home, PLACES } from '../sim/places.js';
-import { Baker, TAU, between, pick, reseed, rnd } from './kit.js';
+import { picture } from '../load.js';
+import { PLACES } from '../sim/places.js';
+import { Baker } from './kit.js';
 import { daylight } from './light.js';
+import { buildingMaterial } from './world/buildings.js';
+import { FLOOR, HOME, LAND, SEA, country, height } from './world/country.js';
+import { treeCards } from './world/trees.js';
 
-const HOME = home.map;
-const FLOOR = 0.35; // how high the flat ground at a place sits
 const EDGE = { x: [-22, 41], z: [-19, 42] }; // how far you can drag
 const TILT = Math.atan2(27, 27.6),
   FOV = 40; // the camera always looks down at the same slant
+const at = (id) => PLACES.find((p) => p.id === id).map;
+const file = (name, options) => picture(`textures/world/${name}.webp`, options);
 
-// ---- the land ----
-const smooth = (a, b, v) => {
-  const k = Math.min(1, Math.max(0, (v - a) / (b - a)));
-  return k * k * (3 - 2 * k);
-};
-const spots = [...PLACES.map((p) => p.map), HOME],
-  at = (id) => PLACES.find((p) => p.id === id).map;
-const near = (id, x, z, r) => {
-  const [a, b] = at(id);
-  return 1 - smooth(r * 0.5, r, Math.hypot(x - a, z - b));
-};
-// How far inland a point is. Below zero is sea.
-function inland(x, z) {
-  const west = -25.5 + 9.5 * smooth(11, 17, z) + 1.1 * Math.sin(z * 0.55) - 3 * smooth(26, 33, z),
-    east = 28 + 1.6 * Math.sin(z * 0.4 + 1),
-    south = 40.5 + 1.3 * Math.sin(x * 0.5) - 5 * smooth(13, 20, x);
-  const [ix, iz] = at('isle'),
-    [sx, sz] = at('shore'),
-    [bx, bz] = at('sandbar');
-  return Math.max(
-    Math.min(x - west, east - x, south - z),
-    3.3 - Math.hypot((x - ix) * 0.8, (z - iz) * 1.15),
-    3 - Math.hypot((x - bx) * 0.55, (z - bz) * 1.1),
-    9 + Math.sin(z * 0.6) - Math.hypot((x - sx - 4) * 0.95, (z - sz) * 0.5),
-  );
-}
-function height(x, z) {
-  let h =
-    Math.sin(x * 0.42 + 1) * Math.cos(z * 0.37) * 0.8 +
-    Math.sin(x * 0.93 + z * 0.71) * 0.4 +
-    Math.sin(z * 0.21 - x * 0.13 + 2) * 0.7 +
-    (z < -10 ? (-10 - z) * 0.06 : 0);
-  h +=
-    Math.exp(-(((x + 20.5) / 4.2) ** 2)) *
-    smooth(-9, -2, z) *
-    (1 - smooth(9, 14, z)) *
-    (3.6 + 1.7 * Math.sin(x * 1.7 + z * 1.1) + 1.2 * Math.sin(z * 2.3 - x)); // the western mountains
-  const dry = near('mesa', x, z, 12);
-  if (dry)
-    h =
-      h * (1 - dry) +
-      dry *
-        (0.5 +
-          (1.5 *
-            Math.round(smooth(0.1, 0.5, Math.sin(x * 0.8 + 1) * Math.cos(z * 0.9) + 0.25 * Math.sin(x * 2.1)) * 2)) /
-            2); // flat-topped hills
-  let k = 1;
-  for (const [a, b] of spots) k = Math.min(k, smooth(2.4, 4.8, Math.hypot((x - a) * 0.8, z - b)));
-  h = h * k + FLOOR * (1 - k);
-  const d = inland(x, z);
-  return d > 1.6 ? h : -1.6 + (Math.max(h, 0.1) + 1.6) * smooth(-1.4, 1.6, d);
-}
-function ground(x, y, z) {
-  if (near('ice', x, z, 6.4) > 0.35 && y < 0.5) return '#dcecf2';
-  if (y < -0.1) return '#d3c08f';
-  if (y > 2.9) return '#f3f7f8';
-  if (y > 1.9 && x < -13 && z < 15) return y > 2.4 ? '#8d999e' : '#7f8f86';
-  if (near('mesa', x, z, 13) > 0.3) return y > 1.6 ? '#b8683f' : y > 0.9 ? '#c97a4a' : '#d9a066';
-  if (z < -13 - y) return '#eef3f2';
-  if (z < -9) return '#a8b78f';
-  if (inland(x, z) < 1.3 && z > 30) return '#ead7a2';
-  return y > 1 ? '#6c9150' : z > 26 ? '#a3b35e' : z > 13 ? '#93ae5b' : '#83a859';
+// The land: close together where there's something to see, and flat where there's water
+const STEP = 0.72;
+function landMesh(material) {
+  const [x0, x1] = LAND.x,
+    [z0, z1] = LAND.z,
+    nx = Math.round((x1 - x0) / STEP),
+    nz = Math.round((z1 - z0) / STEP),
+    pos = [],
+    uv = [],
+    index = [];
+  for (let j = 0; j <= nz; j++)
+    for (let i = 0; i <= nx; i++) {
+      const u = i / nx,
+        v = j / nz,
+        x = x0 + (x1 - x0) * u,
+        z = z0 + (z1 - z0) * v;
+      pos.push(x, Math.max(SEA, height(x, z)), z);
+      uv.push(u, v);
+    }
+  const row = nx + 1,
+    low = (k) => pos[k * 3 + 1] <= SEA;
+  for (let j = 0; j < nz; j++)
+    for (let i = 0; i < nx; i++) {
+      const a = j * row + i;
+      if (low(a) && low(a + 1) && low(a + row) && low(a + row + 1)) continue; // open water, see below
+      index.push(a, a + row, a + 1, a + 1, a + row, a + row + 1);
+    }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+  g.setIndex(index);
+  const m = new T.Mesh(g, material);
+  m.receiveShadow = true;
+  return m;
 }
 
-// ---- what stands at each place ----
-const block = (b, x, z, n, wide, deep, tall, walls) => {
-  for (let i = 0; i < n; i++)
-    b.box(
-      between(0.35, 0.65),
-      between(0.35, tall),
-      between(0.35, 0.65),
-      pick(walls),
-      x + (rnd() - 0.5) * wide,
-      z - rnd() * deep,
-      FLOOR,
-    );
-};
-const homes = (b, x, z, n, roofs) => {
-  for (let i = 0; i < n; i++) {
-    const X = x + (i % 5) * 0.75,
-      Z = z - Math.floor(i / 5) * 0.75;
-    b.box(0.5, 0.34, 0.42, '#f1ece0', X, Z, FLOOR);
-    b.box(0.56, 0.14, 0.48, pick(roofs), X, Z, FLOOR + 0.34);
-  }
-};
-const MARKS = {
-  gravel(b, x, z) {
-    b.box(0.6, 1.7, 0.6, '#8d4a35', x - 0.8, z - 1.5, FLOOR);
-    b.box(1.6, 0.6, 0.8, '#a9623f', x + 0.3, z - 1.5, FLOOR);
-    b.add(new T.CylinderGeometry(1.5, 0.8, 0.5, 10), '#b08a63', x - 3.4, 0.3, z - 2);
-  },
-  river(b, x, z) {
-    block(b, x + 0.4, z - 1.2, 26, 4, 2, 2.1, ['#d8d3c7', '#b7c4cd', '#c98f6b', '#f0eee6']);
-  },
-  point(b, x, z) {
-    for (let i = 0; i < 5; i++)
-      b.box(0.5, 0.4, 0.4, ['#d9352b', '#f2c14e', '#3a78a8'][i % 3], x - 1.6 + i * 0.8, z - 1.2, FLOOR);
-  },
-  ice(b, x, z) {
-    b.box(1.7, 0.4, 0.5, '#a33a2c', x + 1.2, z - 2, FLOOR, 0.3);
-    b.box(0.4, 0.5, 0.35, '#f1efe6', x + 0.8, z - 1.9, FLOOR + 0.4, 0.3);
-    for (let i = 0; i < 4; i++)
-      b.box(0.4, 0.35, 0.35, pick(['#d9352b', '#3a78a8', '#f2c14e']), x - 2.4 + i * 0.65, z - 1.4, FLOOR);
-  },
-  ridge(b, x, z) {
-    homes(b, x - 0.6, z - 1.2, 6, ['#8a4b32', '#6f3c2a']);
-    b.box(0.3, 1.1, 0.3, '#f1efe6', x - 1.4, z - 1.3, FLOOR);
-    const g = new T.ConeGeometry(0.28, 0.7, 4);
-    b.add(g, '#8a4b32', x - 1.4, FLOOR + 1.45, z - 1.3);
-  },
-  capital(b, x, z) {
-    b.box(3.4, 0.45, 0.6, '#dfe4e6', x - 0.4, z - 1.2, FLOOR);
-    b.box(0.25, 1.3, 0.25, '#eef0ee', x + 1.7, z - 1.2, FLOOR);
-    b.box(0.5, 0.28, 0.5, '#294b66', x + 1.7, z - 1.2, FLOOR + 1.3);
-    b.box(5, 0.04, 0.5, '#4b5058', x + 0.3, z + 1.1, FLOOR);
-    block(b, x + 0.4, z - 2.3, 34, 5, 2.2, 3.4, ['#cfd6d9', '#b9c5cc', '#d8cdbb', '#a8b8c2']);
-  },
-  isle(b, x, z) {
-    homes(b, x - 1.5, z - 1.1, 5, ['#d9352b', '#3a78a8', '#4b5058']);
-    for (let i = 0; i < 4; i++)
-      b.add(
-        new T.CylinderGeometry(0.2 - i * 0.02, 0.22 - i * 0.02, 0.4, 8),
-        i % 2 ? '#fff' : '#d9352b',
-        x + 2.3,
-        FLOOR + 0.2 + i * 0.4,
-        z - 0.9,
+// The picture has the light in it already, so all of it is lit as if it lay flat. Only the shadows of planes are added,
+// some grain for up close, and a shimmer on the water.
+function landMaterial(light) {
+  const u = {
+    tMap: { value: file('map', { color: '#5f7f63', sharp: 8, then: () => (u.uReady.value = 1) }) },
+    tGrain: { value: file('tile-grass', { color: '#bcbcbc', repeat: true }) },
+    tWaves: { value: file('tile-waves', { color: '#808080', data: true, repeat: true }) },
+    uReady: { value: 0 },
+    uTime: { value: 0 },
+    uSunFrom: light.uniforms.uSunFrom,
+  };
+  const m = new T.MeshLambertMaterial();
+  m.userData.u = u;
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vAt;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = (modelMatrix * vec4(position, 1.)).xyz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vAt; uniform sampler2D tMap, tGrain, tWaves; uniform float uReady, uTime; uniform vec3 uSunFrom;')
+      .replace(
+        '#include <color_fragment>',
+        `vec2 at = vec2((vAt.x - ${LAND.x[0]}.) / ${LAND.x[1] - LAND.x[0]}., (vAt.z - ${LAND.z[0]}.) / ${LAND.z[1] - LAND.z[0]}.);
+vec3 paint = texture2D(tMap, at).rgb;
+float wet = smoothstep(.02, .07, paint.b - paint.r) * step(paint.r, .3); // blue, and not snow
+vec3 grain = texture2D(tGrain, vAt.xz * .45).rgb * 2.;
+diffuseColor.rgb = mix(vec3(vAt.y > ${SEA + 0.01} ? .12 : .06, .2, vAt.y > ${SEA + 0.01} ? .1 : .3), paint * mix(grain, vec3(1.), max(wet, .45)), uReady);`,
+      )
+      .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz);')
+      .replace(
+        '#include <opaque_fragment>',
+        `if (wet > 0.) {
+  vec2 w = texture2D(tWaves, vAt.xz * .33 + uTime * vec2(.02, .012)).rg + texture2D(tWaves, vAt.zx * .13 - uTime * .008).rg - 1.;
+  vec3 n = normalize(vec3(w.x, 3.2, w.y)), r = reflect(normalize(vAt - cameraPosition), n);
+  outgoingLight += wet * (vec3(.75, .87, 1.) * (.05 + .035 * (w.x + w.y)) + vec3(1., .95, .85) * .25 * pow(max(0., dot(r, uSunFrom)), 40.));
+}
+#include <opaque_fragment>`,
       );
-  },
-  harbour(b, x, z) {
-    block(b, x, z - 1.2, 30, 5, 2.2, 1.1, ['#c9785a', '#d8b48a', '#e2d6bf', '#b76049']);
-    b.box(0.4, 1.9, 0.4, '#d8c8a6', x + 0.6, z - 1.7, FLOOR);
-    b.add(new T.ConeGeometry(0.33, 0.9, 4), '#4f8d7c', x + 0.6, FLOOR + 2.3, z - 1.7);
-  },
-  commons(b, x, z) {
-    homes(b, x - 2.8, z - 1.1, 15, ['#7b4334', '#5d6670', '#8a5a3a']);
-    homes(b, x + 1.1, z - 1.1, 10, ['#7b4334', '#5d6670']);
-  },
-  money(b, x, z) {
-    block(b, x, z - 1.2, 26, 4.2, 2, 3.6, ['#7fa9c4', '#5f8db0', '#c9a45c', '#a9c4d2']);
-    b.box(0.6, 4.4, 0.6, '#c9a45c', x + 0.3, z - 1.9, FLOOR);
-    b.box(0.1, 0.9, 0.1, '#e6cf95', x + 0.3, z - 1.9, FLOOR + 4.4);
-  },
-  sandbar(b, x, z) {
-    for (let i = 0; i < 7; i++)
-      b.box(
-        0.55,
-        between(0.6, 1.5),
-        0.4,
-        pick(['#fbfaf6', '#f6cdb8', '#f3e3b5', '#bfe0dc']),
-        x - 2.4 + i * 0.8,
-        z - 1.3,
-        FLOOR,
-      );
-    for (let i = 0; i < 9; i++)
-      b.add(
-        new T.ConeGeometry(0.17, 0.14, 6),
-        pick(['#d9352b', '#f2c14e', '#fff', '#22a6c9']),
-        x - 2.4 + i * 0.6,
-        FLOOR + 0.15,
-        z + 1.2 + (i % 2) * 0.3,
-      );
-  },
-  mesa(b, x, z) {
-    b.box(1.4, 0.5, 0.7, '#8f9aa0', x - 0.6, z - 1.3, FLOOR);
-    b.box(0.25, 1.7, 0.25, '#d9cdb8', x + 0.5, z - 1.3, FLOOR);
-    for (let i = 0; i < 3; i++)
-      b.add(
-        new T.CylinderGeometry(1.7 - i * 0.45, 1.9 - i * 0.45, 0.16, 10),
-        i % 2 ? '#a95d3a' : '#c98a58',
-        x + 3.6,
-        FLOOR + 0.08 + i * 0.16,
-        z - 1.6,
-      );
-  },
-  shore(b, x, z) {
-    homes(b, x - 2, z - 1.1, 15, ['#8a4b32', '#5d6670', '#9a5a3c']);
-    b.box(0.5, 1.1, 0.5, '#cfc3ac', x + 2.1, z - 1.5, FLOOR);
-    b.add(new T.ConeGeometry(0.4, 1.5, 4), '#5d6670', x + 2.1, FLOOR + 1.85, z - 1.5);
-  },
-};
+  };
+  return m;
+}
 
 export function makeMap() {
-  reseed(77);
   const scene = new T.Scene(),
     o = new T.Object3D(),
     C = new T.Color();
-  scene.background = new T.Color('#4a9cc6');
+  scene.background = new T.Color('#8fb9cc');
   const light = daylight(scene);
-  light.set('day', { fog: '#a5d0e0' });
-  // the land is one mesh, and each triangle picks its colour from where it is
-  const wide = 100,
-    deep = 92,
-    mid = [7, 12],
-    g = new T.PlaneGeometry(wide, deep, 116, 106);
-  g.rotateX(-Math.PI / 2);
-  const p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    p.setX(i, p.getX(i) + mid[0]);
-    p.setZ(i, p.getZ(i) + mid[1]);
-    p.setY(i, height(p.getX(i), p.getZ(i)));
-  }
-  const b = new Baker();
-  b.add(g, (x, y, z) => {
-    C.set(ground(x, y, z)).offsetHSL(0, 0, (rnd() - 0.5) * 0.035);
-    return C.getHex();
-  });
-  for (const r of PLACES) {
-    const [x, z] = r.map,
-      ice = r.surface === 'ice';
-    b.box(r.strip > 1800 ? 6 : 5, 0.04, 0.75, r.soft ? '#c4a47b' : ice ? '#8fc3da' : '#4b5058', x, z, FLOOR);
-    if (!r.soft && !ice) for (let k = -2; k < 3; k++) b.box(0.4, 0.02, 0.07, '#fff', x + k, z, FLOOR + 0.04);
-    MARKS[r.id]?.(b, x, z);
-  }
-  const [hx, hz] = HOME;
-  b.box(5, 0.04, 0.75, '#4b5058', hx, hz, FLOOR);
-  for (let k = -2; k < 3; k++) b.box(0.4, 0.02, 0.07, '#fff', hx + k, hz, FLOOR + 0.04);
-  b.box(1.5, 0.7, 1, '#d5dbde', hx - 1, hz - 1.4, FLOOR);
-  b.box(1.5, 0.12, 1.05, '#d9352b', hx - 1, hz - 1.4, FLOOR + 0.7);
-  b.box(0.35, 1.2, 0.35, '#f1efe6', hx + 0.5, hz - 1.3, FLOOR);
-  b.box(0.5, 0.3, 0.5, '#294b66', hx + 0.5, hz - 1.3, FLOOR + 1.2);
-  const land = b.mesh();
-  land.castShadow = true;
-  scene.add(land);
-  const sea = new T.Mesh(new T.PlaneGeometry(500, 500), new T.MeshLambertMaterial({ color: '#4596bf' }));
-  sea.rotation.x = -Math.PI / 2;
-  sea.position.set(0, -0.3, 0);
+  light.set('day', { fog: '#a9cbd8' });
+  const land = landMaterial(light);
+  scene.add(landMesh(land));
+  // open water, out past the edge of the picture
+  const sea = new T.Mesh(new T.PlaneGeometry(500, 500).rotateX(-Math.PI / 2), land);
+  sea.position.y = SEA - 0.001;
   sea.receiveShadow = true;
+  sea.renderOrder = 1;
   scene.add(sea);
-  // trees, thinner where it's cold or dry
-  const N = 1100,
-    tg = new T.ConeGeometry(1, 1, 6);
-  tg.translate(0, 0.5, 0);
-  const trees = new T.InstancedMesh(tg, new T.MeshLambertMaterial({ flatShading: true }), N);
-  let n = 0;
-  for (let i = 0; n < N && i < 16000; i++) {
-    const x = between(-26, 48),
-      z = between(-22, 41),
-      y = height(x, z);
-    if (
-      y < 0 ||
-      y > 2 ||
-      inland(x, z) < 1.4 ||
-      Math.sin(x * 0.6) + Math.cos(z * 0.5 + 1) < -0.2 ||
-      near('mesa', x, z, 15) ||
-      near('ice', x, z, 8) ||
-      spots.some(([a, c]) => Math.abs(x - a) < 4 && z - c < 1.6 && z - c > -4)
-    )
-      continue;
-    const h = between(0.55, 1.15);
-    o.position.set(x, y, z);
-    o.scale.set(h * 0.32, h, h * 0.32);
-    o.updateMatrix();
-    trees.setMatrixAt(n, o.matrix);
-    trees.setColorAt(
-      n++,
-      C.setHSL(z > 14 ? between(0.27, 0.34) : 0.38, 0.32, z < -11 ? between(0.36, 0.46) : between(0.22, 0.3)),
-    );
+  // towns, strips and trees
+  const { b, trees } = country(),
+    walls = buildingMaterial(file('sheet', { color: '#fff', repeat: true, then: () => (walls.userData.u.uReady.value = 1) }), light, { tiny: true });
+  scene.add(b.mesh(walls));
+  const woods = treeCards(trees, 'north', light, {
+    colour: file('trees-north', { color: '#000', then: () => (woods.visible = true) }),
+    turn: file('trees-north-turn', { color: '#8080ff', data: true }),
+  });
+  woods.material.uniforms.uTint.value.setScalar(1.35);
+  woods.visible = false; // nothing to show until their photos come
+  scene.add(woods);
+  const strips = new Baker(),
+    strip = (x, z, long, colour, lines) => {
+      strips.box(long + 0.3, 0.03, 0.95, '#8f8f7c', x, z, FLOOR - 0.01);
+      strips.box(long, 0.04, 0.72, colour, x, z, FLOOR);
+      if (!lines) return;
+      for (let k = -2; k < 3; k++) strips.box(0.4, 0.02, 0.06, '#fff', x + k, z, FLOOR + 0.04);
+      for (const k of [-1, 1]) for (const j of [-0.21, -0.07, 0.07, 0.21]) strips.box(0.22, 0.02, 0.07, '#fff', x + k * (long / 2 - 0.2), z + j, FLOOR + 0.04);
+    };
+  for (const r of PLACES) {
+    const ice = r.surface === 'ice';
+    strip(...r.map, r.strip > 1800 ? 6 : 5, r.soft ? '#b89a72' : ice ? '#8fc3da' : '#43474c', !r.soft && !ice);
   }
-  trees.count = n;
-  trees.castShadow = true;
-  scene.add(trees);
+  strip(...HOME, 5, '#43474c', true);
+  scene.add(strips.mesh());
   // the dotted lines out from home, and a ring under each place you could try
   const DOTS = 700,
     dots = new T.InstancedMesh(new T.BoxGeometry(0.36, 0.03, 0.09), new T.MeshBasicMaterial({ color: '#fff' }), DOTS),
@@ -325,6 +187,7 @@ export function makeMap() {
   }
   return {
     scene,
+    tick: (dt) => (land.userData.u.uTime.value += dt),
     // Which places to join to home. `served` get a white line, the others a faint one and a ring. The view takes in
     // `frame`, or all of them when there's room and only the served ones when there isn't.
     show(ids, served = ids, frame = null) {

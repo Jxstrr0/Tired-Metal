@@ -214,7 +214,8 @@ export class Builder {
 
 // One material for every building. The sheet's see-through channel says how much paint shows: 1 takes the wall's
 // colour, below that it keeps its own, and the lowest is glass, which mirrors the sky.
-export function buildingMaterial(sheet, light, { top = '#5f93c4', low = '#cfe2ec' } = {}) {
+// tiny: for the map, where a whole wall is a few dots and windows would wash its colour out.
+export function buildingMaterial(sheet, light, { top = '#5f93c4', low = '#cfe2ec', tiny = false } = {}) {
   const m = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }),
     u = (m.userData.u = {
       tSheet: { value: sheet },
@@ -237,7 +238,8 @@ export function buildingMaterial(sheet, light, { top = '#5f93c4', low = '#cfe2ec
         '#include <color_fragment>',
         `vec4 s = texture2D(tSheet, vUv);
 float painted = smoothstep(.62, .95, s.a); glass = uReady * (1. - smoothstep(.3, .5, s.a));
-diffuseColor.rgb = mix(vColor, s.rgb * mix(vec3(max(vColor.r, max(vColor.g, vColor.b)) * .3 + .7), vColor * 1.25, painted), uReady);`,
+diffuseColor.rgb = mix(vColor, s.rgb * mix(vec3(max(vColor.r, max(vColor.g, vColor.b)) * .3 + .7), vColor * 1.25, painted), uReady);
+${tiny ? 'diffuseColor.rgb = mix(vColor, vColor * (.55 + s.g * .9), uReady); glass = 0.;' : ''}`,
       )
       .replace(
         '#include <opaque_fragment>',
@@ -249,6 +251,6 @@ diffuseColor.rgb = mix(vColor, s.rgb * mix(vec3(max(vColor.r, max(vColor.g, vCol
 #include <opaque_fragment>`,
       );
   };
-  m.customProgramCacheKey = () => 'building';
+  m.customProgramCacheKey = () => 'building' + tiny;
   return m;
 }

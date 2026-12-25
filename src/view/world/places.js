@@ -751,7 +751,7 @@ export function pickup(b, x, z, colour, turn = 0) {
   for (const a of [-1.65, 1.6]) for (const k of [-1, 1]) b.add(new T.CylinderGeometry(0.38, 0.38, 0.25, 12).rotateX(Math.PI / 2).translate(a, 0.38, k * 0.85), '#17191b', x, 0, z, turn);
 }
 // The mine: a steel headframe over the shaft, the mill it feeds by conveyor, and what's left over
-function mine(b, x, z) {
+export function mine(b, x, z) {
   const rust = '#8c4a33',
     steel = '#59636a',
     foot = [x, 0, z],
@@ -800,7 +800,7 @@ function mine(b, x, z) {
   for (let i = 0; i < 7; i++) peak(b, x - 62 - (i % 4) * 26, z - 42 - Math.floor(i / 4) * 34, between(17, 27), between(9, 17), ['#8b8378', '#7c756c', '#968d80']);
 }
 // The old railway hotel: a castle with steep green copper roofs, by the bridge
-function railwayHotel(b, x, z) {
+export function railwayHotel(b, x, z) {
   const stone = '#c9b48f',
     copper = '#5f9a86',
     wing = (w, h, d, a, c, turn = 0) => b.gabled(w, h, d, stone, copper, x + a, z + c, { turn, row: 'stoneWindows', gable: 'stoneWindows', roofRow: 'metalRoof', pitch: 1.35, over: 0.4 });
