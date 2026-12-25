@@ -33,7 +33,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `sim/year.js` | flies one year, in named steps | shared: add a step, keep it short |
 | `sim/airline.js` | the saved airline, buying, the dice | shared: add a field with a default |
 | `view/plane.js`, `view/plane/` | the 3D plane, one file per kind of part; `paint.js` draws livery, windows, rivets, dirt | planes for every era |
-| `sound.js` | all sound, made in code | planes for every era |
+| `sound.js`, `sound/engines.js` | all sound, made in code; one voice per engine id | planes for every era |
 | `view/strip.js`, `view/map.js`, `view/kit.js` | airstrip, route map, shared 3D pieces | routes and airfields |
 | `play/` | the stage, camera, effects, flights, how a place can end one (`endings.js`), the fleet on the map | flights: plane engineering; endings: routes and airfields |
 | `screens/` | one file per screen | whoever owns the subject |
