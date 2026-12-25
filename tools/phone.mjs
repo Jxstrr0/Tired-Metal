@@ -164,6 +164,38 @@ const CHECKS = {
       assert.equal(await p.evaluate(() => docs.before.year), 1994);
     },
   ],
+  'a new airline puts the old one aside, and Saves brings it back': [
+    { local: { [KEY]: airline(1990) } },
+    async (p) => {
+      const go = (sel) => p.evaluate((sel) => document.querySelector(sel).click(), sel);
+      await go('#menu');
+      await go('#fresh');
+      await go('#new');
+      assert.deepEqual(await at(p), { view: 'bench', year: 1980, planes: 0 });
+      assert.equal((await saved(p, KEY + '-replaced')).game.year, 1990);
+      await p.reload();
+      await until(p, () => window.TM && TM.app.view === 'start');
+      await go('#saves');
+      await go('#old');
+      await go('#use');
+      assert.deepEqual(await at(p), { view: 'air', year: 1990, planes: 1 });
+      assert.equal(await saved(p, KEY + '-replaced'), null); // the new one never flew, so there was nothing to keep
+    },
+  ],
+  'settings are remembered': [
+    { local: { [KEY]: airline(1990) } },
+    async (p) => {
+      const pick = (set, v) => p.evaluate(([set, v]) => document.querySelector(`[data-set="${set}"][data-v="${v}"]`).click(), [set, v]);
+      const open = () => p.evaluate(() => { document.querySelector('#menu').click(); document.querySelector('#settings').click(); });
+      await open();
+      for (const [set, v] of [['sound', 'low'], ['graphics', 'saver'], ['motion', 'less'], ['counts', 'off']]) await pick(set, v);
+      await p.reload();
+      await ready(p);
+      await open();
+      assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('.set .on')].map((b) => b.dataset.v)), ['low', 'saver', 'less', 'off']);
+      assert.equal(await p.evaluate(async () => (await import('/src/util.js')).calm), true);
+    },
+  ],
   'no storage at all: it plays, and says so': [
     { noStorage: true },
     async (p) => {
