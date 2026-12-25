@@ -3,6 +3,7 @@ import { moveCamera } from './play/camera.js';
 import { effectsTick, puff, worldPos } from './play/effects.js';
 import { placeFleet } from './play/fleet.js';
 import { flightTick, isFlying } from './play/flight.js';
+import { dragHangar, hangar, hangarTick, tapHangar } from './play/hangar.js';
 import { run } from './play/pace.js';
 import { camera, fitScreen, renderer, setPlane, strip } from './play/stage.js';
 import { watchPhone } from './phone.js';
@@ -33,6 +34,11 @@ function frame(dt) {
   if (f.smoke && f.torn && (app.mode === 'storm' || app.mode === 'over') && !calm && app.plane.wings[0])
     puff(...worldPos(app.plane.wings[0].w).toArray(), 0.7, '#4b4f55');
   effectsTick(dt);
+  if (app.mode === 'hangar') {
+    hangarTick(dt);
+    if (!TM.skip) renderer.render(hangar.scene, camera);
+    return;
+  }
   moveCamera(dt);
   const onMap = app.mode === 'map' || app.mode === 'year';
   if (!TM.skip) renderer.render(onMap ? stage.map.scene : strip.scene, camera);
@@ -67,13 +73,19 @@ $('#c').onpointerdown = (e) => {
 };
 addEventListener('pointermove', (e) => {
   if (!drag) return;
-  if (app.mode === 'map') stage.map.drag(e.clientX - drag[0], e.clientY - drag[1], innerHeight);
-  lens.orbit += (e.clientX - drag[0]) * 0.009;
-  lens.tilt = clamp(lens.tilt + (e.clientY - drag[1]) * 0.005, 0.04, 1.2);
+  const dx = e.clientX - drag[0],
+    dy = e.clientY - drag[1];
+  if (app.mode === 'hangar') dragHangar(e.clientX, e.clientY, dx, dy);
+  else {
+    if (app.mode === 'map') stage.map.drag(dx, dy, innerHeight);
+    lens.orbit += dx * 0.009;
+    lens.tilt = clamp(lens.tilt + dy * 0.005, 0.04, 1.2);
+  }
   drag = [e.clientX, e.clientY];
 });
 addEventListener('pointerup', (e) => {
-  if (tapped && Math.hypot(e.clientX - tapped[0], e.clientY - tapped[1]) < 10) tapMap(...tapped);
+  if (tapped && Math.hypot(e.clientX - tapped[0], e.clientY - tapped[1]) < 10)
+    app.mode === 'hangar' ? tapHangar(...tapped) : tapMap(...tapped);
   drag = tapped = null;
 });
 addEventListener('pointercancel', () => (drag = tapped = null));

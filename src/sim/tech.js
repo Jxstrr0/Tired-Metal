@@ -295,9 +295,9 @@ export const TECH = [
     catch: "It finds things you'd have to fix.",
   },
 ];
-// Not for sale until the part of the game they belong to is built, so nobody can buy a dud. These wait for hunting cracks.
-// To switch one on, take its id out of this list.
-const WAITING = ['probe', 'scan', 'patch', 'sensors'];
+// Not for sale until the part of the game they belong to is built, so nobody can buy a dud. Put a new item's id in here,
+// and take it out to switch it on.
+const WAITING = [];
 const ON = TECH.filter((t) => !WAITING.includes(t.id));
 export const tree = (branch) => ON.filter((t) => !branch || t.branch === branch);
 export const tech = (id) => TECH.find((t) => t.id === id);

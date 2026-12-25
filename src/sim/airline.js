@@ -3,11 +3,14 @@
 //   year, cash        name    how much people trust you, 0 to 1
 //   planes            { id, d (its design), mk, built (year), route (a place id, or null when parked),
 //                       standby (parked on purpose), shop (the last year it had planned work),
-//                       tired (0 to 1), cracked, out (share of this year in the shop), worst (hardest storm, g),
+//                       tired (0 to 1, how worn it looks), metal (each joint, see fatigue.js),
+//                       looked and heard (the years you last looked it over, and last heard from its crew),
+//                       out (share of this year in the shop), worst (hardest storm, g),
 //                       young (years a refit took off its age) }
 //   nextId            the next plane's id. Ids are never reused.
 //   mk                how many designs you've built. Planes of one design share a mk.
 //   tech              ids of the tech you own
+//   weak              weak spots you've found, by design: { mk: { joint: year } }
 //   seen              cards already shown, by id
 //   era               0 plays the plain history; any other number shifts the bad years a little (eras.js)
 //   lock              fuel bought ahead: { price, until }, or null
@@ -20,6 +23,7 @@
 //   log               { year, net, people } for each year flown       seed   for the dice
 //   hall              every design you've flown, for the ending. See career.js.
 import { completeDesign, stats } from './design.js';
+import { metal } from './fatigue.js';
 import { START_CASH, START_YEAR } from './eras.js';
 import { place } from './places.js';
 import { has } from './tech.js';
@@ -32,6 +36,7 @@ export const newGame = () => ({
   name: 1,
   mk: 0,
   tech: [],
+  weak: {},
   seen: {},
   era: 0,
   lock: null,
@@ -58,6 +63,7 @@ export function completeGame(old) {
     d: completeDesign(p.d),
     route: place(p.route) ? p.route : null, // a place that's gone: park the plane
   }));
+  game.planes.forEach(metal); // so a game that was only looked at still matches its save
   return game;
 }
 

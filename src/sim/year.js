@@ -6,9 +6,10 @@ import { remember } from './career.js';
 import { newOffers, settleDeals, standing } from './contracts.js';
 import { stats } from './design.js';
 import { engineTrouble } from './engine-out.js';
+import { ageing, JOINTS, rebuildJoint, wearYear, wornMost } from './fatigue.js';
 import { forecast, overheads, routeOf, wearPace } from './manage.js';
 import { learnService } from './project.js';
-import { fatigueYear, saltYear, storm } from './wear.js';
+import { storm } from './wear.js';
 
 export function flyYear(game) {
   const ev = weather(game); // first, because a broken plane earns less
@@ -41,8 +42,8 @@ export function expected(game) {
 // The same year with a fifth of the people gone, to see if the airline could take a slump
 export const leanYear = (game) => expected({ ...game, name: (game.name ?? 1) * 0.8 });
 
-// The worst storm of the year for each plane. Returns the ones that broke something:
-//   torn    the storm was stronger than the wings     failed   a cracked wing gave out
+// The worst storm of the year for each plane, and what a year of flying does to its metal. Returns what broke:
+//   torn    the storm was stronger than the wings     failed   a cracked `joint` gave out (an id from JOINTS)
 function weather(game) {
   const ev = [];
   for (const p of game.planes) {
@@ -51,12 +52,22 @@ function weather(game) {
       s = stats(p.d),
       hit = storm(s, r, 0.8 + roll(game) * 0.32);
     p.worst = hit;
+    const broke = wearYear(p, r, hit / storm(s, r), ageing(game, p.d), wearPace(game, p));
     if (hit > s.limit) {
       p.out = Math.min(0.9, (p.out || 0) + 0.45);
-      ev.push({ type: 'torn', p, r, hit, limit: s.limit, bill: s.price * 0.22 });
-    } else if (p.cracked && roll(game) < 0.45 * s.tear) {
+      ev.push({ type: 'torn', joint: 'wing', p, r, hit, limit: s.limit, bill: s.price * 0.22 });
+    } else if (broke.length) {
+      const joint = broke[0];
       p.out = Math.min(0.9, (p.out || 0) + 0.5);
-      ev.push({ type: 'failed', p, r, hit: s.limit * 0.8, limit: s.limit, bill: s.price * 0.3 });
+      ev.push({
+        type: 'failed',
+        joint,
+        p,
+        r,
+        hit: Math.min(hit, s.limit * 0.95),
+        limit: s.limit,
+        bill: s.price * JOINTS[joint].bill,
+      });
       game.name *= 0.88;
     }
   }
@@ -75,7 +86,7 @@ function pay(game, routes, ev, quits) {
     { what: 'Parked planes', amount: -costs.parked },
     { what: 'Extra designs', amount: -costs.types },
     { what: 'Interest', amount: -interest(game) },
-    { what: 'Storm repairs', amount: -bills },
+    { what: 'Repairs', amount: -bills },
     { what: 'Engine failures', amount: -quits.reduce((a, q) => a + q.bill, 0) },
   ];
   const net = lines.reduce((a, l) => a + l.amount, 0);
@@ -83,16 +94,12 @@ function pay(game, routes, ev, quits) {
   return { year: game.year, routes, ev, quits, deals, bills, lines, profit: net + bills, net };
 }
 
-// A year of flying tires the metal. A storm repair put in new metal and braces.
+// The shop puts new metal in whatever broke, and everyone's paint shows another year.
 function age(game, ev) {
+  for (const e of ev) rebuildJoint(e.p, e.joint);
   for (const p of game.planes) {
-    if (p.route != null)
-      p.tired = (p.tired || 0) + fatigueYear(stats(p.d), routeOf(p)) * wearPace(game, p) + saltYear(p.d, routeOf(p));
     p.out = 0;
-    if (!ev.some((e) => e.p === p)) continue;
-    p.tired = 0;
-    p.cracked = false;
-    if (!p.d.brace) p.d = { ...p.d, brace: 1 };
+    p.tired = wornMost(p);
   }
 }
 

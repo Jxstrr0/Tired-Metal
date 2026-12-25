@@ -2,10 +2,10 @@
 // and what a year should earn. Rules only, no drawing, so the simulated airlines can play it.
 import { planeYear, resale } from './economy.js';
 import { demand, market } from './eras.js';
+import { ageing, metalUsed, saleShare, yearsToCrack } from './fatigue.js';
 import { stats } from './design.js';
 import { fit } from './fit.js';
 import { openPlaces, place, PLACES, trips, turnout } from './places.js';
-import { fatigueYear, fixCost, saltYear } from './wear.js';
 
 // ---- how hard you fly a place ----
 // Flat out carries more people, but it means overtime for the crews and no time to look after
@@ -22,12 +22,9 @@ export function setPace(game, id, key) {
   if (key === 'steady') delete game.pace[id];
 }
 export const wearPace = (game, p) => (p.route == null ? 0 : paceAt(game, p.route).wear);
-// The share of the metal's life a year at this place uses up
-const wearAt = (game, p, r) => fatigueYear(stats(p.d), r) * paceAt(game, r.id).wear + saltYear(p.d, r);
-// Years until this plane's wings are due to crack at a place, from how worn it is today
-export function yearsLeft(game, p, r = place(p.route)) {
-  return Math.max(0, 1 - (p.tired || 0)) / wearAt(game, p, r);
-}
+// Years until this plane is due to crack at a place, from how worn it is today
+export const yearsLeft = (game, p, r = place(p.route)) =>
+  yearsToCrack(p, r, ageing(game, p.d), paceAt(game, r.id).wear);
 
 // ---- the fleet ----
 export const routeOf = (p) => place(p.route);
@@ -56,17 +53,10 @@ export function sendToShop(game, p, cost, out) {
   p.shop = game.year;
   return cost * k;
 }
-// New metal where the wings meet the body, before it cracks.
-export function newMetal(game, p) {
-  sendToShop(game, p, fixCost(p), 0.25);
-  p.d = { ...p.d, brace: 1 };
-  p.tired = 0;
-  p.cracked = false;
-}
 // What someone would pay today. Worn metal is worth less, and cracks have to be owned up to.
 // In a slump everyone is selling, so prices drop, and with them what the bank will lend.
 export const saleValue = (game, p) =>
-  resale(p, game.year) * Math.sqrt(market(game).slump) * (1 - 0.35 * Math.min(1, p.tired || 0)) * (p.cracked ? 0.7 : 1);
+  resale(p, game.year) * Math.sqrt(market(game).slump) * (1 - 0.35 * Math.min(1, p.tired || 0)) * saleShare(p);
 export const fleetValue = (game) => game.planes.reduce((a, p) => a + saleValue(game, p), 0);
 export function sell(game, p) {
   game.cash += saleValue(game, p);
@@ -175,7 +165,7 @@ export function placeValue(game, p, id) {
   return {
     adds,
     years: yearsLeft(game, p, r),
-    worth: adds - Math.min(3, wearAt(game, p, r)) * fixCost(p),
+    worth: adds - metalUsed(p, r, ageing(game, p.d), paceAt(game, id).wear),
   };
 }
 export function bestPlace(game, p) {

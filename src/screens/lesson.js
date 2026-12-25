@@ -47,7 +47,7 @@ export function bindFixes(list, before) {
   onTap('[data-fix]', (b) => {
     const f = list[b.dataset.fix];
     before?.();
-    app.design = f.d;
+    app.design = { ...f.d, brace: 0 }; // braces were a repair to one plane
     app.part = f.parts[0] in sim.limits(app.game, f.d) || f.parts[0] === 'fat' ? f.parts[0] : 'frame';
     app.asked = null;
     app.mode = '';

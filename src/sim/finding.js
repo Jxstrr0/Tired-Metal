@@ -1,0 +1,96 @@
+// Who knows about which crack: what the mechanics turn up, what they check next, and what to tell the player.
+// Owned by the metal fatigue work.
+import { ageing, COMPLAINTS, crackShows, crackYears, IDS, JOINTS, metal } from './fatigue.js';
+import { stats } from './design.js';
+import { wearPace } from './manage.js';
+import { place } from './places.js';
+
+// Mark a crack as found. Your mechanics then know where to look on every plane of that design, so you hunt for each weak spot once.
+export function markFound(game, p, id, year = game.year) {
+  game.weak ??= {};
+  (game.weak[p.mk] ??= {})[id] ??= year;
+  metal(p)[id].found = true;
+  return checkWeakSpots(game)
+    .filter((c) => c.p !== p && c.p.mk === p.mk && c.id === id)
+    .map((c) => c.p);
+}
+// Every year the mechanics check the weak spots you already know about. Returns what they turned up.
+export function checkWeakSpots(game) {
+  const out = [];
+  for (const p of game.planes)
+    for (const id of Object.keys(game.weak?.[p.mk] || {})) {
+      const g = metal(p)[id];
+      if (g.crack && !g.found) {
+        g.found = true;
+        out.push({ p, id });
+      }
+    }
+  return out;
+}
+
+// Paying the mechanics to go over one plane. These are the joints where they'd find a crack: every one that shows.
+export const lookCost = (p) => Math.max(0.05, stats(p.d).price * 0.02);
+export const mechanicsSee = (game, p) =>
+  IDS.filter((id) => !metal(p)[id].found && crackShows(metal(p)[id], ageing(game, p.d)) === 'see');
+
+// The next cracked joint you have something to decide about: when it's found, and again when it could go this year.
+// Returns { id, planes } with the planes of one design together, or null. It won't ask the same thing twice.
+export function nextCrack(game) {
+  checkWeakSpots(game);
+  for (const p of game.planes)
+    for (const id of IDS) {
+      if (!news(game, p, id)) continue;
+      const planes = game.planes.filter((q) => p.mk === q.mk && news(game, q, id));
+      asked(game, planes, id);
+      return { id, planes };
+    }
+  return null;
+}
+function news(game, p, id) {
+  const g = metal(p)[id];
+  if (!g.crack || !g.found || g.hold > 0) return 0;
+  const now = yearsFor(game, p, id)[0] < 1 ? 2 : 1;
+  return now > g.told ? now : 0;
+}
+// You've seen this crack on these planes, so don't bring it up again until it gets worse.
+export const asked = (game, planes, id) =>
+  planes.forEach((p) => (metal(p)[id].told = Math.max(metal(p)[id].told, news(game, p, id))));
+
+// What the crew feels: a hidden crack that's a finger long, or one that could go within two years. So there's always a
+// warning before anything breaks. Worst first.
+export function complaints(game, p) {
+  const m = metal(p),
+    long = p.d.sensors ? 8 : 25;
+  return IDS.filter((id) => m[id].crack && !m[id].found && (m[id].crack >= long || yearsFor(game, p, id)[0] < 2)).sort(
+    (a, b) => yearsFor(game, p, a)[0] - yearsFor(game, p, b)[0],
+  );
+}
+// The next plane whose crew has something to say this year, or null. Each plane is brought up once a year.
+export function nextComplaint(game) {
+  const p = game.planes.find((p) => p.route != null && p.heard !== game.year && complaints(game, p).length);
+  if (p) p.heard = game.year;
+  return p || null;
+}
+
+// How many more years a found crack has where this plane flies now: [if the weather is bad, if it is kind]
+export const yearsFor = (game, p, id) =>
+  p.route == null ? [30, 30] : crackYears(p, place(p.route), id, ageing(game, p.d), wearPace(game, p));
+
+// How worried to be about a plane, going only by what the player knows, never by the hidden truth. 2 is urgent.
+export function worry(game, p) {
+  const m = metal(p),
+    known = IDS.filter((id) => m[id].found && m[id].crack).sort((a, b) => m[b].crack - m[a].crack),
+    bad = known.find((id) => !(m[id].hold > 0));
+  if (bad) {
+    const soon = yearsFor(game, p, bad)[0] < 1;
+    return {
+      level: soon ? 2 : 1,
+      id: bad,
+      words: `Cracked at the ${JOINTS[bad].name}. ${soon ? 'It could give out this year.' : 'It will only grow.'}`,
+    };
+  }
+  const [felt] = complaints(game, p);
+  if (felt) return { level: 2, words: COMPLAINTS[felt] };
+  if (p.tired >= 1 && !known.length) return { level: 1, words: 'Worn right through somewhere. Time to look it over.' };
+  return { level: 0, words: known.length ? `Drilled crack at the ${JOINTS[known[0]].name}, holding for now` : '' };
+}

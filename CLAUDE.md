@@ -34,13 +34,16 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `sim/manage.js` | who flies where, how hard, standby planes, hangars, the year's forecast | airline management |
 | `sim/bank.js`, `sim/contracts.js` | the loan; jobs people pay for, each one a design brief | airline management |
 | `sim/desk.js` | the three things that most need the player this year | airline management; any subject can add a line |
-| `sim/wear.js` | storms, tired metal, repairs | metal fatigue |
+| `sim/wear.js`, `sim/fatigue.js` | storms; the six joints that crack, why, and how fast | metal fatigue |
+| `sim/finding.js`, `sim/repairs.js` | who knows about which crack; drill, patch, rebuild | metal fatigue |
+| `screens/inspect.js`, `screens/cracks.js` | looking a plane over by hand; what to do about a crack | metal fatigue |
 | `sim/year.js` | flies one year, in named steps | shared: add a step, keep it short |
 | `sim/career.js`, `screens/end.js` | what every year and design did, and the look back at the end | the build thread |
 | `sim/airline.js` | the saved airline, buying, the dice | shared: add a field with a default |
 | `view/plane.js`, `view/plane/` | the 3D plane, one file per kind of part; `paint.js` draws livery, windows, rivets, dirt | planes for every era |
 | `sound.js`, `sound/engines.js` | all sound, made in code; one voice per engine id | planes for every era |
 | `view/strip.js`, `view/map.js`, `view/kit.js` | airstrip, route map, shared 3D pieces | routes and airfields |
+| `view/cracks.js`, `view/hangar.js`, `play/hangar.js` | cracks and patches on the plane, and the hangar to see them in | metal fatigue |
 | `play/` | the stage, camera, effects, flights, how a place can end one (`endings.js`), the fleet on the map | flights: plane engineering; endings: routes and airfields |
 | `screens/` | one file per screen | whoever owns the subject |
 | `ui/sheet.js`, `state.js`, `main.js` | the page, what's going on now, the start | the build thread |
@@ -51,6 +54,9 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 - **A design** (`sim/design.js`, `DEFAULTS`): plain data. A new field needs a default there that means "like before".
 - **The airline** (`sim/airline.js`): a new field needs a default in `newGame()`. A plane has `id`, `d`, `mk`, `built`,
   `route` (a place's id, or null when parked), `out`. Old saves must load, and there's a test for it.
+- **Metal.** `metal(p)` (`sim/fatigue.js`) holds each joint of a plane: how worn, how long its crack is, whether anyone
+  has found it. Read it through that function, which fills it in for old saves. Show the player only what's been found:
+  `worry(game, p)` and `hasKnownCrack(p)` are safe. `p.tired` is just the worst of it, for the paint and the wear bar.
 - **The plane model** (`buildPlane(d, mk, tired, opts)`): `bend`, `stress`, `flaps`, `gearUp` and `spin` move it; `breakWing(i)` and
   `breakBody()` hand you loose pieces to throw; `spots` are the places metal cracks. The map uses
   `buildLittlePlane` (`view/plane/little.js`), one shape per design. Everything built needs a `dispose()`.
@@ -66,6 +72,8 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 - How a check reads on the design screen: a line in `GAUGES` (`screens/bench.js`). Chips under a part's slider: `CHOICES`.
 - What the test flight says when a place turns a plane away: a line in `TURNED_AWAY` (`screens/test-flight.js`), and the
   reason in `why()` (`sim/lessons.js`).
+- How a new skin or way of building ages: `tire`, `grow`, `tear`, `fix`, `hide` and `look` on its row. Read them through
+  `ageing(game, d)` (`sim/fatigue.js`), never one by one. How long one joint lasts is `jointLasts(d, r, id)`.
 - "Here's how to fix it" on any screen: `findFixes`, `fixButtons` and `bindFixes` (`screens/lesson.js`).
 - A part or a tech item: a row in `sim/parts.js`, unlocked by a row in `TECH` (`sim/tech.js`). Give it a catch. If the part of
   the game it needs isn't built yet, list its id in `WAITING` so nobody can buy a dud.

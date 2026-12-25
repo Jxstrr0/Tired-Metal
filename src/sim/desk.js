@@ -2,6 +2,7 @@
 // purpose: the three things most worth a decision, each with somewhere to go and do it.
 import { credit, short, strain } from './bank.js';
 import { KINDS, standing } from './contracts.js';
+import { worry } from './finding.js';
 import { bestPlace, bother, forecast, roomLeft, saleValue, typeCosts, yearsLeft } from './manage.js';
 import { place } from './places.js';
 
@@ -10,9 +11,8 @@ const M = (v) => `$${Math.abs(v).toFixed(1)}M`,
 const count = (n) => ['No', 'One', 'Two', 'Three'][n] || String(n);
 export const planeName = (p) => `Mk ${p.mk || 1}`;
 
-// `worry` comes from the metal rules: how concerned to be about a plane, from what the player
-// knows. Each item is { key, rank, title, words, go: [screen, what] }, highest rank first.
-export function desk(game, { worry, max = 3 } = {}) {
+// Each item is { key, rank, title, words, go: [screen, what] }, highest rank first.
+export function desk(game, { max = 3 } = {}) {
   const out = [],
     add = (rank, key, title, words, go) => out.push({ rank, key, title, words, go });
   const fc = forecast(game),
@@ -62,30 +62,29 @@ export function desk(game, { worry, max = 3 } = {}) {
       ['deal', o.id],
     );
   }
-  if (worry)
-    for (const p of game.planes) {
-      const w = worry(game, p);
-      if (w?.level)
-        add(
-          w.level > 1 ? 75 : 40,
-          'metal' + p.id,
-          `${planeName(p)}${p.route ? ` at ${place(p.route).name}` : ''}`,
-          w.words,
-          ['plane', p.id],
-        );
-    }
+  for (const p of game.planes) {
+    const w = worry(game, p); // from what the player knows, never the hidden truth
+    if (w.level)
+      add(
+        w.level > 1 ? 75 : 40,
+        'metal' + p.id,
+        `${planeName(p)}${p.route ? ` at ${place(p.route).name}` : ''}`,
+        w.words,
+        ['plane', p.id],
+      );
+  }
 
   for (const t of fc) {
     if (!t.planes.length) continue;
     const full = t.room ? t.carried / t.room : 1,
       left = t.want - t.carried;
     const tired = t.planes.map(([p]) => ({ p, y: yearsLeft(game, p, t.r) })).sort((a, b) => a.y - b.y)[0];
-    if (!worry && tired.y < 1.5)
+    if (tired.y < 1.5 && !(tired.p.tired >= 1))
       add(
         60,
         'worn' + tired.p.id,
         `${t.r.name} is wearing out ${planeName(tired.p)}`,
-        `The wings crack in about ${tired.y < 0.75 ? 'a season' : 'a year'} there. Move it, rest it or bring it in.`,
+        `The metal cracks in about ${tired.y < 0.75 ? 'a season' : 'a year'} there. Move it, rest it or bring it in.`,
         ['plane', tired.p.id],
       );
     if (t.profit < -0.05)

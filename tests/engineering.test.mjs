@@ -205,13 +205,17 @@ test('how a plane is built changes how it lives', () => {
   const r = place('gravel'),
     plane = (build) => ({ d: { ...sim.completeDesign(OPENER), span: 24, build }, built: 1988 }),
     year = (build) => sim.planeYear(plane(build), r, 1988, 500, sim.trips(r, [stats(plane(build).d)])[0]);
+  const metal = (b) => sim.ageing({}, plane(b).d);
   const [simple, spare, open] = ['simple', 'spare', 'open'].map((b) => ({
     s: stats(plane(b).d),
     y: year(b),
-    fix: sim.fixCost(plane(b)),
+    fix: sim.rebuildCost(plane(b), 'wing', metal(b)),
   }));
-  assert.ok(sim.lasts(plane('spare').d, r) > sim.lasts(plane('simple').d, r) * 1.3, 'a second spar cracks later');
-  assert.ok(spare.s.tear < simple.s.tear && spare.s.need(r) > simple.s.need(r));
+  const cracked = (b) => ({ ...plane(b), id: 1, mk: 1, metal: { wing: { crack: 4, hold: 0 } } }),
+    holds = (b) => sim.crackYears(cracked(b), r, 'wing', metal(b))[0];
+  assert.ok(sim.lasts(plane('spare').d, r) > sim.lasts(plane('simple').d, r) * 1.2, 'a second spar cracks later');
+  assert.ok(holds('spare') > holds('simple') + 2, 'and holds on for years once it has');
+  assert.ok(spare.s.need(r) > simple.s.need(r));
   assert.ok(open.y.room > simple.y.room && open.fix < simple.fix && open.y.care < simple.y.care);
   assert.ok(open.s.kmh < simple.s.kmh);
 });
