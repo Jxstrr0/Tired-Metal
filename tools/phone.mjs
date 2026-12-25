@@ -35,7 +35,7 @@ const browser = await chromium.launch({
 const D = { seats: 24, span: 25.5, hp: 1050, fuel: 1300, frame: 1.3, fat: true };
 const airline = (year, at) => ({
   at,
-  game: { year, cash: 7, mk: 1, log: [], planes: [{ mk: 1, built: 1988, route: 'gravel', d: D }] },
+  game: { year, cash: 7, mk: 1, log: [], seen: { ['news' + year]: 1 }, planes: [{ mk: 1, built: 1988, route: 'gravel', d: D }] },
   design: D,
   tries: 3,
   stormSeen: true,
@@ -124,8 +124,10 @@ const CHECKS = {
     },
   ],
   'a newer save in the account wins if you have not touched anything': [
-    { local: { [KEY]: airline(1989, 1) }, cloud: inCloud(1992, 5), delay: 600 },
+    { local: { [KEY]: { ...airline(1989, 1), game: { ...airline(1989).game, seen: {} } } }, cloud: inCloud(1992, 5), delay: 'later' },
     async (p) => {
+      assert.equal((await at(p)).view, 'news'); // a year's news on the screen doesn't count as playing
+      await p.evaluate(() => answer());
       await until(p, () => TM.app.game.year === 1992);
       assert.equal(await p.evaluate(() => docs.save.year), 1992);
     },

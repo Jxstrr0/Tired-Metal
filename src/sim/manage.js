@@ -1,7 +1,7 @@
 // Running the airline: which plane goes where, how hard it's flown, the standby, the hangars
 // and what a year should earn. Rules only, no drawing, so the simulated airlines can play it.
 import { planeYear, resale } from './economy.js';
-import { demand } from './eras.js';
+import { demand, market } from './eras.js';
 import { stats } from './design.js';
 import { fit } from './fit.js';
 import { openPlaces, place, PLACES, trips, turnout } from './places.js';
@@ -89,6 +89,7 @@ export function typeCosts(game) {
 // in for them. Each time it does is a line in `cover`: { p, for, share (of the year), won (money) }.
 export function forecast(game, year = game.year, places = PLACES) {
   const spare = game.planes.filter((p) => p.route == null).map((p) => ({ p, time: 1 - (p.out || 0) }));
+  const m = market(game, year);
   return places.map((r) => {
     const pace = paceAt(game, r.id),
       flying = game.planes.filter((p) => p.route === r.id && fit(p.d, r).ok),
@@ -99,11 +100,11 @@ export function forecast(game, year = game.year, places = PLACES) {
       ),
       often = daily.reduce((a, n) => a + n, 0),
       // an empty place is judged by the crowd it would draw with plenty of flights
-      want = demand(r, year, game.name) * pace.people * (often ? turnout(r, often) : 1);
+      want = demand(r, year, game) * pace.people * (often ? turnout(r, often) : 1);
     const t = { r, want, carried: 0, room: 0, income: 0, profit: 0, missed: 0, planes: [], cover: [] };
     let left = want;
     for (const [i, p] of flying.entries()) {
-      const y = planeYear(p, r, year, left, daily[i]),
+      const y = planeYear(p, r, year, left, daily[i], m),
         extra = (y.cost - y.fuel) * (pace.crew - 1);
       y.cost += extra;
       y.profit -= extra;
@@ -117,7 +118,7 @@ export function forecast(game, year = game.year, places = PLACES) {
       for (const s of spare) {
         const share = Math.min(gap, s.time);
         if (share < 0.02 || !fit(s.p.d, r).ok) continue;
-        const c = planeYear({ ...s.p, out: 0 }, r, year, y.carried, daily[i]),
+        const c = planeYear({ ...s.p, out: 0 }, r, year, y.carried, daily[i], m),
           won = (c.income - c.fuel) * share;
         if (won <= 0) continue;
         gap -= share * Math.min(1, c.room / y.carried);
