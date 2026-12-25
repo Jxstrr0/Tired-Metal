@@ -16,7 +16,8 @@ export const app = {
   // the design screen
   route: ROUTES[0].id, // the place you're designing for
   part: 'span', // the part being changed
-  tested: null, // { exact: g } once the wings have snapped, { safe: g } if you landed first
+  asked: null, // the check you tapped to hear more about
+  brief: null, // what a customer wants: { place, asks }, see brief() in sim/contracts.js
   trade: false, // trading in the old planes for the new ones
 
   plane: null, // the 3D plane on the strip

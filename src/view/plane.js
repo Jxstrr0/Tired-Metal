@@ -56,6 +56,7 @@ export function buildPlane(d, mk = 1, tired = 0, opts = {}) {
     r: m.r,
     span: d.span,
     size: m,
+    sounds: { id: m.engine, jet: m.jet, count: m.count }, // for sound.js
 
     // how far the wing tips bend up, in metres
     bend: (B) => wings.forEach((w) => w.set(B)),

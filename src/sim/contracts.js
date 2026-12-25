@@ -209,4 +209,13 @@ export function settleDeals(game, fc) {
   game.deals = (game.deals || []).filter((o) => o.strikes < 2 && o.until > game.year);
   return out;
 }
+// What the design screen should aim for
 export const brief = (o) => ({ place: o.place, asks: [{ key: o.key, min: o.need, words: KINDS[o.kind].say(o.need) }] });
+// A brief as extra checks for likely() in project.js. Seats and trips a day depend on the whole fleet, so they're left out.
+export const askChecks = (b) => (d, s) =>
+  b.asks
+    .filter((a) => !SHARED.includes(a.key))
+    .map((a) => {
+      const value = SCORE[a.key](d, s, place(b.place));
+      return { id: 'ask', key: a.key, worry: true, value, limit: a.min, ok: value >= a.min - 1e-6 };
+    });

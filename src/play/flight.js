@@ -53,7 +53,7 @@ export function endFlight(result) {
 }
 
 // One step for each thing a flight can be doing. To add one, write a function and give it a mode here.
-const STEPS = { roll, climb, pull: gees, storm: gees, fall, slide };
+const STEPS = { roll, climb, pull: gees, storm: gees, out: oneOut, fall, slide };
 const stepFor = (mode) => STEPS[mode] || ENDINGS[mode];
 export const isFlying = (mode) => !!stepFor(mode);
 
@@ -158,6 +158,7 @@ function gees(dt, f) {
         (0.16 * Math.max(0, g - 1)) / Math.max(2, f.limit) +
         (stress > 0.85 ? Math.sin(app.clock * 60) * 0.004 : 0)),
   );
+  app.plane.stress(clamp(stress, 0, 1));
   lens.shake = Math.max(lens.shake, clamp(stress - 0.7, 0, 0.4) * 1.6);
   sound.engine(0.8, 0.3 + stress * 0.6);
   f.creak = (f.creak || 0) - dt;
@@ -169,7 +170,6 @@ function gees(dt, f) {
     gauge();
     if (f.g >= f.limit) {
       f.why = 'wings';
-      app.tested = { exact: s.limit };
       snapWing();
     }
   } else {
@@ -181,6 +181,43 @@ function gees(dt, f) {
     }
     if (app.clock > 5.4) endFlight('storm');
   }
+}
+
+// One engine stopped. It swings toward the dead side, then either climbs away or sinks.
+const OUT = 5; // seconds
+function oneOut(dt, f) {
+  const pl = app.plane.root,
+    up = f.s.climb1,
+    settle = clamp(app.clock / 1.2, 0, 1),
+    swing = Math.sin((clamp(app.clock, 0, 1.6) * Math.PI) / 1.6) * 0.3;
+  app.plane.spin(20, dt, [0]); // the first one winds down
+  f.head += (swing * 0.5 + 0.02) * dt;
+  f.bank = lerp(f.bank, swing + 0.06, dt * 4);
+  f.pos.x += Math.cos(f.head) * f.vfly * 0.8 * dt;
+  f.pos.z += Math.sin(f.head) * f.vfly * 0.8 * dt;
+  f.pos.y = Math.max(app.plane.H, f.pos.y + clamp(up * 5, -16, 14) * settle * dt);
+  pl.position.copy(f.pos);
+  pl.rotation.order = 'YZX';
+  pl.rotation.set(f.bank, -f.head, lerp(0.05, clamp(up * 0.05, -0.2, 0.2), settle));
+  app.plane.bend(f.d.span * 0.015);
+  sound.engine(0.5, 0.75);
+  if (!calm && Math.random() < dt * 12) puff(...worldPos(app.plane.wings[0].e).toArray(), 0.5, '#5d636b');
+  if (app.clock > 1.3) say(up >= 0 ? 'Still climbing' : 'Sinking', "on the engine that's left");
+  else say('Engine out', '');
+  if (app.clock < OUT) return;
+  if (f.service) return endFlight('quit');
+  f.cut = true;
+  f.g = 1;
+  showPull();
+}
+
+// Called from the test flight's button, or when an engine quits in service.
+export function cutEngine() {
+  sound.pop();
+  lens.shake = 0.5;
+  app.mode = app.view = 'out';
+  app.clock = 0;
+  sheet.innerHTML = '';
 }
 
 // One wing gone. The pilots get out.
@@ -214,7 +251,12 @@ export function breakUp(f, v, floor = 0) {
   puff(f.pos.x, floor + 1, f.pos.z, 7, '#8d7f69', 14);
   puff(f.pos.x, floor + 3, f.pos.z, 5, '#4b4f55', 9);
   chips(pl.position.clone().setY(pl.position.y + 2), v, 26);
-  for (const o of [...app.plane.wings.map((w) => w.w), app.plane.tail, app.plane.body]) {
+  const halves = app.plane.breakBody(); // the front, and the back with the tail on it
+  for (const o of [
+    ...app.plane.wings.map((w) => w.w),
+    ...(halves.length ? halves : [app.plane.tail]),
+    app.plane.body,
+  ]) {
     if (!o.parent || bits.some((b) => b.o === o)) continue;
     throwPart(
       o,
@@ -272,11 +314,18 @@ function snapWing() {
   app.mode = 'fall';
   app.clock = 0;
   f.vy = 5;
-  const w = app.plane.wings[f.head % 2 > 1 ? 0 : 1];
+  const side = f.head % 2 > 1 ? 0 : 1,
+    w = app.plane.wings[side];
   f.side = -w.side;
   const dir = new THREE.Vector3(Math.cos(f.head), 0, Math.sin(f.head)).multiplyScalar(f.vfly * 0.55);
   chips(worldPos(w.e), dir, 22);
-  throwPart(w.w, dir.clone().add(new THREE.Vector3(0, 16, 0)), new THREE.Vector3(3, 2, 4), 0.6);
+  // the outer wing goes, and a torn stump stays on
+  throwPart(
+    app.plane.breakWing(side) || w.w,
+    dir.clone().add(new THREE.Vector3(0, 16, 0)),
+    new THREE.Vector3(3, 2, 4),
+    0.6,
+  );
   say('SNAP', `at ${f.s.limit.toFixed(1)} g`);
   sheet.innerHTML = '';
   try {

@@ -1,10 +1,14 @@
 // The design screen. Owned by the plane engineering work.
+//
+// Everything on it goes by what you know, not by the truth. A plane you haven't flown shows a range,
+// and a test flight narrows it. See sim/project.js.
 import * as sim from '../sim/index.js';
 import * as sound from '../sound.js';
 import { takeoff } from '../play/flight.js';
 import { goToStrip, setPlane, strip } from '../play/stage.js';
 import { save } from '../save.js';
 import { showBuild } from './build.js';
+import { catchOf, findFixes, knownChecks } from './lesson.js';
 import { app } from '../state.js';
 import { $, onTap, sheet, show } from '../ui/sheet.js';
 import { clamp, money, whole, yearsText } from '../util.js';
@@ -13,7 +17,7 @@ import { clamp, money, whole, yearsText } from '../util.js';
 export const PARTS = {
   seats: ['Body', (d) => `${d.seats} seats`, 'More seats earn more, but every one adds weight.'],
   span: ['Wings', (d) => `${d.span} m wide`, 'Bigger wings lift off sooner. They bend more and fly slower.'],
-  hp: ['Engines', (d) => `2 × ${whole(d.hp)} hp`, 'More power, shorter take-off. Costs more and drinks fuel.'],
+  hp: ['Engines', (d) => `${d.count} × ${whole(d.hp)} hp`, 'More power, shorter take-off. Costs more and drinks fuel.'],
   fuel: ['Fuel', (d) => `${whole(d.fuel)} kg`, 'Goes farther, weighs more.'],
   frame: [
     'Frame',
@@ -27,89 +31,244 @@ export const PARTS = {
   ],
 };
 
+// Choices that sit under a part's slider. Each option is { to, name, what }. A list with one option isn't shown.
+// They come from the parts you've unlocked in the workshop.
+const parts = (slot) => ({
+  field: slot,
+  options: () =>
+    sim
+      .choices(app.game, slot)
+      .filter((to) => !sim.blocked(app.game, { ...app.design, [slot]: to }))
+      .filter((to) => slot !== 'engine' || !outgrown(to))
+      .map((to) => {
+        const t = sim.TECH.find((t) => t.gives?.includes(`${slot}:${to}`)),
+          part = sim.SLOTS[slot][to];
+        return {
+          to,
+          name: SHORT[to] || (typeof to === 'number' ? (to ? part.name : NOT[slot]) : part.name),
+          what: t ? `${t.what} ${t.catch}` : BASICS[to],
+        };
+      }),
+});
+const SHORT = {
+  piston: 'Piston',
+  t80: 'T-80',
+  q90: 'Q-90',
+  jet1: 'J-30 jet',
+  fan2: 'F-50 fan',
+  fan3: 'F-70 fan',
+  gear4: 'G-90',
+  hybrid: 'Hybrid',
+  straight: 'Straight',
+  swept: 'Swept',
+  slim: 'Slim',
+  alu: 'Aluminum',
+  lithium: 'Lithium',
+  bonded: 'Bonded',
+};
+// Rivals have moved on from this engine, and you own a newer one of the same kind
+function outgrown(id) {
+  const old = sim.ENGINES[id],
+    own = sim.choices(app.game, 'engine').map((k) => sim.ENGINES[k]);
+  return (
+    id !== app.design.engine && old.until < app.game.year && own.some((e) => e.kind === old.kind && e.gen > old.gen)
+  );
+}
+const NOT = { flaps: 'Plain flaps', radar: 'No radar', sensors: 'No sensors' };
+const BASICS = {
+  piston: 'Cheap to buy. Slow, thirsty and often in the shop.',
+  tank: 'Weight at the tips makes the wings stronger. A bit more drag.',
+};
+const COUNTS = { 2: 'Two', 3: 'Three', 4: 'Four' };
+export const CHOICES = {
+  seats: [parts('deck'), parts('radar'), parts('sensors')],
+  span: [parts('wing'), parts('tip'), parts('flaps')],
+  hp: [
+    parts('engine'),
+    {
+      field: 'count',
+      // more engines only make sense once planes get big
+      options: () =>
+        (sim.limits(app.game, app.design).seats[1] > 110 ? [2, 3, 4] : [2]).map((to) => ({ to, name: COUNTS[to] })),
+    },
+  ],
+  frame: [
+    { field: 'build', options: () => Object.entries(sim.BUILDS).map(([to, b]) => ({ to, ...b })) },
+    parts('skin'),
+  ],
+  fat: [
+    {
+      field: 'fat',
+      options: () => [
+        { to: true, name: 'Fat' },
+        { to: false, name: 'Skinny' },
+      ],
+    },
+  ],
+};
+
+// Put the design in its family, so it carries that family's true numbers. Call it after any change.
+const home = () => app.game.projects.find((f) => f.id === app.game.home);
+export function tune(d = app.design) {
+  app.design = sim.joinFamily(app.game, sim.completeDesign(d), home());
+}
+
+const outlook = (r) => knownChecks(app.design, r);
+
 // What the route button says under its name.
-export const routeStatus = (d, r) => sim.fit(d, r).why?.short || 'can fly it';
+export const routeStatus = (d, r) => {
+  const bad = sim.likely(app.game, d, r).filter((c) => !c.worry && c.state !== 'yes');
+  return bad.find((c) => c.state === 'no')?.short || (bad.length ? 'might make it' : 'can fly it');
+};
 
-// The three tiles under the route names. Each returns { tone, big, small }:
-// tone is '' for fine, 'bad' for a problem, 'q' for not known yet.
-export const TILES = [
-  function runway({ d, r, s }) {
-    if (r.soft && !d.fat) return { tone: 'bad', big: 'Fat tires', small: 'needed on gravel' };
-    const need = s.need(r);
-    return {
-      tone: need <= r.strip ? '' : 'bad',
-      big: `${whole(need)} m`,
-      small: `to lift off, of ${whole(r.strip)} m`,
-    };
+// ---- the gauges ----
+// How to read each check out. `big` gets the check and its number or range as text; `small` says what the place asks.
+const g1 = (v) => v.toFixed(1);
+const GAUGES = {
+  tires: { big: () => 'Wrong tires', small: () => 'for gravel' },
+  runway: { say: whole, big: (c, v) => `${v} m`, small: (c) => `to lift off, of ${whole(c.limit)}` },
+  stop: { say: whole, big: (c, v) => `${v} m`, small: (c) => `to stop on ice, of ${whole(c.limit)}` },
+  range: {
+    say: whole,
+    big: (c, v) => `${v} km`,
+    small: (c, r) => `range, needs ${whole(c.limit)}${r.noFuel ? ' both ways' : ''}`,
   },
-  function range({ r, s }) {
-    const need = sim.rangeNeed(r);
-    return {
-      tone: s.range >= need ? '' : 'bad',
-      big: `${whole(s.range)} km`,
-      small: `range, needs ${whole(need)}${r.noFuel ? ' (no fuel there)' : ''}`,
-    };
+  climb: { say: g1, big: (c, v) => `${v}°`, small: (c) => `climb, ridge needs ${c.limit}°` },
+  ice: { say: g1, big: (c, v) => `${v} t`, small: (c) => `the ice holds ${c.limit}` },
+  noise: { say: whole, big: (c, v) => `${v} dB`, small: (c) => `noise, ${c.limit} allowed` },
+  gate: { say: g1, big: (c, v) => `${v} m`, small: (c) => `wide, gates fit ${c.limit}` },
+  wings: { say: g1, big: (c, v) => `${v} g`, small: (c) => `wings, storms hit ${g1(c.limit)}` },
+  engine: {
+    big: (c) => ({ yes: 'Climbs', maybe: 'Might sink', no: 'Sinks' })[c.state],
+    small: () => 'with an engine out',
+    // this one is in degrees either side of level, so its bar runs from -3 to 3
+    at: (v) => (v + 3) / 6,
   },
-  function wings({ d, r, s }) {
-    const storm = sim.storm(s, r),
-      t = app.tested,
-      storms = `storms hit ${storm.toFixed(1)} g`;
-    if (!t) return { tone: 'q', big: 'Not tested', small: storms };
-    if (!t.exact) return { tone: t.safe < storm ? 'q' : '', big: `Held ${t.safe.toFixed(1)} g`, small: storms };
-    if (t.exact < storm) return { tone: 'bad', big: `Snaps at ${t.exact.toFixed(1)} g`, small: storms };
-    return { tone: '', big: `Snaps at ${t.exact.toFixed(1)} g`, small: `metal lasts ${yearsText(sim.lasts(d, r, s))}` };
+};
+// What a customer asked for reads differently for each thing they can ask
+const ASKS = {
+  kmh: { say: whole, big: (c, v) => `${v} km/h`, small: (c) => `they asked for ${whole(c.limit)}` },
+  seats: { say: whole, big: (c, v) => `${v} seats`, small: (c) => `they asked for ${c.limit}` },
+  limit: {
+    say: (v) => v.toFixed(2),
+    big: (c, v) => `${v} times`,
+    small: (c) => `the worst storm, they want ${c.limit}`,
   },
-];
+};
+const TONE = { yes: '', maybe: 'maybe', no: 'bad' };
 
-function tiles() {
-  const about = { d: app.design, r: sim.place(app.route), s: sim.stats(app.design) };
-  return TILES.map((tile) => tile(about))
-    .map((t) => `<div class="ck ${t.tone}"><b>${t.big}</b>${t.small}</div>`)
+function gauge(c, r, before) {
+  const g = GAUGES[c.id] || ASKS[c.key];
+  if (!g || (c.id === 'tires' && c.ok)) return '';
+  const lo = g.say?.(c.lo),
+    hi = g.say?.(c.hi),
+    at = (v) => clamp((g.at ? g.at(v) : v / (c.limit * 1.8)) * 100, 0, 100);
+  // solid as far as it's sure to go, striped as far as it might
+  const bar =
+    c.id === 'tires'
+      ? ''
+      : `<u style="width:${Math.max(3, at(c.lo))}%"></u><u class="far" style="left:${at(c.lo)}%;width:${at(c.hi) - at(c.lo)}%"></u>${before ? `<s style="left:${at((before.lo + before.hi) / 2)}%"></s>` : ''}<em style="left:${at(c.limit)}%"></em>`;
+  return `<button class="ck ${TONE[c.state]}" data-c="${c.id}"><i>${bar}</i><b>${g.big(c, lo === hi ? lo : `${lo} to ${hi}`)}</b>${g.small(c, r)}</button>`;
+}
+
+function gauges() {
+  const r = sim.place(app.route),
+    last = home()?.last,
+    old = last && knownChecks(last, r);
+  return outlook(r)
+    .map((c) =>
+      gauge(
+        c,
+        r,
+        old?.find((o) => o.id === c.id),
+      ),
+    )
     .join('');
 }
 
 // The places you can fly to, and the one you're designing for even if it isn't open yet
 const places = () => sim.PLACES.filter((r) => sim.isOpen(app.game, r) || r.id === app.route);
 
+// The line under the gauges: more about the one you tapped.
+function aboutCheck() {
+  const r = sim.place(app.route),
+    c = outlook(r).find((c) => c.id === app.asked);
+  if (!c) return '';
+  if (c.id === 'ask') {
+    if (c.state === 'yes') return "That's what they asked for.";
+    const [f] = findFixes(app.design, r, 'ask');
+    return f ? `${f.title} would do it, ${catchOf(f)}.` : 'No single change gets there. Try a few at once.';
+  }
+  if (c.state === 'no') return sim.why(app.design, c.id, r);
+  if (c.state === 'maybe') return 'Too close to call from the drawing. A test flight would tell you.';
+  if (c.id === 'wings') {
+    const [sad, glad] = sim.guess(app.game, app.design, (s) => sim.lasts(app.design, r, s)).map((y) => yearsText(y));
+    return `On this route the metal should last ${sad === glad ? sad : `${sad}, maybe ${glad.replace('about ', '')}`}.`;
+  }
+  return c.id === 'engine' ? 'If one quits, the rest will bring everyone home.' : 'Room to spare.';
+}
+
+// Is this a new version of a plane you know, or a clean sheet?
+function versionLine() {
+  const cost = sim.engineering(app.game, app.design),
+    from = home();
+  if (!from?.first || !cost) return '';
+  const fresh = sim.whyNew(from, app.design);
+  return fresh
+    ? `<b>${fresh}.</b> Starts from scratch, ${money(cost)} to engineer.`
+    : `New version of a plane you know, ${money(cost)} to engineer.`;
+}
+
+const choicesFor = (part) =>
+  (CHOICES[part] || []).map((c) => ({ ...c, options: c.options() })).filter((c) => c.options.length > 1);
+
+// What the choice you just tapped does, or else the first one worth explaining
+let picked = '';
+const aboutChoice = (choices) =>
+  [...choices]
+    .sort((a, b) => (b.field === picked) - (a.field === picked))
+    .map((c) => c.options.find((o) => o.to === app.design[c.field])?.what)
+    .find(Boolean);
+
 export function showBench(msg) {
+  tune();
   if (app.mode !== 'bench' || !app.plane) {
     app.mode = 'bench';
     goToStrip();
   }
-  const lim = sim.limits(app.game, app.design)[app.part];
+  const [name, , about] = PARTS[app.part],
+    lim = sim.limits(app.game, app.design)[app.part],
+    choices = choicesFor(app.part),
+    pickRow = (c) =>
+      `<div class="picks${c.options.length > 4 ? ' many' : ''}">${c.options.map((o, i) => `<button data-f="${c.field}" data-i="${i}" class="${app.design[c.field] === o.to ? 'on' : ''}">${o.name}</button>`).join('')}</div>`;
   show(
     'bench',
-    `${msg ? `<p style="color:var(--ink);font-weight:600">${msg}</p>` : ''}<div class="tabs">${places()
+    `${msg ? `<p class="note">${msg}</p>` : ''}<div class="tabs">${places()
       .map((r) => `<button data-r="${r.id}" class="${r.id === app.route ? 'on' : ''}">${r.name}<i></i></button>`)
-      .join('')}</div><div class="checks"></div>
+      .join('')}</div>
+  <div class="checks"></div><p id="about"></p>
   <div class="parts">${Object.entries(PARTS)
     .map(([k, v]) => `<button data-p="${k}" class="${k === app.part ? 'on' : ''}">${v[0]}</button>`)
     .join('')}</div>
-  <div class="dial"><b class="num" id="val"></b><span>${PARTS[app.part][2]}</span></div>
-  ${app.part === 'fat' ? `<div class="row" style="margin:6px 0"><button class="${app.design.fat ? '' : 'alt'}" data-fat="1">Fat</button><button class="${app.design.fat ? 'alt' : ''}" data-fat="">Skinny</button></div>` : `<input type="range" id="sl" aria-label="${PARTS[app.part][0]}" min="${lim[0]}" max="${lim[1]}" step="${lim[2]}" value="${app.design[app.part]}">`}
-  <div class="row" style="margin-top:4px"><button class="${app.tested ? 'alt' : 'go'}" id="test">Test fly</button><button class="${app.tested ? 'go' : 'alt'}" id="build"></button></div>`,
+  <div class="dial"><b class="num" id="val"></b><span>${aboutChoice(choices) || about}</span></div>
+  ${lim ? `<input type="range" id="sl" aria-label="${name}" min="${lim[0]}" max="${lim[1]}" step="${lim[2]}" value="${app.design[app.part]}">` : ''}${choices.map(pickRow).join('')}
+  <p id="version"></p><div class="row"><button id="test">Test fly</button><button id="build"></button></div>`,
     'bench',
   );
-  const repaint = () => {
-    $('.checks').innerHTML = tiles();
-    $('#val').textContent = PARTS[app.part][1](app.design);
-    sheet.querySelectorAll('[data-r] i').forEach((i, j) => (i.textContent = routeStatus(app.design, places()[j])));
-    $('#build').textContent = `Build, ${money(sim.stats(app.design).price)}`;
-  };
   repaint();
   $('.tabs .on')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   let last = app.design[app.part];
-  const change = (v) => {
-    app.design[app.part] = v;
-    app.tested = null;
+  const change = (field, v) => {
+    const d = { ...app.design, [field]: v };
+    if (sim.blocked(app.game, d)) d.wing = 'straight'; // a prop can't use a swept wing
+    for (const [k, [min, max]] of Object.entries(sim.limits(app.game, d))) d[k] = clamp(d[k], min, max);
+    tune(d);
     repaint();
     setPlane();
     if (v !== last) {
       sound.tick();
       last = v;
     }
-    $('#test').className = 'go';
-    $('#build').className = 'alt';
   };
   if ($('#sl')) {
     let q;
@@ -118,12 +277,13 @@ export function showBench(msg) {
       // at most one new plane per frame, however fast the thumb moves
       q ??= requestAnimationFrame(() => {
         q = null;
-        if (app.view === 'bench' && $('#sl')) change(+$('#sl').value);
+        if (app.view === 'bench' && $('#sl')) change(app.part, +$('#sl').value);
       });
     };
   }
-  onTap('[data-fat]', (b) => {
-    change(!!b.dataset.fat);
+  onTap('[data-f]', (b) => {
+    const field = (picked = b.dataset.f);
+    change(field, choices.find((c) => c.field === field).options[b.dataset.i].to);
     showBench();
   });
   onTap('[data-p]', (b) => {
@@ -140,15 +300,43 @@ export function showBench(msg) {
   save();
 }
 
+// Everything on the sheet that changes while a slider moves.
+function repaint() {
+  $('.checks').innerHTML = gauges();
+  onTap('[data-c]', (b) => {
+    app.asked = app.asked === b.dataset.c ? null : b.dataset.c;
+    repaint();
+  });
+  $('#about').textContent = aboutCheck();
+  $('#val').textContent = PARTS[app.part][1](app.design);
+  sheet.querySelectorAll('[data-r] i').forEach((i, j) => (i.textContent = routeStatus(app.design, places()[j])));
+  $('#version').innerHTML = versionLine();
+  $('#build').textContent = `Build, ${money(sim.drawnPrice(app.design))}`;
+  const proven = isProven();
+  $('#test').className = proven ? 'alt' : 'go';
+  $('#build').className = proven ? 'go' : 'alt';
+}
+
+// True once testing it again wouldn't tell you much.
+export function isProven() {
+  const [lo, hi] = sim.known(app.game, app.design).strong;
+  return hi - lo < 0.09 && outlook(sim.place(app.route)).every((c) => c.state !== 'maybe');
+}
+
 // The newest plane you bought, as a starting point for the next one.
 export const lastDesign = () => app.game.planes.at(-1)?.d || app.design;
 
-export function redesign(msg) {
-  const d = { ...sim.newest(app.game, lastDesign()), brace: 0 };
+// Back to the drawing board with a plane you fly, or one you've started changing.
+// `brief` is what a customer wants from it, if one does.
+export function redesign(msg, brief = null) {
+  const from = lastDesign(),
+    d = { ...sim.newest(app.game, from), brace: 0 };
   // an overhaul can leave odd numbers, so bring them back inside the sliders
   for (const [k, [min, max]] of Object.entries(sim.limits(app.game, d))) d[k] = clamp(d[k], min, max);
+  app.game.home = sim.familyOf(app.game, from)?.id ?? null;
+  app.asked = null;
+  app.brief = brief;
   app.design = d;
-  app.tested = null;
   app.mode = '';
   showBench(msg);
 }

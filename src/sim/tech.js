@@ -8,6 +8,7 @@ import { stats } from './design.js';
 import { age } from './economy.js';
 import { sendToShop, shop } from './manage.js';
 import { BASIC, engineOf, ENGINES, SLOTS, WINGS } from './parts.js';
+import { trueTo } from './project.js';
 
 export const BRANCHES = [
   { id: 'engines', name: 'Engines' },
@@ -422,7 +423,7 @@ export function doRefit(game, planes, slot, to) {
     if (!f.ok || game.cash < f.cost * shop(game).k) continue;
     sendToShop(game, p, f.cost, f.out);
     p.young = (p.young || 0) + (slot === 'engine' ? 0.5 : 0.1) * age(p, game.year);
-    p.d = f.d;
+    p.d = trueTo(game, f.d);
   }
 }
 // A starting point for the next plane: the old design with the newest engine of its kind you own, and screens.
