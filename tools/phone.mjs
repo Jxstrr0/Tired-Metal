@@ -209,6 +209,27 @@ const CHECKS = {
         2,
       ),
   ],
+  'a map full of planes is still quick to draw': [
+    { local: { [KEY]: airline(1990) }, handClock: true },
+    async (p) => {
+      const { planes, calls, triangles } = await p.evaluate(async () => {
+        const { renderer } = await import('/src/play/stage.js'),
+          { app, sim } = TM,
+          game = Object.assign(app.game, { cash: 999, hangars: 3, planes: [] });
+        [22, 24, 26].forEach((span, i) => sim.buy(game, { ...app.design, span }, 6, i + 1)); // three designs, three hangars
+        game.planes.forEach((plane, i) => (plane.route = i % 2 ? 'river' : 'gravel'));
+        app.mode = '';
+        TM.home();
+        renderer.info.autoReset = false; // so the shadows are counted too
+        renderer.info.reset();
+        TM.frame(0.001);
+        return { planes: game.planes.length, ...renderer.info.render };
+      });
+      assert.equal(planes, 18);
+      assert.ok(calls <= 150 && triangles <= 400000, `${calls} calls and ${triangles} triangles`);
+      console.log(`      18 planes: ${calls} calls, ${triangles} triangles`);
+    },
+  ],
   'the 3D picture comes back after the phone drops it': [
     { local: { [KEY]: airline(1990) } },
     async (p) => {
