@@ -645,3 +645,50 @@ input[type='range']::-moz-range-thumb {
 .tech.needs {
   opacity: 0.7;
 }
+/* The ending: a bar for each year, and a row of every plane you designed */
+.years {
+  margin: 0 0 12px;
+}
+.years svg {
+  display: block;
+  width: 100%;
+}
+.years rect {
+  fill: var(--blue);
+}
+.years rect.lost {
+  fill: var(--red);
+}
+.years figcaption {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--soft);
+}
+.hall {
+  display: flex;
+  gap: 6px;
+  margin: 6px -14px 8px;
+  padding: 0 14px;
+  overflow-x: auto;
+}
+.hall button {
+  flex: none;
+  min-width: 64px;
+  padding: 4px 12px;
+  font-size: 18px;
+  line-height: 1.1;
+  background: #e6edf4;
+  color: var(--ink);
+}
+.hall button.on {
+  background: var(--ink);
+  color: #fff;
+}
+.hall small {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+}
