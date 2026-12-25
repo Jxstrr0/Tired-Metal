@@ -2,7 +2,8 @@
 // Each one is a design brief. You can sign before you own a plane that fits; it starts next year.
 import { roll } from './airline.js';
 import { credit } from './bank.js';
-import { completeDesign, limits, stats } from './design.js';
+import { completeDesign, stats } from './design.js';
+import { limits } from './tech.js';
 import { demand } from './eras.js';
 import { fit } from './fit.js';
 import { forecast } from './manage.js';
@@ -115,7 +116,7 @@ export function makeOffer(game) {
     hard = roll(game); // hard: 0 easy, 1 a stretch
   const worth = (r.want * 2 * 330 * r.fare) / 1e6;
   let need;
-  if (K.key === 'daily') need = nice(demand(r, game.year) * (0.4 + 0.4 * hard), K.step);
+  if (K.key === 'daily') need = nice(demand(r, game.year, { ...game, name: 1 }) * (0.4 + 0.4 * hard), K.step);
   else if (K.key === 'trips') need = Math.max(2, Math.round(trips(r, [{ kmh: 440 }])[0] * (0.9 + 1.3 * hard)));
   else {
     const all = possible(game, r)
@@ -208,4 +209,13 @@ export function settleDeals(game, fc) {
   game.deals = (game.deals || []).filter((o) => o.strikes < 2 && o.until > game.year);
   return out;
 }
+// What the design screen should aim for
 export const brief = (o) => ({ place: o.place, asks: [{ key: o.key, min: o.need, words: KINDS[o.kind].say(o.need) }] });
+// A brief as extra checks for likely() in project.js. Seats and trips a day depend on the whole fleet, so they're left out.
+export const askChecks = (b) => (d, s) =>
+  b.asks
+    .filter((a) => !SHARED.includes(a.key))
+    .map((a) => {
+      const value = SCORE[a.key](d, s, place(b.place));
+      return { id: 'ask', key: a.key, worry: true, value, limit: a.min, ok: value >= a.min - 1e-6 };
+    });

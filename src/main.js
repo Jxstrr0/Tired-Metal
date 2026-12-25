@@ -3,7 +3,9 @@ import { moveCamera } from './play/camera.js';
 import { effectsTick, puff, worldPos } from './play/effects.js';
 import { placeFleet } from './play/fleet.js';
 import { flightTick, isFlying } from './play/flight.js';
+import { run } from './play/pace.js';
 import { camera, fitScreen, renderer, setPlane, strip } from './play/stage.js';
+import { watchPhone } from './phone.js';
 import { load } from './save.js';
 import { showAirline } from './screens/airline.js';
 import { showBench } from './screens/bench.js';
@@ -11,7 +13,7 @@ import { showDeal } from './screens/deal.js';
 import { showIntro } from './screens/intro.js';
 import { showPlace } from './screens/place.js';
 import { showTestResult } from './screens/test-flight.js';
-import { showStormResult, yearTick } from './screens/year.js';
+import { showQuitResult, showStormResult, yearTick } from './screens/year.js';
 import * as sim from './sim/index.js';
 import * as sound from './sound.js';
 import { app, lens, stage } from './state.js';
@@ -39,7 +41,7 @@ function frame(dt) {
 // The flight is over: a moment to look at it, then the screen that says what happened.
 function overTick(dt) {
   const f = app.flight,
-    aloft = f.result === 'storm' || f.result === 'landed';
+    aloft = f.result === 'storm' || f.result === 'landed' || f.result === 'quit';
   app.clock += dt;
   sound.engine(aloft ? 0.4 : 0);
   if (aloft) {
@@ -49,10 +51,11 @@ function overTick(dt) {
     app.plane.spin(20, dt);
     app.plane.bend(app.design.span * 0.016);
   }
-  if (app.view === 'result' || app.view === 'stormdone') return;
+  if (['result', 'stormdone', 'quit'].includes(app.view)) return;
   if (f.result === 'storm') {
     if (app.clock > 0.3) showStormResult();
-  } else if (app.clock > 1.5) showTestResult();
+  } else if (f.result === 'quit') showQuitResult();
+  else if (app.clock > 1.5) showTestResult();
 }
 
 // Drag to look around the plane.
@@ -92,29 +95,25 @@ const TM = (window.TM = {
   deal: showDeal,
   set(d) {
     Object.assign(app.design, d);
-    app.tested = null;
     showBench();
   },
 });
 
+// Go to the screen a saved game was on.
+function goTo(screen) {
+  app.mode = '';
+  if (screen === 'air') {
+    strip.set(sim.place(app.route));
+    setPlane();
+    showAirline();
+  } else if (screen === 'bench') showBench();
+  else showIntro();
+}
+
 home.show = showAirline;
 fitScreen();
-if (load()) {
-  strip.set(sim.place(app.route));
-  setPlane();
-  showAirline();
-} else showIntro();
+goTo(await load(goTo));
 frame(0.016);
 $('#boot').remove();
-
-let prev = 0;
-function loop(now) {
-  requestAnimationFrame(loop);
-  const dt = Math.min(0.05, (now - prev) / 1000);
-  prev = now;
-  frame(dt);
-}
-requestAnimationFrame((now) => {
-  prev = now;
-  loop(now);
-});
+run(frame);
+watchPhone();

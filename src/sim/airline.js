@@ -3,18 +3,25 @@
 //   year, cash        name    how much people trust you, 0 to 1
 //   planes            { id, d (its design), mk, built (year), route (a place id, or null when parked),
 //                       standby (parked on purpose), shop (the last year it had planned work),
-//                       tired (0 to 1), cracked, out (share of this year in the shop), worst (hardest storm, g) }
+//                       tired (0 to 1), cracked, out (share of this year in the shop), worst (hardest storm, g),
+//                       young (years a refit took off its age) }
 //   nextId            the next plane's id. Ids are never reused.
 //   mk                how many designs you've built. Planes of one design share a mk.
 //   tech              ids of the tech you own
 //   seen              cards already shown, by id
+//   era               0 plays the plain history; any other number shifts the bad years a little (eras.js)
+//   lock              fuel bought ahead: { price, until }, or null
 //   pace              how hard you fly a place: { its id: 'easy' or 'flat' }. Missing means steady.
 //   hangars, open     how many hangars, and the ids of places you paid to open
 //   loan              what you owe the bank
 //   offers, deals     contracts you could sign, and ones you did (see contracts.js)
+//   projects          families of planes and what you know about each, home: the one you're redesigning,
+//   sheet             a clean sheet you haven't built yet. See project.js.
 //   log               { year, net } for each year flown       seed   for the dice
-import { completeDesign, overhaul, stats } from './design.js';
+import { completeDesign, stats } from './design.js';
 import { START_CASH, START_YEAR } from './eras.js';
+import { place } from './places.js';
+import { has } from './tech.js';
 
 export const newGame = () => ({
   year: START_YEAR,
@@ -25,12 +32,17 @@ export const newGame = () => ({
   mk: 0,
   tech: [],
   seen: {},
+  era: 0,
+  lock: null,
   pace: {},
   hangars: 1,
   open: [],
   loan: 0,
   offers: [],
   deals: [],
+  projects: [],
+  home: null,
+  sheet: null,
   log: [],
   seed: 7,
 });
@@ -38,15 +50,23 @@ export const newGame = () => ({
 // Fills in whatever an older save is missing. If you add a field above, a default there is enough.
 export function completeGame(old) {
   const game = { ...newGame(), ...old };
-  game.planes = game.planes.map((p) => ({ ...p, id: p.id ?? game.nextId++, d: completeDesign(p.d) }));
+  game.planes = game.planes.map((p) => ({
+    ...p,
+    id: p.id ?? game.nextId++,
+    d: completeDesign(p.d),
+    route: place(p.route) ? p.route : null, // a place that's gone: park the plane
+  }));
   return game;
 }
 
 // The dice. They're part of the save, so reloading doesn't change your luck.
 export const roll = (game) => (game.seed = (game.seed * 16807) % 2147483647) / 2147483647;
 
+// What each one costs when you buy `n` at once. A production line makes three or more cheaper.
+export const unitPrice = (game, d, n = 1) => stats(d).price * (n >= 3 && has(game, 'line') ? 0.88 : 1);
+
 export function buy(game, d, n, mk) {
-  const price = stats(d).price;
+  const price = unitPrice(game, d, n);
   for (let i = 0; i < n && game.cash >= price; i++) {
     game.cash -= price;
     game.planes.push({
@@ -58,14 +78,5 @@ export function buy(game, d, n, mk) {
       tired: 0,
       out: game.year > START_YEAR ? 0.3 : 0, // built during the year, so it misses some of it
     });
-  }
-}
-
-export function doOverhaul(game, planes, engine) {
-  for (const p of planes) {
-    const o = overhaul(p.d, engine);
-    game.cash -= o.cost;
-    p.d = o.d;
-    p.out = o.out;
   }
 }

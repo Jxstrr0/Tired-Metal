@@ -4,13 +4,17 @@ import { roll } from './airline.js';
 import { interest, settle } from './bank.js';
 import { newOffers, settleDeals, standing } from './contracts.js';
 import { stats } from './design.js';
+import { engineTrouble } from './engine-out.js';
 import { forecast, overheads, routeOf, wearPace } from './manage.js';
+import { learnService } from './project.js';
 import { fatigueYear, saltYear, storm } from './wear.js';
 
 export function flyYear(game) {
   const ev = weather(game); // first, because a broken plane earns less
+  const quits = engineTrouble(game);
   const routes = forecast(game);
-  const report = pay(game, routes, ev);
+  const report = pay(game, routes, ev, quits);
+  for (const p of game.planes) if (p.route != null) learnService(game, p.d, p.worst); // flying teaches, too
   age(game, ev);
   nextYear(game, report);
   return report;
@@ -46,7 +50,7 @@ function weather(game) {
     if (hit > s.limit) {
       p.out = Math.min(0.9, (p.out || 0) + 0.45);
       ev.push({ type: 'torn', p, r, hit, limit: s.limit, bill: s.price * 0.22 });
-    } else if (p.cracked && roll(game) < 0.45) {
+    } else if (p.cracked && roll(game) < 0.45 * s.tear) {
       p.out = Math.min(0.9, (p.out || 0) + 0.5);
       ev.push({ type: 'failed', p, r, hit: s.limit * 0.8, limit: s.limit, bill: s.price * 0.3 });
       game.name *= 0.88;
@@ -56,7 +60,7 @@ function weather(game) {
 }
 
 // Money in and out. Each line is { what, amount }, and the year's result is their sum.
-function pay(game, routes, ev) {
+function pay(game, routes, ev, quits) {
   const costs = overheads(game, routes);
   const deals = settleDeals(game, routes); // contracts: who paid, and who you let down
   const bills = ev.reduce((a, e) => a + e.bill, 0);
@@ -68,10 +72,11 @@ function pay(game, routes, ev) {
     { what: 'Extra designs', amount: -costs.types },
     { what: 'Interest', amount: -interest(game) },
     { what: 'Storm repairs', amount: -bills },
+    { what: 'Engine failures', amount: -quits.reduce((a, q) => a + q.bill, 0) },
   ];
   const net = lines.reduce((a, l) => a + l.amount, 0);
   game.cash += net;
-  return { year: game.year, routes, ev, deals, bills, lines, profit: net + bills, net };
+  return { year: game.year, routes, ev, quits, deals, bills, lines, profit: net + bills, net };
 }
 
 // A year of flying tires the metal. A storm repair put in new metal and braces.

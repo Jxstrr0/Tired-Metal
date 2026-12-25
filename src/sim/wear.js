@@ -2,10 +2,10 @@
 import { stats } from './design.js';
 
 // How many g a storm puts on the wings. Big, light, fast planes get thrown about more.
-export const storm = (s, r, k = 1) => 1 + r.gust * k * (s.kmh / 450) * (255 / (s.mass / s.S));
+export const storm = (s, r, k = 1) => 1 + r.gust * k * (s.kmh / 450) * (255 / (s.mass / s.S)) * (s.trim || 1);
 
 // How much of the metal's life one year on this route uses up. It climbs steeply near the limit.
-export const fatigueYear = (s, r) => 0.5 * (storm(s, r) / s.limit / 0.9) ** 5;
+export const fatigueYear = (s, r) => 0.5 * (storm(s, r) / s.limit / 0.9) ** 5 * (s.grow || 1);
 
 // Sea air eats metal however gently you fly. A thicker frame lasts longer.
 export const saltYear = (d, r) => (r.salt || 0) / d.frame;
@@ -13,7 +13,10 @@ export const saltYear = (d, r) => (r.salt || 0) / d.frame;
 // Years before the wings crack.
 export const lasts = (d, r, s = stats(d)) => 1 / (fatigueYear(s, r) + saltYear(d, r));
 
-export const fixCost = (p) => stats(p.d).price * 0.14;
+export function fixCost(p) {
+  const s = stats(p.d);
+  return s.price * 0.14 * s.fix;
+}
 
 // Planes whose metal gave out since the last look. Marks them as cracked.
 export function newlyCracked(game) {

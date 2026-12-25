@@ -60,6 +60,17 @@ const tap = (sel) =>
     if (!e) throw Error(`nothing to tap: ${sel}, on the ${TM.app.view} screen`);
     e.click();
   }, sel);
+const year = () => page.evaluate(() => TM.app.game.year);
+// Tap the first of these that can be tapped, or the second choice if none can.
+const tapFirst = async (sel, otherwise) =>
+  tap(
+    (await page.locator(sel).and(page.locator(':enabled')).count())
+      ? sel
+          .split(', ')
+          .map((s) => s + ':enabled')
+          .join(', ')
+      : otherwise,
+  );
 // Move the clock on, up to `seconds`, stopping early once a mode or screen called `until` comes up.
 const run = (seconds, until) =>
   page.evaluate(
@@ -77,6 +88,21 @@ const run = (seconds, until) =>
 let n = 0;
 const picture = async (name) => {
   await page.screenshot({ path: `${out}/${String(n++).padStart(2, '0')}-${name}.jpg`, type: 'jpeg', quality: 85 });
+};
+// What the phone has to draw for one frame. Lots of separate pieces (calls) slow a phone more than lots of triangles.
+const BUDGET = { calls: 700, triangles: 400000 };
+const cost = async (name) => {
+  const c = await page.evaluate(async () => {
+    const { renderer } = await import('/src/play/stage.js');
+    const { info } = renderer;
+    info.autoReset = false; // so the shadows are counted too
+    info.reset();
+    TM.frame(0.001);
+    info.autoReset = true;
+    return { calls: info.render.calls, triangles: info.render.triangles, pictures: info.memory.textures };
+  });
+  console.log(`to draw ${name}: ${c.calls} calls, ${c.triangles} triangles, ${c.pictures} pictures in memory`);
+  for (const k in BUDGET) must(c[k] <= BUDGET[k], `${name} is too much for a phone: ${c[k]} ${k}, the most is ${BUDGET[k]}`);
 };
 const must = (ok, what) => {
   if (!ok) throw Error(what);
@@ -104,11 +130,13 @@ async function play() {
   await tap('#fix');
   await run(1);
   await picture('bench');
+  await cost('the design screen');
   await page.evaluate(() => TM.set({ span: 25.5 }));
   await tap('#test');
   await run(12, 'climb');
   await run(1.3);
   await picture('climb');
+  await cost('the climb');
   await run(6, 'pull');
   await page.evaluate(() => (TM.app.flight.hold = true));
   await run(2);
@@ -129,11 +157,14 @@ async function play() {
   await run(0.5);
   await picture('airline');
   const seen = new Set();
+  let refitted = 0,
+    looked = 0;
   for (let step = 0; step < 500; step++) {
     const v = await view();
     if (!seen.has(v)) {
       seen.add(v);
       await picture(v);
+      if (v === 'air') await cost('the map');
       console.log(`${v}: ${await text()}`);
     }
     if (v === 'end') break;
@@ -143,11 +174,22 @@ async function play() {
       if ((await page.evaluate(() => TM.app.mode)) === 'storm') {
         await run(2.6);
         if (!seen.has('storm')) await picture('storm');
+        if (!seen.has('storm')) await cost('a storm');
         seen.add('storm');
         await run(8, 'stormdone');
       }
     } else if (v === 'stormdone') await tap('#ok');
     else if (v === 'report') await tap('#nx');
+    else if (v === 'news' && looked !== (await year())) {
+      looked = await year(); // look at one new thing a year
+      await tapFirst('[data-t]', '#a');
+    } else if (v === 'news') await tap('#a');
+    else if (v === 'item') await tapFirst('#buy', '#a');
+    else if (v === 'bought') await tapFirst('#fit', '#a');
+    else if (v === 'refits' && refitted !== (await year())) {
+      refitted = await year(); // one refit a year is plenty
+      await tapFirst('[data-f], [data-g]', '#a');
+    } else if (v === 'tech') await tap('#a');
     else await tap('#a, #sheet button'); // any other card: take the first choice
     await run(0.2);
   }
@@ -165,7 +207,13 @@ async function manage() {
   await openGame(() => (window.requestAnimationFrame = () => 1));
   await page.evaluate(() => {
     const { sim, app } = TM,
-      game = Object.assign(app.game, { cash: 40, year: 1989, mk: 2, log: [{ year: 1988, net: 1 }] });
+      game = Object.assign(app.game, {
+        cash: 40,
+        year: 1989,
+        mk: 2,
+        log: [{ year: 1988, net: 1 }],
+        seen: { news1989: 1 },
+      });
     const strong = sim.completeDesign({ seats: 26, span: 25.5, hp: 1200, fuel: 1300, frame: 0.95 });
     sim.buy(game, strong, 2, 1);
     sim.buy(game, sim.completeDesign({ seats: 34, span: 24, hp: 1500, fuel: 1700, frame: 1.1 }), 1, 2);
@@ -202,6 +250,19 @@ async function manage() {
   await run(0.1);
   await picture('deal');
   await see('#sign', 'air');
+  await see('#tech', 'tech');
+  await tap('[data-b="deck"]');
+  await see('[data-t="glass"]', 'item');
+  await see('#buy', 'bought');
+  await see('#fit', 'refits');
+  await tap('[data-g]:enabled');
+  const cash = () => page.evaluate(() => TM.app.game.cash);
+  const had = await cash();
+  await tap('[data-f]');
+  must((await cash()) < had, 'the refit was free');
+  await see('#a', 'tech');
+  await picture('workshop');
+  await see('#a', 'air');
   await see('#bank', 'bank');
   await page.evaluate(() => {
     const s = document.querySelector('#loan');

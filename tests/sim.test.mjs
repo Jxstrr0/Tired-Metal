@@ -24,8 +24,10 @@ test('each choice pulls two ways', () => {
 });
 
 test('every place can be reached by some plane at the end of the game', () => {
-  const [lo, hi] = [0, 1].map((i) => Object.fromEntries(Object.entries(sim.limits(sim.newGame())).map(([k, r]) => [k, r[i]])));
-  const engine = sim.newestEngine(sim.END_YEAR);
+  const [lo, hi] = [0, 1].map((i) =>
+    Object.fromEntries(Object.entries(sim.limits(sim.newGame())).map(([k, r]) => [k, r[i]])),
+  );
+  const { engine } = sim.newest({ tech: ['q90'] }, sim.completeDesign({}));
   for (const r of sim.ROUTES) {
     let ok = false;
     for (let i = 0; i < 20000 && !ok; i++) {
@@ -65,10 +67,22 @@ test('a saved airline survives the trip to JSON and back, and plays on the same'
 });
 
 test('a save from an older version still loads', () => {
-  const old = { year: 1990, cash: 3, mk: 1, planes: [{ mk: 1, built: 1988, route: 'gravel', d: { seats: 20, span: 24, hp: 1000, fuel: 1200, frame: 1, fat: true } }] };
+  const old = {
+    year: 1990,
+    cash: 3,
+    mk: 1,
+    planes: [
+      { mk: 1, built: 1988, route: 'gravel', d: { seats: 20, span: 24, hp: 1000, fuel: 1200, frame: 1, fat: true } },
+    ],
+  };
   const game = sim.completeGame(old);
   assert.ok(game.planes[0].id);
   assert.ok(Number.isFinite(sim.flyYear(game).net));
+});
+
+test('a plane at a place that no longer exists is parked, not lost', () => {
+  const game = sim.completeGame({ year: 1990, cash: 3, mk: 1, planes: [{ mk: 1, built: 1988, route: 'atlantis', d: {} }] });
+  assert.equal(game.planes[0].route, null);
 });
 
 test('plane ids are never reused', () => {
