@@ -75,7 +75,19 @@ function shares(routes) {
 export function play(style, seed, log, until = sim.END_YEAR + 1) {
   dice = seed;
   const game = { ...sim.newGame(), seed, era: seed },
-    out = { game, cracks: 0, broke: 0, refits: 0, built: 0, tech: 0, called: 0, worth: {}, places: {}, fleet: {}, cash: {} };
+    out = {
+      game,
+      cracks: 0,
+      broke: 0,
+      refits: 0,
+      built: 0,
+      tech: 0,
+      called: 0,
+      worth: {},
+      places: {},
+      fleet: {},
+      cash: {},
+    };
   while (game.year < until) {
     const { year } = game,
       spare = () => game.cash - (game.planes.length ? 1.5 + 0.25 * game.planes.length : 0.3),
