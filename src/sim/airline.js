@@ -4,6 +4,7 @@
 //   planes            { id, d (its design), mk, built (year), route (a place id, or null when parked),
 //                       standby (parked on purpose), shop (the last year it had planned work),
 //                       tired (0 to 1, how worn it looks), metal (each joint, see fatigue.js),
+//                       looked and heard (the years you last looked it over, and last heard from its crew),
 //                       out (share of this year in the shop), worst (hardest storm, g) }
 //   nextId            the next plane's id. Ids are never reused.
 //   mk                how many designs you've built. Planes of one design share a mk.

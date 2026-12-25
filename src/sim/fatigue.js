@@ -285,14 +285,6 @@ export const COMPLAINTS = {
   tank: 'There is a smell of fuel after rough trips.',
   tail: 'The pilot says the tail feels loose in rough air.',
 };
-// A crack nobody has found starts to be felt once it's a finger long. Sensors feel it sooner.
-export function complaints(p) {
-  const m = metal(p);
-  return IDS.filter((id) => m[id].crack >= (p.d.sensors ? 8 : 25) && !m[id].found).sort(
-    (a, b) => m[b].crack - m[a].crack,
-  );
-}
-
 // What a buyer pays, as a share of the normal price. They can see patches and any crack you've found.
 export const saleShare = (p) =>
   Object.values(metal(p)).reduce((k, g) => k * (g.crack && g.found ? 0.7 : g.patched ? 0.95 : 1), 1);

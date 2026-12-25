@@ -163,7 +163,7 @@ test('a cracked joint is asked about when it is found, again when it is urgent, 
     g = F.metal(p).gear;
   assert.equal(sim.nextCrack(game), null);
   g.crack = 16;
-  sim.mechanicsLook(game);
+  sim.markFound(game, p, 'gear');
   assert.equal(sim.nextCrack(game).id, 'gear');
   assert.equal(sim.nextCrack(game), null);
   g.crack = 400;
@@ -179,7 +179,8 @@ test('a neglected fleet breaks, and a looked-after one does not', () => {
       game.planes.forEach((p) => (p.route = 'gravel'));
       for (let y = 0; y < 20; y++) {
         if (care) {
-          sim.mechanicsLook(game);
+          for (let p; (p = sim.nextComplaint(game));)
+            sim.mechanicsSee(game, p).forEach((id) => sim.markFound(game, p, id));
           for (let c; (c = sim.nextCrack(game));) sim.mend(game, c.planes, c.id, 'rebuild');
         }
         broke += sim.flyYear(game).ev.filter((e) => e.type === 'failed').length;
@@ -191,4 +192,31 @@ test('a neglected fleet breaks, and a looked-after one does not', () => {
     cared = run(true);
   assert.ok(ignored > 20, `only ${ignored} broke`);
   assert.ok(cared < ignored * 0.15, `${cared} broke even with care, ${ignored} without`);
+});
+test('the crew always says something before a joint gives out', () => {
+  let broke = 0;
+  for (let seed = 1; seed < 60; seed++) {
+    const game = { ...sim.newGame(), seed: seed * 977, cash: 1000 };
+    sim.buy(game, completeDesign({ ...D, frame: 0.8 + (seed % 5) * 0.1 }), 2, seed);
+    game.planes.forEach((p) => (p.route = 'gravel'));
+    for (let y = 0; y < 25; y++) {
+      const felt = new Map(game.planes.map((p) => [p, sim.complaints(game, p)]));
+      for (const e of sim.flyYear(game).ev)
+        if (e.type === 'failed') {
+          broke++;
+          assert.ok(felt.get(e.p).includes(e.joint), `${e.joint} broke without a word`);
+        }
+    }
+  }
+  assert.ok(broke > 20, `only ${broke} broke`);
+});
+test('each plane is brought up once a year, and carbon can hide from the mechanics', () => {
+  const p = plane({ route: 'gravel' }),
+    game = { ...sim.newGame(), planes: [p] };
+  F.metal(p).body.crack = 60;
+  assert.equal(sim.nextComplaint(game), p);
+  assert.equal(sim.nextComplaint(game), null);
+  assert.deepEqual(sim.mechanicsSee(game, p), ['body']);
+  game.year++;
+  assert.equal(sim.nextComplaint(game), p);
 });

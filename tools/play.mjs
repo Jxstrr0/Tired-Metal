@@ -91,7 +91,8 @@ const cost = async (name) => {
     return { calls: info.render.calls, triangles: info.render.triangles, pictures: info.memory.textures };
   });
   console.log(`to draw ${name}: ${c.calls} calls, ${c.triangles} triangles, ${c.pictures} pictures in memory`);
-  for (const k in BUDGET) must(c[k] <= BUDGET[k], `${name} is too much for a phone: ${c[k]} ${k}, the most is ${BUDGET[k]}`);
+  for (const k in BUDGET)
+    must(c[k] <= BUDGET[k], `${name} is too much for a phone: ${c[k]} ${k}, the most is ${BUDGET[k]}`);
 };
 const must = (ok, what) => {
   if (!ok) throw Error(what);
@@ -230,6 +231,37 @@ async function manage() {
   });
   must((await page.evaluate(() => TM.app.game.loan)) === 2, 'the loan slider did not borrow');
   await picture('bank');
+  // a crack nobody has found: the crew complains, and you hunt for it
+  await page.evaluate(() => {
+    const p = TM.app.game.planes[0];
+    p.route = 'gravel';
+    Object.assign(TM.sim.metal(p).tail, { crack: 40, worn: 1, spot: 'tail' });
+  });
+  await see('#back', 'complaint');
+  await picture('complaint');
+  await see('#look', 'inspect');
+  await run(2);
+  await picture('inspect');
+  // tap in the middle of the plane, then knock on whatever is there
+  const thumb = async (x, y) => {
+    await page.touchscreen.tap(x, y);
+    await run(1.5);
+  };
+  await thumb(width / 2, 230);
+  must((await view()) === 'lean', 'a tap on the plane should lean in');
+  await picture('lean');
+  await thumb(width / 2, 200);
+  await see('#back', 'inspect');
+  await tap('#crew');
+  await run(2, 'crack');
+  must((await view()) === 'crack', 'the mechanics should have found the crack');
+  await run(2);
+  await picture('found');
+  await see('[data-how="rebuild"]', 'mended');
+  await see('#ok', 'looked');
+  await picture('looked');
+  await see('#ok', 'air');
+  await see('#bank', 'bank');
   // a crack somebody found: it's on the list of things to do, and the plane's own screen leads to it
   await page.evaluate(() => {
     const p = TM.app.game.planes[0];

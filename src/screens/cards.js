@@ -4,14 +4,19 @@
 import * as sim from '../sim/index.js';
 import { app } from '../state.js';
 import { showCracks } from './cracks.js';
+import { showComplaint } from './inspect.js';
 import { showNewEngine } from './new-engine.js';
 
 export const CARDS = [
   function cracks(game) {
-    sim.mechanicsLook(game);
     const crack = sim.nextCrack(game);
     if (crack) showCracks(crack.id, crack.planes);
     return !!crack;
+  },
+  function complaint(game) {
+    const p = sim.nextComplaint(game);
+    if (p) showComplaint(p);
+    return !!p;
   },
   function newEngine(game) {
     const id = sim.newestEngine(game.year);

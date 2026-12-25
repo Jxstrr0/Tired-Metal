@@ -20,3 +20,5 @@ export const pop = () => { if (!ok()) return; burst('lowpass', 3000, .5, 1, .14,
 export const coin = () => { if (!ok()) return; tone('triangle', 880, .1, .1); tone('triangle', 1320, .1, .22, 1320, .06); };
 export const good = () => { if (!ok()) return;[523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, .16, .4, f, i * .1)); };
 export const thunder = () => { if (!ok()) return; burst('lowpass', 500, .4, 1.1, 1.8, 60); };
+// Knuckles on metal: good skin rings, a crack goes thud.
+export const knock = dull => { if (!ok()) return; burst('bandpass', dull ? 420 : 1900, 3, .5, .05); if (dull) { tone('triangle', 150, .5, .13, 105); burst('bandpass', 260, 9, .5, .16); } else { tone('sine', 740, .28, .55, 735); tone('sine', 1985, .1, .4, 1975); } };

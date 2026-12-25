@@ -6,6 +6,7 @@ import { save } from '../save.js';
 import { showAirline, signed, wearBar } from './airline.js';
 import { showCracks } from './cracks.js';
 import { showFleet } from './fleet.js';
+import { showInspect } from './inspect.js';
 import { sendTo } from './place.js';
 import { app } from '../state.js';
 import { onTap, show } from '../ui/sheet.js';
@@ -35,6 +36,7 @@ export function showPlane(id) {
     'plane',
     `<h1>${sim.planeName(p)}, built ${p.built}</h1><p>${doing}${p.out ? ` It misses ${months(p.out)} of this year.` : ''}</p>${wearBar([p])}
     ${crack ? `<button class="opt" id="crack">Look at the crack<small>${sim.worry(game, p).words}</small></button>` : ''}
+    ${p.looked === game.year ? '' : `<button class="opt" id="look">Look it over yourself<small>${lookWords(p)}</small></button>`}
     ${moves.map((m) => `<button class="opt" data-to="${m.r.id}">Send it to ${m.r.name}<small>${signed(m.gain)} a year in all.${crack ? '' : ` Cracks in ${yearsText(m.years)} there.`}</small></button>`).join('')}
     ${p.standby ? '' : `<button class="opt" id="rest">Keep it on standby<small>It covers for planes in the shop, and its metal rests. ${money(sim.PARKED)} a year.</small></button>`}
     ${!crack && (p.tired || 0) > 0.2 && p.shop !== game.year ? `<button class="opt" id="work" ${game.cash < work ? 'disabled' : ''}>Bring it in for new metal<small>${money(work)}, and it misses 3 months. It goes where the metal is most worn. ${shop.free ? '' : 'Your hangar is full this year, so another shop does it for half as much again.'}</small></button>` : ''}
@@ -52,6 +54,7 @@ export function showPlane(id) {
     goToMap();
     showPlane(id);
   });
+  onTap('#look', () => showInspect(p));
   onTap('#crack', () => {
     const known = (q) => q.mk === p.mk && sim.metal(q)[crack].crack && sim.metal(q)[crack].found;
     showCracks(crack, [p, ...game.planes.filter((q) => q !== p && known(q))]);
@@ -78,6 +81,12 @@ export function showPlane(id) {
   onTap('#back', showAirline);
   onTap('#all', () => showFleet());
   save();
+}
+
+// Why you might want to look, from what you know about the plane
+function lookWords(p) {
+  const { level, id, words } = sim.worry(app.game, p);
+  return level && !id ? words : p.looked ? `Last done in ${p.looked}.` : 'Nobody has gone over it yet.';
 }
 
 const months = (share) => {

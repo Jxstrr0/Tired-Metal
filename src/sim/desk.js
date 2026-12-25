@@ -2,7 +2,6 @@
 // purpose: the three things most worth a decision, each with somewhere to go and do it.
 import { credit, short } from './bank.js';
 import { KINDS, standing } from './contracts.js';
-import { hasKnownCrack } from './fatigue.js';
 import { worry } from './finding.js';
 import { bestPlace, forecast, roomLeft, saleValue, typeCosts, yearsLeft } from './manage.js';
 import { place } from './places.js';
@@ -72,7 +71,7 @@ export function desk(game, { max = 3 } = {}) {
     const full = t.room ? t.carried / t.room : 1,
       left = t.want - t.carried;
     const tired = t.planes.map(([p]) => ({ p, y: yearsLeft(game, p, t.r) })).sort((a, b) => a.y - b.y)[0];
-    if (tired.y < 1.5 && !hasKnownCrack(tired.p))
+    if (tired.y < 1.5 && !(tired.p.tired >= 1))
       add(
         60,
         'worn' + tired.p.id,

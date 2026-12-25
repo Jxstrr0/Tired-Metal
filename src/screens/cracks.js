@@ -52,13 +52,18 @@ const notes = (t) => ({
   rebuild: 'Stronger than new.',
 });
 
-// `planes` are of one design and all cracked at the same joint. The longest crack is the one you see.
-export function showCracks(id, planes) {
-  const sorted = [...planes].sort((a, b) => sim.metal(b)[id].crack - sim.metal(a)[id].crack),
+// `planes` are of one design and all cracked at the same joint. The longest crack is the one you see, unless you're
+// already in the hangar with one of them. `then` is where to go afterwards.
+let then;
+export function showCracks(id, planes, next = back) {
+  then = next;
+  const here = (p) => (p === hangar.p ? 1000 : sim.metal(p)[id].crack),
+    sorted = [...planes].sort((a, b) => here(b) - here(a)),
     p = sorted[0],
     g = sim.metal(p)[id];
   if (hangar.p === p) showMarks();
   else goToHangar(p, g.spot);
+  hangar.onTap = null;
   leanIn(g.spot, 1.4); // the sheet covers most of the screen, so get close
   choose(id, sorted, true);
 }
@@ -91,7 +96,7 @@ function choose(id, planes, all) {
     showMarks();
     mended(b.dataset.how);
   });
-  onTap('#fly', back);
+  onTap('#fly', () => then());
   onTap('#bench', () => {
     leaveHangar();
     redesign(`${sim.because(p.d, sim.routeOf(p), id)} ${moral(p, id)}`);
@@ -107,9 +112,9 @@ function mended(how) {
   }[how];
   show(
     'mended',
-    `<h1>${words[0]}</h1><p>${words[1]}</p><button class="go" style="width:100%" id="ok">Back to the airline</button>`,
+    `<h1>${words[0]}</h1><p>${words[1]}</p><button class="go" style="width:100%" id="ok">${then === back ? 'Back to the airline' : 'Carry on'}</button>`,
   );
-  onTap('#ok', back);
+  onTap('#ok', () => then());
 }
 
 function back() {

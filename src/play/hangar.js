@@ -1,13 +1,14 @@
 // The hangar at night: one plane of the fleet, a torch, and a camera that can lean in on any spot.
-// The crack card uses it to show you the damage.
+// The crack card uses it to show you the damage, and the inspection to let you hunt for it.
 import * as sim from '../sim/index.js';
 import * as sound from '../sound.js';
 import { camera, setPlane } from './stage.js';
+import { wakeView } from './wake.js';
 import { app, lens } from '../state.js';
 import * as THREE from 'three';
 import { say, sheet, tags } from '../ui/sheet.js';
 import { clamp } from '../util.js';
-import { axes, dress } from '../view/cracks.js';
+import { axes, dress, skins } from '../view/cracks.js';
 import { makeHangar } from '../view/hangar.js';
 import { spotsOf } from '../view/spots.js';
 
@@ -15,9 +16,13 @@ export const hangar = {
   scene: null, // only there while you're in it
   p: null, // the plane from the fleet that's standing there
   spots: [],
-  near: null, // where the camera is leaning in: { at, out, from, view }
+  near: null, // where the camera is leaning in: { at, out, from, view, start }
+  scuffs: [], // spots with a harmless scratch, so not every mark is a crack
+  onTap: null, // called with what the thumb hit: { point, face, object }. Only the inspection listens.
 };
-let hall, marks;
+let hall, marks, targets, lit;
+let rings = []; // the ripples where you knocked
+let soon = null; // { t, fn }: something about to happen
 const eye = new THREE.Vector3(),
   look = new THREE.Vector3();
 
@@ -28,7 +33,10 @@ export function goToHangar(p, facing = 'R') {
   hall = makeHangar(Math.max(app.plane.span, app.plane.L));
   hall.scene.add(app.plane.root);
   app.plane.root.rotation.set(0, 0, 0);
-  Object.assign(hangar, { scene: hall.scene, p, spots: spotsOf(app.plane), near: null });
+  Object.assign(hangar, { scene: hall.scene, p, spots: spotsOf(app.plane), near: null, scuffs: [], onTap: null });
+  app.plane.root.updateWorldMatrix(true, true);
+  targets = app.plane.pickables ?? skins(app.plane);
+  lit = null;
   showMarks();
   tags.innerHTML = '';
   say('');
@@ -42,6 +50,9 @@ export function goToHangar(p, facing = 'R') {
 export function leaveHangar() {
   if (!hall) return;
   marks.undress();
+  rings.forEach((o) => o.material.dispose());
+  rings = [];
+  soon = null;
   app.plane.root.removeFromParent();
   hall.dispose();
   hall = marks = hangar.scene = hangar.p = null;
@@ -50,8 +61,9 @@ export function leaveHangar() {
 // Draw the cracks and repairs again, after one of them changed.
 export function showMarks() {
   marks?.undress();
-  const { p, spots } = hangar;
-  marks = dress(app.plane, p, { spots, t: sim.ageing(app.game, p.d) });
+  const { p, spots, scuffs } = hangar;
+  marks = dress(app.plane, p, { spots, scuffs, targets, t: sim.ageing(app.game, p.d) });
+  wakeView();
 }
 
 // Bring the camera up close to a spot. `view` is how far away it stops, in metres.
@@ -60,7 +72,77 @@ export function leanIn(spotId, view) {
   if (!spot) return;
   const { at, z } = axes(spot),
     from = eye.clone().sub(at).normalize();
-  hangar.near = { at, out: z, from, view: view ?? spot.view ?? 2.6 };
+  leanTo(at, z, from, view ?? spot.view ?? 2.6);
+}
+function leanTo(at, out, from, view) {
+  hangar.near = { at, out, from, view, start: at.clone() };
+  wakeView();
+}
+export function stepBack() {
+  hangar.near = null;
+  wakeView();
+}
+// The spot closest to a point, and how far off it is in metres.
+export function nearestSpot(point) {
+  let best = null;
+  for (const spot of hangar.spots) {
+    const gap = axes(spot).at.distanceTo(point);
+    if (!best || gap < best.gap) best = { spot, gap };
+  }
+  return best;
+}
+// Lean in where the thumb landed. Close to a weak place it lines you up, so a thumb needn't be exact. Returns that spot, if any.
+export function leanInAt(hit) {
+  const near = nearestSpot(hit.point),
+    spot = near && near.gap < 1.5 ? near.spot : null;
+  if (near && near.gap < 1.1) leanIn(spot.id);
+  else {
+    const from = eye.clone().sub(hit.point).normalize(),
+      out = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+    if (out.dot(from) < 0) out.negate();
+    leanTo(hit.point.clone(), out, from, 2.8);
+  }
+  return spot;
+}
+const RING = new THREE.RingGeometry(0.8, 1, 28);
+// A ripple where you knocked: white where it rang, orange where it went thud.
+export function ripple(point, dull) {
+  const o = new THREE.Mesh(
+    RING,
+    new THREE.MeshBasicMaterial({ color: dull ? '#ff8a2a' : '#ffffff', transparent: true, side: 2, depthTest: false }),
+  );
+  o.position.copy(point);
+  o.lookAt(camera.position);
+  o.userData.age = 0;
+  hall.scene.add(o);
+  rings.push(o);
+  wakeView();
+}
+// Do something in `t` seconds, unless you've left the hangar by then.
+export const soonDo = (t, fn) => (soon = { t, fn });
+
+// ---- one thumb ----
+const ray = new THREE.Raycaster();
+function under(x, y) {
+  ray.setFromCamera(new THREE.Vector2((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), camera);
+  return ray.intersectObjects(targets, false)[0];
+}
+export function tapHangar(x, y) {
+  const hit = hangar.onTap && under(x, y);
+  if (hit) hangar.onTap(hit);
+}
+// Drag to walk around the plane, or to slide along the skin once you've leaned in. The torch follows your thumb.
+export function dragHangar(x, y, dx, dy) {
+  const { near } = hangar;
+  if (!near) {
+    lens.orbit += dx * 0.009;
+    lens.tilt = clamp(lens.tilt + dy * 0.006, -0.02, 1.35);
+    lit = under(x, y)?.point ?? lit;
+    return;
+  }
+  const k = near.view * 0.0026,
+    move = new THREE.Vector3(-dx * k, dy * k, 0).applyQuaternion(camera.quaternion);
+  near.at.add(move).sub(near.start).clampLength(0, 1.3).add(near.start);
 }
 
 export function hangarTick(dt) {
@@ -101,7 +183,23 @@ export function hangarTick(dt) {
 
   const { torch } = hall;
   torch.position.copy(eye).y += 0.3;
-  torch.target.position.copy(look);
+  torch.target.position.lerp(near || !lit ? look : lit, k);
   torch.angle = clamp(near ? 0.36 : 0.2, 0.1, 0.5);
   torch.intensity = near ? 2.4 : 2;
+
+  for (const o of rings) {
+    o.userData.age += dt;
+    o.scale.setScalar(0.05 + o.userData.age * 0.8);
+    o.material.opacity = Math.max(0, 1 - o.userData.age / 0.6);
+  }
+  rings = rings.filter((o) => {
+    if (o.userData.age < 0.6) return true;
+    o.removeFromParent();
+    o.material.dispose();
+  });
+  if (soon && (soon.t -= dt) <= 0) {
+    const { fn } = soon;
+    soon = null;
+    fn();
+  }
 }

@@ -14,9 +14,9 @@ for (const touch of ['pointerdown', 'pointermove', 'pointerup', 'click', 'input'
   addEventListener(touch, () => wakeView(), { capture: true, passive: true });
 document.addEventListener('visibilitychange', () => wakeView());
 
-// The design screen and the map stand still. So does a crash, once the pieces and the pilots are down.
+// The design screen, the map and the hangar stand still. So does a crash, once the pieces and the pilots are down.
 function standingStill() {
-  if (app.mode === 'bench' || app.mode === 'map') return true;
+  if (['bench', 'map', 'hangar'].includes(app.mode)) return true;
   const crashed = app.mode === 'over' && app.view === 'result' && app.flight.result !== 'landed';
   return crashed && bits.every((b) => b.still) && chutes.every((c) => c.o.position.y <= 1);
 }

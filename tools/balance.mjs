@@ -47,9 +47,12 @@ export function play(first, count, plan) {
   return { ...out, worth: sim.worth(game), planes: game.planes.length };
 }
 
-// Rebuild every crack the mechanics find.
+// Look at a plane when its crew complains, and fix what's there.
 function fixCracks(game, out) {
-  sim.mechanicsLook(game);
+  for (let p; (p = sim.nextComplaint(game));) {
+    game.cash -= sim.lookCost(p);
+    sim.mechanicsSee(game, p).forEach((id) => sim.markFound(game, p, id));
+  }
   for (let c; (c = sim.nextCrack(game));) {
     out.cracks += c.planes.length;
     sim.mend(game, c.planes, c.id, FIX);
@@ -91,7 +94,10 @@ function runGroup({ name, count, from, to }, size) {
   for (const { d } of results.slice(0, 3)) {
     const s = sim.stats(d);
     console.log(
-      `${d.seats} seats, ${d.span} m wide, ${d.hp} hp, ${d.fuel} kg, frame ${d.frame.toFixed(2)}, ${d.fat ? 'fat' : 'skinny'} tires | $${s.price.toFixed(1)}M, ${s.limit.toFixed(1)} g, ${Math.round(s.kmh)} km/h, flies to ${sim.openPlaces(sim.newGame()).filter((r) => sim.fit(d, r).ok).map((r) => r.id)}`,
+      `${d.seats} seats, ${d.span} m wide, ${d.hp} hp, ${d.fuel} kg, frame ${d.frame.toFixed(2)}, ${d.fat ? 'fat' : 'skinny'} tires | $${s.price.toFixed(1)}M, ${s.limit.toFixed(1)} g, ${Math.round(s.kmh)} km/h, flies to ${sim
+        .openPlaces(sim.newGame())
+        .filter((r) => sim.fit(d, r).ok)
+        .map((r) => r.id)}`,
     );
     for (const plan of ['overhaul', 'replace', 'keep']) {
       const runs = Array.from({ length: 12 }, () => play(d, count, plan)),

@@ -3,7 +3,7 @@ import { moveCamera } from './play/camera.js';
 import { effectsTick, puff, worldPos } from './play/effects.js';
 import { placeFleet } from './play/fleet.js';
 import { flightTick, isFlying } from './play/flight.js';
-import { hangar, hangarTick } from './play/hangar.js';
+import { dragHangar, hangar, hangarTick, tapHangar } from './play/hangar.js';
 import { run } from './play/pace.js';
 import { camera, fitScreen, renderer, setPlane, strip } from './play/stage.js';
 import { watchPhone } from './phone.js';
@@ -72,13 +72,19 @@ $('#c').onpointerdown = (e) => {
 };
 addEventListener('pointermove', (e) => {
   if (!drag) return;
-  if (app.mode === 'map') stage.map.drag(e.clientX - drag[0], e.clientY - drag[1], innerHeight);
-  lens.orbit += (e.clientX - drag[0]) * 0.009;
-  lens.tilt = clamp(lens.tilt + (e.clientY - drag[1]) * 0.005, 0.04, 1.2);
+  const dx = e.clientX - drag[0],
+    dy = e.clientY - drag[1];
+  if (app.mode === 'hangar') dragHangar(e.clientX, e.clientY, dx, dy);
+  else {
+    if (app.mode === 'map') stage.map.drag(dx, dy, innerHeight);
+    lens.orbit += dx * 0.009;
+    lens.tilt = clamp(lens.tilt + dy * 0.005, 0.04, 1.2);
+  }
   drag = [e.clientX, e.clientY];
 });
 addEventListener('pointerup', (e) => {
-  if (tapped && Math.hypot(e.clientX - tapped[0], e.clientY - tapped[1]) < 10) tapMap(...tapped);
+  if (tapped && Math.hypot(e.clientX - tapped[0], e.clientY - tapped[1]) < 10)
+    app.mode === 'hangar' ? tapHangar(...tapped) : tapMap(...tapped);
   drag = tapped = null;
 });
 addEventListener('pointercancel', () => (drag = tapped = null));
