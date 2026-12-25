@@ -13,7 +13,7 @@ export function showEnd(broke) {
   const best = bestWorth(w);
   show(
     'end',
-    `<h1>${broke ? 'The bank took the keys' : `${sim.END_YEAR}: your airline is worth ${money(w)}`}</h1><p>${broke ? 'You ran out of money. The next plane will know better.' : `You started with $10M. ${w > 28 ? "That's a serious airline." : w > 18 ? 'Solid. A better match of plane to route would push it higher.' : 'It survived. The plane was holding it back.'}`}${best > w && !broke ? ` Your best is ${money(best)}.` : ''}</p><p>${app.game.mk > 1 ? `It took you ${app.game.mk} designs.` : 'You did it all with one design.'} Next time, try ${app.game.planes.length > 2 ? 'one plane built to last' : 'three cheap ones'}.</p><button class="go" style="width:100%" id="again">Play again</button>`,
+    `<h1>${broke ? 'The bank took the keys' : `${sim.END_YEAR}: your airline is worth ${money(w)}`}</h1><p>${broke ? 'You ran out of money. The next plane will know better.' : `You started with $10M. ${w > 200 ? "That's a serious airline." : w > 60 ? 'Solid. A better match of plane to route would push it higher.' : 'It survived. The plane was holding it back.'}`}${best > w && !broke ? ` Your best is ${money(best)}.` : ''}</p><p>${app.game.mk > 1 ? `It took you ${app.game.mk} designs.` : 'You did it all with one design.'} Next time, try ${app.game.planes.length > 2 ? 'one plane built to last' : 'three cheap ones'}.</p><button class="go" style="width:100%" id="again">Play again</button>`,
     'map',
   );
   onTap('#again', () => {

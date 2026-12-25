@@ -73,7 +73,7 @@ function bought(t) {
   if (!t.gives && !t.seats) return showTech(`${t.name}: yours.`);
   show(
     'bought',
-    `<h1>${t.name}: yours</h1><p>${t.seats ? `You can now draw planes with up to ${t.seats} seats.` : 'It’s on the design screen from now on.'}</p>${groups.length ? '<button class="opt" id="fit">Fit it to a plane you own<small>See what it costs, and how long it takes.</small></button>' : ''}<button class="opt" id="draw">Design a new plane with it</button><button class="opt" id="a">Back to the workshop</button>`,
+    `<h1>${t.name}: yours</h1><p>${t.seats ? `You can now draw planes with up to ${t.seats} seats.` : 'New planes can have it from now on.'}</p>${groups.length ? '<button class="opt" id="fit">Fit it to a plane you own<small>See what it costs, and how long it takes.</small></button>' : ''}<button class="opt" id="draw">Design a new plane with it</button><button class="opt" id="a">Back to the workshop</button>`,
   );
   onTap('#fit', () => showRefits(groups.length === 1 ? groups[0].mk : undefined));
   onTap('#draw', () => redesign());
@@ -106,12 +106,15 @@ export function showRefits(mk) {
     onTap('#a', () => showTech());
     return;
   }
-  const n = group.planes.length;
+  // planned work past what your hangar has room for goes to another shop, which charges more
+  const { free } = sim.shop(app.game),
+    n = group.planes.length,
+    bill = (f) => f.cost * (Math.min(n, free) + 1.5 * Math.max(0, n - free));
   show(
     'refits',
-    `<h1>${title(group)}</h1><p>${ROOM[sim.roomLevel(group.d)]}. Every new part uses some up.</p>${group.refits
+    `<h1>${title(group)}</h1><p>${ROOM[sim.roomLevel(group.d)]}. Every new part uses some up.${n > free ? ' Your hangar is full this year, so another shop does some of it for half as much again.' : ''}</p>${group.refits
       .map((f, i) => {
-        const cost = f.cost * n,
+        const cost = bill(f),
           power = f.d.hp < group.d.hp ? ` Turned down to ${Math.round((f.d.hp / group.d.hp) * 100)}% power.` : '';
         return `<button class="opt" data-f="${i}" ${cost > app.game.cash ? 'disabled' : ''}>${f.name}<small>${money(cost)}. ${HOW[f.level]}, about ${plural(Math.max(1, Math.round(f.out * 52)), 'week')} in the shop.${power}</small></button>`;
       })

@@ -1,0 +1,185 @@
+// The rules for running the airline.  node --test tests/*.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as sim from '../src/sim/index.js';
+
+const GOOD = sim.completeDesign({ seats: 24, span: 25.5, hp: 1050, fuel: 1300, frame: 0.85 }); // flies to gravel and river
+let id = 1;
+const plane = (route, more = {}) => ({
+  id: id++,
+  d: { ...GOOD },
+  mk: 1,
+  built: 1988,
+  route,
+  tired: 0,
+  out: 0,
+  ...more,
+});
+const airline = (planes, more = {}) => ({ ...sim.newGame(), year: 1988, planes, ...more });
+const at = (game, r) => sim.forecast(game).find((t) => t.r.id === r);
+
+test('flat out carries more and wears faster, easy does the reverse', () => {
+  const game = airline([plane('river')]),
+    p = game.planes[0],
+    steady = at(game, 'river').carried,
+    years = sim.yearsLeft(game, p);
+  sim.setPace(game, 'river', 'flat');
+  assert.ok(at(game, 'river').carried > steady && sim.yearsLeft(game, p) < years);
+  sim.setPace(game, 'river', 'easy');
+  assert.ok(at(game, 'river').carried < steady && sim.yearsLeft(game, p) > years);
+  sim.setPace(game, 'river', 'steady');
+  assert.deepEqual(game.pace, {});
+});
+test('a standby covers for a plane in the shop, and only where it can fly', () => {
+  const game = airline([plane('gravel', { out: 0.5 })]),
+    alone = at(game, 'gravel');
+  game.planes.push(plane(null));
+  const covered = at(game, 'gravel');
+  assert.ok(covered.profit > alone.profit && covered.missed < alone.missed && covered.cover.length === 1);
+  game.planes[1].d.fat = false;
+  assert.equal(at(game, 'gravel').cover.length, 0);
+});
+test('a standby only has one year to give', () => {
+  const game = airline([plane('river', { out: 0.8 }), plane('gravel', { out: 0.8 }), plane(null)]);
+  const used = sim
+    .forecast(game)
+    .flatMap((t) => t.cover)
+    .reduce((a, c) => a + c.share, 0);
+  assert.ok(used <= 1 + 1e-9 && used > 0.9);
+});
+test('a second design costs money, a second version of the same one does not', () => {
+  const game = airline([plane('river'), plane('river', { mk: 2 })]);
+  assert.equal(sim.typeCosts(game).length, 1);
+  game.planes.forEach((p) => {
+    p.d.fam = 4;
+  });
+  assert.equal(sim.typeCosts(game).length, 0);
+});
+test('a full hangar sends work to a dearer shop, never refuses it', () => {
+  const game = airline([plane('river'), plane('river'), plane('river')]);
+  const costs = game.planes.map((p) => sim.sendToShop(game, p, 1, 0.25));
+  assert.deepEqual(costs, [1, 1, 1.5]);
+  assert.equal(game.cash, 6.5);
+  game.year++;
+  assert.equal(sim.shop(game).free, sim.BAYS);
+});
+test('dispatch finds work, and nothing a player does to try out a place sticks', () => {
+  const game = airline([plane(null), plane(null)]);
+  sim.placeValue(game, game.planes[0], 'river');
+  assert.equal(game.planes[0].route, null);
+  assert.equal(sim.dispatch(game, game.planes).length, 2);
+  assert.ok(sim.routeProfit(game) > 0);
+});
+test('selling pays out and takes the plane away', () => {
+  const game = airline([plane('river'), plane('river', { tired: 1 })]),
+    [a, b] = game.planes;
+  assert.ok(sim.saleValue(game, b) < sim.saleValue(game, a));
+  const v = sim.saleValue(game, b);
+  sim.sell(game, b);
+  assert.equal(game.planes.length, 1);
+  assert.ok(Math.abs(game.cash - 10 - v) < 1e-9);
+});
+test('the bank lends against the metal, and calls the loan when it wears out', () => {
+  const game = airline([plane('river'), plane('river')]),
+    n = sim.borrow(game, 99);
+  assert.ok(n > 0 && sim.credit(game) < 1e-9 && Math.abs(game.cash - 10 - n) < 1e-9);
+  assert.equal(sim.settle(game), 0, 'not called straight away');
+  game.planes.forEach((p) => {
+    p.tired = 1;
+    p.built = 1980;
+  });
+  assert.ok(sim.settle(game) > 0 && game.loan < n);
+  sim.repay(game, 99);
+  assert.equal(game.loan, 0);
+});
+test('an overdraft borrows first, then you are short, then broke', () => {
+  const game = airline([plane('river')], { cash: -0.5 });
+  sim.settle(game);
+  assert.equal(sim.short(game), 0);
+  game.cash = -3;
+  game.loan = sim.loanLimit(game);
+  assert.ok(sim.short(game) > 0);
+  assert.equal(sim.broke({ ...game, cash: -30 }), true);
+});
+test('every offer can be met by a plane you could build and pay for', () => {
+  let made = 0;
+  for (let seed = 1; seed < 60; seed++) {
+    const game = airline([plane('river')], { seed: seed * 991 }),
+      o = sim.makeOffer(game);
+    if (!o) continue;
+    made++;
+    assert.ok(o.need > 0 && o.pay > 0 && sim.place(o.place), JSON.stringify(o));
+    if (['daily', 'trips'].includes(o.key)) continue;
+    let found = false;
+    for (let seats = 10; seats <= 50 && !found; seats += 4)
+      for (let span = 14; span <= 34 && !found; span += 2)
+        for (let hp = 600; hp <= 2600 && !found; hp += 200)
+          for (const fuel of [600, 1100, 1700, 2500])
+            for (const frame of [0.8, 1.1, 1.4, 1.8]) {
+              const d = sim.completeDesign({ seats, span, hp, fuel, frame, fat: !!sim.place(o.place).soft }),
+                s = sim.stats(d);
+              if (s.price < 14 && sim.suits(o, d, s).ok && sim.storm(s, sim.place(o.place)) < s.limit) {
+                found = true;
+                break;
+              }
+            }
+    assert.ok(found, 'nothing can do ' + JSON.stringify(o));
+  }
+  assert.ok(made > 40);
+});
+test('the same save gets the same offers', () => {
+  const a = airline([plane('river')]),
+    b = airline([plane('river')]);
+  assert.deepEqual(sim.newOffers(a), sim.newOffers(b));
+});
+test('a contract pays, forgives one miss for a fine, then ends', () => {
+  const game = airline([plane('river')], { deals: [], offers: [] }),
+    o = { id: 'x', kind: 'team', place: 'river', key: 'seats', need: 20, pay: 1, fine: 1.2, years: 5, made: 1988 };
+  sim.sign(game, o);
+  assert.equal(sim.settleDeals(game, sim.forecast(game)).length, 0, 'starts next year');
+  game.year++;
+  assert.equal(sim.settleDeals(game, sim.forecast(game))[0].money, 1);
+  game.planes[0].route = null;
+  game.year++;
+  let r = sim.settleDeals(game, sim.forecast(game))[0];
+  assert.equal(r.money, -1.2);
+  assert.equal(r.lost, false);
+  game.year++;
+  r = sim.settleDeals(game, sim.forecast(game))[0];
+  assert.equal(r.lost, true);
+  assert.equal(game.deals.length, 0);
+  assert.ok(game.name < 1);
+});
+test('the clinic wants cover when the plane is in the shop', () => {
+  const game = airline([plane('river', { out: 0.3 })]),
+    o = { id: 'c', kind: 'clinic', place: 'river', key: 'limit', need: 1, pay: 1, fine: 1, years: 5 };
+  assert.equal(sim.standing(game, o).ok, false);
+  game.planes.push(plane(null));
+  assert.equal(sim.standing(game, o).ok, true);
+});
+test('the desk is quiet when all is well, and never longer than three', () => {
+  const game = airline([plane('river'), plane('river')]);
+  assert.ok(sim.desk(game).length <= 1, JSON.stringify(sim.desk(game)));
+  game.cash = -5;
+  game.planes.push(plane(null), plane('gravel', { tired: 0.99 }), plane('gravel'), plane('gravel'), plane('gravel'));
+  const d = sim.desk(game);
+  assert.equal(d.length, 3);
+  assert.equal(d[0].key, 'short');
+});
+test('old saves without any of the new fields still work', () => {
+  const game = { year: 1990, cash: 3, planes: [plane('river')], name: 1, seed: 3 };
+  sim.settle(game);
+  sim.newOffers(game);
+  sim.settleDeals(game, sim.forecast(game));
+  sim.desk(game);
+  assert.equal(sim.hangars(game), 1);
+  assert.equal(sim.interest(game), 0);
+});
+
+test('what you expect is what you get in a calm year', () => {
+  const game = airline([plane('river')], { loan: 1 }),
+    next = sim.expected(game),
+    r = sim.flyYear(game);
+  assert.equal(r.ev.length, 0);
+  assert.ok(Math.abs(r.net - next) < 1e-9);
+});

@@ -18,7 +18,7 @@ export function fashion(d, year) {
 }
 
 // One plane's year on a route that still has `left` people a day waiting each way. `m` is the year's market (eras.js).
-export function planeYear(p, r, year, left, m = market(null, year), pace = 1) {
+export function planeYear(p, r, year, left, pace = 1, m = market(null, year)) {
   const s = stats(p.d),
     d = p.d,
     work = 1 - (p.out || 0), // share of the year it isn't in the shop
@@ -44,4 +44,4 @@ export function planeYear(p, r, year, left, m = market(null, year), pace = 1) {
 }
 
 export const resale = (p, year) => stats(p.d).price * 0.62 * 0.92 ** (year - p.built);
-export const worth = (game) => game.planes.reduce((a, p) => a + resale(p, game.year), game.cash);
+export const worth = (game) => game.planes.reduce((a, p) => a + resale(p, game.year), game.cash - (game.loan || 0));

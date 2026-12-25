@@ -183,6 +183,84 @@ async function play() {
   );
 }
 
+// Running the airline: open every screen of it, and change something on each.
+async function manage() {
+  await openGame(() => (window.requestAnimationFrame = () => 1));
+  await page.evaluate(() => {
+    const { sim, app } = TM,
+      game = Object.assign(app.game, {
+        cash: 40,
+        year: 1989,
+        mk: 2,
+        log: [{ year: 1988, net: 1 }],
+        seen: { news1989: 1 },
+      });
+    const strong = sim.completeDesign({ seats: 26, span: 25.5, hp: 1200, fuel: 1300, frame: 0.95 });
+    sim.buy(game, strong, 2, 1);
+    sim.buy(game, sim.completeDesign({ seats: 34, span: 24, hp: 1500, fuel: 1700, frame: 1.1 }), 1, 2);
+    ['gravel', 'river', null].forEach((r, i) => Object.assign(game.planes[i], { route: r, tired: 0.3 * i }));
+    game.offers = [
+      { id: 'x', kind: 'mine', place: 'gravel', key: 'daily', need: 70, pay: 0.8, fine: 1, years: 5, made: 1989 },
+    ];
+  });
+  const see = async (sel, want) => {
+    await tap(sel);
+    await run(0.1);
+    must((await view()) === want, `${sel} should open ${want}, not ${await view()}`);
+  };
+  await page.evaluate(() => TM.home());
+  await run(0.1);
+  await picture('manage');
+  await see('[data-place="river"]', 'place');
+  await picture('place');
+  const planned = () => page.evaluate(() => TM.sim.expected(TM.app.game));
+  const before = await planned();
+  await tap('[data-pace="flat"]');
+  must((await planned()) !== before, 'flying flat out changed nothing');
+  await see('[data-send]', 'place');
+  await see('[data-plane]', 'plane');
+  await picture('plane');
+  await see('#rest', 'plane');
+  await see('#all', 'fleet');
+  await picture('fleet');
+  await see('#hangar', 'fleet');
+  await see('#back', 'air');
+  await see('[data-need]', await page.evaluate(() => TM.sim.desk(TM.app.game)[0].go[0]));
+  await see('#back', 'air');
+  await page.evaluate(() => TM.deal('x'));
+  await run(0.1);
+  await picture('deal');
+  await see('#sign', 'air');
+  await see('#tech', 'tech');
+  await tap('[data-b="deck"]');
+  await see('[data-t="glass"]', 'item');
+  await see('#buy', 'bought');
+  await see('#fit', 'refits');
+  await tap('[data-g]:enabled');
+  const cash = () => page.evaluate(() => TM.app.game.cash);
+  const had = await cash();
+  await tap('[data-f]');
+  must((await cash()) < had, 'the refit was free');
+  await see('#a', 'tech');
+  await picture('workshop');
+  await see('#a', 'air');
+  await see('#bank', 'bank');
+  await page.evaluate(() => {
+    const s = document.querySelector('#loan');
+    s.value = 2;
+    s.oninput();
+    s.onchange();
+  });
+  must((await page.evaluate(() => TM.app.game.loan)) === 2, 'the loan slider did not borrow');
+  await picture('bank');
+  // out of money: it has to be sorted out before you can fly
+  await page.evaluate(() => Object.assign(TM.app.game, { cash: -3, loan: TM.sim.loanLimit(TM.app.game) }));
+  await see('#back', 'air');
+  await picture('short');
+  await see('#yr', 'bank');
+  await picture('must-sell');
+}
+
 // Real clock, real thumb: the slider follows a drag, holding the button pulls harder, and a reload keeps the airline.
 async function touch() {
   await openGame();
@@ -217,6 +295,7 @@ async function touch() {
 
 try {
   await play();
+  await manage();
   await touch();
 } catch (e) {
   errors.push(e.stack || String(e));

@@ -6,6 +6,7 @@
 //   cost    $ millions in its first year. It gets cheaper as everyone else learns how.
 import { stats } from './design.js';
 import { age } from './economy.js';
+import { sendToShop, shop } from './manage.js';
 import { BASIC, engineOf, ENGINES, SLOTS, WINGS } from './parts.js';
 
 export const BRANCHES = [
@@ -372,8 +373,8 @@ export function limits(game = {}, d) {
 // A frame has room to grow, and every refit uses some up. Strong frames take several; light ones barely take one.
 const USES = 0.12,
   BOLTS = { engine: 1, deck: 0.5, tip: 0.5, flaps: 0.8, radar: 0.2, sensors: 0.2 };
-export const roomLeft = (d) => d.frame - (d.grown || 0) * USES;
-export const roomLevel = (d) => (roomLeft(d) >= 1.2 ? 2 : roomLeft(d) >= 0.9 ? 1 : 0);
+export const frameRoom = (d) => d.frame - (d.grown || 0) * USES;
+export const roomLevel = (d) => (frameRoom(d) >= 1.2 ? 2 : frameRoom(d) >= 0.9 ? 1 : 0);
 export function refit(game, d, slot, to, price = stats(d).price) {
   const from = d[slot] ?? BASIC[slot],
     part = SLOTS[slot][to],
@@ -418,18 +419,18 @@ export const refits = (game, d, price = stats(d).price) =>
 export function doRefit(game, planes, slot, to) {
   for (const p of planes) {
     const f = refit(game, p.d, slot, to, stats(p.d).price);
-    if (!f.ok || game.cash < f.cost) continue;
-    game.cash -= f.cost;
+    if (!f.ok || game.cash < f.cost * shop(game).k) continue;
+    sendToShop(game, p, f.cost, f.out);
     p.young = (p.young || 0) + (slot === 'engine' ? 0.5 : 0.1) * age(p, game.year);
     p.d = f.d;
-    p.out = Math.min(0.9, (p.out || 0) + f.out);
   }
 }
-// A starting point for the next plane: the old design with the newest engine of its kind you own.
+// A starting point for the next plane: the old design with the newest engine of its kind you own, and screens.
 export function newest(game, d) {
   const mine = engineOf(d),
     better = choices(game, 'engine').filter(
       (id) => ENGINES[id].kind === mine.kind && !ENGINES[id].reach && ENGINES[id].gen > mine.gen,
     );
-  return { ...d, engine: better.sort((a, b) => ENGINES[b].gen - ENGINES[a].gen)[0] || d.engine };
+  const deck = (d.deck ?? BASIC.deck) === 'dials' && has(game, 'glass') ? 'glass' : d.deck;
+  return { ...d, deck, engine: better.sort((a, b) => ENGINES[b].gen - ENGINES[a].gen)[0] || d.engine };
 }

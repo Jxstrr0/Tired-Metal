@@ -1,7 +1,10 @@
 // All the rules in one place: `import * as sim from './sim/index.js'`.
 // Nothing in src/sim draws or touches the page, so the tests and tools/balance.mjs can play years in a blink.
 export * from './airline.js';
+export * from './bank.js';
+export * from './contracts.js';
 export * from './design.js';
+export * from './desk.js';
 export * from './economy.js';
 export * from './eras.js';
 export * from './fit.js';

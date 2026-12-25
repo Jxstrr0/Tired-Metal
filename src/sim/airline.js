@@ -2,6 +2,7 @@
 //
 //   year, cash        name    how much people trust you, 0 to 1
 //   planes            { id, d (its design), mk, built (year), route (a place id, or null when parked),
+//                       standby (parked on purpose), shop (the last year it had planned work),
 //                       tired (0 to 1), cracked, out (share of this year in the shop), worst (hardest storm, g),
 //                       young (years a refit took off its age) }
 //   nextId            the next plane's id. Ids are never reused.
@@ -10,6 +11,10 @@
 //   seen              cards already shown, by id
 //   era               0 plays the plain history; any other number shifts the bad years a little (eras.js)
 //   lock              fuel bought ahead: { price, until }, or null
+//   pace              how hard you fly a place: { its id: 'easy' or 'flat' }. Missing means steady.
+//   hangars, open     how many hangars, and the ids of places you paid to open
+//   loan              what you owe the bank
+//   offers, deals     contracts you could sign, and ones you did (see contracts.js)
 //   log               { year, net } for each year flown       seed   for the dice
 import { completeDesign, stats } from './design.js';
 import { START_CASH, START_YEAR } from './eras.js';
@@ -26,6 +31,12 @@ export const newGame = () => ({
   seen: {},
   era: 0,
   lock: null,
+  pace: {},
+  hangars: 1,
+  open: [],
+  loan: 0,
+  offers: [],
+  deals: [],
   log: [],
   seed: 7,
 });

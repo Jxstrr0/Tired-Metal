@@ -28,7 +28,9 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `sim/tech.js` | the tech tree, `limits()`, `choices()`, refits | tech tree and eras |
 | `sim/eras.js` | the span of years, fuel, crowds, fares, loans, news: `market(game, year)` | tech tree and eras |
 | `sim/economy.js` | one plane's year on one route, resale, worth | tech tree and eras |
-| `sim/manage.js` | who flies where, forecast, fleet room | airline management |
+| `sim/manage.js` | who flies where, how hard, standby planes, hangars, the year's forecast | airline management |
+| `sim/bank.js`, `sim/contracts.js` | the loan; jobs people pay for, each one a design brief | airline management |
+| `sim/desk.js` | the three things that most need the player this year | airline management; any subject can add a line |
 | `sim/wear.js` | storms, tired metal, repairs | metal fatigue |
 | `sim/year.js` | flies one year, in named steps | shared: add a step, keep it short |
 | `sim/airline.js` | the saved airline, buying, the dice | shared: add a field with a default |
@@ -55,6 +57,8 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 - A tile on the design screen: a function in `TILES` (`screens/bench.js`).
 - A card at the start of a year: a function in `CARDS` (`screens/cards.js`).
 - Something that happens every year: a step in `sim/year.js`.
+- Something the player should deal with this year: a line in `desk()` (`sim/desk.js`), with a rank and a screen to open. It shows the top three.
+- Planned work on a plane: `sendToShop()` (`sim/manage.js`) takes the money and the time, and knows if the hangar is full.
 - A new kind of moment in the air: a step in `STEPS` (`play/flight.js`).
 
 ## Checking
