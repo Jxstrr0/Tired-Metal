@@ -15,7 +15,7 @@ export const hangar = {
   scene: null, // only there while you're in it
   p: null, // the plane from the fleet that's standing there
   spots: [],
-  near: null, // where the camera is leaning in: { at, out, from, view, start }
+  near: null, // where the camera is leaning in: { at, dir, view, start }
   scuffs: [], // spots with a harmless scratch, so not every mark is a crack
   onTap: null, // called with what the thumb hit: { point, face, object }. Only the inspection listens.
 };
@@ -65,6 +65,30 @@ export function showMarks() {
   wakeView();
 }
 
+// Which way to look from: a bit toward where you were standing, unless another part of the plane is in the way.
+function clearView(at, out, from, view) {
+  const side = from.clone().addScaledVector(out, -from.dot(out)), // only the part along the skin
+    turned = side.clone().cross(out),
+    from0 = at.clone().addScaledVector(out, 0.25);
+  const ways = [
+    [0.55, 0],
+    [0, 0],
+    [-0.55, 0],
+    [0, 0.7],
+    [0, -0.7],
+    [1.2, 0],
+    [-1.2, 0],
+  ].map(([a, b]) => out.clone().addScaledVector(side, a).addScaledVector(turned, b).normalize());
+  const clear = (dir) => {
+    ray.set(from0, dir);
+    ray.far = view * 1.3;
+    const blocked = ray.intersectObjects(targets, false).length;
+    ray.far = Infinity;
+    return !blocked && at.y + dir.y * view > 0.35; // and not under the floor
+  };
+  return ways.find(clear) ?? ways[0];
+}
+
 // Bring the camera up close to a spot. `near` under 1 gets closer than usual.
 export function leanIn(spotId, near = 1) {
   const spot = hangar.spots.find((s) => s.id === spotId);
@@ -74,7 +98,7 @@ export function leanIn(spotId, near = 1) {
   leanTo(at, z, from, spot.view * near);
 }
 function leanTo(at, out, from, view) {
-  hangar.near = { at, out, from, view, start: at.clone() };
+  hangar.near = { at, dir: clearView(at, out, from, view), view, start: at.clone() };
   wakeView();
 }
 export function stepBack() {
@@ -157,7 +181,7 @@ export function hangarTick(dt) {
   if (near) {
     const far = near.view / Math.sqrt(Math.max(0.45, seen));
     toLook.copy(near.at);
-    toEye.copy(near.out).multiplyScalar(0.85).addScaledVector(near.from, 0.55).setLength(far).add(near.at);
+    toEye.copy(near.dir).multiplyScalar(far).add(near.at);
   } else {
     const far = ((W < H ? 0.8 / Math.max(0.42, (W / H) * 1.05) : 0.86) * size) / Math.sqrt(Math.max(0.5, seen * 1.35));
     toEye.set(

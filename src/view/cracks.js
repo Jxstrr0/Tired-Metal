@@ -193,7 +193,7 @@ function sticker(targets, spot, cell, w, h, { dx = 0, dy = 0, turn = 0, mat = 'f
     under = drop(at, targets),
     panel = under?.object,
     // Wings bend while they're being drawn, so the shape the ray hits can be a little off from the skin you see.
-    bent = under ? V().copy(at).sub(under.point) : V();
+    bent = under && spot.bends ? V().copy(at).sub(under.point) : V();
   for (let i = 0; i < p.count; i++) {
     const a = p.getX(i) * w,
       b = p.getY(i) * h,

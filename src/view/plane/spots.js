@@ -29,6 +29,7 @@ export function findSpots(m, { body, tail, stab, wings, wheels, win0, pitch, eng
         const g = w.rib(s),
           p = wingPoint(m, s, c, o, w.side);
         add(id + R, name, g, v(p[0], p[1] - m.rise(s), 0), v(0, o, 0), along, size, view);
+        out.at(-1).bends = true; // it rides on the wing
       };
     at('root', 'Where the wing meets the body', Math.min(0.3, (r * 1.12) / m.b), 0.34, 1, v(1, 0, 0.12), 0.5, 3);
     at('spar', 'Middle of the wing', 0.48, 0.32, 1, v(1, 0, 0.1), 0.42, 3);

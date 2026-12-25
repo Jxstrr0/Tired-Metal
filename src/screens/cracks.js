@@ -24,14 +24,15 @@ export function timeLeft(p, id) {
 }
 
 const lifeText = (y) => (y >= 20 ? 'more than 20 years' : yearsText(y));
-// One line that points back at the design: how long it lasts here.
-export function moral(p, id) {
-  const r = sim.routeOf(p),
-    years = r && sim.jointLasts(p.d, r, id);
-  if (!r) return '';
-  return years >= 20
-    ? "The design isn't to blame. This metal is just old."
-    : `This design cracks here after ${lifeText(years)}.`;
+// Did the design do this, or is the metal just old? One line each.
+const life = (p, id) => (sim.routeOf(p) ? sim.jointLasts(p.d, sim.routeOf(p), id) : 0);
+const blame = (p, id) => (life(p, id) < 20 ? sim.because(p.d, sim.routeOf(p), id) : '');
+function moral(p, id) {
+  const years = life(p, id);
+  if (!years) return '';
+  return years < 20
+    ? `This design cracks here after ${lifeText(years)}.`
+    : "The design isn't to blame. This metal is just old.";
 }
 // Versions of this plane that wouldn't crack there, as buttons, or '' if there aren't any.
 export function betterVersions(p, id, r = sim.routeOf(p)) {
@@ -85,7 +86,7 @@ function choose(id, planes, all) {
   show(
     'crack',
     `<h1>${crackLength(g.crack)} crack at the ${sim.placeName(g.spot)}</h1>
-    <p>${timeLeft(p, id)} ${sim.because(p.d, sim.routeOf(p), id)}</p>
+    <p>${timeLeft(p, id)} ${blame(p, id)}</p>
     ${others ? `<p><b style="color:var(--red)">${sisters}</b> ${full}</p><div class="tabs"><button data-all="1" class="${all ? 'on' : ''}">Fix all ${planes.length}</button><button data-all="" class="${all ? '' : 'on'}">Just this one</button></div>` : full && `<p>${full}</p>`}
     ${jobs.map((j) => `<button class="opt" data-how="${j.how}">${j.name}, ${cheap(j.cost)}<small>${shopTime(j.out)}. ${note[j.how]}</small></button>`).join('')}
     <p style="margin:10px 0 0">${moral(p, id)}</p>
@@ -106,7 +107,7 @@ function choose(id, planes, all) {
 function showVersions(id, planes, all) {
   const [p] = planes,
     { list } = betterVersions(p, id),
-    why = `${sim.because(p.d, sim.routeOf(p), id)} ${moral(p, id)}`;
+    why = `${blame(p, id)} ${moral(p, id)}`;
   show(
     'versions',
     `<h1>Build one that won't crack there</h1><p>${why} ${list.length ? '' : 'No single change fixes that.'}</p>
