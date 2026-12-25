@@ -37,8 +37,8 @@ export function curve(xs, ys) {
 }
 
 // Skin stretched over a row of rings. Each ring is a list of [x, y, z], all the same length.
-// uv, if given, is one [u, v] per point. `flip` turns the skin inside out (for mirrored parts).
-export function loft(rings, { closed = true, flip = false, uv, capStart = false, capEnd = false } = {}) {
+// uv, if given, is one [u, v] per point, and capUv is for the flat ends. `flip` turns the skin inside out (for mirrored parts).
+export function loft(rings, { closed = true, flip = false, uv, capStart = false, capEnd = false, capUv } = {}) {
   const R = rings.length,
     P = rings[0].length,
     sides = closed ? P : P - 1,
@@ -75,10 +75,10 @@ export function loft(rings, { closed = true, flip = false, uv, capStart = false,
     const o = n;
     point(
       [0, 1, 2].map((k) => ring.reduce((s, p) => s + p[k], 0) / P),
-      0.5,
-      0.5,
+      capUv?.[0] ?? 0.5,
+      capUv?.[1] ?? 0.5,
     );
-    for (const p of ring) point(p, 0, 0);
+    for (const p of ring) point(p, capUv?.[0] ?? 0, capUv?.[1] ?? 0);
     for (let j = 0; j < P; j++) {
       const a = o + 1 + j,
         b = o + 1 + ((j + 1) % P);
