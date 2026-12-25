@@ -102,7 +102,8 @@ async function take(p) {
 // Look at it from the right-hand side, a little from above, with its nose and tail at the edges and its wheels at the bottom
 function frame(camera, plane) {
   const box = new THREE.Box3().setFromObject(plane.body),
-    wide = (box.max.x - box.min.x) * 1.03,
+    { y: top } = new THREE.Box3().setFromObject(plane.root).max,
+    wide = Math.max((box.max.x - box.min.x) * 1.03, (top * 1.12 * W) / H), // a tall tail needs a wider picture
     tall = (wide * H) / W,
     middle = (box.max.x + box.min.x) / 2;
   Object.assign(camera, { left: -wide / 2, right: wide / 2, top: tall * 0.94, bottom: -tall * 0.06, near: 1, far: 400 });
