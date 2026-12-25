@@ -71,6 +71,11 @@ test('a save from an older version still loads', () => {
   assert.ok(Number.isFinite(sim.flyYear(game).net));
 });
 
+test('a plane at a place that no longer exists is parked, not lost', () => {
+  const game = sim.completeGame({ year: 1990, cash: 3, mk: 1, planes: [{ mk: 1, built: 1988, route: 'atlantis', d: {} }] });
+  assert.equal(game.planes[0].route, null);
+});
+
 test('plane ids are never reused', () => {
   const game = { ...sim.newGame(), cash: 100 };
   sim.buy(game, STRONG, 2, 1);
