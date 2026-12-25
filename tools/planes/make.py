@@ -26,7 +26,7 @@ if __name__ == '__main__':
     shapes = json.loads(subprocess.run(['node', os.path.join(HERE, 'shapes.mjs')], check=True, capture_output=True).stdout)
     jobs = [('nose', 'make', shape, deck) for deck, shape in shapes['noses'].items()]
     jobs += [('props', 'cowl', name) for name in props.COWLS]
-    jobs += [('props', 'blades'), ('gear', 'make')]
+    jobs += [('props', 'blades'), ('gear', 'make'), ('wing', 'make')]
     parts, about = {}, {}
     with ProcessPoolExecutor() as pool:
         for made, facts in pool.map(run, jobs):

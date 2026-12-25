@@ -3,6 +3,7 @@
 // close you look and dragging a slider costs no memory. Only the marks of age come from pictures.
 import * as T from 'three';
 import { picture } from '../../load.js';
+import { INKS } from './models.js';
 
 // ---- the airline's name, drawn once and shared by every plane ----
 let titles, titlesText;
@@ -79,7 +80,7 @@ vec3 bumpy(vec3 N, float h){ h *= smoothstep(.05, .012, length(fwidth(vP))); vec
 
 // Skins: 0 aluminum, 1 bonded, 2 lithium, 3 carbon.
 const BODY = /* glsl */ `
-uniform float uPanes, uNose, uTail, uPitch, uWin0, uWin1, uDeck, uStyle, uOpen, uReg; uniform vec2 uName; uniform vec3 uWing;
+uniform float uPanes, uNose, uTail, uPitch, uWin0, uWin1, uDeck, uStyle, uOpen, uReg; uniform vec2 uName; uniform vec3 uWing, uStab;
 uniform sampler2D uText;
 void paint(inout vec3 col){
   float x = vP.x, a = uL * .5 - x, z = x + uL * .5, side = vP.z < 0. ? -1. : 1.;
@@ -109,6 +110,9 @@ void paint(inout vec3 col){
     lay(col, uC1, inside(-c0 * uL)); lay(col, uC0, inside(-c1 * uL)); lay(col, uC2, inside(-c2 * uL));
     float y = vP.y / uR + .80; lay(col, uC0, inside(y * uR) * (1. - inside(-c0 * uL)));
   }
+
+  // the bare plate a low tailplane slides over as it tilts
+  if (uStab.z > .5) { float p = box(vec2(x - uStab.x, vP.y - uR * .1), vec2(uStab.y, uR * .30), uR * .28), on = inside(p); lay(col, vec3(.56, .58, .61), on); pMetal = mix(pMetal, .8, on); pRough = mix(pRough, .34, on); col *= 1. - outline(p, .006) * .4; }
 
   // ---- airline name and registration ----
   float len = uName.y, hh = len * 128. / 740. * .5;
@@ -192,13 +196,28 @@ void paint(inout vec3 col){
 }
 `;
 
-const WING = /* glsl */ `
+// Small parts that sit in a painted skin, each point with its own colour (bits.js).
+const SMALL = /* glsl */ `
+uniform vec4 uInk[INKS];
+bool small(inout vec3 col){
+  if (vU.x < 9.) return false;
+  vec4 ink = uInk[int(vU.x - 9.5)]; float dirt = uTired * clamp(1.1 - vOpen, .15, .85);
+  col = mix(ink.rgb, vec3(.07, .05, .035), dirt); pMetal = step(ink.w, 0.) * (1. - dirt) * .85; pRough = mix(abs(ink.w), .85, dirt); pOpen = 1.;
+  return true;
+}
+`;
+
+const WING = SMALL + /* glsl */ `
 uniform float uStress, uB, uBoot, uFlapIn, uFlapOut, uWalk, uBrace, uStyle, uChord, uSpare, uOpen;
+uniform float uReal, uJet; // uReal: 1 if the flaps are pieces of their own, so their gaps needn't be painted on
 uniform vec4 uEz;
 void paint(inout vec3 col){
+  if (small(col)) return;
   float c = vU.x, z = vU.y, s = z / uB, top = step(0., vN.y), f = max(fwidth(vP.x) + fwidth(vP.z), 1e-5) * .7, ch = uChord * (1. - .5 * s);
   col = uSkin > 2.5 ? vec3(.80, .81, .82) : mix(vec3(.70, .72, .74), vec3(.80, .81, .82), top); pRough = .3; pMetal = 0.;
-  if (uSkin < 1.5) { float bare = step(.055, c) * step(c, .7); col = mix(col, vec3(.78, .79, .81), bare); pMetal = bare * .62; pRough = mix(pRough, .36, bare); }
+  // the box in the middle that takes the load: bare metal, or painted grey against the weather. The parts that move are white.
+  { float box = step(.055, c) * inside((c - .66) * ch) * step(s, .93), bare = uSkin < 1.5 ? 1. : 0.;
+    col = mix(col, mix(vec3(.40, .42, .45), vec3(.60, .62, .65), bare), box); pMetal = box * bare * .62; pRough = mix(pRough, mix(.42, .36, bare), box); }
   float fc = max(fwidth(c), 1e-5) * 1., cx = c * ch;
   // tip colours
   float tip = s - .93;
@@ -210,17 +229,24 @@ void paint(inout vec3 col){
   float metalSkin = uSkin < 2.5 ? 1. : 0., few = uSkin > .5 && uSkin < 1.5 ? 0. : metalSkin;
   float nail = max(rivets(rib, cx, f), rivets(sp, z, f)) * few;
   float mov = step(.68, c), cut = min(min(abs(s - uFlapIn), abs(s - uFlapOut)), min(abs(s - uFlapOut - .03), abs(s - .93))) * uB;
-  line = max(line * (1. - mov * .8), max(seam((c - .72) * ch, .012, f), seam(cut, .012, f) * mov) * step(uFlapIn, s) * step(s, .935));
-  float spo = box(vec2((c - .63) * ch, every(z - uFlapIn * uB, (uFlapOut - uFlapIn) * uB / 3.) - (uFlapOut - uFlapIn) * uB / 6.), vec2(.05 * ch, (uFlapOut - uFlapIn) * uB / 6. - .05), .02);
+  line = max(line * (1. - mov * .8), max(seam((c - .72) * ch, .012, f), seam(cut, .012, f) * mov) * step(uFlapIn, s) * step(s, .935) * (1. - uReal));
+  float spo = box(vec2((c - mix(.63, .75, uReal)) * ch, every(z - uFlapIn * uB, (uFlapOut - uFlapIn) * uB / 3.) - (uFlapOut - uFlapIn) * uB / 6.), vec2(mix(.05, .07, uReal) * ch, (uFlapOut - uFlapIn) * uB / 6. - .05), .02);
   line = max(line, clamp(1. - (abs(spo) - .006) / f, 0., 1.) * min(1., .014 / f) * top * step(uFlapIn, s) * step(s, uFlapOut));
+  // jets have slats along the front; every wing has filler caps on top and rows of oval hatches below
+  if (uJet > .5) line = max(line, max(seam((c - .125) * ch, .010, f) * top, seam(every(z - uFlapIn * uB, uB * .17), .010, f) * step(c, .125)) * step(uFlapIn, s) * step(s, .93));
+  float hatch = top > .5 ? length(vec2(z - uB * .62, (c - .30) * ch)) - .09 : length(vec2(every(z + .41, .82) * 1.7, (c - .42) * ch)) - .20;
+  line = max(line, outline(hatch, .006) * step(s, .92) * step(uR * 1.2, z));
   col *= 1. - line * .5 - nail * .2; pHeight = -line * .005 + nail * .0015;
   float qx = sin(z * 3.14159 / .82), qy = sin(cx * 3.14159 / .3); pHeight += metalSkin * .0013 * qx * qx * qy * qy * (1. + uTired) * smoothstep(.06, .01, f);
   // about to break: the thin skin buckles into slanting ripples, worst near the body, and the paint starts to crack along them
   if (uStress > 0.) { float w = sin((z * 1.0 + cx * .9) * 13.) , zone = smoothstep(.62, .05, s) * smoothstep(.14, .24, c) * smoothstep(.70, .58, c) * uStress; pHeight += w * .016 * zone * metalSkin * smoothstep(.09, .02, f); col *= 1. - .30 * zone * smoothstep(.55, 1., w) * metalSkin; }
   // the front edge: rubber ice boots on props, polished metal on jets
   float le = inside((c - mix(.045, .04, uBoot)) * ch);
-  if (uBoot > .5) { lay(col, vec3(.045), le); pRough = mix(pRough, .62, le); pMetal *= 1. - le; float rr = seam(every(z, .16), .008, f) * le; pHeight -= rr * .004; }
+  if (uBoot > .5) { lay(col, vec3(.045), le); pRough = mix(pRough, .62, le); pMetal *= 1. - le; float rr = seam(every(z, .16), .008, f) * le; pHeight -= rr * .004; col += .03 * le * smoothstep(.5, 1., abs(sin(cx * 80.))); }
   else { lay(col, vec3(.72, .73, .75), le); pMetal = mix(pMetal, 1., le); pRough = mix(pRough, .16, le); }
+  // the landing light, behind glass in the front edge
+  { vec2 q = vec2(z - uB * .7, (top * 2. - 1.) * sqrt(max(c, 0.)) * .19 * ch); float w = box(q, vec2(.21, .075), .05), glass = inside(w), bulb = length(vec2(abs(q.x) - .095, q.y)), lamp = inside(bulb - .06) * glass;
+    lay(col, vec3(.42, .44, .47), inside(w - .015)); lay(col, vec3(.05, .055, .06), glass); lay(col, vec3(.62, .64, .66), lamp); lay(col, vec3(1.), inside(bulb - .025) * glass); pMetal *= 1. - glass; pRough = mix(pRough, .06, glass); }
   // where you may walk
   if (top > .5) { float w = max(seam((c - .20) * ch, .012, f), seam((c - .60) * ch, .012, f)) * step(s, uWalk); w = max(w, seam((s - uWalk) * uB, .012, f) * step(.20, c) * step(c, .60)); lay(col, vec3(.10, .11, .13), w * .8); }
   // a second spar shows as a row of heavy bolts; braces as plates over the root
@@ -240,9 +266,10 @@ void paint(inout vec3 col){
 `;
 
 // Fin and tailplane. vU.x runs front to back, vU.y is height (fin) or span (tailplane), both 0 to 1.
-const TAIL = /* glsl */ `
-uniform float uStyle, uFin, uSpanM, uChord;
+const TAIL = SMALL + /* glsl */ `
+uniform float uStyle, uFin, uSpanM, uChord, uReal, uBoot;
 void paint(inout vec3 col){
+  if (small(col)) return;
   float c = vU.x, s = vU.y, f = max(fwidth(vP.x) + fwidth(vP.y) + fwidth(vP.z), 1e-5) * .6;
   col = uBase; pRough = .24; pMetal = 0.;
   if (uFin > .5) {
@@ -250,11 +277,14 @@ void paint(inout vec3 col){
     else if (uStyle < 1.5) { col = uC0; float d = (s - .28 - c * .55) * uSpanM; lay(col, uC1, inside(abs(d) - .10 * uSpanM)); lay(col, uBase, inside(abs(d - .17 * uSpanM) - .025 * uSpanM)); }
     else { col = uC2; float d = length(vec2((c - 1.25) * .9, s - .15)) ; lay(col, uC0, inside((d - .98) * uSpanM)); lay(col, uC1, inside((d - .66) * uSpanM)); lay(col, uBase, inside(abs(d - .68) * uSpanM - .022 * uSpanM)); }
   }
-  float hinge = seam((c - .68) * uChord, .012, f), rib = every(s * uSpanM, .7), line = max(hinge, seam(rib, .005, f) * (uSkin > 2.5 ? 0. : .8));
-  if (uFin > .5) line = max(line, seam((s - .5) * uSpanM, .01, f) * step(.68, c));
+  float hinge = seam((c - .68) * uChord, .012, f) * (1. - uReal), rib = every(s * uSpanM, .7), line = max(hinge, seam(rib, .005, f) * (uSkin > 2.5 ? 0. : .8));
+  // the trim tab, a small flap on the back of the moving part
+  { float t = box(vec2((c - .97) * uChord, (s - .36) * uSpanM), vec2(.085 * uChord, .17 * uSpanM), .01); line = max(line, seam(t, .008, f)); }
+  if (uFin > .5) line = max(line, seam((s - .62) * uSpanM, .01, f) * step(.68, c));
   float nail = rivets(rib, c * uChord, f) * (uSkin < .5 || (uSkin > 1.5 && uSkin < 2.5) ? 1. : 0.);
   col *= 1. - line * .5 - nail * .2; pHeight = -line * .005 + nail * .0015;
-  float le = inside((c - .05) * uChord) * (uFin > .5 ? step(.29, s) : 1.); lay(col, vec3(.70, .71, .73), le); pMetal = mix(pMetal, 1., le); pRough = mix(pRough, .18, le);
+  float le = inside((c - .05) * uChord) * (uFin > .5 ? step(.29, s) : 1.); lay(col, mix(vec3(.70, .71, .73), vec3(.045), uBoot), le); pMetal = mix(pMetal, 1. - uBoot, le); pRough = mix(pRough, mix(.18, .55, uBoot), le);
+  pHeight -= seam(every(s * uSpanM, .16), .008, f) * le * uBoot * .004;
   age(col, vec2(s * uSpanM + uFin * 4., c * uChord), smoothstep(.10, 0., min(rib, abs(c - .68) * uChord)), smoothstep(.2, 0., s) * uFin, uSkin < 2.5 ? 1. : 0., 1. - le * .6);
   pOpen = 1.;
 }
@@ -284,6 +314,7 @@ void paint(inout vec3 col){
 }
 `;
 
+const INK_COUNT = Object.keys(INKS).length;
 const KINDS = { body: BODY, wing: WING, tail: TAIL, pod: POD };
 
 // The bend and the flaps happen on the graphics chip too, so a flexing wing costs nothing extra.
@@ -346,6 +377,7 @@ function build(kind) {
         'void main() {',
         `${KINDS[kind].replace(/COCK_X|COCK_LO|COCK_HI|POST_A|POST_B|AZ_END/g, (k) => ({ COCK_X: '.60', COCK_LO: '.40', COCK_HI: '.72', POST_A: '.62', POST_B: '1.12', AZ_END: '1.62' })[k])}\nvoid main() {`,
       )
+      .replace('uInk[INKS]', `uInk[${INK_COUNT}]`)
       .replace('#include <color_fragment>', 'paint(diffuseColor.rgb); diffuseColor.rgb *= mix(PAINT, 1., pMetal);')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = pRough;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = pMetal;')

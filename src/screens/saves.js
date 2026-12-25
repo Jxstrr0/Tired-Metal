@@ -1,5 +1,5 @@
 // Saves: backup codes you keep yourself, and the cloud backup.
-import { restore, savedText, unpack } from '../save.js';
+import { restore, savedText, setAside, unpack } from '../save.js';
 import { track } from '../site/analytics.js';
 import { fromCode, toCode } from '../site/backup.js';
 import { canGoOnline, carryOn, findOnline, online, setOnline, showCode } from '../site/online.js';
@@ -8,6 +8,8 @@ import { $, onTap, show } from '../ui/sheet.js';
 import { resume, showStart, summary } from './menu.js';
 
 const KEY = 'tired-metal-backup'; // when you last made a code
+// Safari on an iPhone clears what a page has kept after a week or so without a visit, but not a Home Screen app's.
+const homeScreen = 'standalone' in navigator && !navigator.standalone;
 const FORTNIGHT = 14 * 864e5;
 
 function lastBackup() {
@@ -30,6 +32,7 @@ export const backupDue = () =>
 
 export function showSaves() {
   const last = lastBackup(),
+    old = setAside(),
     cloud = !online.on ? 'Off. Keeps a copy online, under a private code.' : online.failed ? "On, but the last copy didn't go. It'll try again." : online.last ? `On. Last copy ${day(online.last)}.` : 'On.';
   show(
     'saves',
@@ -37,11 +40,14 @@ export function showSaves() {
     <button class="opt" id="make">Make a backup code<small>${last ? `Last one ${day(last)}.` : 'Text you can keep in a note or a file.'}</small></button>
     ${canGoOnline ? `<button class="opt" id="cloud">Cloud backup<small>${cloud}</small></button>` : ''}
     <button class="opt" id="paste">Restore an airline<small>From a backup code${canGoOnline ? ' or a cloud code' : ''}.</small></button>
+    ${old ? `<button class="opt" id="old">Bring back your last airline<small>${summary(old.game)}.</small></button>` : ''}
+    ${homeScreen ? `<p class="tip"><b>Keep it on your Home Screen.</b> Tap Share, then Add to Home Screen. It opens full screen, and your phone is less likely to clear it. It starts with its own saves, so make a backup code first and restore it there.</p>` : ''}
     <div class="row"><button class="go" id="back">Done</button></div>`,
   );
   onTap('#make', showBackup);
   onTap('#cloud', showCloud);
   onTap('#paste', () => showRestore());
+  onTap('#old', () => showFound(old, old));
   onTap('#back', () => showStart());
 }
 
@@ -144,7 +150,7 @@ function showRestore() {
 function showFound(found, theirs) {
   show(
     'found',
-    `<h1>Found an airline</h1><p>${summary(theirs.game)}${theirs.at ? `, saved ${day(+theirs.at)}` : ''}.</p><p>It takes the place of the one on this phone: ${summary(app.game)}.</p>
+    `<h1>Found an airline</h1><p>${summary(theirs.game)}${theirs.at ? `, saved ${day(+theirs.at)}` : ''}.</p><p>The one on this phone (${summary(app.game)}) is put aside.</p>
     <div class="row"><button class="alt" id="back">Keep mine</button><button class="go" id="use">Use this one</button></div>`,
   );
   onTap('#back', showSaves);

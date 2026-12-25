@@ -35,7 +35,7 @@ const jobs = [
 export function getReady() {
   startLoading();
   setTimeout(async function check() {
-    if (isQuiet()) await jobs.shift()();
+    if (isQuiet() || app.mode === 'start') await jobs.shift()();
     if (jobs.length) setTimeout(check, 400);
   }, 400);
 }

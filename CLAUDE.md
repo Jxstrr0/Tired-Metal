@@ -59,7 +59,9 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `screens/` | one file per screen | whoever owns the subject |
 | `css/style.css`, `css/airline.css`, `ui/icons.js`, `ui/dials.js`, `look/` | the look: colours, type, buttons, icons, dials, the panel's paint and wear (made by `tools/look.py`) | the interface thread |
 | `ui/sheet.js`, `state.js`, `main.js` | the page, what's going on now, the start | the build thread |
-| `screens/menu.js`, `screens/saves.js`, `css/menu.css` | the start screen, Settings, Help, and the Saves screen | the launch thread |
+| `screens/menu.js`, `screens/saves.js`, `css/menu.css` | the start page, Settings, Help, and the Saves screen | start page and settings |
+| `play/start.js` | the start page's view: your newest plane flying over the place it works, with its own camera | start page and settings |
+| `prefs.js` | what the player picked in Settings, handed to the part of the game each choice changes | start page and settings |
 | `site/` | everything that ties it to longlight.games (below) | the launch thread |
 | `version.js`, `boot.js`, `sw.js`, `manifest.webmanifest`, `icons/` | the version, what to say if it won't start, playing offline | the launch thread |
 | `save.js`, `cloud.js`, `audio.js`, `phone.js`, `play/stage.js`, `play/camera.js`, `play/wake.js`, `play/pace.js`, `play/ready.js`, `play/cut.js`, `play/thumb.js`, `load.js` | saves, starting and stopping sound, speed | saves, speed and sound |
@@ -74,7 +76,8 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
   `worry(game, p)` and `hasKnownCrack(p)` are safe. `p.tired` is just the worst of it, for the paint and the wear bar.
 - **Blender's parts** (`view/plane/models.js`): `part('cowl_t80')` hands you points, triangles, what each point is made of and
   how open it is to the sky, or nothing until the file has loaded, so always keep a simple shape to fall back on. The game puts parts
-  together and stretches them to the design. Wings, tail and the tube of the body are still made in code. To change a part, edit its
+  together and stretches them to the design. Wings, tail and the tube of the body are made in code, with small Blender parts set into
+  their skin by `hang()` (`view/plane/bits.js`), so they bend with the wing and cost no extra draw call. To change a part, edit its
   script in `tools/planes/` and run `python tools/planes/make.py` (`wear.py` for the dirt, chips and dents). Never edit the files they make.
 - **The plane model** (`buildPlane(d, mk, tired, opts)`): `bend`, `stress`, `flaps`, `gearUp` and `spin` move it; `breakWing(i)` and
   `breakBody()` hand you loose pieces to throw; `spots` are the places metal cracks. The map uses
@@ -103,6 +106,8 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 - Something that happens every year: a step in `sim/year.js`.
 - Something the player should deal with this year: a line in `desk()` (`sim/desk.js`), with a rank and a screen to open. It shows the top three.
 - Planned work on a plane: `sendToShop()` (`sim/manage.js`) takes the money and the time, and knows if the hangar is full.
+- A setting: a default in `prefs` and what it does in `APPLY` (`src/prefs.js`), then a `setting()` row in `showSettings()` (`screens/menu.js`).
+- The app icon: change `icons/icon.svg`, then run `node tools/icons.mjs`. Keep the picture inside `<g id="art">`.
 - A new kind of moment in the air: a step in `STEPS` (`play/flight.js`).
 
 ## Saves
@@ -111,6 +116,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
   copy needs the private page published with the `db` and `user` capabilities. Anywhere else it does nothing.
 - Call `save()` when a screen has settled, never in the middle of a year. Anything new to remember goes in `game` or a
   design, with a default, and it's saved by itself.
+- `startOver()` and `restore()` put the airline they replace aside under `tired-metal-1-replaced`, and Saves can bring it back.
 - The Saves screen makes a backup code (`site/backup.js`, starts `TM1:`) and keeps an online backup if the player turns it on
   (`site/online.js`). Reading a code checks its shape strictly: anyone can write one, so nothing in it is ever run or shown raw.
 - Every key this game stores starts with `tired-metal-`. Never clear anything outside that.

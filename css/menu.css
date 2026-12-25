@@ -1,4 +1,158 @@
-/* The start screen, Saves, Settings and Help */
+/* The start page: the title over the sky, the plane in the middle, and the buttons under your thumb. The sheet covers the
+   whole screen here, but only its buttons catch a touch, so you can still turn the view. */
+#sheet[data-view='start'] {
+  top: 0;
+  max-height: none;
+  max-width: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  border-radius: 0;
+  padding: calc(26px + env(safe-area-inset-top, 0px)) 20px calc(8px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(#0b0d0d66, #0b0d0d00 34%, #0b0d0d00 58%, #0b0d0dbf);
+  box-shadow: none;
+  pointer-events: none;
+}
+#sheet[data-view='start'] :is(button, a) {
+  pointer-events: auto;
+}
+#title,
+#boot {
+  text-align: center;
+}
+#title h1,
+#boot h1 {
+  margin: 0;
+  color: #fff;
+  font-size: min(25vw, 15vh, 128px);
+  line-height: 0.82;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+}
+/* a crack through the letters: the shape that's left is everything except the crack */
+#title h1,
+#boot h1 {
+  --crack: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath fill-rule='evenodd' d='M0 0H100V100H0zM101 72.5L93 78 88 71.5 79 82 73 74.5 62 85.4 61.4 84.6 73 71 79 77.5 88 66.5 93 72.5 101 66z'/%3E%3C/svg%3E");
+  -webkit-mask: var(--crack) 0 0 / 100% 100% no-repeat;
+  mask: var(--crack) 0 0 / 100% 100% no-repeat;
+}
+#title h1 {
+  width: min-content;
+  margin: 0 auto;
+}
+#boot h1 {
+  width: min-content;
+}
+#title p {
+  margin: 12px auto 0;
+  max-width: 300px;
+  color: #fff;
+  line-height: 1.4;
+  text-wrap: balance;
+  text-shadow: 0 1px 6px #14243a99;
+}
+@media (max-height: 700px) {
+  #title p {
+    display: none; /* the plane needs the room more */
+  }
+}
+#doors {
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+}
+#doors > button {
+  margin-top: 8px;
+}
+#doors .go {
+  min-height: 62px;
+  font-size: 20px;
+}
+#doors button small {
+  display: block;
+  font: 400 13px/1.3 var(--text);
+}
+#doors .row {
+  margin-top: 8px;
+}
+#doors .foot {
+  color: #fff;
+}
+@media (min-width: 900px) {
+  #sheet[data-view='start'] {
+    left: 0;
+    bottom: 0;
+    width: 520px;
+    padding: 48px;
+    background: linear-gradient(90deg, #0b0d0d99, #0b0d0d00);
+  }
+  #title h1,
+  #title p {
+    margin-left: 0;
+    text-align: left;
+  }
+}
+/* Loading: the same title in the same place, so nothing jumps when the plane appears */
+#boot {
+  place-content: start center;
+  padding-top: calc(26px + env(safe-area-inset-top, 0px));
+  background: linear-gradient(#2f86cf, #d6ecf5 80%);
+  transition: opacity 0.4s;
+}
+#boot.gone {
+  opacity: 0;
+  pointer-events: none;
+}
+#boot p {
+  margin: 12px auto 0;
+  max-width: 300px;
+}
+
+/* Settings */
+.set {
+  padding: 12px 0;
+  border-bottom: 1px solid #1b1f1f;
+  box-shadow: 0 1px 0 #7f898766;
+}
+.set b {
+  display: block;
+  font: 700 16px/1.2 var(--text);
+}
+.set small {
+  display: block;
+  margin-top: 3px;
+  color: var(--soft);
+  font-size: 13px;
+}
+.set .picks {
+  margin-top: 8px;
+}
+.set + .opt {
+  margin-top: 14px;
+}
+.credits p {
+  margin: 0;
+  color: var(--soft);
+}
+/* The way out stays under your thumb while a long page scrolls */
+.done {
+  position: sticky;
+  bottom: calc(-14px - env(safe-area-inset-bottom, 0px));
+  margin: 10px -14px calc(-14px - env(safe-area-inset-bottom, 0px));
+  padding: 8px 14px calc(14px + env(safe-area-inset-bottom, 0px));
+  background: var(--panel);
+}
+.tip {
+  margin: 14px 0 4px;
+}
+.tip b {
+  color: var(--ink);
+}
+#sheet[data-view='help'] h2 {
+  margin-top: 12px;
+}
+/* The start page's row of three, Saves, Settings and Help */
 .trio button {
   padding: 0 4px;
   font-size: 14px;

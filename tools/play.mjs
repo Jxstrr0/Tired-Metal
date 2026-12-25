@@ -57,7 +57,12 @@ async function openGame(before) {
 }
 const ready = async () => {
   await page.waitForFunction(() => window.TM && !document.querySelector('#boot'), null, { polling: 100 });
-  if ((await view()) === 'start') await tap('#on'); // carry on with the saved airline
+  if ((await view()) !== 'start') return;
+  await page.evaluate(() => document.fonts.ready);
+  await run(1);
+  await picture('start');
+  await cost('the start page');
+  await tap('#on'); // the first flight, or carry on with the saved airline
 };
 
 // ---- the hands ----
