@@ -106,7 +106,7 @@ export function forecast(game, year = game.year, places = PLACES) {
     let left = want;
     for (const [i, p] of flying.entries()) {
       const y = planeYear(p, r, year, left, daily[i], m),
-        extra = (y.cost - y.fuel) * (pace.crew - 1);
+        extra = (y.crew + y.care) * (pace.crew - 1);
       y.cost += extra;
       y.profit -= extra;
       left -= y.carried;
@@ -120,7 +120,7 @@ export function forecast(game, year = game.year, places = PLACES) {
         const share = Math.min(gap, s.time);
         if (share < 0.02 || !fit(s.p.d, r).ok) continue;
         const c = planeYear({ ...s.p, out: 0 }, r, year, y.carried, daily[i], m),
-          won = (c.income - c.fuel) * share;
+          won = (c.income - c.fuel - c.fees) * share;
         if (won <= 0) continue;
         gap -= share * Math.min(1, c.room / y.carried);
         s.time -= share;
