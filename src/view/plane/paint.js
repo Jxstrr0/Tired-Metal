@@ -7,19 +7,32 @@ import * as T from 'three';
 let sky;
 export function reflections() {
   if (sky) return sky;
-  const W = 256, H = 128, px = new Uint16Array(W * H * 4), h = T.DataUtils.toHalfFloat;
+  const W = 256,
+    H = 128,
+    px = new Uint16Array(W * H * 4),
+    h = T.DataUtils.toHalfFloat;
   const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const el = (y + .5) / H * 2 - 1, az = x / W * Math.PI * 2;               // -1 straight down, 1 straight up
-    const hills = .035 + .02 * Math.sin(az * 5) + .012 * Math.sin(az * 13 + 1);
-    let c = el > hills ? mix([.92, .98, 1.04], [.13, .33, .72], Math.min(1, (el - hills) * 1.5) ** .6) : el > 0 ? [.10, .17, .13] : mix([.26, .29, .15], [.17, .16, .10], Math.min(1, -el * 1.4));
-    const cloud = Math.sin(az * 4 + 2) * Math.sin(az * 7 + el * 9) * Math.max(0, 1 - Math.abs(el - .33) * 6);
-    if (cloud > .15) c = mix(c, [1.25, 1.25, 1.25], Math.min(1, (cloud - .15) * 2.4));
-    const sun = Math.exp(-(((az - 3.9) ** 2) * 9 + ((el - .62) ** 2) * 40));  // broad, so highlights stay soft
-    c = c.map((v, i) => v + sun * [5, 4.4, 3.4][i]);
-    const o = (y * W + x) * 4;
-    px[o] = h(c[0]); px[o + 1] = h(c[1]); px[o + 2] = h(c[2]); px[o + 3] = h(1);
-  }
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const el = ((y + 0.5) / H) * 2 - 1,
+        az = (x / W) * Math.PI * 2; // -1 straight down, 1 straight up
+      const hills = 0.035 + 0.02 * Math.sin(az * 5) + 0.012 * Math.sin(az * 13 + 1);
+      let c =
+        el > hills
+          ? mix([0.92, 0.98, 1.04], [0.13, 0.33, 0.72], Math.min(1, (el - hills) * 1.5) ** 0.6)
+          : el > 0
+            ? [0.1, 0.17, 0.13]
+            : mix([0.26, 0.29, 0.15], [0.17, 0.16, 0.1], Math.min(1, -el * 1.4));
+      const cloud = Math.sin(az * 4 + 2) * Math.sin(az * 7 + el * 9) * Math.max(0, 1 - Math.abs(el - 0.33) * 6);
+      if (cloud > 0.15) c = mix(c, [1.25, 1.25, 1.25], Math.min(1, (cloud - 0.15) * 2.4));
+      const sun = Math.exp(-((az - 3.9) ** 2 * 9 + (el - 0.62) ** 2 * 40)); // broad, so highlights stay soft
+      c = c.map((v, i) => v + sun * [5, 4.4, 3.4][i]);
+      const o = (y * W + x) * 4;
+      px[o] = h(c[0]);
+      px[o + 1] = h(c[1]);
+      px[o + 2] = h(c[2]);
+      px[o + 3] = h(1);
+    }
   sky = new T.DataTexture(px, W, H, T.RGBAFormat, T.HalfFloatType);
   sky.mapping = T.EquirectangularReflectionMapping;
   sky.colorSpace = T.LinearSRGBColorSpace;
@@ -33,14 +46,24 @@ export function reflections() {
 let titles, titlesText;
 export function lettering(name, reg) {
   if (titles && titlesText === name + reg) return titles;
-  const c = document.createElement('canvas'), g = c.getContext('2d');
-  c.width = 1024; c.height = 128;
-  g.fillStyle = '#000'; g.fillRect(0, 0, 1024, 128);
-  g.fillStyle = '#fff'; g.textBaseline = 'middle';
+  const c = document.createElement('canvas'),
+    g = c.getContext('2d');
+  c.width = 1024;
+  c.height = 128;
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, 1024, 128);
+  g.fillStyle = '#fff';
+  g.textBaseline = 'middle';
   const fit = (text, font, x, w, spacing) => {
-    g.font = font; g.letterSpacing = spacing;
+    g.font = font;
+    g.letterSpacing = spacing;
     const m = g.measureText(text).width;
-    g.save(); g.translate(x + w / 2, 68); g.scale(Math.min(1, w / m), 1); g.textAlign = 'center'; g.fillText(text, 0, 0); g.restore();
+    g.save();
+    g.translate(x + w / 2, 68);
+    g.scale(Math.min(1, w / m), 1);
+    g.textAlign = 'center';
+    g.fillText(text, 0, 0);
+    g.restore();
   };
   fit(name, '700 italic 104px "Helvetica Neue", Arial, sans-serif', 8, 740, '4px');
   fit(reg, '700 84px "Helvetica Neue", Arial, sans-serif', 776, 240, '2px');
@@ -51,7 +74,7 @@ export function lettering(name, reg) {
   return titles;
 }
 
-const COMMON = /* glsl */`
+const COMMON = /* glsl */ `
 varying vec3 vP; varying vec3 vN; varying vec2 vU;
 uniform float uTired, uSkin, uR, uL, uSeed;
 uniform vec3 uC0, uC1, uC2, uBase;
@@ -73,7 +96,7 @@ vec3 bumpy(vec3 N, float h){ h *= smoothstep(.05, .012, length(fwidth(vP))); vec
 `;
 
 // Skins: 0 aluminum, 1 bonded, 2 lithium, 3 carbon.
-const BODY = /* glsl */`
+const BODY = /* glsl */ `
 uniform float uNose, uTail, uPitch, uWin0, uWin1, uDeck, uStyle, uOpen, uReg; uniform vec2 uName;
 uniform sampler2D uText;
 void paint(inout vec3 col){
@@ -189,7 +212,7 @@ void paint(inout vec3 col){
 }
 `;
 
-const WING = /* glsl */`
+const WING = /* glsl */ `
 uniform float uStress, uB, uBoot, uFlapIn, uFlapOut, uWalk, uBrace, uStyle, uChord, uSpare, uOpen;
 uniform vec4 uEz;
 void paint(inout vec3 col){
@@ -238,7 +261,7 @@ void paint(inout vec3 col){
 `;
 
 // Fin and tailplane. vU.x runs front to back, vU.y is height (fin) or span (tailplane), both 0 to 1.
-const TAIL = /* glsl */`
+const TAIL = /* glsl */ `
 uniform float uStyle, uFin, uSpanM, uChord;
 void paint(inout vec3 col){
   float c = vU.x, s = vU.y, f = max(fwidth(vP.x) + fwidth(vP.y) + fwidth(vP.z), 1e-5) * .6;
@@ -261,7 +284,7 @@ void paint(inout vec3 col){
 `;
 
 // Engine covers. vU.x runs 0 at the front lip to 1 at the back, vU.y round the cover.
-const POD = /* glsl */`
+const POD = /* glsl */ `
 uniform float uStyle, uLen, uJet, uElec;
 void paint(inout vec3 col){
   float x = vU.x, f = max(fwidth(vP.x) + fwidth(vP.y) + fwidth(vP.z), 1e-5) * .6, m = x * uLen, y = vP.y;
@@ -285,7 +308,7 @@ void paint(inout vec3 col){
 const KINDS = { body: BODY, wing: WING, tail: TAIL, pod: POD };
 
 // The bend and the flaps happen on the graphics chip too, so a flexing wing costs nothing extra.
-const FLEX = /* glsl */`
+const FLEX = /* glsl */ `
 uniform float uBend, uBm, uFlap;
 attribute vec3 aHinge;                                                    // hinge x, hinge y, how much this point follows the flap
 vec3 flex(vec3 p, inout vec3 n){
@@ -303,19 +326,40 @@ const EASE = `{ vec3 q = outgoingLight; outgoingLight = mix(q, .62 + .38 * (1. -
 
 const pools = {};
 function build(kind) {
-  const flexes = kind === 'wing', U = { uTired: 0, uSkin: 0, uR: 1, uL: 10, uSeed: 0, uC0: new T.Color(), uC1: new T.Color(), uC2: new T.Color(), uBase: new T.Color() };
-  const m = new T.MeshStandardMaterial({ envMap: reflections(), envMapIntensity: .55 }), u = m.userData.u = {};
+  const flexes = kind === 'wing',
+    U = {
+      uTired: 0,
+      uSkin: 0,
+      uR: 1,
+      uL: 10,
+      uSeed: 0,
+      uC0: new T.Color(),
+      uC1: new T.Color(),
+      uC2: new T.Color(),
+      uBase: new T.Color(),
+    };
+  const m = new T.MeshStandardMaterial({ envMap: reflections(), envMapIntensity: 0.55 }),
+    u = (m.userData.u = {});
   for (const k in U) u[k] = { value: U[k] };
   if (flexes) Object.assign(u, { uBend: { value: 0 }, uBm: { value: 1 }, uFlap: { value: 0 } });
-  m.onBeforeCompile = sh => {
+  m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vP; varying vec3 vN; varying vec2 vU;\n${flexes ? FLEX : ''}`)
-      .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\nvN = normal; vU = uv; vP = position;\n${flexes ? 'vec3 flexed = flex(position, objectNormal);' : ''}`)
+      .replace(
+        '#include <common>',
+        `#include <common>\nvarying vec3 vP; varying vec3 vN; varying vec2 vU;\n${flexes ? FLEX : ''}`,
+      )
+      .replace(
+        '#include <beginnormal_vertex>',
+        `#include <beginnormal_vertex>\nvN = normal; vU = uv; vP = position;\n${flexes ? 'vec3 flexed = flex(position, objectNormal);' : ''}`,
+      )
       .replace('#include <begin_vertex>', flexes ? 'vec3 transformed = flexed;' : '#include <begin_vertex>');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\n${COMMON}`)
-      .replace('void main() {', `${KINDS[kind].replace(/COCK_X|COCK_LO|COCK_HI|POST_A|POST_B|AZ_END/g, k => ({ COCK_X: '.60', COCK_LO: '.40', COCK_HI: '.72', POST_A: '.62', POST_B: '1.12', AZ_END: '1.62' })[k])}\nvoid main() {`)
+      .replace(
+        'void main() {',
+        `${KINDS[kind].replace(/COCK_X|COCK_LO|COCK_HI|POST_A|POST_B|AZ_END/g, (k) => ({ COCK_X: '.60', COCK_LO: '.40', COCK_HI: '.72', POST_A: '.62', POST_B: '1.12', AZ_END: '1.62' })[k])}\nvoid main() {`,
+      )
       .replace('#include <color_fragment>', 'paint(diffuseColor.rgb);')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = pRough;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = pMetal;')
@@ -323,11 +367,14 @@ function build(kind) {
       .replace('#include <opaque_fragment>', EASE);
   };
   m.customProgramCacheKey = () => 'plane-' + kind;
-  if (flexes) {                                                           // the shadow has to bend with the wing
-    const s = m.userData.shadow = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking });
-    s.onBeforeCompile = sh => {
+  if (flexes) {
+    // the shadow has to bend with the wing
+    const s = (m.userData.shadow = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }));
+    s.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, u);
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${FLEX}`).replace('#include <begin_vertex>', 'vec3 fn = vec3(0., 1., 0.); vec3 transformed = flex(position, fn);');
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', `#include <common>\n${FLEX}`)
+        .replace('#include <begin_vertex>', 'vec3 fn = vec3(0., 1., 0.); vec3 transformed = flex(position, fn);');
     };
     s.customProgramCacheKey = () => 'plane-wing-shadow';
   }
@@ -336,32 +383,43 @@ function build(kind) {
 // Paint is borrowed and given back, never thrown away: making a new one would make the phone
 // prepare its shaders again, which shows as a stutter on every slider step.
 export function take(kind, values) {
-  const m = (pools[kind] ||= []).pop() || build(kind), u = m.userData.u;
+  const m = (pools[kind] ||= []).pop() || build(kind),
+    u = m.userData.u;
   m.userData.kind = kind;
   for (const k in values) {
     const v = values[k];
     if (!u[k]) u[k] = { value: v };
-    if (v?.isColor) u[k].value.copy(v); else u[k].value = v;
+    if (v?.isColor) u[k].value.copy(v);
+    else u[k].value = v;
   }
   return m;
 }
 // A second copy of some paint, for a piece that has broken off and moves on its own.
 export function copyOf(m) {
-  const v = {}, u = m.userData.u;
+  const v = {},
+    u = m.userData.u;
   for (const k in u) v[k] = u[k].value;
   return take(m.userData.kind, v);
 }
-export function give(m) { if (m.userData.kind) pools[m.userData.kind].push(m); }
+export function give(m) {
+  if (m.userData.kind) pools[m.userData.kind].push(m);
+}
 
 // Everything small: legs, wheels, blades, aerials. Colour, metalness and roughness come with each point.
 export const parts = (() => {
   let m;
   return () => {
     if (m) return m;
-    m = new T.MeshStandardMaterial({ vertexColors: true, envMap: reflections(), envMapIntensity: .55 });
-    m.onBeforeCompile = sh => {
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vMR;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMR = uv;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vMR;').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vMR.y;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vMR.x;').replace('#include <opaque_fragment>', EASE);
+    m = new T.MeshStandardMaterial({ vertexColors: true, envMap: reflections(), envMapIntensity: 0.55 });
+    m.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec2 vMR;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMR = uv;');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec2 vMR;')
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vMR.y;')
+        .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vMR.x;')
+        .replace('#include <opaque_fragment>', EASE);
     };
     m.customProgramCacheKey = () => 'plane-parts';
     return m;

@@ -1,25 +1,101 @@
-<!DOCTYPE html><html lang="en-CA"><meta charset="utf-8"><title>Plane studio</title>
-<script type="importmap">{"imports":{"three":"/vendor/three.module.min.js"}}</script>
-<script type="module">
-import * as T from 'three';
-import { buildPlane } from '/src/view/plane.js';
-import { makeStrip } from '/src/view/strip.js';
-import { ROUTES } from '/src/sim/places.js';
-// the same light as the airfield in the game
-const R = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.toneMapping = T.NoToneMapping;
-const strip = makeStrip(), scene = strip.scene, sun = strip.sun; strip.set(ROUTES[0]); sun.shadow.mapSize.set(2048, 2048);
-window.shoot = s => {
-  const w = s.w || 900, h = s.h || 600; R.setSize(w, h, false); const t0 = performance.now(), P = buildPlane(s.d, s.mk || 1, s.tired || 0, { far: s.far, style: s.style, name: s.air_name }), ms = performance.now() - t0; scene.add(P.root); window.P = P;
-  const S = Math.max(P.span, P.L) * .62, c = sun.shadow.camera; Object.assign(c, { left: -S, right: S, top: S, bottom: -S, near: 1, far: 400 }); c.updateProjectionMatrix();
-  P.root.position.y = s.air ? 120 : 0; if (s.air) { P.gearUp(0); P.spin(20, .03); } if (s.gear != null) P.gearUp(s.gear); if (s.flaps != null) P.flaps(s.flaps); if (s.spin) P.spin(s.spin, .03); if (s.bend != null) P.bend(s.bend * P.span); if (s.stress) P.stress(s.stress);
-  const bits = []; if (s.snap) { const o = P.breakWing(0); o.position.add({ x: -1.5, y: 2, z: 3 }); o.rotation.x = -.5; bits.push(o); } if (s.crash) { const [f, k] = P.breakBody(); f.position.x += 3; f.rotation.y = .35; k.position.x -= 3; k.rotation.y = .3; bits.push(f, k); }
-  sun.position.copy(P.root.position).add({ x: -40, y: 70, z: 45 }); sun.target.position.copy(P.root.position); scene.updateMatrixWorld(true);
-  const cam = new T.PerspectiveCamera(s.fov || 32, w / h, .1, 5000), [a, tilt, zoom] = s.cam || [2.35, .2, 1], look = new T.Vector3(0, P.root.position.y + P.H + .3, 0);
-  let d = Math.max(P.span, P.L) * 1.55 * zoom * Math.max(1, 1.35 / (w / h)), dir = new T.Vector3(Math.cos(a) * Math.cos(tilt), Math.sin(tilt), Math.sin(a) * Math.cos(tilt));
-  if (s.look) look.set(s.look[0] * P.L, P.root.position.y + P.H + s.look[1] * P.r, s.look[2] * P.r);
-  if (s.at) { const q = P.spots.find(q => q.id === s.at); q.obj.localToWorld(look.copy(q.pos)); dir.copy(q.normal).transformDirection(q.obj.matrixWorld).add(new T.Vector3(.25, .2, 0)).normalize(); d = q.view * (s.back || 1); }
-  cam.position.copy(look).addScaledVector(dir, d); if (!s.air) cam.position.y = Math.max(.3, cam.position.y); cam.lookAt(look); let marks = [];
-  if (s.marks) for (const q of P.spots) { const o = new T.Mesh(new T.SphereGeometry(.09, 8, 6), new T.MeshBasicMaterial({ color: '#f0f', depthTest: s.marks !== 2 })); o.position.copy(q.obj.localToWorld(q.pos.clone())); scene.add(o); marks.push(o); }
-  R.render(scene, cam); const info = `${ms.toFixed(0)} ms, ${R.info.render.triangles} tris, ${R.info.render.calls} calls, geo ${R.info.memory.geometries}, tex ${R.info.memory.textures}, prog ${R.info.programs.length}`, url = R.domElement.toDataURL('image/jpeg', .92); marks.forEach(o => o.removeFromParent()); P.dispose(); return { url, info };
-};
-</script></html>
+<!doctype html>
+<html lang="en-CA">
+  <meta charset="utf-8" /><title>Plane studio</title>
+  <script type="importmap">
+    { "imports": { "three": "/vendor/three.module.min.js" } }
+  </script>
+  <script type="module">
+    import * as T from "three";
+    import { buildPlane } from "/src/view/plane.js";
+    import { makeStrip } from "/src/view/strip.js";
+    import { ROUTES } from "/src/sim/places.js";
+    // the same light as the airfield in the game
+    const R = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    R.shadowMap.enabled = true;
+    R.shadowMap.type = T.PCFSoftShadowMap;
+    R.toneMapping = T.NoToneMapping;
+    const strip = makeStrip(),
+      scene = strip.scene,
+      sun = strip.sun;
+    strip.set(ROUTES[0]);
+    sun.shadow.mapSize.set(2048, 2048);
+    window.shoot = (s) => {
+      const w = s.w || 900,
+        h = s.h || 600;
+      R.setSize(w, h, false);
+      const t0 = performance.now(),
+        P = buildPlane(s.d, s.mk || 1, s.tired || 0, { far: s.far, style: s.style, name: s.air_name }),
+        ms = performance.now() - t0;
+      scene.add(P.root);
+      window.P = P;
+      const S = Math.max(P.span, P.L) * 0.62,
+        c = sun.shadow.camera;
+      Object.assign(c, { left: -S, right: S, top: S, bottom: -S, near: 1, far: 400 });
+      c.updateProjectionMatrix();
+      P.root.position.y = s.air ? 120 : 0;
+      if (s.air) {
+        P.gearUp(0);
+        P.spin(20, 0.03);
+      }
+      if (s.gear != null) P.gearUp(s.gear);
+      if (s.flaps != null) P.flaps(s.flaps);
+      if (s.spin) P.spin(s.spin, 0.03);
+      if (s.bend != null) P.bend(s.bend * P.span);
+      if (s.stress) P.stress(s.stress);
+      const bits = [];
+      if (s.snap) {
+        const o = P.breakWing(0);
+        o.position.add({ x: -1.5, y: 2, z: 3 });
+        o.rotation.x = -0.5;
+        bits.push(o);
+      }
+      if (s.crash) {
+        const [f, k] = P.breakBody();
+        f.position.x += 3;
+        f.rotation.y = 0.35;
+        k.position.x -= 3;
+        k.rotation.y = 0.3;
+        bits.push(f, k);
+      }
+      sun.position.copy(P.root.position).add({ x: -40, y: 70, z: 45 });
+      sun.target.position.copy(P.root.position);
+      scene.updateMatrixWorld(true);
+      const cam = new T.PerspectiveCamera(s.fov || 32, w / h, 0.1, 5000),
+        [a, tilt, zoom] = s.cam || [2.35, 0.2, 1],
+        look = new T.Vector3(0, P.root.position.y + P.H + 0.3, 0);
+      let d = Math.max(P.span, P.L) * 1.55 * zoom * Math.max(1, 1.35 / (w / h)),
+        dir = new T.Vector3(Math.cos(a) * Math.cos(tilt), Math.sin(tilt), Math.sin(a) * Math.cos(tilt));
+      if (s.look) look.set(s.look[0] * P.L, P.root.position.y + P.H + s.look[1] * P.r, s.look[2] * P.r);
+      if (s.at) {
+        const q = P.spots.find((q) => q.id === s.at);
+        q.obj.localToWorld(look.copy(q.pos));
+        dir
+          .copy(q.normal)
+          .transformDirection(q.obj.matrixWorld)
+          .add(new T.Vector3(0.25, 0.2, 0))
+          .normalize();
+        d = q.view * (s.back || 1);
+      }
+      cam.position.copy(look).addScaledVector(dir, d);
+      if (!s.air) cam.position.y = Math.max(0.3, cam.position.y);
+      cam.lookAt(look);
+      let marks = [];
+      if (s.marks)
+        for (const q of P.spots) {
+          const o = new T.Mesh(
+            new T.SphereGeometry(0.09, 8, 6),
+            new T.MeshBasicMaterial({ color: "#f0f", depthTest: s.marks !== 2 }),
+          );
+          o.position.copy(q.obj.localToWorld(q.pos.clone()));
+          scene.add(o);
+          marks.push(o);
+        }
+      R.render(scene, cam);
+      const info = `${ms.toFixed(0)} ms, ${R.info.render.triangles} tris, ${R.info.render.calls} calls, geo ${R.info.memory.geometries}, tex ${R.info.memory.textures}, prog ${R.info.programs.length}`,
+        url = R.domElement.toDataURL("image/jpeg", 0.92);
+      marks.forEach((o) => o.removeFromParent());
+      P.dispose();
+      return { url, info };
+    };
+  </script>
+</html>
