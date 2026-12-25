@@ -2,6 +2,7 @@
 // Owned by the plane engineering work.
 import * as sim from '../sim/index.js';
 import * as sound from '../sound.js';
+import { overshoots } from '../play/endings.js';
 import { save } from '../save.js';
 import { cutEngine } from '../play/flight.js';
 import { showBench } from './bench.js';
@@ -50,6 +51,7 @@ export function showPull() {
   };
   h.onkeyup = () => (f.hold = false);
   onTap('#land', () => {
+    if (overshoots(f)) return;
     sound.good();
     app.mode = 'over';
     f.result = 'landed';
@@ -83,7 +85,7 @@ export function showTestResult() {
 
   // Any flight weighs it. Landing it again measures the fuel. Pulling measures the wings.
   const news = [sim.learnWeight(game, d)];
-  if (f.result === 'landed' || f.cut) news.push(sim.learnThirst(game, d));
+  if (f.result === 'landed' || f.cut || f.why === 'stop') news.push(sim.learnThirst(game, d));
   if (f.result === 'landed' || broke) news.push(sim.learnStrength(game, d, f.max, broke));
 
   const { title, text, bad } = verdict(f);
@@ -111,7 +113,6 @@ export function showTestResult() {
 
 // How a place says no, by check: [title, what happened]
 const t1 = (v) => v.toFixed(1);
-const ENDS = ['ice', 'climb', 'stop']; // these can end the flight
 const TURNED_AWAY = {
   ice: (c) => [
     `The ice holds ${c.limit} t. Your plane weighs ${t1(c.value)}`,
@@ -142,9 +143,7 @@ function verdict(f) {
   const no = f.why === 'wings' ? null : f.why || (f.result === 'landed' && f.fit.why?.id),
     c = no && TURNED_AWAY[no] && f.fit.checks.find((x) => x.id === no);
   if (c) {
-    const [title, words] = TURNED_AWAY[no](c, r),
-      seen = f.why || !ENDS.includes(no), // don't tell a story the flight didn't show
-      text = seen ? words : '';
+    const [title, text] = TURNED_AWAY[no](c, r);
     return { title, text: ['stop', 'range'].includes(no) ? `${text} ${sim.why(d, no, r)}` : text, bad: { id: no } };
   }
   const life = sim.lasts(d, r, s),

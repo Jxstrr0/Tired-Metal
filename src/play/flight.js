@@ -3,6 +3,7 @@
 import * as sim from '../sim/index.js';
 import * as sound from '../sound.js';
 import { bits, chips, chute, chutes, clearBits, puff, throwPart, worldPos } from './effects.js';
+import { ENDINGS, iceBreaks, meetsRidge, reachesTheEnd } from './endings.js';
 import { renderer, setPlane, strip } from './stage.js';
 import { gauge, showPull } from '../screens/test-flight.js';
 import { app, lens } from '../state.js';
@@ -23,8 +24,8 @@ export function takeoff(d, r) {
     d,
     r,
     s,
-    fit: sim.fit(d, r, s),
     need: s.need(r),
+    fit: sim.fit(d, r, s),
     x: 0,
     v: 0,
     y: 0,
@@ -45,7 +46,7 @@ export function takeoff(d, r) {
   paintHud();
 }
 
-function endFlight(result) {
+export function endFlight(result) {
   app.mode = 'over';
   app.flight.result = result;
   app.clock = 0;
@@ -53,11 +54,12 @@ function endFlight(result) {
 
 // One step for each thing a flight can be doing. To add one, write a function and give it a mode here.
 const STEPS = { roll, climb, pull: gees, storm: gees, out: oneOut, fall, slide };
-export const isFlying = (mode) => mode in STEPS;
+const stepFor = (mode) => STEPS[mode] || ENDINGS[mode];
+export const isFlying = (mode) => !!stepFor(mode);
 
 export function flightTick(dt) {
   app.clock += dt;
-  STEPS[app.mode](dt, app.flight);
+  stepFor(app.mode)(dt, app.flight);
 }
 
 // Down the runway: it lifts off, digs in, or runs out of strip.
@@ -81,8 +83,9 @@ function roll(dt, f) {
     collapse();
     return;
   }
+  if (iceBreaks(f)) return;
   if (f.v >= s.vl && f.x <= r.strip + 8) {
-    app.mode = 'climb';
+    app.mode = meetsRidge(f) ? 'ridge' : 'climb';
     app.clock = 0;
     f.x0 = f.x;
   } else if (f.x > r.strip + 12) {
@@ -240,26 +243,31 @@ function fall(dt, f) {
   if (app.clock > 0.7 && !chutes.length) for (let i = 0; i < 2; i++) chute(i);
   if (f.pos.y < 2) {
     f.pos.y = 0;
-    sound.crash();
-    lens.shake = 1.4;
-    puff(f.pos.x, 1, f.pos.z, 7, '#8d7f69', 14);
-    puff(f.pos.x, 3, f.pos.z, 5, '#4b4f55', 9);
-    const v = new THREE.Vector3(Math.cos(f.head) * 24, 12, Math.sin(f.head) * 24);
-    chips(pl.position.clone().setY(2), v, 26);
-    [...app.plane.wings.map((w) => w.w), app.plane.tail, app.plane.body].forEach((o) => {
-      if (o.parent && !bits.some((b) => b.o === o))
-        throwPart(
-          o,
-          v
-            .clone()
-            .multiplyScalar(0.4 + Math.random() * 0.7)
-            .add(new THREE.Vector3((Math.random() - 0.5) * 14, Math.random() * 8, (Math.random() - 0.5) * 14)),
-          new THREE.Vector3(Math.random() * 5 - 2, Math.random() * 4 - 2, Math.random() * 5 - 2),
-          1,
-        );
-    });
+    breakUp(f, new THREE.Vector3(Math.cos(f.head) * 24, 12, Math.sin(f.head) * 24));
     endFlight('broke');
     say('Snapped', `at ${s.limit.toFixed(1)} g`);
+  }
+}
+
+// Hitting the ground, or a mountain. The pieces fly off at v and come to rest at this height.
+export function breakUp(f, v, floor = 0) {
+  const pl = app.plane.root;
+  sound.crash();
+  lens.shake = 1.4;
+  puff(f.pos.x, floor + 1, f.pos.z, 7, '#8d7f69', 14);
+  puff(f.pos.x, floor + 3, f.pos.z, 5, '#4b4f55', 9);
+  chips(pl.position.clone().setY(pl.position.y + 2), v, 26);
+  for (const o of [...app.plane.wings.map((w) => w.w), app.plane.tail, app.plane.body]) {
+    if (!o.parent || bits.some((b) => b.o === o)) continue;
+    throwPart(
+      o,
+      v
+        .clone()
+        .multiplyScalar(0.4 + Math.random() * 0.7)
+        .add(new THREE.Vector3((Math.random() - 0.5) * 14, Math.random() * 8, (Math.random() - 0.5) * 14)),
+      new THREE.Vector3(Math.random() * 5 - 2, Math.random() * 4 - 2, Math.random() * 5 - 2),
+      floor + 1,
+    );
   }
 }
 
@@ -276,25 +284,7 @@ function slide(dt, f) {
   app.plane.spin(f.v > 12 ? 5 : 0, dt);
   sound.engine((f.v / f.v0) * 0.5, f.v / f.v0);
   if (f.v > 6 && !calm && Math.random() < dt * 60) puff(f.x, 0.3, pl.position.z, 2.2, r.soft ? '#cbb48f' : '#a9a18d');
-  if (f.why === 'runway' && f.x > r.strip + 78 - app.plane.L / 2 && !f.hit) {
-    f.hit = true;
-    f.v *= 0.55;
-    sound.crash();
-    sound.snap();
-    lens.shake = 1.6;
-    for (const w of app.plane.wings) {
-      throwPart(
-        w.w,
-        new THREE.Vector3(8, 7 + Math.random() * 5, w.side * 5),
-        new THREE.Vector3(1 + Math.random(), w.side * -4, 2),
-        0.5,
-      );
-    }
-    const q = new THREE.Vector3(f.x + app.plane.L / 2, 3, 0);
-    chips(q, new THREE.Vector3(18, 5, 0), 20);
-    chips(q, new THREE.Vector3(14, 8, 0), 26, ['#2f5a3c', '#3d6b45', '#6a4a30']);
-    puff(q.x, 2, 0, 5, '#9aa583', 10);
-  }
+  reachesTheEnd(f);
   if (f.v <= 0.01) endFlight('crash');
 }
 

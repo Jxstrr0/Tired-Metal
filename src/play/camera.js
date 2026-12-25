@@ -45,7 +45,7 @@ export function moveCamera(dt) {
   } else if (app.mode === 'roll') {
     L.copy(p).add({ x: 7, y: 4, z: 0 });
     E.set(p.x - 30 + app.clock * 1.6, 8, 24 - app.clock);
-  } else if (app.mode === 'climb') {
+  } else if (app.mode === 'climb' || app.mode === 'ridge') {
     L.copy(p).add({ x: 3, y: 2, z: 0 });
     E.set(p.x - 36 + app.clock * 3, p.y + 3, 26);
     k = 1 - Math.exp(-dt * 7);
@@ -59,7 +59,7 @@ export function moveCamera(dt) {
     L.copy(p);
     E.set(p.x - Math.cos(app.flight.head) * 44, Math.max(9, p.y + 12), p.z - Math.sin(app.flight.head) * 44);
     k = 1 - Math.exp(-dt * 4);
-  } else if (app.mode === 'slide') {
+  } else if (['slide', 'sink', 'overrun', 'splash'].includes(app.mode)) {
     L.set(p.x + 6, 3, p.z);
     E.set(p.x - 26, 11, 27);
   } else {
@@ -70,7 +70,7 @@ export function moveCamera(dt) {
     k = 1;
     lens.snap = false;
   }
-  if (['pull', 'climb', 'roll', 'storm', 'out'].includes(app.mode)) {
+  if (['pull', 'climb', 'roll', 'storm', 'out', 'ridge', 'overrun'].includes(app.mode)) {
     const v = p.clone().sub(app.flight.last || p);
     eye.add(v);
     look.add(v);
