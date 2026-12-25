@@ -18,6 +18,8 @@
 //   hangars, open     how many hangars, and the ids of places you paid to open
 //   loan              what you owe the bank
 //   offers, deals     contracts you could sign, and ones you did (see contracts.js)
+//   projects          families of planes and what you know about each, home: the one you're redesigning,
+//   sheet             a clean sheet you haven't built yet. See project.js.
 //   log               { year, net } for each year flown       seed   for the dice
 import { completeDesign, stats } from './design.js';
 import { metal } from './fatigue.js';
@@ -43,6 +45,9 @@ export const newGame = () => ({
   loan: 0,
   offers: [],
   deals: [],
+  projects: [],
+  home: null,
+  sheet: null,
   log: [],
   seed: 7,
 });

@@ -5,6 +5,7 @@ import * as sound from '../sound.js';
 import { goToHangar, hangar, leanIn, leaveHangar, showMarks } from '../play/hangar.js';
 import { showAirline } from './airline.js';
 import { redesign } from './bench.js';
+import { bindFixes, findFixes, fixButtons } from './lesson.js';
 import { app } from '../state.js';
 import { onTap, show } from '../ui/sheet.js';
 import { money, plural, yearsText } from '../util.js';
@@ -22,27 +23,29 @@ export function timeLeft(p, id) {
   return `It should hold ${bad === kind ? 'about' : 'at least'} ${plural(bad, 'more year')}.`;
 }
 
-const CHANGES = {
-  frame: ['a stronger frame', 'a lighter frame'],
-  span: ['wider wings', 'shorter wings'],
-  hp: ['stronger engines', 'smaller engines'],
-  fuel: ['more fuel', 'less fuel'],
-  seats: ['more seats', 'fewer seats'],
-  fat: ['fat tires', 'skinny tires'],
-};
 const lifeText = (y) => (y >= 20 ? 'more than 20 years' : yearsText(y));
-// One line that points back at the design: how long it lasts here, and the change that would help most.
+// One line that points back at the design: how long it lasts here.
 export function moral(p, id) {
-  const r = sim.routeOf(p);
-  if (!r) return sim.JOINTS[id].why;
-  const { now, fixes } = sim.lesson(p.d, r, id, sim.ageing(app.game, p.d), sim.limits(app.game, p.d)),
-    fix = fixes[0],
-    cracks = `This design cracks here after ${lifeText(now)}.`;
-  if (now >= 20) return "The design isn't to blame. This metal is just old.";
-  if (!fix) return `${cracks} No single change fixes that and still flies to ${r.name}.`;
-  const up = fix.to === true || fix.to > p.d[fix.part];
-  return `${cracks} With ${CHANGES[fix.part][up ? 0 : 1]}, it would be ${lifeText(fix.years)}.`;
+  const r = sim.routeOf(p),
+    years = r && sim.jointLasts(p.d, r, id);
+  if (!r) return '';
+  return years >= 20
+    ? "The design isn't to blame. This metal is just old."
+    : `This design cracks here after ${lifeText(years)}.`;
 }
+// Versions of this plane that wouldn't crack there, as buttons, or '' if there aren't any.
+export function betterVersions(p, id, r = sim.routeOf(p)) {
+  if (!r) return { list: [], html: '' };
+  const d = { ...p.d, brace: 0 },
+    list = findFixes(d, r, id, sim.cured(d, r, id)).slice(0, 2);
+  for (const f of list) f.gain = `lasts ${lifeText(sim.jointLasts(f.d, r, id))}`;
+  return { list, html: list.length ? `<h2 class="or">Or build a version that wouldn't</h2>${fixButtons(list)}` : '' };
+}
+export const bindVersions = (p, list, before) =>
+  bindFixes(list, () => {
+    before?.();
+    app.game.home = p.d.fam ?? null;
+  });
 
 const shopTime = (out) =>
   out < 0.02 ? 'Back by morning' : out < 0.12 ? 'A month in the shop' : 'Three months in the shop';
@@ -96,10 +99,26 @@ function choose(id, planes, all) {
     mended(b.dataset.how);
   });
   onTap('#fly', () => then());
-  onTap('#bench', () => {
+  onTap('#bench', () => showVersions(id, planes, all));
+}
+
+// The planes you have can be mended. This is about the next ones.
+function showVersions(id, planes, all) {
+  const [p] = planes,
+    { list } = betterVersions(p, id),
+    why = `${sim.because(p.d, sim.routeOf(p), id)} ${moral(p, id)}`;
+  show(
+    'versions',
+    `<h1>Build one that won't crack there</h1><p>${why} ${list.length ? '' : 'No single change fixes that.'}</p>
+    ${fixButtons(list)}<button class="opt" id="self">Change it myself</button>
+    <button class="alt" style="width:100%;margin-top:8px" id="back">Back to the crack</button>`,
+  );
+  bindVersions(p, list, leaveHangar);
+  onTap('#self', () => {
     leaveHangar();
-    redesign(`${sim.because(p.d, sim.routeOf(p), id)} ${moral(p, id)}`);
+    redesign(why);
   });
+  onTap('#back', () => choose(id, planes, all));
 }
 
 // A look at the finished repair before you go back.

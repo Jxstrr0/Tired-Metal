@@ -316,6 +316,9 @@ async function manage() {
   await see(`[data-need="${cracked}"]`, 'plane');
   await picture('cracked-plane');
   await see('#crack', 'crack');
+  await see('#bench', 'versions'); // versions of the plane that wouldn't crack there
+  await picture('versions');
+  await see('#back', 'crack');
   await picture('close-up');
   await see('[data-how="patch"]', 'mended');
   await see('#ok', 'air');

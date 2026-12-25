@@ -7,6 +7,9 @@ import { setPlane, strip } from '../play/stage.js';
 import { save } from '../save.js';
 import { showAirline } from './airline.js';
 import { redesign } from './bench.js';
+import { betterVersions, bindVersions } from './cracks.js';
+import { bindFixes, findFixes, fixButtons } from './lesson.js';
+import { cutEngine } from '../play/flight.js';
 import { app, lens } from '../state.js';
 import * as THREE from 'three';
 import { $, hud, onTap, paintHud, say, sheet, show, tags } from '../ui/sheet.js';
@@ -50,6 +53,10 @@ export function yearTick(dt) {
       return;
     }
   }
+  if (k > 0.8 && app.report) {
+    const down = app.report.quits.find((q) => q.down && !q.shown);
+    if (down) return startQuit(down);
+  }
   if (k >= 1) showReport();
 }
 
@@ -57,16 +64,63 @@ export function yearTick(dt) {
 const IN_THE_AIR = ['wing', 'engine', 'tank'];
 
 function showBroken(e) {
+  const { list, html } = betterVersions(e.p, e.joint, e.r);
   sound.crash();
   show(
     'stormdone',
-    `<h1>${sim.JOINTS[e.joint].breaks}</h1><p>${brokenText(e)}</p><button class="go" style="width:100%" id="ok">Keep going</button>`,
+    `<h1>${sim.JOINTS[e.joint].breaks}</h1><p>${brokenText(e)}</p><button class="go wide" id="ok">Keep going</button>${html}`,
     'map',
   );
   onTap('#ok', showReport);
+  bindVersions(e.p, list);
 }
 const brokenText = (e) =>
   `A crack nobody fixed gave out at ${e.r.name}. Everyone walked away. The repair costs ${money(e.bill)}, and fewer people want to fly with you.`;
+// An engine quit, and the other one couldn't hold it up.
+function startQuit(e) {
+  e.shown = true;
+  tags.innerHTML = '';
+  clearBits();
+  strip.set(e.r);
+  strip.weather(false);
+  setPlane(e.p.d, e.p.mk, e.p.tired);
+  app.plane.gearUp(0);
+  app.flight = {
+    ...app.flight,
+    ...{ d: e.p.d, r: e.r, s: sim.stats(e.p.d), ev: e, service: true },
+    ...{
+      head: 0.4,
+      bank: 0,
+      pos: new THREE.Vector3(-300, 90, -200),
+      vfly: 80,
+      g: 1,
+      torn: false,
+      smoke: 0,
+      last: null,
+    },
+  };
+  cutEngine();
+  lens.snap = true;
+  hud.innerHTML = '';
+}
+
+export function showQuitResult() {
+  const e = app.flight.ev,
+    d = e.p.d,
+    list = findFixes(d, e.r, 'engine');
+  say('');
+  show(
+    'quit',
+    `<h1>An engine quit on the way to ${e.r.name}</h1><p>The other one couldn't hold it up. They put it down in a field and everyone walked away. ${sim.why(d, 'engine', e.r)} The repair costs ${money(e.bill)}, and fewer people want to fly with you.</p><button class="go wide" id="ok">Keep going</button>${list.length ? `<h2 class="or">Or build a version that wouldn't</h2>${fixButtons(list.slice(0, 2))}` : ''}`,
+    'over',
+  );
+  const done = () => {
+    goToMap();
+    showReport();
+  };
+  onTap('#ok', done);
+  bindFixes(list, () => (app.game.home = d.fam ?? null));
+}
 
 export function startStorm(e) {
   const d = { ...e.p.d };
@@ -115,13 +169,11 @@ export function showStormResult() {
         `The wings were only good for ${e.limit.toFixed(1)}. The crew got it down and everyone walked away. The repair costs ${money(e.bill || 0)}, with braces added.`,
       ],
       failed: [sim.JOINTS[e.joint || 'wing'].breaks, brokenText(e)],
-    }[e.type];
+    }[e.type],
+    { list, html } = e.type === 'failed' ? betterVersions(e.p, e.joint, e.r) : { list: [], html: '' };
   say('');
-  show(
-    'stormdone',
-    `<h1>${H[0]}</h1><p>${H[1]}</p><button class="go" style="width:100%" id="ok">Keep going</button>`,
-    'over',
-  );
+  show('stormdone', `<h1>${H[0]}</h1><p>${H[1]}</p><button class="go wide" id="ok">Keep going</button>${html}`, 'over');
+  bindVersions(e.p, list);
   onTap('#ok', () => {
     goToMap();
     showReport();
@@ -161,6 +213,9 @@ export function showReport() {
     tips.push(
       `A storm used ${Math.round(closest.m * 100)}% of what your wings can take. Every one of those tires the metal.`,
     );
+  const limped = r.quits.find((q) => !q.down);
+  if (limped)
+    tips.push(`An engine quit on the way to ${limped.r.name}. It flew home on what was left, just as you designed it.`);
   if (left)
     tips.push(
       `${whole(left.n)} people a day were left behind at ${left.r.name}. More seats or another plane would catch them.`,

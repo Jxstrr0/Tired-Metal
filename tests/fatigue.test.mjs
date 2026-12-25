@@ -133,9 +133,9 @@ test('flying flat out wears every joint sooner, and new metal goes where it is n
   assert.equal(F.metal(p).tail.worn, 0);
   assert.ok(F.metal(p).tail.strong);
 });
-test('the lesson really makes it last longer, and the plane still flies the route', () => {
+test('the versions offered after a crack really last, and still fly the route', () => {
   let n = 0;
-  for (let i = 0; i < 300; i++) {
+  for (let i = 0; i < 60; i++) {
     const d = completeDesign({});
     for (const k in limits()) {
       const [a, b, st] = limits()[k];
@@ -143,15 +143,16 @@ test('the lesson really makes it last longer, and the plane still flies the rout
       d[k] = Math.round(d[k] / st) * st;
     }
     if (!fit(d, R).ok) continue;
-    for (const id in F.JOINTS)
-      for (const x of F.lesson(d, R, id, F.PLAIN, limits()).fixes) {
-        const e = { ...d, [x.part]: x.to };
-        assert.ok(fit(e, R).ok);
-        assert.ok(life(e, id) > life(d, id));
+    for (const id in F.JOINTS) {
+      if (life(d, id) > 20) continue;
+      for (const f of sim.fixes(d, R, F.cured(d, R, id), { limits: limits() })) {
+        assert.ok(life(f.d, id) >= Math.max(12, life(d, id) * 2), `${id}: ${f.title}`);
+        if (!f.warn) assert.ok(fit(f.d, R).ok);
         n++;
       }
+    }
   }
-  assert.ok(n > 5, `only ${n} lessons`);
+  assert.ok(n > 5, `only ${n} versions`);
 });
 test('an old saved plane still loads', () => {
   const g = F.metal({ id: 4, mk: 1, d: D, tired: 1, cracked: true }).wing;

@@ -2,10 +2,12 @@
 import * as sim from '../sim/index.js';
 import { takeoff } from '../play/flight.js';
 import { goToStrip } from '../play/stage.js';
+import { tune } from './bench.js';
 import { app, lens } from '../state.js';
 import { onTap, show } from '../ui/sheet.js';
 
 export function showIntro() {
+  tune();
   app.mode = 'bench';
   lens.orbit = 2.2;
   goToStrip();

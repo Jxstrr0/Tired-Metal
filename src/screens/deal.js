@@ -36,8 +36,7 @@ export function showDeal(id) {
   });
   onTap('#des', () => {
     app.route = o.place;
-    app.brief = sim.brief(o); // for the bench: { place, asks }
-    redesign(`${kind.who} wants: ${kind.say(o.need)}.`);
+    redesign(`${kind.who} wants: ${kind.say(o.need)}.`, sim.brief(o));
   });
   onTap('#no', () => {
     game.offers = game.offers.filter((x) => x !== o);

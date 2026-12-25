@@ -43,7 +43,7 @@ export const onTap = (sel, fn) =>
 export const home = { show() {} };
 
 const isBusy = () =>
-  ['roll', 'climb', 'pull', 'fall', 'slide', 'storm', 'sink', 'ridge', 'overrun', 'splash'].includes(app.mode);
+  ['roll', 'climb', 'pull', 'fall', 'slide', 'storm', 'out', 'sink', 'ridge', 'overrun', 'splash'].includes(app.mode);
 
 export function paintHud() {
   const air = app.view !== 'intro' && !isBusy();

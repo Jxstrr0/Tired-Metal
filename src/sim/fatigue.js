@@ -3,20 +3,18 @@
 //
 // A joint is a group of places on the plane that wears out because of one design choice. That is the point of the game:
 // a crack should send you back to the bench knowing which slider did it.
-import { stats } from './design.js';
+import { buildOf, stats } from './design.js';
 import { engineOf, SKINS } from './parts.js';
-import { fit } from './fit.js';
 import { trips } from './places.js';
 import { saltYear, storm } from './wear.js';
 
 // `bill` is what it costs when it breaks, as a share of the plane's price.
-// `places` are the spot ids on the 3D plane, without the L or R side letter. `parts` are the sliders to blame, worst first.
+// `places` are the spot ids on the 3D plane, without the L or R side letter.
 export const JOINTS = {
   wing: {
     name: 'wing',
     cause: 'wings',
     places: ['root', 'spar'],
-    parts: ['frame', 'span'],
     why: 'The wings bend in every storm, and it all lands on this joint.',
     breaks: 'A wing cracked through in a storm',
     bill: 0.3,
@@ -25,7 +23,6 @@ export const JOINTS = {
     name: 'engine mount',
     cause: 'engines',
     places: ['mount'],
-    parts: ['hp', 'frame'],
     why: 'That much power shakes the frame every time it takes off.',
     breaks: 'An engine shook loose',
     bill: 0.24,
@@ -34,7 +31,6 @@ export const JOINTS = {
     name: 'wheel leg',
     cause: 'tires',
     places: ['gear'],
-    parts: ['span', 'fat', 'frame'],
     why: 'It lands fast, and the wheel legs take every hit.',
     breaks: 'A wheel leg folded on landing',
     bill: 0.18,
@@ -43,7 +39,6 @@ export const JOINTS = {
     name: 'body skin',
     cause: 'seats',
     places: ['door', 'window', 'belly'],
-    parts: ['seats', 'frame'],
     why: 'There are a lot of seats in there for so little metal.',
     breaks: 'The cabin lost its air',
     bill: 0.22,
@@ -52,7 +47,6 @@ export const JOINTS = {
     name: 'fuel joint',
     cause: 'fuel',
     places: ['tank'],
-    parts: ['fuel', 'frame'],
     why: 'All that fuel hangs off the wing and tugs at the joint.',
     breaks: 'A fuel tank tore away',
     bill: 0.2,
@@ -61,7 +55,6 @@ export const JOINTS = {
     name: 'tail base',
     cause: 'speed',
     places: ['tail', 'stab'],
-    parts: ['hp', 'frame'],
     why: 'It flies fast through rough air, and the tail takes the slap.',
     breaks: 'The tail cracked through',
     bill: 0.26,
@@ -114,7 +107,8 @@ export const mixAgeing = (skin = {}, build = {}, tech = []) => ({
   glue: tech.includes('patch'),
 });
 // The numbers for one design in this airline
-export const ageing = (game, d) => mixAgeing(SKINS[d.skin], {}, game.tech);
+export const ageing = (game, d) => mixAgeing(SKINS[d.skin], buildOf(d), game.tech);
+const onPaper = (d) => mixAgeing(SKINS[d.skin], buildOf(d)); // the same, for a design nobody owns yet
 
 const FIRST = 4; // mm: how long a crack is when it starts
 const STRONG = 1.3; // a rebuilt joint takes this much more, the same as the wing brace in design.js
@@ -144,10 +138,10 @@ export const because = (d, r, id) =>
     ? 'Sea air gets under the paint and eats the metal from inside.'
     : JOINTS[id].why;
 // Years until this joint cracks on this route.
-export const jointLasts = (d, r, id, t = PLAIN, s = stats(d)) =>
+export const jointLasts = (d, r, id, t = onPaper(d), s = stats(d)) =>
   1 / (wearRate(strain(d, r, s)[id], laps(id, r, s), t) + salt(id, d, r) * t.tire);
 // Years until the first crack anywhere.
-export const lasts = (d, r, s = stats(d)) => Math.min(...IDS.map((id) => jointLasts(d, r, id, PLAIN, s)));
+export const lasts = (d, r, s = stats(d)) => Math.min(...IDS.map((id) => jointLasts(d, r, id, undefined, s)));
 
 // No two planes are built quite the same, so sisters crack in the same place but not in the same year.
 function chance(...keys) {
@@ -305,32 +299,8 @@ export const saleShare = (p) =>
   Object.values(metal(p)).reduce((k, g) => k * (g.crack && g.found ? 0.7 : g.patched ? 0.95 : 1), 1);
 
 // ---- back to the bench ----
-// What would have saved it: the smallest move of each guilty slider that makes this spot last, and still flies the route.
-export function lesson(d, r, id, t = PLAIN, limits = {}) {
-  const now = jointLasts(d, r, id, t),
-    want = Math.max(12, now * 2),
-    out = [];
-  for (const part of JOINTS[id].parts) {
-    if (part === 'fat') {
-      if (!d.fat) {
-        const e = { ...d, fat: true };
-        if (fit(e, r).ok && jointLasts(e, r, id, t) > now * 1.5)
-          out.push({ part, to: true, years: jointLasts(e, r, id, t) });
-      }
-      continue;
-    }
-    const [lo, hi, step] = limits[part];
-    let best = null;
-    for (let k = 1; k * step <= hi - lo; k++)
-      for (const sign of [1, -1]) {
-        const to = +(d[part] + sign * k * step).toFixed(2);
-        if (to < lo || to > hi || best?.years >= want) continue;
-        const e = { ...d, [part]: to };
-        if (!fit(e, r).ok) continue;
-        const years = jointLasts(e, r, id, t);
-        if (years > now * 1.5 && (!best || years > best.years)) best = { part, to, years };
-      }
-    if (best) out.push(best);
-  }
-  return { now, fixes: out.sort((a, b) => b.years - a.years) };
-}
+// How long a joint has to last before you'd call it fixed: a good dozen years, or twice what it does now.
+export const cured = (d, r, id) => {
+  const want = Math.max(12, jointLasts(d, r, id) * 2);
+  return (x) => jointLasts(x, r, id) >= want;
+};

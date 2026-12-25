@@ -4,14 +4,18 @@ import { roll } from './airline.js';
 import { interest, settle } from './bank.js';
 import { newOffers, settleDeals, standing } from './contracts.js';
 import { stats } from './design.js';
+import { engineTrouble } from './engine-out.js';
 import { ageing, JOINTS, rebuildJoint, wearYear, wornMost } from './fatigue.js';
 import { forecast, overheads, routeOf, wearPace } from './manage.js';
+import { learnService } from './project.js';
 import { storm } from './wear.js';
 
 export function flyYear(game) {
   const ev = weather(game); // first, because a broken plane earns less
+  const quits = engineTrouble(game);
   const routes = forecast(game);
-  const report = pay(game, routes, ev);
+  const report = pay(game, routes, ev, quits);
+  for (const p of game.planes) if (p.route != null) learnService(game, p.d, p.worst); // flying teaches, too
   age(game, ev);
   nextYear(game, report);
   return report;
@@ -67,7 +71,7 @@ function weather(game) {
 }
 
 // Money in and out. Each line is { what, amount }, and the year's result is their sum.
-function pay(game, routes, ev) {
+function pay(game, routes, ev, quits) {
   const costs = overheads(game, routes);
   const deals = settleDeals(game, routes); // contracts: who paid, and who you let down
   const bills = ev.reduce((a, e) => a + e.bill, 0);
@@ -79,10 +83,11 @@ function pay(game, routes, ev) {
     { what: 'Extra designs', amount: -costs.types },
     { what: 'Interest', amount: -interest(game) },
     { what: 'Repairs', amount: -bills },
+    { what: 'Engine failures', amount: -quits.reduce((a, q) => a + q.bill, 0) },
   ];
   const net = lines.reduce((a, l) => a + l.amount, 0);
   game.cash += net;
-  return { year: game.year, routes, ev, deals, bills, lines, profit: net + bills, net };
+  return { year: game.year, routes, ev, quits, deals, bills, lines, profit: net + bills, net };
 }
 
 // The shop puts new metal in whatever broke, and everyone's paint shows another year.

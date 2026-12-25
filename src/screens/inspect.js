@@ -27,7 +27,8 @@ let p, // the plane
   t, // how its metal ages, and what your tools can see
   looks, // close looks left
   seen, // names of the places you've checked
-  hits; // cracks found this time
+  hits, // cracks found this time
+  crewLooked; // you paid the mechanics to do it
 
 // Something feels wrong. The crew says what, and you decide whether to go and look.
 export function showComplaint(plane) {
@@ -49,6 +50,7 @@ export function showInspect(plane) {
   looks = LOOKS + t.look;
   seen = new Set();
   hits = 0;
+  crewLooked = false;
   lens.orbit = 2.3;
   lens.tilt = 0.3;
   goToHangar(p);
@@ -165,7 +167,7 @@ function theyLook() {
   const ids = sim.mechanicsSee(app.game, p);
   looks = 0;
   hangar.onTap = null;
-  seen = new Set(['whole plane']);
+  crewLooked = true;
   ids.length ? found(ids) : finish();
 }
 
@@ -173,11 +175,14 @@ function finish() {
   hangar.onTap = null;
   stepBack();
   say('');
-  const places = [...seen];
+  const places = [...seen],
+    where = crewLooked
+      ? 'The mechanics went over the whole plane. A crack too small to see could still be in there.'
+      : `${places.length ? `You checked the ${list(places)}. ` : ''}If something is hiding anywhere else, it will keep growing.`;
   show(
     'looked',
     `<h1>${hits ? "That's it for this one" : 'Nothing found'}</h1>
-    <p>${places.length ? `You checked the ${list(places)}. ` : ''}If something is hiding anywhere else, it will keep growing.</p>
+    <p>${where}</p>
     <button class="go" style="width:100%" id="ok">Send it back out</button>`,
   );
   onTap('#ok', () => {
