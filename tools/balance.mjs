@@ -8,11 +8,12 @@ import { spawn } from 'node:child_process';
 import * as sim from '../src/sim/index.js';
 
 export const STYLES = {
-  one: { frame: [1.2, 1.8], first: 9.7, fleet: 14, refit: true, thrift: 0.06 }, // few planes, built to last, refitted
-  many: { frame: [0.6, 0.9], first: 3.3, fleet: 20, sell: 16, share: 0.4, thrift: 0.1 }, // cheap ones, sold at 16
-  both: { frame: [0.6, 1.8], first: 9.7, fleet: 14, refit: true, thrift: 0.1 }, // whatever pays
-  late: { frame: [0.6, 1.8], first: 9.7, fleet: 14, refit: true, thrift: 0.1, wait: 7 }, // buys tech seven years late
-  notech: { frame: [0.6, 1.8], first: 9.7, fleet: 14, refit: true, thrift: 0.1, wait: 999 }, // never buys any
+  one: { frame: [1.2, 1.8], first: 9.7, fleet: 40, refit: true, thrift: 0.06 }, // few planes, built to last, refitted
+  many: { frame: [0.6, 0.9], first: 3.3, fleet: 40, sell: 16, share: 0.4, thrift: 0.1 }, // cheap ones, sold at 16
+  both: { frame: [0.6, 1.8], first: 9.7, fleet: 40, refit: true, thrift: 0.1 }, // whatever pays
+  late: { frame: [0.6, 1.8], first: 9.7, fleet: 40, refit: true, thrift: 0.1, wait: 7 }, // buys tech seven years late
+  debt: { frame: [0.6, 1.8], first: 9.7, fleet: 40, refit: true, thrift: 0.1, loan: 0.8 }, // whatever pays, on borrowed money
+  notech: { frame: [0.6, 1.8], first: 9.7, fleet: 40, refit: true, thrift: 0.1, wait: 999 }, // never buys any
   casual: { frame: [0.8, 1.4], first: 7, fleet: 8, refit: true, thrift: 0.1, wait: 3, tries: 12, every: 3 }, // rough designs, a new plane now and then
 };
 const SLOTS = ['engine', 'wing', 'skin', 'tip', 'deck', 'flaps', 'radar', 'sensors'];
@@ -70,11 +71,12 @@ function shares(routes) {
     .map((t) => ({ id: t.r.id, planes: t.planes.length, share: all ? Math.max(0, t.profit) / all : 0 }));
 }
 
-export function play(style, seed, log) {
+// Plays one airline. Stops before flying `until` if you want it part way through: it's in the answer as `game`.
+export function play(style, seed, log, until = sim.END_YEAR + 1) {
   dice = seed;
   const game = { ...sim.newGame(), seed, era: seed },
-    out = { cracks: 0, broke: 0, refits: 0, built: 0, tech: 0, worth: {}, places: {} };
-  while (game.year <= sim.END_YEAR) {
+    out = { game, cracks: 0, broke: 0, refits: 0, built: 0, tech: 0, called: 0, worth: {}, places: {}, fleet: {}, cash: {} };
+  while (game.year < until) {
     const { year } = game,
       spare = () => game.cash - (game.planes.length ? 1.5 + 0.25 * game.planes.length : 0.3),
       bought = [];
@@ -88,6 +90,7 @@ export function play(style, seed, log) {
     out.cracks += cracked.length;
     sim.repair(game, cracked);
     sim.assign(game, true);
+    if (style.loan) lend(game, style, spare);
     if (style.refit) out.refits += refitFleet(game, spare);
     retire(game, style);
     if (!((year - sim.START_YEAR) % (style.every || 1))) out.built += expand(game, style, spare);
@@ -95,7 +98,12 @@ export function play(style, seed, log) {
     const report = sim.flyYear(game);
     out.broke += report.ev.length;
     if (LOOK.includes(year)) out.places[year] = shares(report.routes);
-    if (year % 10 === 9 || year === sim.END_YEAR) out.worth[year] = sim.worth(game);
+    if (report.called) out.called++;
+    if (year % 10 === 9 || year === sim.END_YEAR) {
+      out.worth[year] = sim.worth(game);
+      out.fleet[year] = game.planes.length;
+      out.cash[year] = game.cash;
+    }
     if (log)
       console.log(
         `${year} net ${report.net.toFixed(1).padStart(6)}  cash ${game.cash.toFixed(1).padStart(6)}  ${game.planes.map((p) => `${p.d.seats} ${p.d.engine} ${p.route || 'parked'}`).join(', ')} ${bought.map((id) => '+' + id).join(' ')} ${sim
@@ -109,6 +117,13 @@ export function play(style, seed, log) {
     }
   }
   return out;
+}
+
+// Borrow a share of what the bank would lend while there's something to grow into, and pay it back late in the game.
+function lend(game, style, spare) {
+  const want = game.year < sim.END_YEAR - 12 ? sim.loanLimit(game) * style.loan : 0;
+  if (want > game.loan) sim.borrow(game, want - game.loan);
+  else sim.repay(game, Math.min(game.loan - want, Math.max(0, spare())));
 }
 
 // New parts on old planes, where they'd pay for themselves twice over within eight years.
@@ -243,11 +258,14 @@ function expand(game, style, spare) {
 }
 
 // ---- what to print ----
+const mid = (runs, what, year) => middle(runs.map((r) => r[what][year] || 0)).toFixed(0);
 function showStyle(name, count) {
   const runs = Array.from({ length: count }, (_, i) => play(STYLES[name], 101 + i * 37)),
     years = [1989, 1999, 2009, 2019, sim.END_YEAR].filter((y) => y >= sim.START_YEAR && y <= sim.END_YEAR);
-  const worth = [...new Set(years)].map((y) => `${y} $${middle(runs.map((r) => r.worth[y] || 0)).toFixed(0)}M`),
-    count2 = ['cracks', 'broke', 'refits', 'built', 'tech'].map(
+  const worth = [...new Set(years)].map(
+      (y) => `${y} $${mid(runs, 'worth', y)}M (${mid(runs, 'fleet', y)} planes, $${mid(runs, 'cash', y)}M idle)`,
+    ),
+    count2 = ['cracks', 'broke', 'refits', 'built', 'tech', 'called'].map(
       (k) => `${k} ${middle(runs.map((r) => r[k])).toFixed(0)}`,
     );
   console.log(

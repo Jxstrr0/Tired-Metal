@@ -34,15 +34,24 @@ export function setPlane(d = app.design, mk = app.game.mk + 1, tired = 0) {
   sound.setEngines(app.plane.sounds);
   strip.scene.add(app.plane.root);
   app.plane.root.position.set(0, 0, 0);
+  fitShadow();
+}
+
+// The sun only draws shadows in a square around the plane. Make it big enough for the widest ones.
+function fitShadow() {
+  const half = Math.max(26, Math.max(app.plane.span, app.plane.L) * 0.62),
+    view = strip.sun.shadow.camera;
+  Object.assign(view, { left: -half, right: half, top: half, bottom: -half });
+  view.updateProjectionMatrix();
 }
 
 // Back to the airstrip, in good weather, at the place you're designing for.
-export function goToStrip(d = app.design) {
+export function goToStrip(d = app.design, mk, tired) {
   tags.innerHTML = '';
   strip.weather(false);
   clearBits();
   strip.set(sim.place(app.route));
-  setPlane(d);
+  setPlane(d, mk, tired);
   app.plane.bend((-0.012 * d.span) / 2);
   say('');
   sound.engine(0);

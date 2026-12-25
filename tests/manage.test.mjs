@@ -217,3 +217,14 @@ test('a lean year shows up as less money once the planes are not all full', () =
   );
   assert.ok(sim.leanYear(game) < sim.expected(game));
 });
+test('the office takes more with every plane that flies', () => {
+  const routes = (n) => [{ income: 100, planes: Array(n).fill([]) }];
+  assert.ok(sim.officeShare(routes(20)) > 2 * sim.officeShare(routes(4)));
+  assert.ok(Math.abs(sim.office(routes(5)) - sim.office(routes(4)) - sim.bother(routes(4))) < 1e-9);
+});
+test('a hangar costs more when you own more of them, or fly bigger planes', () => {
+  const small = airline([plane('river')]),
+    big = airline([plane('river', { d: { ...GOOD, seats: 200 } })]);
+  assert.ok(sim.hangarCost(big) > sim.hangarCost(small));
+  assert.ok(sim.hangarCost({ ...small, hangars: 3 }) > sim.hangarCost(small));
+});

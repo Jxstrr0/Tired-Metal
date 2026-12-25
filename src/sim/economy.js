@@ -41,7 +41,8 @@ export function planeYear(p, r, year, left, daily = trips(r, [stats(p.d)])[0], m
     light = 1 + Math.max(0, 1 - d.frame) * 0.8;
   const care = s.price * 0.035 * old * light * (s.care ?? 1) * trait(d, 'shop');
   const cost = fuel + fees + crew + care;
-  return { carried, room, income, cost, fuel, fees, crew, care, profit: income - cost };
+  const people = carried * 2 * DAYS * work; // in the whole year
+  return { carried, people, room, income, cost, fuel, fees, crew, care, profit: income - cost };
 }
 
 export const resale = (p, year) => stats(p.d).price * 0.62 * 0.92 ** (year - p.built);
