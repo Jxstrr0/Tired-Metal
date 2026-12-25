@@ -83,6 +83,71 @@ export function loft(rings, { closed = true, flip = false, uv, capStart = false,
   return g;
 }
 
+// Several skins, one draw call. Whatever a piece doesn't say about itself counts as 0.
+const SIZES = { position: 3, normal: 3, uv: 2, aHinge: 3, aShade: 1 };
+export function join(list) {
+  const g = new T.BufferGeometry(),
+    count = (n) => list.reduce((s, q) => s + n(q), 0),
+    points = count((q) => q.attributes.position.count),
+    index = new Uint32Array(count((q) => q.index.count));
+  for (const name in SIZES) {
+    if (!list.some((q) => q.attributes[name])) continue;
+    const size = SIZES[name],
+      all = new Float32Array(points * size);
+    let o = 0;
+    for (const q of list) {
+      if (q.attributes[name]) all.set(q.attributes[name].array, o * size);
+      o += q.attributes.position.count;
+    }
+    g.setAttribute(name, new T.BufferAttribute(all, size));
+  }
+  let at = 0,
+    o = 0;
+  for (const q of list) {
+    for (const i of q.index.array) index[at++] = o + i;
+    o += q.attributes.position.count;
+  }
+  g.setIndex(new T.BufferAttribute(index, 1));
+  return g;
+}
+
+// A skin made in Blender, put in place: turned into metres and moved. fit: changes each point first.
+export function skinOf(part, { at = [0, 0, 0], scale = 1, fit, uv } = {}) {
+  const n = part.open.length,
+    s = typeof scale === 'number' ? [scale, scale, scale] : scale,
+    pos = new Float32Array(n * 3),
+    nor = new Float32Array(n * 3),
+    uvs = new Float32Array(n * 2),
+    shade = new Float32Array(n),
+    p = [0, 0, 0],
+    q = [0, 0, 0];
+  for (let i = 0; i < n; i++) {
+    let long = 0;
+    for (let k = 0; k < 3; k++) {
+      p[k] = part.pos[i * 3 + k];
+      q[k] = part.nor[i * 3 + k] / s[k];
+      long += q[k] * q[k];
+    }
+    fit?.(p);
+    long = Math.sqrt(long);
+    for (let k = 0; k < 3; k++) {
+      pos[i * 3 + k] = p[k] * s[k] + at[k];
+      nor[i * 3 + k] = q[k] / long;
+    }
+    if (uv) uvs.set(uv(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]), i * 2);
+    shade[i] = 1 - part.open[i];
+  }
+  const g = new T.BufferGeometry(),
+    index = part.index.slice();
+  if (s[0] * s[1] * s[2] < 0) for (let i = 0; i < index.length; i += 3) [index[i + 1], index[i + 2]] = [index[i + 2], index[i + 1]];
+  g.setAttribute('position', new T.BufferAttribute(pos, 3));
+  g.setAttribute('normal', new T.BufferAttribute(nor, 3));
+  g.setAttribute('uv', new T.BufferAttribute(uvs, 2));
+  g.setAttribute('aShade', new T.BufferAttribute(shade, 1));
+  g.setIndex(new T.BufferAttribute(index, 1));
+  return g;
+}
+
 // A round part along x: profile is a list of [x, radius]. `inner` faces it inward, like the inside of a pipe.
 export function turned(profile, sides = 24, { x = 0, y = 0, z = 0, squash = 1, edge, inner = false } = {}) {
   return loft(
@@ -96,41 +161,94 @@ export function turned(profile, sides = 24, { x = 0, y = 0, z = 0, squash = 1, e
   );
 }
 
-// Many small pieces, one draw call. Each piece keeps its own colour, metalness and roughness.
+// Many small pieces, one draw call. Each piece keeps its own colour, metalness and roughness, and how open it is to
+// the sky. tired: 0 new to 1 worn out. Dirt collects in the corners.
 const M4 = new T.Matrix4(),
   N3 = new T.Matrix3(),
   V = new T.Vector3(),
-  C = new T.Color();
+  C = new T.Color(),
+  GRIME = [0.07, 0.05, 0.035];
 export class Kit {
-  constructor() {
-    this.pos = [];
-    this.nor = [];
-    this.col = [];
-    this.mr = [];
-    this.idx = [];
+  constructor(tired = 0) {
+    this.tired = tired;
+    this.pieces = [];
+    this.points = 0;
   }
 
-  add(g, { color = '#fff', metal = 0, rough = 0.5, at = [0, 0, 0], rot = [0, 0, 0], scale = [1, 1, 1], paint } = {}) {
-    if (typeof scale === 'number') scale = [scale, scale, scale];
-    M4.compose(new T.Vector3(...at), new T.Quaternion().setFromEuler(new T.Euler(...rot)), new T.Vector3(...scale));
+  // Room for n more points, already turned into place by M4.
+  piece(n, corners) {
+    const it = {
+      pos: new Float32Array(n * 3),
+      nor: new Float32Array(n * 3),
+      col: new Float32Array(n * 4), // red, green, blue, how open
+      mr: new Float32Array(n * 2), // metalness, roughness
+      idx: new Uint32Array(corners),
+      from: this.points,
+    };
+    this.pieces.push(it);
+    this.points += n;
     N3.getNormalMatrix(M4);
-    const o = this.pos.length / 3,
-      p = g.attributes.position,
-      n = g.attributes.normal;
-    C.set(color);
-    for (let i = 0; i < p.count; i++) {
-      if (paint) C.set(paint(p.getX(i), p.getY(i), p.getZ(i)) || color);
-      V.fromBufferAttribute(p, i).applyMatrix4(M4);
-      this.pos.push(V.x, V.y, V.z);
-      V.fromBufferAttribute(n, i).applyMatrix3(N3).normalize();
-      this.nor.push(V.x, V.y, V.z);
-      this.col.push(C.r, C.g, C.b);
-      this.mr.push(metal, rough);
+    return it;
+  }
+
+  place(it, i, p, n) {
+    V.set(p[0], p[1], p[2]).applyMatrix4(M4).toArray(it.pos, i * 3);
+    V.set(n[0], n[1], n[2]).applyMatrix3(N3).normalize().toArray(it.nor, i * 3);
+  }
+
+  ink(it, i, [r, g, b, metal, rough], open) {
+    const dirt = this.tired * clamp(1.15 - open, 0.12, 0.8);
+    it.col[i * 4] = lerp(r, GRIME[0], dirt);
+    it.col[i * 4 + 1] = lerp(g, GRIME[1], dirt);
+    it.col[i * 4 + 2] = lerp(b, GRIME[2], dirt);
+    it.col[i * 4 + 3] = open;
+    it.mr[i * 2] = metal * (1 - dirt);
+    it.mr[i * 2 + 1] = lerp(rough, 0.85, dirt);
+  }
+
+  corners(it, index) {
+    const flip = M4.determinant() < 0;
+    for (let i = 0; i < index.length; i += 3) {
+      it.idx[i] = it.from + index[i];
+      it.idx[i + 1] = it.from + index[i + (flip ? 2 : 1)];
+      it.idx[i + 2] = it.from + index[i + (flip ? 1 : 2)];
     }
-    const flip = M4.determinant() < 0,
-      ix = g.index ? g.index.array : Array.from({ length: p.count }, (_, i) => i);
-    for (let i = 0; i < ix.length; i += 3)
-      this.idx.push(o + ix[i], o + ix[i + (flip ? 2 : 1)], o + ix[i + (flip ? 1 : 2)]);
+  }
+
+  // a shape made in code
+  add(g, { color = '#fff', metal = 0, rough = 0.5, open = 1, paint, ...where } = {}) {
+    set(where);
+    const { position: p, normal: n } = g.attributes,
+      index = g.index ? g.index.array : Array.from({ length: p.count }, (_, i) => i),
+      it = this.piece(p.count, index.length),
+      ink = [0, 0, 0, metal, rough];
+    C.set(color).toArray(ink);
+    for (let i = 0; i < p.count; i++) {
+      if (paint) C.set(paint(p.getX(i), p.getY(i), p.getZ(i)) || color).toArray(ink);
+      this.place(it, i, [p.getX(i), p.getY(i), p.getZ(i)], [n.getX(i), n.getY(i), n.getZ(i)]);
+      this.ink(it, i, ink, open);
+    }
+    this.corners(it, index);
+    return this;
+  }
+
+  // a part from Blender. inks: from inks() in models.js. fit: changes each point before it's put in place
+  put(part, { inks, fit, ...where } = {}) {
+    set(where);
+    const n = part.open.length,
+      it = this.piece(n, part.index.length),
+      p = [0, 0, 0],
+      q = [0, 0, 0];
+    for (let i = 0; i < n; i++) {
+      for (let k = 0; k < 3; k++) {
+        p[k] = part.pos[i * 3 + k];
+        q[k] = part.nor[i * 3 + k];
+      }
+      fit?.(p);
+      this.place(it, i, p, q);
+      this.ink(it, i, inks[part.mat[i]], part.open[i]);
+    }
+    this.corners(it, part.index);
     return this;
   }
 
@@ -145,16 +263,32 @@ export class Kit {
   }
 
   get empty() {
-    return !this.pos.length;
+    return !this.points;
   }
 
   geometry() {
-    const g = new T.BufferGeometry();
-    g.setAttribute('position', new T.Float32BufferAttribute(this.pos, 3));
-    g.setAttribute('normal', new T.Float32BufferAttribute(this.nor, 3));
-    g.setAttribute('color', new T.Float32BufferAttribute(this.col, 3));
-    g.setAttribute('uv', new T.Float32BufferAttribute(this.mr, 2)); // metalness, roughness
-    g.setIndex(this.idx);
+    const g = new T.BufferGeometry(),
+      pour = (key, size) => {
+        const all = new Float32Array(this.points * size);
+        for (const it of this.pieces) all.set(it[key], it.from * size);
+        return new T.BufferAttribute(all, size);
+      };
+    g.setAttribute('position', pour('pos', 3));
+    g.setAttribute('normal', pour('nor', 3));
+    g.setAttribute('color', pour('col', 4));
+    g.setAttribute('uv', pour('mr', 2));
+    const corners = this.pieces.reduce((s, it) => s + it.idx.length, 0),
+      idx = this.points < 65536 ? new Uint16Array(corners) : new Uint32Array(corners);
+    let o = 0;
+    for (const it of this.pieces) {
+      idx.set(it.idx, o);
+      o += it.idx.length;
+    }
+    g.setIndex(new T.BufferAttribute(idx, 1));
     return g;
   }
+}
+function set({ at = [0, 0, 0], rot = [0, 0, 0], scale = 1 }) {
+  const s = typeof scale === 'number' ? [scale, scale, scale] : scale;
+  M4.compose(new T.Vector3(...at), new T.Quaternion().setFromEuler(new T.Euler(...rot)), new T.Vector3(...s));
 }

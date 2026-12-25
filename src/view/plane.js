@@ -3,11 +3,12 @@
 // To look at one up close: node tools/studio.mjs
 import * as T from 'three';
 import { bodySkin, bullet, fairing, fin, tailplane, trinkets } from './plane/body.js';
+import { inks, part } from './plane/models.js';
 import { breakBody, breakWing } from './plane/break.js';
 import { engineMaker } from './plane/engine.js';
 import { addGear } from './plane/gear.js';
-import { Kit, clamp } from './plane/geo.js';
-import { give, lettering, parts, take } from './plane/paint.js';
+import { Kit, clamp, skinOf } from './plane/geo.js';
+import { give, glass, lettering, parts, take } from './plane/paint.js';
 import { measure } from './plane/shape.js';
 import { findSpots } from './plane/spots.js';
 import { addWing } from './plane/wing.js';
@@ -128,7 +129,9 @@ function workshop(d, mk, tired, opts) {
     own.push(shape);
     return o;
   };
-  const small = (kit) => mesh(kit.geometry(), parts());
+  const small = (kit) => mesh(kit.geometry(), parts()),
+    kit = () => new Kit(tired),
+    ink = inks({ main: [m.colors[0], 0, 0.24] });
   const group = (parent, x = 0, y = 0, z = 0) => {
     const g = new T.Group();
     g.position.set(x, y, z);
@@ -148,6 +151,8 @@ function workshop(d, mk, tired, opts) {
     paint,
     mesh,
     small,
+    kit,
+    ink,
     group,
     top,
     plane,
@@ -180,6 +185,7 @@ function addBody(p, mk, name) {
     uDeck: style > 1.5 ? 2 : m.deck === 'glass' ? 1 : 0,
     uReg: m.mount === 'tail' ? m.tl * 1.12 : m.tl * 0.74,
     uName: new T.Vector2(win0 - 0.1, Math.min(m.r * (style > 0.5 ? 6 : 4.6), nameRoom)),
+    uPanes: !far && part('nose_' + m.deck) ? 0 : 1, // paint the cockpit windows on, or leave it to the real ones
     uOpen: m.build === 'open' ? 1 : 0,
     uText: lettering(name, `C-G${letter(mk * 7)}${letter(mk * 11 + 4)}${letter(mk * 5 + 9)}`),
   });
@@ -188,12 +194,20 @@ function addBody(p, mk, name) {
   p.body.add(skin, hump);
   let trims = null;
   if (!far) {
-    const kit = new Kit();
+    const kit = p.kit(),
+      cockpit = part('cockpit_' + m.deck),
+      nose = { at: [m.L / 2, 0, 0], scale: m.r, inks: p.ink };
     trinkets(kit, m);
+    if (cockpit) kit.put(cockpit, nose);
     trims = p.small(kit);
     p.body.add(trims);
   }
-  return { skin, hump, trims, paint, win0, pitch };
+  let panes = null;
+  if (!far && part('glass_' + m.deck)) {
+    panes = mesh(skinOf(part('glass_' + m.deck), { at: [m.L / 2, 0, 0], scale: m.r }), glass(), false);
+    p.body.add(panes);
+  }
+  return { skin, hump, trims, panes, paint, win0, pitch };
 }
 
 function addTail(p) {
@@ -207,7 +221,7 @@ function addTail(p) {
   tail.add(upright);
   stab.add(...sides);
   if (m.tTail) {
-    const kit = new Kit();
+    const kit = p.kit();
     kit.add(bullet(m), { color: m.colors[0], rough: 0.25 });
     stab.add(p.small(kit));
   }

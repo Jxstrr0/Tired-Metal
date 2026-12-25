@@ -8,6 +8,7 @@
     import * as T from "three";
     import { buildPlane } from "/src/view/plane.js";
     import { buildLittlePlane } from "/src/view/plane/little.js";
+    import { readModels } from "/src/view/plane/models.js";
     import { makeStrip } from "/src/view/strip.js";
     import { ROUTES } from "/src/sim/places.js";
     // the same light as the airfield in the game
@@ -20,6 +21,8 @@
       sun = strip.sun;
     strip.set(ROUTES[0]);
     sun.shadow.mapSize.set(2048, 2048);
+    const file = await fetch("/models/planes.bin.gz");
+    readModels(await new Response(file.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
     window.shoot = (s) => {
       const w = s.w || 900,
         h = s.h || 600;

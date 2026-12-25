@@ -75,7 +75,7 @@ export function lettering(name, reg) {
 }
 
 const COMMON = /* glsl */ `
-varying vec3 vP; varying vec3 vN; varying vec2 vU;
+varying vec3 vP; varying vec3 vN; varying vec2 vU; varying float vOpen;
 uniform float uTired, uSkin, uR, uL, uSeed;
 uniform vec3 uC0, uC1, uC2, uBase;
 float pRough, pMetal, pHeight;
@@ -97,7 +97,7 @@ vec3 bumpy(vec3 N, float h){ h *= smoothstep(.05, .012, length(fwidth(vP))); vec
 
 // Skins: 0 aluminum, 1 bonded, 2 lithium, 3 carbon.
 const BODY = /* glsl */ `
-uniform float uNose, uTail, uPitch, uWin0, uWin1, uDeck, uStyle, uOpen, uReg; uniform vec2 uName;
+uniform float uPanes, uNose, uTail, uPitch, uWin0, uWin1, uDeck, uStyle, uOpen, uReg; uniform vec2 uName;
 uniform sampler2D uText;
 void paint(inout vec3 col){
   float x = vP.x, a = uL * .5 - x, z = x + uL * .5, side = vP.z < 0. ? -1. : 1.;
@@ -191,7 +191,8 @@ void paint(inout vec3 col){
     float g0 = clamp(.5 - gd / f, 0., 1.), rim2 = clamp(.5 - (gd - .03) / f, 0., 1.) - g0;
     if (uStyle < .5) { float glare = inside((length(vec2(vP.z * 1.15, 0.)) - uR * (.30 + .10 * a / uNose))) * step(a, uNose * .5) * smoothstep(.10, .13, a / uNose) * step(y, lo); lay(col, vec3(.022, .024, .028), glare); pRough = mix(pRough, .75, glare); }
     if (uDeck > 1.5) { float mask = clamp(.5 - (gd - .085 * uR) / f, 0., 1.); lay(col, vec3(.012, .014, .018), mask); pRough = mix(pRough, .3, mask); pMetal *= 1. - mask; }
-    else { lay(col, vec3(.30, .32, .35), rim2); pMetal = mix(pMetal, .7, rim2); }
+    else { lay(col, vec3(.30, .32, .35), rim2 * uPanes); pMetal = mix(pMetal, .7, rim2 * uPanes); }
+    g0 *= uPanes; rim2 *= uPanes;
     lay(col, mix(vec3(.016, .024, .036), vec3(.05, .07, .09), clamp((y - lo) / (hi - lo), 0., 1.)), g0);
     pRough = mix(pRough, .04, g0); pMetal *= 1. - g0; pHeight = mix(pHeight, -.01, g0);
     glass = max(glass, g0);
@@ -324,6 +325,10 @@ vec3 flex(vec3 p, inout vec3 n){
 const EASE = `{ vec3 q = outgoingLight; outgoingLight = mix(q, .62 + .38 * (1. - exp(-(q - .62) / .55)), step(.62, q)); }
 #include <opaque_fragment>`;
 
+// Corners and crevices get less light from the sky, and reflect less of it.
+const CORNERS = `float open = clamp(vOpen, 0., 1.); reflectedLight.indirectDiffuse *= open; reflectedLight.directDiffuse *= mix(1., open, .45);
+reflectedLight.indirectSpecular *= smoothstep(.1, .9, open);`;
+
 const pools = {};
 function build(kind) {
   const flexes = kind === 'wing',
@@ -347,11 +352,11 @@ function build(kind) {
     sh.vertexShader = sh.vertexShader
       .replace(
         '#include <common>',
-        `#include <common>\nvarying vec3 vP; varying vec3 vN; varying vec2 vU;\n${flexes ? FLEX : ''}`,
+        `#include <common>\nvarying vec3 vP; varying vec3 vN; varying vec2 vU; varying float vOpen; attribute float aShade;\n${flexes ? FLEX : ''}`,
       )
       .replace(
         '#include <beginnormal_vertex>',
-        `#include <beginnormal_vertex>\nvN = normal; vU = uv; vP = position;\n${flexes ? 'vec3 flexed = flex(position, objectNormal);' : ''}`,
+        `#include <beginnormal_vertex>\nvN = normal; vU = uv; vP = position; vOpen = 1. - aShade;\n${flexes ? 'vec3 flexed = flex(position, objectNormal);' : ''}`,
       )
       .replace('#include <begin_vertex>', flexes ? 'vec3 transformed = flexed;' : '#include <begin_vertex>');
     sh.fragmentShader = sh.fragmentShader
@@ -364,6 +369,7 @@ function build(kind) {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = pRough;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = pMetal;')
       .replace('#include <normal_fragment_maps>', 'normal = bumpy(normal, pHeight);')
+      .replace('#include <aomap_fragment>', CORNERS)
       .replace('#include <opaque_fragment>', EASE);
   };
   m.customProgramCacheKey = () => 'plane-' + kind;
@@ -416,12 +422,36 @@ export const parts = (() => {
         .replace('#include <common>', '#include <common>\nvarying vec2 vMR;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMR = uv;');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec2 vMR;')
+        .replace('#include <common>', '#include <common>\nvarying vec2 vMR; float vOpen;')
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vMR.y;')
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vMR.x;')
+        .replace('#include <aomap_fragment>', `vOpen = vColor.a; ${CORNERS}`)
         .replace('#include <opaque_fragment>', EASE);
     };
     m.customProgramCacheKey = () => 'plane-parts';
     return m;
   };
 })();
+
+// Cockpit glass: you see in when you look straight at it, and the sky when you don't.
+let pane;
+export function glass() {
+  if (pane) return pane;
+  pane = new T.MeshStandardMaterial({
+    color: '#0c1218',
+    roughness: 0.04,
+    transparent: true,
+    opacity: 0.4,
+    envMap: reflections(),
+    envMapIntensity: 1,
+  });
+  pane.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `float slant = 1. - abs(dot(normal, normalize(vViewPosition))), shine = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b));
+      diffuseColor.a = clamp(opacity + pow(slant, 3.) * .6 + shine * .5, 0., 1.);
+      gl_FragColor = vec4(outgoingLight, diffuseColor.a);`,
+    );
+  };
+  return pane;
+}

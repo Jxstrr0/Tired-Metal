@@ -75,7 +75,7 @@ function pour(into, mesh, paint) {
   for (let i = 0; i < position.count; i++) {
     if (paint) {
       const [c, metal, rough] = paint(i);
-      into.color.push(c.r, c.g, c.b);
+      into.color.push(c.r, c.g, c.b, 1);
       into.uv.push(metal, rough);
     } else {
       into.uv.push(uv.getX(i), uv.getY(i));
@@ -89,7 +89,7 @@ function pour(into, mesh, paint) {
 
 function shape(from) {
   const g = new T.BufferGeometry();
-  for (const [name, size] of Object.entries({ position: 3, normal: 3, color: 3, uv: 2, aInk: 3 }))
+  for (const [name, size] of Object.entries({ position: 3, normal: 3, color: 4, uv: 2, aInk: 3 }))
     if (from[name].length) g.setAttribute(name, new T.Float32BufferAttribute(from[name], size));
   g.setIndex(from.index);
   return g;
