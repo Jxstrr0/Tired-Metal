@@ -1,0 +1,60 @@
+# Notes for Claude
+
+Tired Metal: run an airline, design the planes it flies, and look after the metal as it wears out.
+Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at the top of `HANDOFF.md`.
+
+## Rules
+
+- **The code is public, the game isn't yet.** No GitHub Pages or other public page, and don't list it on Kelbo's site until Kelbo
+  says it's done. It's played at a private link, which the "Build the full Tired Metal game" thread updates.
+- **Merge on green.** Work on a branch, open a pull request, and merge once **Check** passes. Never push to `main`.
+- **Static only.** Plain HTML, CSS and JavaScript modules. No framework, build step or packages. No outside files at
+  runtime: three.js is in `vendor/`, fonts in `fonts/`. The check fails if the page asks for anything else.
+- Made for one thumb on an upright iPhone (it must fit 360 px wide). Playing within seconds. No waiting in real time.
+- Keep numbers short and out of tables. Canadian spelling. Nobody dies: pilots parachute, damaged planes get down.
+- Use the name Kelbo only, and no secrets or personal details: the repo is public.
+- Kelbo is a beginner+ coder who reads on a phone. Clear names, short functions, a comment where it isn't obvious.
+
+## Where things live
+
+`src/sim/` is the rules. **Nothing in there draws or touches the page**, so it can be tested and simulated.
+
+| File | What it does | Who changes it |
+|---|---|---|
+| `sim/places.js` | the places and what each asks for | routes and airfields |
+| `sim/fit.js` | can this design fly there? One rule per reason | plane engineering; places add rules |
+| `sim/design.js` | a design's fields, limits, `stats()`, overhauls | plane engineering (formulas), tech tree (limits, overhaul) |
+| `sim/engines.js`, `sim/eras.js` | engines; years, fuel, crowds | tech tree and eras |
+| `sim/economy.js` | one plane's year on one route, resale, worth | tech tree and eras |
+| `sim/manage.js` | who flies where, forecast, fleet room | airline management |
+| `sim/wear.js` | storms, tired metal, repairs | metal fatigue |
+| `sim/year.js` | flies one year, in named steps | shared: add a step, keep it short |
+| `sim/airline.js` | the saved airline, buying, the dice | shared: add a field with a default |
+| `view/plane.js`, `sound.js` | the 3D plane; all sound | planes for every era |
+| `view/strip.js`, `view/map.js`, `view/kit.js` | airstrip, route map, shared 3D pieces | routes and airfields |
+| `play/` | the stage, camera, effects, flights, the fleet on the map | flights: plane engineering |
+| `screens/` | one file per screen | whoever owns the subject |
+| `ui/sheet.js`, `state.js`, `save.js`, `main.js` | the page, what's going on now, saving, the clock | the build thread |
+
+## The shared shapes
+
+- **A design** (`sim/design.js`, `DEFAULTS`): plain data. A new field needs a default there that means "like before".
+- **The airline** (`sim/airline.js`): a new field needs a default in `newGame()`. A plane has `id`, `d`, `mk`, `built`,
+  `route` (a place's id, or null when parked), `out`. Old saves must load, and there's a test for it.
+- **Ids are for ever.** Saves point at places, engines and tech by id.
+- Random things in the rules use `roll(game)`, never `Math.random()`, so a reload doesn't change your luck.
+
+## Adding things without getting in each other's way
+
+- A reason a plane can't fly somewhere: a rule in `RULES` (`sim/fit.js`).
+- A tile on the design screen: a function in `TILES` (`screens/bench.js`).
+- A card at the start of a year: a function in `CARDS` (`screens/cards.js`).
+- Something that happens every year: a step in `sim/year.js`.
+- A new kind of moment in the air: a step in `STEPS` (`play/flight.js`).
+
+## Checking
+
+- `node --test tests/*.test.mjs` for the rules.
+- `node tools/balance.mjs` plays thousands of airlines and says which plans win.
+- `node tools/play.mjs /tmp/pictures` plays the real page at iPhone size to the end, and fails on any error. Look at the
+  pictures. It taps the first choice on any card it doesn't know, so new screens need a button that moves on.

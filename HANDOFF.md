@@ -83,16 +83,4 @@ Things to protect:
 
 ## The code
 
-Plain HTML and JavaScript, with no build step. Serve the folder with any small web server and open `index.html`.
-
-| File | What it does |
-|---|---|
-| `sim.js` | The rules: design, routes, money, wear, overhauls. No drawing. |
-| `plane.js` | Builds the 3D plane from a design, including bending wings and rust. |
-| `world.js` | The airstrip and the route map. |
-| `game.js` | Play: design screen, test flight, storms, airline, cards. |
-| `sound.js` | Sound made in code, no files. |
-| `tools/balance.mjs` | Simulated airlines. `node tools/balance.mjs ONE` (or `TWO`, `THREE`). |
-| `tools/play.mjs` | Plays it at phone size and saves pictures. Needs Playwright. Saves downloads in `/tmp/w`, so make that folder first. |
-
-`game.js` is written tightly because it's a test. Reuse `sim.js`, `plane.js` and `world.js`, and expect to split `game.js` up early.
+The test's code has since been split up. `CLAUDE.md` says where everything lives now.

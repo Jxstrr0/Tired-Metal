@@ -1,0 +1,31 @@
+// What's going on right now. Every screen reads and changes these three objects.
+import { FIRST_DESIGN, newGame, ROUTES } from './sim/index.js';
+
+export const app = {
+  // saved in this browser (see save.js)
+  game: newGame(), // the airline, described in sim/airline.js
+  design: { ...FIRST_DESIGN }, // the plane on the design screen
+  tries: 0, // test flights so far
+  stormSeen: false, // the first storm is always shown
+
+  // where you are
+  mode: 'bench', // what the 3D view is doing: bench, roll, climb, pull, fall, slide, over, map, year, storm
+  view: '', // which screen the sheet shows
+  clock: 0, // seconds since the mode started
+
+  // the design screen
+  route: ROUTES[0].id, // the place you're designing for
+  part: 'span', // the part being changed
+  tested: null, // { exact: g } once the wings have snapped, { safe: g } if you landed first
+  trade: false, // trading in the old planes for the new ones
+
+  plane: null, // the 3D plane on the strip
+  flight: {}, // the flight being shown
+  report: null, // the year just flown
+};
+
+// The camera around the plane, and how much it shakes.
+export const lens = { orbit: 2.35, tilt: 0.2, spinIdle: 0, shake: 0, snap: true };
+
+// 3D places that are only built once they're needed.
+export const stage = { map: null };
