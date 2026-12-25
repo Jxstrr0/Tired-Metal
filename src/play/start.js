@@ -69,6 +69,7 @@ export function leaveStart() {
   app.plane.root.removeFromParent();
   hall.dispose();
   hall = start.scene = null;
+  Object.assign(lens, { orbit: 2.35, tilt: 0.2 }); // where the design screen looks from
 }
 
 const size = () => Math.max(app.plane.span, app.plane.L);
