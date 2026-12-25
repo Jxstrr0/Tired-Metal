@@ -543,7 +543,7 @@ button.go.wide {
   bottom: 4px;
   width: calc(var(--side) + var(--v) * (100% - var(--side) - var(--plane)) + var(--plane) * 0.2);
   height: 12px;
-  background: var(--stripes);
+  background: linear-gradient(var(--a) 33.4%, var(--b) 33.4% 66.7%, var(--c) 66.7%); /* the plane's own colours */
 }
 .trail .side {
   position: absolute;
@@ -828,6 +828,14 @@ p b.bad {
   background: var(--white);
   box-shadow: none;
 }
+@media (max-width: 375px) {
+  .ck {
+    font-size: 12.5px;
+  }
+  .checks {
+    column-gap: 13px;
+  }
+}
 /* Short phones: a little less air, so there's still room to see the plane */
 @media (max-height: 700px) {
   h1 {
@@ -850,9 +858,17 @@ p b.bad {
     min-height: 46px;
     gap: 3px;
   }
+  .parts .on::after {
+    bottom: -6px;
+    height: 7.5px;
+  }
+  [data-view='bench'] #sheet {
+    max-height: 77vh;
+    max-height: 77dvh;
+  }
   .checks {
-    gap: 6px var(--side);
-    margin-bottom: 5px;
+    row-gap: 6px;
+    margin-bottom: 6px;
   }
   .ck b {
     font-size: 15px;

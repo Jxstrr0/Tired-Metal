@@ -105,7 +105,7 @@ export function showTrouble(x) {
     joint = sim.JOINTS[x.trouble],
     bill = sim.troubleBill(x),
     mine = game.planes.filter((q) => q.mk === x.mk).length,
-    names = `Mk ${x.mk}`;
+    names = `Mk\u00a0${x.mk}`;
   sim.metal(p)[x.trouble].found = true;
   goToHangar(p, sim.metal(p)[x.trouble].spot);
   leanIn(sim.metal(p)[x.trouble].spot, 0.6);

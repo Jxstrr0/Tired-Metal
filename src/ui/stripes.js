@@ -2,6 +2,7 @@
 // Everything on a bar is given from 0 (its start) to 1 (its end).
 import * as sim from '../sim/index.js';
 import { pictureOf } from '../play/portrait.js';
+import { liveryOf } from '../view/plane.js';
 import { clamp } from '../util.js';
 import { icon } from './icons.js';
 
@@ -17,9 +18,14 @@ export const checkBar = ({ from, to, limit, was }) =>
 // A side-on picture of a plane. It's blank until there's time to take it.
 export const side = (p) => `<span class="side" ${pictureOf(p)}></span>`;
 
+// Its own three colours, top to bottom, and how far along it is
+const paint = (p, v) => {
+  const [main, second, dark] = liveryOf(p.mk);
+  return `--v:${v};--a:${second};--b:${main};--c:${dark}`;
+};
 // A plane trailing its stripes, `v` of the way along a dotted line. A known crack breaks the stripes.
 export const trail = (v, planes) =>
-  `<span class="trail" style="--v:${clamp(v, 0, 1).toFixed(3)}"><i></i>${planes.some(sim.hasKnownCrack) ? icon('crack', 22) : ''}${side(planes[0])}</span>`;
+  `<span class="trail" style="${paint(planes[0], clamp(v, 0, 1).toFixed(3))}"><i></i>${planes.some(sim.hasKnownCrack) ? icon('crack', 22) : ''}${side(planes[0])}</span>`;
 
 const worst = (planes) => Math.max(...planes.map((p) => p.tired || 0));
 
@@ -33,14 +39,14 @@ export function wearWords(planes) {
 
 // The same with a bar in front. The mark is where metal is about to crack.
 export function wearBar(planes) {
-  const w = worst(planes),
-    look = w > 0.75 || planes.some(sim.hasKnownCrack) ? 'bad' : w > 0.5 ? 'maybe' : '';
+  const w = planes.some(sim.hasKnownCrack) ? 1 : worst(planes),
+    look = w > 0.75 ? 'bad' : w > 0.5 ? 'maybe' : '';
   return `<span class="wear ${look}"><span class="gauge" style="--v:${pc(w)};--w:0%">${mark(0.75)}</span><span>${wearWords(planes)}</span></span>`;
 }
 
 // ---- the slider: the plane is the handle ----
 export const slider = (id, name, [min, max, step], value, p) =>
-  `<div class="trail slide" style="--v:${share(value, min, max)}"><i></i>${side(p)}<input type="range" id="${id}" aria-label="${name}" min="${min}" max="${max}" step="${step}" value="${value}"></div>`;
+  `<div class="trail slide" style="${paint(p, share(value, min, max))}"><i></i>${side(p)}<input type="range" id="${id}" aria-label="${name}" min="${min}" max="${max}" step="${step}" value="${value}"></div>`;
 const share = (v, min, max) => (max > min ? clamp((v - min) / (max - min), 0, 1) : 0).toFixed(4);
 // Move the plane to where the thumb is. Call it whenever the slider moves.
 export const follow = (input) => input.parentElement.style.setProperty('--v', share(+input.value, +input.min, +input.max));

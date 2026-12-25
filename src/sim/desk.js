@@ -12,9 +12,10 @@ const M = (v) => `$${Math.abs(v).toFixed(1)}M`,
   n0 = (v) => Math.round(v).toLocaleString('en-CA');
 const count = (n) => ['No', 'One', 'Two', 'Three'][n] || String(n);
 export const inTen = (share) => `${Math.max(1, Math.round(share * 10))} in 10`;
-export const planeName = (p) => `Mk ${p.mk || 1}`;
+export const planeName = (p) => `Mk\u00a0${p.mk || 1}`; // a space that never ends a line
 
-// Each item is { key, rank, title, words, go: [screen, what] }, highest rank first.
+// Each item is { key, rank, title, words, go: [screen, what] }, highest rank first. Only the first one shows its words, so
+// a title has to make sense without them.
 export function desk(game, { max = 3 } = {}) {
   const out = [],
     add = (rank, key, title, words, go) => out.push({ rank, key, title, words, go });
@@ -49,7 +50,7 @@ export function desk(game, { max = 3 } = {}) {
       : o.strikes
         ? 'Miss again and you lose the contract.'
         : `It costs ${M(o.fine)} if you miss.`;
-    add(!now ? 55 : o.strikes ? 90 : 80, 'deal' + o.id, `${KINDS[o.kind].who} at ${r.name}`, `${st.why}. ${cost}`, [
+    add(!now ? 55 : o.strikes ? 90 : 80, 'deal' + o.id, `${KINDS[o.kind].who} ${now ? "isn't happy" : 'is waiting'}`, `${r.name}: ${st.why}. ${cost}`, [
       'deal',
       o.id,
     ]);
@@ -60,8 +61,8 @@ export function desk(game, { max = 3 } = {}) {
     add(
       48,
       'offer' + o.id,
-      `${KINDS[o.kind].who} at ${place(o.place).name}`,
-      `${M(o.pay)} a year for ${o.years} years. ${state}`,
+      `${KINDS[o.kind].who} has a job for you`,
+      `At ${place(o.place).name}, ${M(o.pay)} a year for ${o.years} years. ${state}`,
       ['deal', o.id],
     );
   }
@@ -96,8 +97,8 @@ export function desk(game, { max = 3 } = {}) {
       add(
         w.level > 1 ? 75 : 40,
         'metal' + p.id,
-        `${planeName(p)}${p.route ? ` at ${place(p.route).name}` : ''}`,
-        w.words,
+        `${planeName(p)} ${w.id ? 'is cracked' : 'needs a look'}`,
+        `${p.route ? `At ${place(p.route).name}. ` : ''}${w.words}`,
         ['plane', p.id],
       );
   }
@@ -129,8 +130,8 @@ export function desk(game, { max = 3 } = {}) {
       add(
         20 + (left / t.want) * 15,
         'left' + t.r.id,
-        `${n0(left)} people a day left behind`,
-        `${t.r.name} could fill more seats than you send.`,
+        `${n0(left)} left behind at ${t.r.name}`,
+        "That's how many people a day couldn't get a seat.",
         ['place', t.r.id],
       );
   }

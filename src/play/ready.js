@@ -7,6 +7,7 @@ import { makeMap } from '../view/map.js';
 import { buildLittlePlane } from '../view/plane/little.js';
 import { loadJets } from '../view/plane/models.js';
 import { warmEffects } from './effects.js';
+import { pictureOf } from './portrait.js';
 import { camera, renderer, strip } from './stage.js';
 import { start } from './start.js';
 import { drawRate, isQuiet, wakeView } from './wake.js';
@@ -50,6 +51,7 @@ const jobs = [
     stage.map.scene.add(plane.root);
     return translate(stage.map.scene).then(() => plane.dispose());
   },
+  () => app.game.planes.slice(0, 20).forEach(pictureOf), // side-on, for the lists. They take turns by themselves
 ];
 export function getReady() {
   startLoading();
