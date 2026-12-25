@@ -3,10 +3,12 @@ import { moveCamera } from './play/camera.js';
 import { effectsTick, puff, worldPos } from './play/effects.js';
 import { placeFleet } from './play/fleet.js';
 import { flightTick, isFlying } from './play/flight.js';
-import { dragHangar, hangar, hangarTick, tapHangar } from './play/hangar.js';
+import { draw } from './play/cut.js';
+import { hangar, hangarTick, tapHangar } from './play/hangar.js';
 import { run } from './play/pace.js';
 import { firstPicture, getReady } from './play/ready.js';
-import { camera, fitScreen, renderer, setPlane, strip } from './play/stage.js';
+import { camera, fitScreen, setPlane, strip } from './play/stage.js';
+import { glide, watchThumbs } from './play/thumb.js';
 import { watchPhone } from './phone.js';
 import { load } from './save.js';
 import { showAirline } from './screens/airline.js';
@@ -22,13 +24,14 @@ import * as sim from './sim/index.js';
 import { track } from './site/analytics.js';
 import { joinSite } from './site/index.js';
 import * as sound from './sound.js';
-import { app, lens, stage } from './state.js';
+import { app, stage } from './state.js';
 import { $, home, menu } from './ui/sheet.js';
-import { calm, clamp } from './util.js';
+import { calm } from './util.js';
 import { loadModels } from './view/plane/models.js';
 
 // Move the world on by dt seconds, then draw it.
 function frame(dt) {
+  glide(dt);
   if (app.mode === 'map') {
     app.clock += dt;
     placeFleet(dt, false);
@@ -42,12 +45,12 @@ function frame(dt) {
   effectsTick(dt);
   if (app.mode === 'hangar') {
     hangarTick(dt);
-    if (!TM.skip) renderer.render(hangar.scene, camera);
+    if (!TM.skip) draw(hangar.scene);
     return;
   }
   moveCamera(dt);
   const onMap = app.mode === 'map' || app.mode === 'year';
-  if (!TM.skip) renderer.render(onMap ? stage.map.scene : strip.scene, camera);
+  if (!TM.skip) draw(onMap ? stage.map.scene : strip.scene);
 }
 
 // The flight is over: a moment to look at it, then the screen that says what happened.
@@ -70,31 +73,7 @@ function overTick(dt) {
   else if (app.clock > 1.5) showTestResult();
 }
 
-// Drag to look around the plane.
-let drag = null,
-  tapped = null; // where the thumb came down
-$('#c').onpointerdown = (e) => {
-  drag = tapped = [e.clientX, e.clientY];
-  lens.spinIdle = 0;
-};
-addEventListener('pointermove', (e) => {
-  if (!drag) return;
-  const dx = e.clientX - drag[0],
-    dy = e.clientY - drag[1];
-  if (app.mode === 'hangar') dragHangar(e.clientX, e.clientY, dx, dy);
-  else {
-    if (app.mode === 'map') stage.map.drag(dx, dy, innerHeight);
-    lens.orbit += dx * 0.009;
-    lens.tilt = clamp(lens.tilt + dy * 0.005, 0.04, 1.2);
-  }
-  drag = [e.clientX, e.clientY];
-});
-addEventListener('pointerup', (e) => {
-  if (tapped && Math.hypot(e.clientX - tapped[0], e.clientY - tapped[1]) < 10)
-    app.mode === 'hangar' ? tapHangar(...tapped) : tapMap(...tapped);
-  drag = tapped = null;
-});
-addEventListener('pointercancel', () => (drag = tapped = null));
+watchThumbs((x, y) => (app.mode === 'hangar' ? tapHangar(x, y) : tapMap(x, y)));
 
 // Tap a place on the map to open it, on any screen about running the airline.
 function tapMap(x, y) {
