@@ -221,3 +221,12 @@ test('each plane is brought up once a year, and carbon can hide from the mechani
   game.year++;
   assert.equal(sim.nextComplaint(game), p);
 });
+test('looking yourself beats paying the mechanics: it is free, and a knock finds what they miss', () => {
+  const game = sim.newGame(),
+    p = plane();
+  assert.ok(sim.lookCost(p) > sim.repairs(game, [p], 'wing').find((j) => j.how === 'patch').cost * 0.7);
+  p.d = { ...p.d, skin: 'carbon' };
+  Object.assign(F.metal(p).wing, { crack: 30 });
+  assert.equal(F.crackShows(F.metal(p).wing, sim.ageing(game, p.d)), 'hear');
+  assert.deepEqual(sim.mechanicsSee(game, p), []);
+});
