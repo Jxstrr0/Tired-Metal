@@ -13,4 +13,6 @@ export const WINGS = { straight: {}, swept: { lift: .9, weight: 1.05, drag: .85,
 export const TIPS = { tank: {}, plain: {}, winglet: { drag: .93 }, raked: { drag: .9 } };
 export const FLAPS = [{}, { lift: 1.2, weight: 1.02, price: 1.03 }];
 export const SKINS = { alu: {}, bonded: { weight: .96 }, lithium: { weight: .92, price: 1.1 }, carbon: { weight: .82, price: 1.25 } };
-export const DECKS = { dials: {}, glass: {}, wire: {} };
+export const DECKS = { dials: {}, glass: {}, wire: { trim: .74, price: 1.05 } };
+export const RADAR = [{}, { trim: .85, price: 1.008 }];
+export const SENSORS = [{}, { price: 1.015 }];
