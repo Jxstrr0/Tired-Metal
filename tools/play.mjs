@@ -1,13 +1,204 @@
-// Plays the test at iPhone size, stepping the clock by hand and saving pictures.  node tools/play.mjs <out> [w] [h]
-import { createRequire } from 'module'; import fs from 'fs'; import http from 'http'; import path from 'path'; import { execFileSync } from 'child_process';
-const { chromium } = createRequire(import.meta.url)('playwright'), root = path.resolve(path.dirname(process.argv[1]), '..'), [, , out, w = 390, h = 760] = process.argv;
-const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/' ? 'index.html' : q.url.split('?')[0]); if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': f.endsWith('html') ? 'text/html' : 'text/javascript' }); r.end(fs.readFileSync(f)); }).listen(0);
-const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: +w, height: +h }, hasTouch: true }); p.setDefaultTimeout(8000);
-p.on('console', m => m.type() !== 'log' && !/GPU stall|GL Driver/.test(m.text()) && console.log(m.type(), m.text().slice(0, 300))); p.on('pageerror', e => console.log('ERR', e.message, e.stack?.slice(0, 400)));
-const get = u => { const f = '/tmp/w/' + Buffer.from(u).toString('base64url').slice(-80); if (!fs.existsSync(f)) fs.writeFileSync(f, execFileSync('curl', ['-sf', '-A', 'Mozilla/5.0 (Macintosh) AppleWebKit/537.36 Chrome/130.0 Safari/537.36', u], { maxBuffer: 1e8 })); return fs.readFileSync(f); };
-await p.route(/jsdelivr|fonts\.g/, r => { const u = r.request().url(); try { r.fulfill({ contentType: u.includes('jsdelivr') ? 'text/javascript' : u.includes('css2') ? 'text/css' : 'font/woff2', headers: { 'access-control-allow-origin': '*' }, body: get(u) }); } catch { r.abort(); } });
-if (!process.env.LIVE) await p.addInitScript(() => { window.requestAnimationFrame = f => { window.__raf = f; return 1; }; });
-await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForFunction(() => window.AIR && !document.querySelector('#boot'), null, { polling: 200, timeout: 60000 }); await p.waitForTimeout(500);
-let n = 0; const run = (s, stop) => p.evaluate(([s, stop]) => { const A = window.AIR; A.skip = true; let t = 0; for (; t < s; t += 1 / 30) { A.frame(1 / 30); if (stop && (A.mode === stop || A.view === stop)) break; } A.skip = false; A.frame(.001); return A.mode + '/' + A.view; }, [s, stop]);
-const shot = async l => { await p.evaluate(() => AIR.frame(.001)); await p.screenshot({ path: `${out}/${String(n++).padStart(2, '0')}-${l}.jpg`, type: 'jpeg', quality: 85 }); }, tap = s => p.evaluate(s => { const e = document.querySelector(s); if (!e) throw Error('no ' + s); e.click(); }, s), text = () => p.evaluate(() => document.querySelector('#sheet').innerText.replace(/\n+/g, ' | '));
-await (await import(path.resolve(path.dirname(process.argv[1]), process.env.SCRIPT || 'full.mjs'))).default({ p, run, shot, tap, text }); await b.close(); srv.close();
+// Plays the real game at iPhone size, start to finish, and saves pictures. Fails if the page reports an error.
+//   node tools/play.mjs <folder for pictures> [width] [height]
+// It steps the clock by hand, so a year of flying takes a moment. Needs Playwright, or playwright-core and Chrome.
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+
+const root = path.resolve(import.meta.dirname, '..');
+const [, , out = '/tmp/tired-metal', width = 390, height = 760] = process.argv;
+fs.mkdirSync(out, { recursive: true });
+
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
+const server = http
+  .createServer((req, res) => {
+    const file = path.join(root, req.url === '/' ? 'index.html' : req.url.split('?')[0]);
+    if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) return res.writeHead(404).end();
+    res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' });
+    res.end(fs.readFileSync(file));
+  })
+  .listen(0);
+
+const require = createRequire(import.meta.url);
+const { chromium } = (() => {
+  try {
+    return require('playwright');
+  } catch {
+    return require('playwright-core');
+  }
+})();
+const browser = await chromium.launch({
+  channel: process.env.CHROME_CHANNEL, // CI uses the Chrome that's already on the machine
+  args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+});
+const errors = [];
+let page;
+async function openGame(before) {
+  await page?.context().close();
+  page = await browser.newPage({ viewport: { width: +width, height: +height }, hasTouch: true });
+  page.setDefaultTimeout(60000);
+  page.on('pageerror', (e) => errors.push(e.stack || e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  page.on('response', (r) => r.status() >= 400 && errors.push(`${r.status()} ${r.url()}`));
+  page.on('request', (r) => {
+    const ours = r.url().startsWith('http://localhost') || /^(blob|data):/.test(r.url());
+    if (!ours) errors.push('asked for an outside file: ' + r.url());
+  });
+  if (before) await page.addInitScript(before);
+  await page.goto(`http://localhost:${server.address().port}/`);
+  await ready();
+}
+const ready = () => page.waitForFunction(() => window.TM && !document.querySelector('#boot'), null, { polling: 100 });
+
+// ---- the hands ----
+const view = () => page.evaluate(() => TM.app.view);
+const text = () => page.evaluate(() => document.querySelector('#sheet').innerText.replace(/\n+/g, ' | '));
+const tap = (sel) =>
+  page.evaluate((sel) => {
+    const e = document.querySelector(sel);
+    if (!e) throw Error(`nothing to tap: ${sel}, on the ${TM.app.view} screen`);
+    e.click();
+  }, sel);
+// Move the clock on, up to `seconds`, stopping early once a mode or screen called `until` comes up.
+const run = (seconds, until) =>
+  page.evaluate(
+    ([seconds, until]) => {
+      TM.skip = true;
+      for (let t = 0; t < seconds; t += 1 / 30) {
+        TM.frame(1 / 30);
+        if (until && (TM.app.mode === until || TM.app.view === until)) break;
+      }
+      TM.skip = false;
+      TM.frame(0.001);
+    },
+    [seconds, until],
+  );
+let n = 0;
+const picture = async (name) => {
+  await page.screenshot({ path: `${out}/${String(n++).padStart(2, '0')}-${name}.jpg`, type: 'jpeg', quality: 85 });
+};
+const must = (ok, what) => {
+  if (!ok) throw Error(what);
+};
+
+// ---- the game ----
+async function play() {
+  await openGame(() => (window.requestAnimationFrame = () => 1)); // the clock only moves when run() says
+  await page.evaluate(() => document.fonts.ready);
+  await run(0.3);
+  await picture('intro');
+
+  // the first plane hits the trees
+  await tap('#go');
+  await run(3);
+  await picture('roll');
+  await run(9, 'slide');
+  await run(1.9);
+  await picture('crash');
+  await run(8, 'result');
+  must((await view()) === 'result', 'the crash never finished');
+  await picture('why');
+
+  // bigger wings fix it; then pull until they snap
+  await tap('#fix');
+  await run(1);
+  await picture('bench');
+  await page.evaluate(() => TM.set({ span: 25.5 }));
+  await tap('#test');
+  await run(12, 'climb');
+  await run(1.3);
+  await picture('climb');
+  await run(6, 'pull');
+  await page.evaluate(() => (TM.app.flight.hold = true));
+  await run(2);
+  await picture('pull');
+  await run(9, 'fall');
+  await run(0.25);
+  await picture('snap');
+  await run(12, 'result');
+  must((await view()) === 'result', 'the wings never snapped');
+  console.log(await text());
+  await tap('#fix');
+
+  // build what we can afford, and fly to the last year
+  await run(0.5);
+  await tap('#build');
+  await picture('build');
+  await page.evaluate(() => [...document.querySelectorAll('[data-n]')].at(-1).click());
+  await run(0.5);
+  await picture('airline');
+  const seen = new Set();
+  for (let step = 0; step < 500; step++) {
+    const v = await view();
+    if (!seen.has(v)) {
+      seen.add(v);
+      await picture(v);
+      console.log(`${v}: ${await text()}`);
+    }
+    if (v === 'end') break;
+    if (v === 'air') {
+      await tap('#yr');
+      await run(9, 'storm');
+      if ((await page.evaluate(() => TM.app.mode)) === 'storm') {
+        await run(2.6);
+        if (!seen.has('storm')) await picture('storm');
+        seen.add('storm');
+        await run(8, 'stormdone');
+      }
+    } else if (v === 'stormdone') await tap('#ok');
+    else if (v === 'report') await tap('#nx');
+    else await tap('#a, #sheet button'); // any other card: take the first choice
+    await run(0.2);
+  }
+  must((await view()) === 'end', 'never reached the end of the game');
+
+  // a phone shouldn't be able to scroll sideways
+  must((await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0, 'the page is wider than the phone');
+}
+
+// Real clock, real thumb: the slider follows a drag, holding the button pulls harder, and a reload keeps the airline.
+async function touch() {
+  await openGame();
+  const span = () => page.evaluate(() => TM.app.design.span);
+  await page.evaluate(() => TM.set({}));
+  const slider = await page.locator('#sl').boundingBox(),
+    y = slider.y + slider.height / 2,
+    first = await span();
+  await page.mouse.move(slider.x + slider.width * 0.24, y);
+  await page.mouse.down();
+  await page.mouse.move(slider.x + slider.width * 0.57, y, { steps: 6 });
+  await page.mouse.up();
+  await page.waitForFunction((first) => TM.app.design.span > first + 3, first, { polling: 100 });
+
+  await page.click('#test');
+  await page.waitForFunction(() => TM.app.view === 'pull', null, { polling: 100 });
+  const hold = await page.locator('#hold').boundingBox();
+  await page.mouse.move(hold.x + 50, hold.y + 30);
+  await page.mouse.down();
+  await page.waitForFunction(() => TM.app.flight.max > 1.2, null, { polling: 50 });
+  await page.mouse.up();
+  await page.waitForFunction(() => !TM.app.flight.hold, null, { polling: 50 });
+  await page.click('#land');
+  await page.click('#fix');
+  await page.click('#build');
+  await page.click('[data-n="1"]');
+  await page.waitForFunction(() => TM.app.game.planes.length === 1, null, { polling: 100 });
+  await page.reload();
+  await ready();
+  must((await page.evaluate(() => TM.app.game.planes.length)) === 1, 'the airline was lost on reload');
+}
+
+try {
+  await play();
+  await touch();
+} catch (e) {
+  errors.push(e.stack || String(e));
+  await picture('failed').catch(() => {});
+}
+await browser.close();
+server.close();
+if (errors.length) {
+  console.error('\nPROBLEMS\n' + [...new Set(errors)].join('\n'));
+  process.exitCode = 1;
+} else console.log(`\nPlayed to the end with no errors. Pictures are in ${out}`);

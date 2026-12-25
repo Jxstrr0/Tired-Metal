@@ -21,7 +21,7 @@ function skin(d, p, tired) {
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; t.wrapS = T.RepeatWrapping; return new T.MeshStandardMaterial({ map: t, roughness: .4 });
 }
 export function buildPlane(d, mk = 1, tired = 0) {
-  tired = Math.min(1, tired);
+  tired = Math.min(1, tired); const six = d.engine === 'q90';   // six curved blades
   const root = new T.Group(), p = PAINT[(mk - 1) % PAINT.length], S = d.span ** 2 / 11, b = d.span / 2, r = .92 + d.seats * .0115, L = 8 + d.seats * .36;
   const wr = d.fat ? .62 : .34, H = r + .55 + wr;                       // body centre above the ground
   const plane = new T.Group(); root.add(plane); plane.position.y = H;
@@ -52,8 +52,8 @@ export function buildPlane(d, mk = 1, tired = 0) {
     // engine, propeller
     const e = new T.Group(), es = .34, er = .3 + d.hp / 2600 * .42, el = 1.7 + d.hp / 2600 * 2; w.add(e);
     const ng = new T.CylinderGeometry(er * .72, er, el, 14); ng.rotateZ(-Math.PI / 2); e.add(mesh(ng, white)); const tg = new T.ConeGeometry(er, el * .75, 14); tg.rotateZ(Math.PI / 2); e.add(mesh(tg, accent, -el * .86));
-    const pr = new T.Group(), R = 1.05 + d.hp / 2600 * .95, nb = d.eng ? 6 : 4; pr.position.x = el / 2 + .1; e.add(pr); const cone = new T.ConeGeometry(er * .42, .6, 12); cone.rotateZ(-Math.PI / 2); pr.add(mesh(cone, accent, .2));
-    for (let i = 0; i < nb; i++) { const h = new T.Group(), bl = mesh(new T.BoxGeometry(.06, R, d.eng ? .3 : .2), M.dark, 0, R / 2, 0); bl.rotation.y = .5; if (d.eng) bl.rotation.x = .16; h.add(bl); h.rotation.x = i / nb * Math.PI * 2; pr.add(h); }
+    const pr = new T.Group(), R = 1.05 + d.hp / 2600 * .95, nb = six ? 6 : 4; pr.position.x = el / 2 + .1; e.add(pr); const cone = new T.ConeGeometry(er * .42, .6, 12); cone.rotateZ(-Math.PI / 2); pr.add(mesh(cone, accent, .2));
+    for (let i = 0; i < nb; i++) { const h = new T.Group(), bl = mesh(new T.BoxGeometry(.06, R, six ? .3 : .2), M.dark, 0, R / 2, 0); bl.rotation.y = .5; if (six) bl.rotation.x = .16; h.add(bl); h.rotation.x = i / nb * Math.PI * 2; pr.add(h); }
     const disc = mesh(new T.CircleGeometry(R, 28), M.disc, .05); disc.rotation.y = Math.PI / 2; disc.castShadow = false; disc.visible = false; pr.add(disc); props.push({ pr, disc });
     // fuel tank on the tip, bigger with more fuel
     const tr = .13 + Math.cbrt(d.fuel) * .021, tk = new T.Group(); const cg = new T.CapsuleGeometry(tr, tr * 5, 6, 12); cg.rotateZ(Math.PI / 2); tk.add(mesh(cg, accent)); w.add(tk);

@@ -1,4 +1,4 @@
-# Quick check on every pull request: the code parses, and a few thousand simulated airlines run.
+# On every pull request: the code parses, the rules hold, and the real page plays to the end without an error.
 name: Check
 on:
   pull_request:
@@ -9,7 +9,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -18,6 +18,12 @@ jobs:
         with:
           node-version: 22
       - name: The code parses
-        run: for f in *.js tools/*.mjs; do echo "$f"; node --input-type=module --check < "$f" || exit 1; done
-      - name: The airline runs
-        run: node tools/balance.mjs
+        run: find src tools tests -name '*.js' -o -name '*.mjs' | while read -r f; do echo "$f"; node --input-type=module --check < "$f" || exit 1; done
+      - name: The rules hold
+        run: node --test tests/*.test.mjs
+      - name: Simulated airlines run
+        run: node tools/balance.mjs quick
+      - name: Play it at iPhone size
+        run: |
+          npm install --no-save --no-package-lock --ignore-scripts playwright-core@1.66.1
+          CHROME_CHANNEL=chrome node tools/play.mjs /tmp/pictures

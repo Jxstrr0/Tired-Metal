@@ -1,0 +1,60 @@
+// The saved airline: starting one, loading an old one, and buying planes.
+//
+//   year, cash        name    how much people trust you, 0 to 1
+//   planes            { id, d (its design), mk, built (year), route (a place id, or null when parked),
+//                       tired (0 to 1), cracked, out (share of this year in the shop), worst (hardest storm, g) }
+//   nextId            the next plane's id. Ids are never reused.
+//   mk                how many designs you've built. Planes of one design share a mk.
+//   tech              ids of the tech you own
+//   seen              cards already shown, by id
+//   log               { year, net } for each year flown       seed   for the dice
+import { completeDesign, overhaul, stats } from './design.js';
+import { START_CASH, START_YEAR } from './eras.js';
+
+export const newGame = () => ({
+  year: START_YEAR,
+  cash: START_CASH,
+  planes: [],
+  nextId: 1,
+  name: 1,
+  mk: 0,
+  tech: [],
+  seen: {},
+  log: [],
+  seed: 7,
+});
+
+// Fills in whatever an older save is missing. If you add a field above, a default there is enough.
+export function completeGame(old) {
+  const game = { ...newGame(), ...old };
+  game.planes = game.planes.map((p) => ({ ...p, id: p.id ?? game.nextId++, d: completeDesign(p.d) }));
+  return game;
+}
+
+// The dice. They're part of the save, so reloading doesn't change your luck.
+export const roll = (game) => (game.seed = (game.seed * 16807) % 2147483647) / 2147483647;
+
+export function buy(game, d, n, mk) {
+  const price = stats(d).price;
+  for (let i = 0; i < n && game.cash >= price; i++) {
+    game.cash -= price;
+    game.planes.push({
+      id: game.nextId++,
+      d: { ...d },
+      mk,
+      built: game.year,
+      route: null,
+      tired: 0,
+      out: game.year > START_YEAR ? 0.3 : 0, // built during the year, so it misses some of it
+    });
+  }
+}
+
+export function doOverhaul(game, planes, engine) {
+  for (const p of planes) {
+    const o = overhaul(p.d, engine);
+    game.cash -= o.cost;
+    p.d = o.d;
+    p.out = o.out;
+  }
+}
