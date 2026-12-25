@@ -8,6 +8,7 @@ import { showBank } from './bank.js';
 import { showNextCard } from './cards.js';
 import { showDeal } from './deal.js';
 import { showEnd } from './end.js';
+import { canBuyTech, showTech } from './tech.js';
 import { showFleet } from './fleet.js';
 import { showPlace } from './place.js';
 import { showPlane } from './plane.js';
@@ -39,7 +40,7 @@ export function showAirline() {
     ${needs.map((n, i) => `<button class="need ${n.rank >= 60 ? 'now' : ''}" data-need="${i}">${n.title}<small>${n.words}</small></button>`).join('')}
     ${flown.map(flownRow).join('')}
     ${others.map(emptyRow).join('')}
-    <div class="bar"><button class="alt" id="fleet">Planes</button><button class="alt" id="bank">Money</button><button class="alt" id="des">Design</button><button class="go" id="yr">${sim.short(game) ? 'Pay the bills' : `Fly ${game.year}<small>about ${signed(next)}</small>`}</button></div>`,
+    <div class="bar"><button class="alt" id="fleet">Planes</button><button class="alt" id="bank">Money</button><button class="alt" id="des">Design</button><button class="alt ${canBuyTech(game) ? 'new' : ''}" id="tech">Tech</button><button class="go" id="yr">${sim.short(game) ? 'Pay the bills' : `Fly ${game.year}<small>about ${signed(next)}</small>`}</button></div>`,
   );
   onTap('[data-need]', (b) => {
     const [screen, what] = needs[+b.dataset.need].go;
@@ -49,6 +50,7 @@ export function showAirline() {
   onTap('#fleet', () => showFleet());
   onTap('#bank', () => showBank());
   onTap('#des', () => redesign());
+  onTap('#tech', () => showTech());
   onTap('#yr', () => (sim.short(game) ? showBank() : startYear()));
   save();
 }

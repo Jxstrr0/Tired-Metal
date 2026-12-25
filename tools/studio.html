@@ -7,6 +7,7 @@
   <script type="module">
     import * as T from "three";
     import { buildPlane } from "/src/view/plane.js";
+    import { buildLittlePlane } from "/src/view/plane/little.js";
     import { makeStrip } from "/src/view/strip.js";
     import { ROUTES } from "/src/sim/places.js";
     // the same light as the airfield in the game
@@ -26,7 +27,10 @@
       const t0 = performance.now(),
         P = buildPlane(s.d, s.mk || 1, s.tired || 0, { far: s.far, style: s.style, name: s.air_name }),
         ms = performance.now() - t0;
-      scene.add(P.root);
+      const little = s.little && buildLittlePlane(s.d, s.mk || 1, s.tired || 0);
+      if (little) little.flying(!!s.air);
+      const shown = little ? little.root : P.root;
+      scene.add(shown);
       window.P = P;
       const S = Math.max(P.span, P.L) * 0.62,
         c = sun.shadow.camera;
@@ -57,6 +61,7 @@
         k.rotation.y = 0.3;
         bits.push(f, k);
       }
+      shown.position.copy(P.root.position);
       sun.position.copy(P.root.position).add({ x: -40, y: 70, z: 45 });
       sun.target.position.copy(P.root.position);
       scene.updateMatrixWorld(true);
@@ -95,6 +100,7 @@
         url = R.domElement.toDataURL("image/jpeg", 0.92);
       marks.forEach((o) => o.removeFromParent());
       P.dispose();
+      if (little) little.dispose();
       return { url, info };
     };
   </script>

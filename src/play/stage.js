@@ -31,6 +31,7 @@ export function setPlane(d = app.design, mk = app.game.mk + 1, tired = 0) {
   wakeView();
   app.plane?.dispose();
   app.plane = buildPlane(d, mk, tired);
+  sound.setEngines(app.plane.sounds);
   strip.scene.add(app.plane.root);
   app.plane.root.position.set(0, 0, 0);
 }

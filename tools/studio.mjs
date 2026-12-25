@@ -5,7 +5,8 @@
 //   at        the id of a spot to look at     look           [x, y, z] to look at instead
 //   air, gear, flaps, spin, bend, stress      how it's flying
 //   snap, crash                               break a wing or the body
-//   far       the simple plane for the map    marks          show every spot
+//   far       a simpler plane                 little         the tiny one on the map
+//   marks     show every spot
 import { createRequire } from 'module';
 import fs from 'fs';
 import http from 'http';
