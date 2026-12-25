@@ -23,8 +23,10 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 |---|---|---|
 | `sim/places.js` | the places and what each asks for | routes and airfields |
 | `sim/fit.js` | can this design fly there? One rule per reason | plane engineering; places add rules |
-| `sim/design.js` | a design's fields, limits, `stats()`, overhauls | plane engineering (formulas), tech tree (limits, overhaul) |
-| `sim/engines.js`, `sim/eras.js` | engines; years, fuel, crowds | tech tree and eras |
+| `sim/design.js` | a design's fields and `stats()` | plane engineering |
+| `sim/parts.js` | every engine, wing, tip, skin and cockpit, and its numbers | tech tree and eras |
+| `sim/tech.js` | the tech tree, `limits()`, `choices()`, refits | tech tree and eras |
+| `sim/eras.js` | the span of years, fuel, crowds, fares, loans, news: `market(game, year)` | tech tree and eras |
 | `sim/economy.js` | one plane's year on one route, resale, worth | tech tree and eras |
 | `sim/manage.js` | who flies where, how hard, standby planes, hangars, the year's forecast | airline management |
 | `sim/bank.js`, `sim/contracts.js` | the loan; jobs people pay for, each one a design brief | airline management |
@@ -54,6 +56,9 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 ## Adding things without getting in each other's way
 
 - A reason a plane can't fly somewhere: a rule in `RULES` (`sim/fit.js`).
+- A part or a tech item: a row in `sim/parts.js`, unlocked by a row in `TECH` (`sim/tech.js`). Give it a catch. If the part of
+  the game it needs isn't built yet, list its id in `WAITING` so nobody can buy a dud.
+- Something that depends on the year: read `market(game, year)`, never the year itself.
 - A tile on the design screen: a function in `TILES` (`screens/bench.js`).
 - A card at the start of a year: a function in `CARDS` (`screens/cards.js`).
 - Something that happens every year: a step in `sim/year.js`.
@@ -92,7 +97,8 @@ turns a tap into a place's id, and `drag` moves the view.
 ## Checking
 
 - `node --test tests/*.test.mjs` for the rules.
-- `node tools/balance.mjs` plays thousands of airlines and says which plans win.
+- `node tools/balance.mjs` plays whole airlines in five styles, and `node tools/balance.mjs planes 1994` shows the best plane
+  for each place that year and what each tech item is worth.
 - `node tools/studio.mjs shots.json /tmp/pictures` photographs any design from any angle: bent, worn, broken or `far`.
   The shot list is explained at the top of the file.
 - `node tools/play.mjs /tmp/pictures` plays the real page at iPhone size to the end, and fails on any error. Look at the

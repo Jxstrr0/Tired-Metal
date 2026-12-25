@@ -6,6 +6,7 @@ import { save } from '../save.js';
 import { showAirline, signed, wearBar } from './airline.js';
 import { showFleet } from './fleet.js';
 import { sendTo } from './place.js';
+import { showRefits } from './tech.js';
 import { app } from '../state.js';
 import { onTap, show } from '../ui/sheet.js';
 import { money, yearsText } from '../util.js';
@@ -35,6 +36,7 @@ export function showPlane(id) {
     ${p.standby ? '' : `<button class="opt" id="rest">Keep it on standby<small>It covers for planes in the shop, and its metal rests. ${money(sim.PARKED)} a year.</small></button>`}
     ${(p.tired || 0) > 0.2 && p.shop !== game.year ? `<button class="opt" id="work" ${game.cash < work ? 'disabled' : ''}>Bring it in for new metal<small>${money(work)}, and it misses 3 months. ${shop.free ? '' : 'Your hangar is full this year, so another shop does it for half as much again.'}</small></button>` : ''}
     ${sim.roomLeft(game) > 0 && game.cash >= price ? `<button class="opt" id="more">Buy another one<small>${money(price)}. It shares parts and training with this one.</small></button>` : ''}
+    ${sim.refits(game, p.d).length ? '<button class="opt" id="refit">Put new parts on it<small>Every plane of this design gets them.</small></button>' : ''}
     <button class="opt" id="sell">Sell it<small>${money(value)}. ${game.loan > sim.loanLimit({ ...game, planes: game.planes.filter((q) => q !== p) }) ? 'The bank may want some of its loan back.' : 'New planes always cost more.'}</small></button>
     <div class="row"><button class="alt" id="back">Back</button><button class="alt" id="all">All planes</button></div>`,
   );
@@ -61,6 +63,7 @@ export function showPlane(id) {
     goToMap();
     showPlane(q.id);
   });
+  onTap('#refit', () => showRefits(p.mk));
   onTap('#sell', () => {
     sim.sell(game, p);
     sound.coin();
