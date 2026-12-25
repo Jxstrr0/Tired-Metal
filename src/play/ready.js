@@ -54,10 +54,15 @@ const jobs = [
   },
   () => fetchHangar(),
 ];
+// Where the next flight may be: the place you're designing for, then wherever your planes go
+const likely = () => [...new Set([app.route, ...app.game.planes.map((p) => p.route)])].map(place).filter(Boolean);
 export function getReady() {
   startLoading();
   setTimeout(async function check() {
-    if (isQuiet() || app.mode === 'start') await jobs.shift()();
-    if (jobs.length) setTimeout(check, 400);
+    if (isQuiet() || app.mode === 'start') {
+      if (jobs.length) await jobs.shift()();
+      else if (!strip.ahead(likely())) return setTimeout(check, 3000);
+    }
+    setTimeout(check, 400);
   }, 400);
 }
