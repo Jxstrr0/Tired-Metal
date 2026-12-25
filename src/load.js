@@ -147,6 +147,10 @@ async function put(p, image) {
   await pause(30); // a frame in between, so two never land in the same one
 }
 
+// For shaders: 1 once a picture is here, 0 while it's still a plain colour. It asks the picture itself, so it's also right
+// after the phone drops everything on the graphics chip and the pictures come in again one by one.
+export const HERE = 'float here(sampler2D t) { return textureSize(t, 0).x > 1 ? 1. : 0.; }';
+
 // ---- for the checks ----
 export const pictureMemory = () => [...pictures.values()].reduce((sum, p) => sum + p.bytes, 0);
 export const allLoaded = () => new Promise((go) => (idle.push(go), next()));

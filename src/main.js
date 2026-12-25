@@ -52,7 +52,7 @@ function frame(dt) {
     return;
   } else moveCamera(dt);
   const onMap = app.mode === 'map' || app.mode === 'year';
-  (onMap ? stage.map : strip).tick(dt);
+  (onMap ? stage.map : strip).tick(dt, camera.position);
   if (!TM.skip) draw(onMap ? stage.map.scene : strip.scene);
 }
 

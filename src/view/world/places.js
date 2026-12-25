@@ -104,6 +104,7 @@ export const LOOKS = {
     },
   },
   point: {
+    storm: 'snow',
     ...NORTH,
     kind: 'tundra',
     pictures: true,
@@ -173,6 +174,7 @@ export const LOOKS = {
     },
   },
   ice: {
+    storm: 'snow',
     ...NORTH,
     sky: ['#5d9fd0', '#f1f3ee'],
     fog: '#e6eef0',
@@ -582,6 +584,7 @@ export const LOOKS = {
     },
   },
   mesa: {
+    storm: 'dust',
     ...NORTH,
     sky: ['#2f7fc4', '#f6e3c6'],
     fog: '#efd9bd',

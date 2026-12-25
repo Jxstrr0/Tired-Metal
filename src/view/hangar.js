@@ -2,7 +2,7 @@
 // tools/world/hangar.py builds it and bakes its light in Blender, so here it's mostly pictures on walls. Until the files
 // arrive it's a plain dark hall.
 import * as T from 'three';
-import { ahead, drop, parts, picture } from '../load.js';
+import { HERE, ahead, drop, parts, picture } from '../load.js';
 import { lamplight } from './light.js';
 
 // Its measurements in metres, for a plane 20 m across. They match hangar.py.
@@ -24,7 +24,8 @@ export function homeView(size) {
 }
 
 const HEAD = `varying vec3 vAt; varying vec2 vUv;
-uniform sampler2D tPicture; uniform float uLamps, uReady; uniform vec3 uTorch, uAim, uPlain; uniform vec2 uCone;
+uniform sampler2D tPicture; uniform float uLamps; uniform vec3 uTorch, uAim, uPlain; uniform vec2 uCone;
+${HERE}
 // The torch's light on something at vAt
 vec3 torch(vec3 paint) {
   vec3 to = vAt - uTorch;
@@ -43,15 +44,49 @@ vec3 bare() {
   float rib = abs(fract((way.x > way.z ? vAt.z : vAt.x) / 1.2) - .5);
   return uPlain * (.45 + .4 * way.z + .75 * smoothstep(1., 11., vAt.y)) * (.86 + .28 * smoothstep(.05, .2, rib));
 }
+float luck(float n) { return fract(sin(n * 91.17) * 43758.5453); }
+float wavy(float x) { float i = floor(x), f = x - i; return mix(luck(i), luck(i + 1.), f * f * (3. - 2. * f)); }
+// 1 below a skyline at height h, with an edge as sharp as the screen can show
+float below(float y, float h) { float e = max(fwidth(y), .004); return 1. - smoothstep(h - e, h + e, y); }
+// How high a row of spruces stands at x. w: how far apart they are
+float spruces(float x, float w, float seed) {
+  float i = floor(x / w), f = abs(fract(x / w) - .5) * 2., tall = .45 + .75 * luck(i + seed);
+  return tall * (1. - pow(f, .75)) + .25 * wavy(x * 9. + seed) * (1. - f);
+}
+// The evening through the doors, drawn here and not in a picture, so it's never blurred. at: metres across, metres up
+vec3 evening(vec2 at) {
+  float up = at.y + 1.;
+  vec3 c = mix(vec3(.6, .29, .115), vec3(.5, .24, .14), smoothstep(1.4, 3.8, up));
+  c = mix(c, vec3(.16, .21, .3), smoothstep(3.2, 8.5, up));
+  c = mix(c, vec3(.025, .062, .15), smoothstep(7.5, 18., up));
+  c = mix(c, vec3(.006, .013, .036), smoothstep(17., 33., up));
+  // thin bars of cloud, lit from under the horizon
+  float bar = wavy(at.x * .055 + 3.) * .5 + wavy(at.x * .16 + up * .5) * .3 + wavy(at.x * .5 - up) * .2;
+  float layer = wavy(up * 1.15 + bar * 2.4) * smoothstep(3., 5.5, up) * (1. - smoothstep(9., 15., up));
+  c = mix(c, mix(vec3(.62, .25, .15), vec3(.1, .1, .17), smoothstep(4.5, 11., up)), smoothstep(.55, .95, layer) * .6);
+  c = mix(c, vec3(.075, .075, .1), below(up, 2.7 + 1.5 * wavy(at.x * .045) + .5 * wavy(at.x * .17)));
+  c = mix(c, vec3(.022, .028, .038), below(up, 1.75 + .5 * wavy(at.x * .11 + 7.) + .75 * spruces(at.x, .62, 3.)));
+  c = mix(c, vec3(.006, .009, .012), below(up, 1.15 + .4 * wavy(at.x * .14) + 1.25 * spruces(at.x + .3, 1.05, 40.)));
+  // the lights of the field
+  float n = floor(at.x / 4.6), shift = luck(n + 9.) * 2.4 - 1.2;
+  vec2 to = vec2((fract(at.x / 4.6) - .5) * 4.6 - shift, up - 1.12);
+  float d = dot(to, to);
+  vec3 lamp = luck(n) < .62 ? vec3(1., .66, .3) : luck(n) < .85 ? vec3(.25, .5, 1.) : vec3(1., .22, .1);
+  return c + lamp * (.9 * smoothstep(.012, .004, d) + .05 * exp(-d * 9.));
+}
 void main() {
-  vec3 c = uReady > 0. ? texture2D(tPicture, vUv).rgb : bare();
+  if (vAt.x < ${HALL.x0 - 25}.) {
+    gl_FragColor = vec4(evening(vAt.zy) * mix(.6, 1., uLamps), 1.);${FOOT}
+    return;
+  }
+  vec3 c = here(tPicture) > 0. ? texture2D(tPicture, vUv).rgb : bare();
   gl_FragColor = vec4(c * uLamps + torch(c), 1.);${FOOT}
 }`;
 // The floor is sealed concrete, so it mirrors the evening in the doorway and the lamps, blurred
 const FLOOR = `${HEAD}
 uniform vec3 uEye; uniform sampler2D tGrain;
 void main() {
-  vec3 c = mix(uPlain, texture2D(tPicture, vUv).rgb, uReady) * mix(1., texture2D(tGrain, vAt.xz / 2.6).g * 2., .55);
+  vec3 c = mix(uPlain, texture2D(tPicture, vUv).rgb, here(tPicture)) * mix(1., texture2D(tGrain, vAt.xz / 2.6).g * 2., .55);
   float out_ = max(max(${HALL.x0}. - vAt.x, vAt.x - ${HALL.x1}.), abs(vAt.z) - ${HALL.side}.); // metres past the walls
   c *= 1. - smoothstep(0., 9., out_);
   vec3 look = normalize(vAt - uEye), r = reflect(look, vec3(0., 1., 0.));
@@ -92,9 +127,9 @@ export function makeHangar(size, { lamps = 1 } = {}) {
     const m = new T.ShaderMaterial({
       vertexShader: VERTEX,
       fragmentShader,
-      uniforms: { ...shared, uReady: { value: 0 }, uPlain: { value: new T.Color(plain) }, tPicture: { value: null } },
+      uniforms: { ...shared, uPlain: { value: new T.Color(plain) }, tPicture: { value: null } },
     });
-    const t = picture(path, { color: plain, then: () => (m.uniforms.uReady.value = 1) });
+    const t = picture(path, { color: plain });
     m.uniforms.tPicture.value = t;
     mine.push(t);
     return m;

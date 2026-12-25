@@ -9,6 +9,7 @@ import { LOOKS } from './world/places.js';
 import { layOut } from './world/plan.js';
 import { asphaltColour, blend, gravelColour, paintMesh, sheet } from './world/runway.js';
 import { makeSky } from './world/sky.js';
+import { STORMS, makeStorm } from './world/storm.js';
 import { treeCards } from './world/trees.js';
 import { waterMaterial } from './world/water.js';
 
@@ -19,18 +20,23 @@ const PLAIN = new T.DataTexture(new Uint8Array([255, 255, 0, 255]), 1, 1);
 PLAIN.needsUpdate = true;
 const STRIPS = { gravel: ['gravel', 2.3], ice: ['snow', 9], paved: ['asphalt', 7] }; // surface: [tile, metres each covers]
 
+const SKY = { repeat: true, mipmaps: false, sharp: 1 };
+
 export function makeStrip() {
   const scene = new T.Scene(),
     sky = makeSky(),
     dyn = new T.Group(),
     own = [], // pictures only this place uses
-    light = daylight(scene);
-  scene.add(sky.dome, dyn);
+    light = daylight(scene),
+    storm = makeStorm();
+  scene.add(sky.dome, dyn, storm.group);
+  picture('textures/world/sky-storm.webp', SKY); // storms don't wait
   let look = LOOKS.gravel,
     place = '',
     bad = false,
     water = null,
-    shown = ''; // the sky's picture
+    shown = '', // the sky's picture
+    flashed = null; // which way the last lightning was
 
   const file = (name, options) => picture(`textures/world/${name}.webp`, options);
   const tile = (name) => file('tile-' + name, { color: GREY, repeat: true });
@@ -44,19 +50,23 @@ export function makeStrip() {
   const add = (mesh, order) => (dyn.add(mesh), (mesh.renderOrder = order));
 
   function dress() {
-    const top = bad ? '#39434f' : look.sky[0],
-      low = bad ? '#8f9ba5' : look.sky[1],
-      fog = bad ? '#8f9ba5' : look.fog;
-    sky.set(top, fog, bad ? 0.2 : look.hazy || 0.1);
-    light.set(bad ? 'storm' : 'day', bad ? {} : { fog, ...look.light });
-    [scene.fog.near, scene.fog.far] = bad ? [90, 1500] : look.haze;
+    const kind = bad && (look.storm || 'rain'),
+      s = STORMS[kind],
+      top = s ? s.sky : look.sky[0],
+      low = s ? s.fog : look.sky[1],
+      fog = s ? s.fog : look.fog;
+    sky.set(top, fog, s ? 0.1 : look.hazy || 0.1, s?.tint);
+    storm.set(kind);
+    light.set(s ? 'storm' : 'day', s ? s.light : { fog, ...look.light });
+    if (flashed) sky.flash(flashed, 0);
+    [scene.fog.near, scene.fog.far] = s ? s.far : look.haze;
     if (water) {
       water.uniforms.uTop.value.set(top);
       water.uniforms.uLow.value.set(low);
     }
     const name = (shown = 'sky-' + (bad ? 'storm' : look.photo || 'fair'));
     sky.photo(null);
-    file(name, { color: low, repeat: true, mipmaps: false, sharp: 1, then: (t) => shown === name && sky.photo(t) });
+    file(name, { ...SKY, then: (t) => shown === name && sky.photo(t) });
   }
 
   return {
@@ -64,6 +74,7 @@ export function makeStrip() {
     light,
     len: 800,
     end: 'trees',
+    newAt: 0, // when this place went up
     heightAt: () => 0, // the ground's height at (x, z)
     // Dress the scene for a route
     set(r) {
@@ -75,6 +86,7 @@ export function makeStrip() {
       dyn.clear();
       own.splice(0).forEach(drop);
       place = r.id;
+      this.newAt = performance.now();
       const l = shapes(r),
         { len, height, map } = l;
       look = l.look;
@@ -95,10 +107,7 @@ export function makeStrip() {
           m.userData.u.tColour.value = mine('colour', {
             color: look.ground,
             sharp: 1,
-            then() {
-              m.userData.u.uReady.value = 1;
-              painted();
-            },
+            then: () => painted(),
           });
         add(wear(l.land, m), 4);
       }
@@ -129,7 +138,7 @@ export function makeStrip() {
       }
 
       // buildings, trees, water
-      const paint = file('sheet', { color: '#fff', repeat: true, then: () => (walls.userData.u.uReady.value = 1) }),
+      const paint = file('sheet', { color: '#fff', repeat: true }),
         walls = buildingMaterial(paint, light, { top: look.sky[0], low: look.sky[1] });
       dyn.add(wear(l.walls, walls));
       if (l.trees.length) {
@@ -153,16 +162,26 @@ export function makeStrip() {
       }
       dress();
     },
-    weather(storm) {
-      bad = storm;
+    weather(stormy) {
+      bad = stormy;
       dress();
+    },
+    // Lightning, in a storm, where `camera` can see it
+    strike(camera) {
+      if (bad) flashed = storm.strike(camera);
     },
     // Work out a place you may go to next, while nothing is moving. Half the wait is in here.
     ahead(r) {
       shapes(r);
     },
-    tick(dt) {
+    tick(dt, eye) {
       if (water) water.uniforms.uTime.value += dt;
+      if (!bad) return;
+      storm.tick(dt, eye);
+      if (!flashed) return;
+      light.flash(storm.glow());
+      sky.flash(flashed, storm.glow());
+      if (!storm.glow()) flashed = null;
     },
   };
 }

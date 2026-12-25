@@ -6,6 +6,7 @@
 // On top of those goes a small tile of fine detail (grass, gravel, asphalt...) that repeats. Until the pictures
 // arrive the ground is drawn in plain colours, one for each corner of the mesh.
 import * as T from 'three';
+import { HERE } from '../../load.js';
 
 export const LAKE = -1.4; // how high the water is in lakes and rivers
 export const FAR = 4200; // metres from the strip to the edge of the world
@@ -230,7 +231,6 @@ export function groundMaterial({ tile, tile2 = tile, size = 5, colour, light, ra
       tLight: { value: light },
       tColour: { value: colour || light },
       uSize: { value: size },
-      uReady: { value: 0 }, // 1 once the colour picture is here
     });
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
@@ -243,8 +243,9 @@ export function groundMaterial({ tile, tile2 = tile, size = 5, colour, light, ra
         `#include <common>
 varying vec3 vAt; varying vec2 vMap;
 uniform sampler2D tTile, tTile2, tLight, tColour;
-uniform float uSize, uReady;
-vec3 lit;`,
+uniform float uSize;
+vec3 lit;
+${HERE}`,
       )
       .replace(
         '#include <color_fragment>',
@@ -256,7 +257,7 @@ if (blend < 1.) fine = texture2D(tTile, p).rgb; // nobody can see blades of gras
 ${colour ? 'float rocky = lit.b; if (rocky > .02) { if (blend < 1.) fine = mix(fine, texture2D(tTile2, p * .22).rgb, rocky); wide = mix(wide, texture2D(tTile2, p * .031).rgb, rocky); }' : ''}
 vec3 detail = 2. * mix(mix(fine, wide, .35), wide, blend);
 ${ragged ? 'if (vColor.a + (detail.g - 1.) * .55 + (wide.r - .5) * .9 < .5) discard;' : ''}
-diffuseColor.rgb = ${colour ? 'mix(vColor.rgb, texture2D(tColour, vMap).rgb, uReady)' : 'vColor.rgb'} * detail;`,
+diffuseColor.rgb = ${colour ? 'mix(vColor.rgb, texture2D(tColour, vMap).rgb, here(tColour))' : 'vColor.rgb'} * detail;`,
       )
       .replace(
         '#include <lights_fragment_end>',

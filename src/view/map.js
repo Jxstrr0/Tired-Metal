@@ -1,7 +1,7 @@
 // The route map: the whole country your airline can grow into, home in the north and everything else a drag away.
 // What's on it is in world/country.js. Its colours, light and shadows are one picture, baked in Blender (tools/world/map.py).
 import * as T from 'three';
-import { picture } from '../load.js';
+import { HERE, picture } from '../load.js';
 import { PLACES } from '../sim/places.js';
 import { Baker } from './kit.js';
 import { daylight } from './light.js';
@@ -55,10 +55,9 @@ function landMesh(material) {
 // some grain for up close, and a shimmer on the water.
 function landMaterial(light) {
   const u = {
-    tMap: { value: file('map', { color: '#5f7f63', sharp: 8, then: () => (u.uReady.value = 1) }) },
+    tMap: { value: file('map', { color: '#5f7f63', sharp: 8 }) },
     tGrain: { value: file('tile-grass', { color: '#bcbcbc', repeat: true }) },
     tWaves: { value: file('tile-waves', { color: '#808080', data: true, repeat: true }) },
-    uReady: { value: 0 },
     uTime: { value: 0 },
     uSunFrom: light.uniforms.uSunFrom,
   };
@@ -70,7 +69,9 @@ function landMaterial(light) {
       .replace('#include <common>', '#include <common>\nvarying vec3 vAt;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = (modelMatrix * vec4(position, 1.)).xyz;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vAt; uniform sampler2D tMap, tGrain, tWaves; uniform float uReady, uTime; uniform vec3 uSunFrom;')
+      .replace('#include <common>', `#include <common>
+varying vec3 vAt; uniform sampler2D tMap, tGrain, tWaves; uniform float uTime; uniform vec3 uSunFrom;
+${HERE}`)
       .replace(
         '#include <color_fragment>',
         `vec2 at = vec2((vAt.x - ${LAND.x[0]}.) / ${LAND.x[1] - LAND.x[0]}., (vAt.z - ${LAND.z[0]}.) / ${LAND.z[1] - LAND.z[0]}.);
@@ -79,7 +80,7 @@ float wet = smoothstep(.02, .07, paint.b - paint.r) * step(paint.r, .3); // blue
 vec3 grain = texture2D(tGrain, vAt.xz * .45).rgb * 2.;
 // until the picture is here: snow in the north, gold in the south
 vec3 plain = vAt.y > ${SEA + 0.01} ? mix(mix(vec3(.12, .19, .06), vec3(.7), smoothstep(-9., -14., vAt.z)), vec3(.35, .29, .1), smoothstep(14., 30., vAt.z)) : vec3(.03, .13, .2);
-diffuseColor.rgb = mix(plain, paint * mix(grain, vec3(1.), max(wet, .45)), uReady);`,
+diffuseColor.rgb = mix(plain, paint * mix(grain, vec3(1.), max(wet, .45)), here(tMap));`,
       )
       .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz);')
       .replace(
@@ -112,7 +113,7 @@ export function makeMap() {
   scene.add(sea);
   // towns, strips and trees
   const { b, trees } = country(),
-    walls = buildingMaterial(file('sheet', { color: '#fff', repeat: true, then: () => (walls.userData.u.uReady.value = 1) }), light, { tiny: true });
+    walls = buildingMaterial(file('sheet', { color: '#fff', repeat: true }), light, { tiny: true });
   scene.add(b.mesh(walls));
   const woods = treeCards(trees, 'north', light, {
     colour: file('trees-north', { color: '#000', then: () => (woods.visible = true) }),
