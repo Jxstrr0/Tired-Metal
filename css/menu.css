@@ -1,4 +1,4 @@
-/* The start page: the title over the sky, the plane in the middle, and the buttons under your thumb. The sheet covers the
+/* The start page: the title up in the dark roof, the plane in the middle, and the buttons under your thumb. The sheet covers the
    whole screen here, but only its buttons catch a touch, so you can still turn the view. */
 #sheet[data-view='start'] {
   top: 0;
@@ -10,8 +10,12 @@
   gap: 12px;
   border-radius: 0;
   padding: calc(26px + env(safe-area-inset-top, 0px)) 20px calc(8px + env(safe-area-inset-bottom, 0px));
-  background: linear-gradient(#0b0d0d66, #0b0d0d00 34%, #0b0d0d00 58%, #0b0d0dbf);
+<<<<<<< HEAD
+  background: linear-gradient(#0b0d0db3, #0b0d0d66 30%, #0b0d0d00 42%, #0b0d0d00 58%, #0b0d0da6);
   box-shadow: none;
+=======
+  background: linear-gradient(#14243a59, #14243a00 34%, #14243a00 58%, #14243ab8);
+>>>>>>> try-revert
   pointer-events: none;
 }
 #sheet[data-view='start'] :is(button, a) {
@@ -24,16 +28,16 @@
 #title h1,
 #boot h1 {
   margin: 0;
-  color: #fff;
-  font-size: min(25vw, 15vh, 128px);
+  color: var(--ink);
+  font-size: min(23vw, 14vh, 118px);
   line-height: 0.82;
   letter-spacing: -0.01em;
   text-transform: uppercase;
 }
-/* a crack through the letters: the shape that's left is everything except the crack */
+/* A crack that ends at a drilled hole, as on the app icon: the shape that's left is everything except the crack */
 #title h1,
 #boot h1 {
-  --crack: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath fill-rule='evenodd' d='M0 0H100V100H0zM101 72.5L93 78 88 71.5 79 82 73 74.5 62 85.4 61.4 84.6 73 71 79 77.5 88 66.5 93 72.5 101 66z'/%3E%3C/svg%3E");
+  --crack: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath fill-rule='evenodd' d='M0 0H100V100H0zM93 67.7L87.7 73.4L80 69.6L75 75.8L70 71.5L64 76.1L58 73.7L58 75.3L64 77.9L70 73.5L75 78.2L80 72.4L87.7 76.6L93 71.3zM55.8 74.5a1.1 2.1 0 1 1 2.2 0a1.1 2.1 0 1 1 -2.2 0z'/%3E%3C/svg%3E");
   -webkit-mask: var(--crack) 0 0 / 100% 100% no-repeat;
   mask: var(--crack) 0 0 / 100% 100% no-repeat;
 }
@@ -47,10 +51,16 @@
 #title p {
   margin: 12px auto 0;
   max-width: 300px;
-  color: #fff;
+<<<<<<< HEAD
+  color: var(--ink);
   line-height: 1.4;
+=======
+  color: #fff;
+  font-weight: 600;
+  line-height: 1.3;
+>>>>>>> try-revert
   text-wrap: balance;
-  text-shadow: 0 1px 6px #14243a99;
+  text-shadow: 0 1px 6px #0b0d0d99;
 }
 @media (max-height: 700px) {
   #title p {
@@ -63,15 +73,23 @@
   margin: 0 auto;
 }
 #doors > button {
+  width: 100%;
   margin-top: 8px;
+}
+#doors > .need {
+  border-radius: 7px;
 }
 #doors .go {
   min-height: 62px;
-  font-size: 20px;
+  font-size: 26px;
+  line-height: 1.1;
 }
 #doors button small {
   display: block;
-  font: 400 13px/1.3 var(--text);
+  font:
+    600 15px/1.25 Barlow,
+    Arial,
+    sans-serif;
 }
 #doors .row {
   margin-top: 8px;
@@ -85,7 +103,7 @@
     bottom: 0;
     width: 520px;
     padding: 48px;
-    background: linear-gradient(90deg, #0b0d0d99, #0b0d0d00);
+    background: linear-gradient(90deg, #14243a80, #14243a00);
   }
   #title h1,
   #title p {
@@ -93,11 +111,24 @@
     text-align: left;
   }
 }
-/* Loading: the same title in the same place, so nothing jumps when the plane appears */
+/* A still picture of the hangar, in front of the 3D until that's ready. It shows 1.3 times the height the camera does, so
+   the two line up (tools/world/still.mjs). */
+#still {
+  position: fixed;
+  inset: 0;
+  background: #14171a url(../textures/world/hangar-still.webp) center / auto 130% no-repeat;
+  pointer-events: none;
+  transition: opacity 0.5s;
+}
+#still.gone {
+  opacity: 0;
+}
+/* Loading: the same hangar and the same title in the same place, so nothing jumps when the plane appears */
 #boot {
-  place-content: start center;
-  padding-top: calc(26px + env(safe-area-inset-top, 0px));
-  background: linear-gradient(#2f86cf, #d6ecf5 80%);
+  place-content: space-between center;
+  justify-items: center;
+  padding: calc(26px + env(safe-area-inset-top, 0px)) 20px calc(34px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(#0b0d0db3, #0b0d0d66 30%, #0b0d0d00 42%, #0b0d0d00 58%, #0b0d0da6); /* as on the start page */
   transition: opacity 0.4s;
 }
 #boot.gone {
@@ -105,25 +136,67 @@
   pointer-events: none;
 }
 #boot p {
-  margin: 12px auto 0;
+  margin: 10px auto 0;
   max-width: 300px;
+<<<<<<< HEAD
+  color: var(--ink);
+}
+#boot .dl {
+  margin: 0 auto;
+}
+/* a dial whose needle keeps hunting. Nobody knows how long a download takes, so it doesn't pretend to */
+#boot .hand {
+  transform-origin: 50% 50%;
+  animation: hunt 1.6s ease-in-out infinite alternate;
+}
+@keyframes hunt {
+  from {
+    transform: rotate(-70deg);
+  }
+  40% {
+    transform: rotate(10deg);
+  }
+  60% {
+    transform: rotate(-12deg);
+  }
+  to {
+    transform: rotate(75deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #boot .hand {
+    animation: none;
+  }
+}
+@media (min-width: 900px) {
+  #boot {
+    place-content: space-between start;
+    justify-items: start;
+    padding: 48px;
+  }
+=======
+  font-weight: 600;
+>>>>>>> try-revert
 }
 
 /* Settings */
 .set {
   padding: 12px 0;
-  border-bottom: 1px solid #1b1f1f;
-  box-shadow: 0 1px 0 #7f898766;
+  border-bottom: 1px solid var(--line);
 }
 .set b {
   display: block;
-  font: 700 16px/1.2 var(--text);
+  font:
+    700 21px/1.15 'Barlow Condensed',
+    Arial,
+    sans-serif;
 }
 .set small {
   display: block;
-  margin-top: 3px;
+  margin-top: 2px;
   color: var(--soft);
-  font-size: 13px;
+  font-size: 15px;
+  line-height: 1.3;
 }
 .set .picks {
   margin-top: 8px;
@@ -135,16 +208,33 @@
   margin: 0;
   color: var(--soft);
 }
-/* The way out stays under your thumb while a long page scrolls */
+/* Long pages: the words scroll, and the way out stays under your thumb. (A sticky row over the 3D view made Chrome leave a
+   strip of the view undrawn.) */
+#sheet:is([data-view='settings'], [data-view='help']) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.long {
+  overflow-y: auto;
+  scrollbar-width: none;
+}
 .done {
+<<<<<<< HEAD
+  flex: none;
+  margin-top: 0;
+  padding-top: 8px;
+=======
   position: sticky;
   bottom: calc(-14px - env(safe-area-inset-bottom, 0px));
   margin: 10px -14px calc(-14px - env(safe-area-inset-bottom, 0px));
   padding: 8px 14px calc(14px + env(safe-area-inset-bottom, 0px));
-  background: var(--panel);
+  background: #fff;
+>>>>>>> try-revert
 }
 .tip {
   margin: 14px 0 4px;
+  font-size: 15px;
 }
 .tip b {
   color: var(--ink);
@@ -154,14 +244,14 @@
 }
 /* The start page's row of three, Saves, Settings and Help */
 .trio button {
-  padding: 0 4px;
-  font-size: 14px;
+  padding: 0 6px;
+  font-size: 19px;
 }
 .foot {
   margin: 12px 0 0;
   text-align: center;
-  font-size: 12.5px;
-  line-height: 1.8;
+  font-size: 14px;
+  line-height: 1.7;
 }
 .foot a {
   display: inline-block;
@@ -170,22 +260,26 @@
   color: inherit;
 }
 .foot button {
+  font-size: 18px;
   margin-bottom: 8px;
 }
 textarea {
   width: 100%;
   padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
+  border: 2px solid var(--line);
+  border-radius: 8px;
   resize: none;
   color: var(--ink);
-  background: var(--black);
-  font: 400 16px/1.35 var(--text);
+  background: #f5f8fb;
+  font:
+    500 16px/1.35 Barlow,
+    Arial,
+    sans-serif;
   overflow-wrap: anywhere;
 }
 textarea:focus-visible,
 a:focus-visible {
-  outline: 3px solid var(--ink);
+  outline: 3px solid #f28a1e;
   outline-offset: 2px;
 }
 textarea,
@@ -196,6 +290,9 @@ textarea,
 }
 #sheet .code {
   color: var(--ink);
-  font: 700 22px/1.2 var(--text);
+  font:
+    700 26px/1.2 'Barlow Condensed',
+    Arial,
+    sans-serif;
   letter-spacing: 0.04em;
 }

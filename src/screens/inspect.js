@@ -96,9 +96,9 @@ function walk() {
   show(
     'inspect',
     `<h1>Look it over</h1><p>${recap(p.d)} ${felt ? sim.COMPLAINTS[felt] : 'The crew has no complaints.'}</p>
-    <p>Drag to walk around it. Tap the plane to lean in. <b class="note">${plural(looks, 'close look')} left.</b></p>
+    <p>Drag to walk around it. Tap the plane to lean in. <b style="color:var(--ink)">${plural(looks, 'close look')} left.</b></p>
     <button class="opt" id="crew" ${app.game.cash < price ? 'disabled' : ''}>Pay the mechanics, ${money(price)}<small>Dear, and they only find cracks they can see.</small></button>
-    <button class="alt wide" id="done">Done looking</button>`,
+    <button class="alt" style="width:100%;margin-top:8px" id="done">Done looking</button>`,
   );
   onTap('#done', finish);
   onTap('#crew', () => {
@@ -125,7 +125,7 @@ function leanIn(hit) {
     'lean',
     `<h2>${spot ? spot.name : 'Plain skin'}</h2>
     <p>Drag to look around. Tap the metal to knock on it.</p>
-    <button class="alt wide" id="back">Step back${looks ? `, ${plural(looks, 'look')} left` : ''}</button>`,
+    <button class="alt" style="width:100%" id="back">Step back${looks ? `, ${plural(looks, 'look')} left` : ''}</button>`,
   );
   onTap('#back', walk);
 }
@@ -183,7 +183,7 @@ function finish() {
     'looked',
     `<h1>${hits ? "That's it for this one" : 'Nothing found'}</h1>
     <p>${where}</p>
-    <button class="go wide" id="ok">Send it back out</button>`,
+    <button class="go" style="width:100%" id="ok">Send it back out</button>`,
   );
   onTap('#ok', () => {
     leaveHangar();

@@ -3,6 +3,7 @@
 //   picture('textures/gravel.webp', { color })     a texture you can use straight away. then(texture) is called once it's here
 //   drop(texture)                                  gives its memory back. Ask for the picture again to have it again.
 //   ahead(['textures/snow.webp'])                  fetch now, quietly, so it's quick to get later
+//   first(['textures/world/hangar.webp'])          these are on screen, so they go to the front of the line
 // Paths start from the game's own folder. Pictures aren't flipped, so v runs down from the top, as in glTF files.
 import * as T from 'three';
 
@@ -84,6 +85,10 @@ export function drop(texture) {
   pictures.delete(p.path);
   queue = queue.filter((job) => job.p !== p);
   texture.dispose();
+}
+
+export function first(paths) {
+  queue.sort((a, b) => paths.includes(b.path) - paths.includes(a.path));
 }
 
 export function ahead(paths) {

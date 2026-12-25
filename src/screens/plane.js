@@ -3,14 +3,13 @@ import * as sim from '../sim/index.js';
 import * as sound from '../sound.js';
 import { goToMap } from '../play/fleet.js';
 import { save } from '../save.js';
-import { showAirline, signed } from './airline.js';
+import { showAirline, signed, wearBar } from './airline.js';
 import { showCracks } from './cracks.js';
 import { showFleet } from './fleet.js';
 import { showInspect } from './inspect.js';
 import { sendTo } from './place.js';
 import { showRefits } from './tech.js';
 import { app } from '../state.js';
-import { wearDial, wearWords } from '../ui/dials.js';
 import { onTap, show } from '../ui/sheet.js';
 import { money, yearsText } from '../util.js';
 
@@ -36,7 +35,7 @@ export function showPlane(id) {
       : 'Parked, with nothing to do.';
   show(
     'plane',
-    `<h1>${sim.planeName(p)}, built ${p.built}</h1><p>${doing}${p.out ? ` It misses ${months(p.out)} of this year.` : ''}</p><div class="wear">${wearDial([p])}${wearWords([p])}</div>
+    `<h1>${sim.planeName(p)}, built ${p.built}</h1><p>${doing}${p.out ? ` It misses ${months(p.out)} of this year.` : ''}</p>${wearBar([p])}
     ${crack ? `<button class="opt" id="crack">Look at the crack<small>${sim.worry(game, p).words}</small></button>` : ''}
     ${p.looked === game.year ? '' : `<button class="opt" id="look">Look it over yourself<small>${lookWords(p)}</small></button>`}
     ${moves.map((m) => `<button class="opt" data-to="${m.r.id}">Send it to ${m.r.name}<small>${signed(m.gain)} a year in all.${crack ? '' : ` Cracks in ${yearsText(m.years)} there.`}</small></button>`).join('')}

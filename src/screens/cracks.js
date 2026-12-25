@@ -87,7 +87,7 @@ function choose(id, planes, all) {
     'crack',
     `<h1>${crackLength(g.crack)} crack at the ${sim.placeName(g.spot)}</h1>
     <p>${timeLeft(p, id)} ${blame(p, id)}</p>
-    ${others ? `<p><b class="bad">${sisters}</b> ${full}</p><div class="tabs"><button data-all="1" class="${all ? 'on' : ''}">Fix all ${planes.length}</button><button data-all="" class="${all ? '' : 'on'}">Just this one</button></div>` : full && `<p>${full}</p>`}
+    ${others ? `<p><b style="color:var(--red)">${sisters}</b> ${full}</p><div class="tabs"><button data-all="1" class="${all ? 'on' : ''}">Fix all ${planes.length}</button><button data-all="" class="${all ? '' : 'on'}">Just this one</button></div>` : full && `<p>${full}</p>`}
     ${jobs.map((j) => `<button class="opt" data-how="${j.how}">${j.name}, ${cheap(j.cost)}<small>${shopTime(j.out)}. ${note[j.how]}</small></button>`).join('')}
     <p style="margin:10px 0 0">${moral(p, id)}</p>
     <div class="row"><button class="alt" id="fly">Keep flying</button><button class="go" id="bench">Redesign it</button></div>`,
@@ -112,7 +112,7 @@ function showVersions(id, planes, all) {
     'versions',
     `<h1>Build one that won't crack there</h1><p>${why} ${list.length ? '' : 'No single change fixes that.'}</p>
     ${fixButtons(list)}<button class="opt" id="self">Change it myself</button>
-    <button class="alt wide" id="back">Back to the crack</button>`,
+    <button class="alt" style="width:100%;margin-top:8px" id="back">Back to the crack</button>`,
   );
   bindVersions(p, list, leaveHangar);
   onTap('#self', () => {
@@ -131,7 +131,7 @@ function mended(how) {
   }[how];
   show(
     'mended',
-    `<h1>${words[0]}</h1><p>${words[1]}</p><button class="go wide" id="ok">${then === back ? 'Back to the airline' : 'Carry on'}</button>`,
+    `<h1>${words[0]}</h1><p>${words[1]}</p><button class="go" style="width:100%" id="ok">${then === back ? 'Back to the airline' : 'Carry on'}</button>`,
   );
   onTap('#ok', () => then());
 }

@@ -2,14 +2,14 @@
 // Every Longlight game has these in the same order: carry on, the game's own extra, then Saves, Settings and Help, then the studio line.
 import * as sim from '../sim/index.js';
 import * as sound from '../sound.js';
-import { flyPast } from '../play/start.js';
+import { parkInHangar } from '../play/start.js';
 import { prefs, setPref } from '../prefs.js';
 import { startOver, underway } from '../save.js';
 import { playCountsPref, setPlayCounts, track } from '../site/analytics.js';
 import { canStamp, openPassport } from '../site/passport.js';
 import { SIGN_IN_URL, supporter } from '../site/supporter.js';
 import { app } from '../state.js';
-import { onTap, sheet, show } from '../ui/sheet.js';
+import { $, onTap, sheet, show } from '../ui/sheet.js';
 import { money, plural } from '../util.js';
 import { VERSION } from '../version.js';
 import { backupDue, showSaves } from './saves.js';
@@ -25,7 +25,7 @@ let where = ''; // the screen to carry on from, or '' for someone who hasn't pla
 
 export function showStart(screen = where) {
   where = screen;
-  flyPast();
+  parkInHangar();
   show(
     'start',
     `<div id="title"><h1>Tired Metal</h1><p>Run an airline. Design its planes. Keep them in one piece.</p></div>
@@ -61,7 +61,7 @@ function showFresh() {
     'fresh',
     `<h1>Start a new airline?</h1><p>It's 1980 again, with $10M and one plane that can't clear the trees.</p>
     <p>The airline you have now (${summary(app.game)}) is put aside. You can bring it back from Saves until you start another.</p>
-    <div class="row"><button class="alt" id="back">Keep flying</button><button class="go" id="new">Start in 1980</button></div>`,
+    <div class="row"><button class="alt" id="back">Keep flying</button><button class="go guard" id="new">Start in 1980</button></div>`,
   );
   onTap('#back', () => showStart());
   onTap('#new', () => {
@@ -102,7 +102,7 @@ const SET = {
 function showSettings() {
   show(
     'settings',
-    `<h1>Settings</h1>
+    `<div class="long"><h1>Settings</h1>
     ${setting('sound', 'Sound', 'It stays quiet when your phone is on silent.', { off: 'Off', low: 'Low', full: 'Full' }, sound.on ? prefs.volume : 'off')}
     ${setting('graphics', 'Graphics', GRAPHICS[prefs.graphics], { auto: 'Auto', sharp: 'Sharp', saver: 'Battery saver' }, prefs.graphics)}
     ${setting('motion', 'Shake and smoke', MOTION[prefs.motion], { phone: 'Auto', full: 'Full', less: 'Less' }, prefs.motion)}
@@ -112,16 +112,21 @@ function showSettings() {
       <p>${thanks() || link(SIGN_IN_URL, 'Longlight Supporter? Sign in')}</p>
       <p>${SUPPORT} · ${link('https://longlight.games/privacy.html', 'Privacy')}</p>
       <p>${link('https://longlight.games/', '<img src="icons/longlight.svg" alt="Longlight Interactive" width="150" height="48">')}</p>
+<<<<<<< HEAD
       <p>Tired Metal ${VERSION}<br>© 2026 Kelbo / Longlight Interactive<br>Made with three.js and the B612 typeface</p>
+    </div></div>
+=======
+      <p>Tired Metal ${VERSION}<br>© 2026 Kelbo / Longlight Interactive<br>Made with three.js and the Barlow typeface</p>
     </div>
+>>>>>>> try-revert
     <div class="row done"><button class="go" id="back">Done</button></div>`,
   );
   onTap('[data-set]', (b) => {
     const { set, v } = b.dataset,
-      down = sheet.scrollTop;
+      down = $('.long').scrollTop;
     SET[set](v);
     showSettings(); // paint it again, and stay where you were
-    sheet.scrollTop = down;
+    $('.long').scrollTop = down;
     sheet.querySelector(`[data-set="${set}"][data-v="${v}"]`).focus({ preventScroll: true });
   });
   onTap('#stamp', openPassport);
@@ -130,8 +135,8 @@ function showSettings() {
 
 // ---- Help ----
 const TOPICS = [
-  ['Design a plane for a place', "Each place asks for something different: a short runway, a long trip, thin ice. The dials on the design screen show what your plane can do, and the green part is what the place needs."],
-  ['Test it before you build it', "A pale wedge on a dial means you're not sure yet. Test flights turn guesses into numbers, and only cost you a test plane if you break one."],
+  ['Design a plane for a place', "Each place asks for something different: a short runway, a long trip, thin ice. The bars on the design screen show what your plane can do, and the dark mark is what the place needs."],
+  ['Test it before you build it', "A striped bar means you're not sure yet. Test flights turn guesses into numbers, and only cost you a test plane if you break one."],
   ['Fly a year at a time', 'Tap a place on the map to send planes there and set how hard they work.'],
   ['Watch the metal', 'Every storm wears a plane out, and cracks grow until somebody finds them. Look your planes over, then drill, patch or rebuild. If the same joint keeps cracking, change the design.'],
   ['Beat the calendar', `You have until ${sim.END_YEAR} to build the best airline you can.`],
@@ -140,8 +145,8 @@ const TOPICS = [
 function showHelp() {
   show(
     'help',
-    `<h1>How it works</h1>
-    ${TOPICS.map(([name, words]) => `<h2>${name}</h2><p>${words}</p>`).join('')}
+    `<div class="long"><h1>How it works</h1>
+    ${TOPICS.map(([name, words]) => `<h2>${name}</h2><p>${words}</p>`).join('')}</div>
     <div class="row done"><button class="go" id="back">Got it</button></div>`,
   );
   onTap('#back', () => showStart());
