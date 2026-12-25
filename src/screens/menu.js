@@ -10,7 +10,7 @@ import { canStamp, openPassport } from '../site/passport.js';
 import { SIGN_IN_URL, supporter } from '../site/supporter.js';
 import { app } from '../state.js';
 import { $, onTap, sheet, show } from '../ui/sheet.js';
-import { money, plural } from '../util.js';
+import { calm, money, plural } from '../util.js';
 import { VERSION } from '../version.js';
 import { backupDue, showSaves } from './saves.js';
 
@@ -28,16 +28,19 @@ export function showStart(screen = where) {
   parkInHangar();
   show(
     'start',
-    `<div id="title"><h1>Tired Metal</h1><p>Run an airline. Design its planes. Keep them in one piece.</p></div>
+    `<div class="title"><h1>Tired Metal</h1><p>Run an airline. Design its planes. Keep them in one piece.</p></div>
     <div id="doors">
-      ${backupDue() ? '<button class="need" id="due">Back up your airline<small>Then a lost phone can\'t take it with it.</small></button>' : ''}
-      <button class="go wide" id="on">${where ? `Continue<small>${summary(app.game)}</small>` : 'First flight'}</button>
-      ${underway(app.game) ? '<button class="alt wide" id="fresh">New airline</button>' : ''}
-      <div class="row trio"><button class="alt" id="saves">Saves</button><button class="alt" id="settings">Settings</button><button class="alt" id="help">Help</button></div>
-      <p class="foot">${thanks() ? thanks() + '<br>' : ''}A ${link('https://longlight.games/', 'Longlight Interactive')} game, made in Canada</p>
+      ${backupDue() ? '<button id="due">Back up your airline<small>Then a lost phone can\'t take it with it.</small></button>' : ''}
+      <div class="band amber"><button class="big" id="on">${where ? `Continue<small>${summary(app.game)}</small>` : 'First flight'}</button></div>
+      ${underway(app.game) ? '<div class="band red"><button class="big" id="fresh">New airline</button></div>' : '<div class="band red thin"></div>'}
+      <div class="band maroon">
+        <div class="trio"><button id="saves">Saves</button><button id="settings">Settings</button><button id="help">Help</button></div>
+        <p class="foot">${thanks() ? thanks() + '<br>' : ''}A ${link('https://longlight.games/', 'Longlight Interactive')} game, made in Canada</p>
+      </div>
     </div>`,
     'start',
   );
+  rise();
   onTap('#on', () => {
     if (where) track('game_started', { how: 'continue', year: app.game.year, planes: app.game.planes.length });
     app.mode = '';
@@ -48,6 +51,19 @@ export function showStart(screen = where) {
   onTap('#saves', showSaves);
   onTap('#settings', () => showSettings());
   onTap('#help', showHelp);
+}
+
+// Loading is over: its three stripes rise into the buttons.
+function rise() {
+  sheet.getAnimations().forEach((a) => a.cancel()); // this page covers the screen, so it doesn't slide up like a panel
+  const low = $('#boot .bands');
+  if (!low || calm) return;
+  low.style.visibility = 'hidden'; // these take over from the same spot
+  $('#doors').getAnimations().forEach((a) => a.cancel());
+  sheet.querySelectorAll('.band').forEach((band, i) => {
+    const up = low.children[i].getBoundingClientRect().top - band.getBoundingClientRect().top;
+    band.animate({ transform: [`translateY(${up}px)`, 'none'] }, { duration: 650, easing: 'cubic-bezier(0.3, 0, 0.1, 1)' });
+  });
 }
 
 // An airline in one line: "1994, 6 planes, $12.4M"
@@ -61,7 +77,7 @@ function showFresh() {
     'fresh',
     `<h1>Start a new airline?</h1><p>It's 1980 again, with $10M and one plane that can't clear the trees.</p>
     <p>The airline you have now (${summary(app.game)}) is put aside. You can bring it back from Saves until you start another.</p>
-    <div class="row"><button class="alt" id="back">Keep flying</button><button class="go guard" id="new">Start in 1980</button></div>`,
+    <div class="row"><button class="alt" id="back">Keep flying</button><button class="go" id="new">Start in 1980</button></div>`,
   );
   onTap('#back', () => showStart());
   onTap('#new', () => {
@@ -112,7 +128,7 @@ function showSettings() {
       <p>${thanks() || link(SIGN_IN_URL, 'Longlight Supporter? Sign in')}</p>
       <p>${SUPPORT} · ${link('https://longlight.games/privacy.html', 'Privacy')}</p>
       <p>${link('https://longlight.games/', '<img src="icons/longlight.svg" alt="Longlight Interactive" width="150" height="48">')}</p>
-      <p>Tired Metal ${VERSION}<br>© 2026 Kelbo / Longlight Interactive<br>Made with three.js and the Barlow typeface</p>
+      <p>Tired Metal ${VERSION}<br>© 2026 Kelbo / Longlight Interactive<br>Made with three.js and the Righteous and Outfit typefaces</p>
     </div></div>
     <div class="row done"><button class="go" id="back">Done</button></div>`,
   );
