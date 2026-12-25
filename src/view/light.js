@@ -77,13 +77,31 @@ export function daylight(scene, { shadows = 1024 } = {}) {
   return light;
 }
 
-// The hangar at night. The torch is the player's, so it's made in view/hangar.js.
-export function lamplight(scene, size) {
-  const lamp = new T.DirectionalLight('#ffd9a0', 0.9);
-  lamp.position.set(-size, size * 0.9, size * 0.5);
-  scene.add(new T.HemisphereLight('#a9c4e6', '#3a3630', 1.05), lamp);
+// The hangar: warm lamps overhead, and the last of the day coming in through the doors behind the plane. The walls have their
+// light baked in, so this is for the plane. The torch is the player's, so it's made in view/hangar.js.
+export function lamplight(scene, size, bright = 1) {
+  const lamp = new T.DirectionalLight('#ffd2a0', 2.5 * bright),
+    dusk = new T.DirectionalLight('#8fb4ea', 1.5 * bright);
+  lamp.position.set(size * 0.7, size * 1.5, size * 0.75);
+  dusk.position.set(-size, size * 0.35, -size * 0.15);
+  lamp.castShadow = true;
+  lamp.shadow.mapSize.set(1024, 1024);
+  lamp.shadow.bias = -0.0006;
+  lamp.shadow.normalBias = 0.05;
+  lamp.shadow.radius = 5;
+  Object.assign(lamp.shadow.camera, { left: -size * 0.75, right: size * 0.75, top: size * 0.75, bottom: -size * 0.75, near: 1, far: size * 4 });
+  scene.add(new T.HemisphereLight('#cfc3b4', '#6b5a48', 0.25 + 0.75 * bright), lamp, dusk);
   scene.environment = reflections();
-  scene.environmentIntensity = 0.55;
+  scene.environmentIntensity = 0.3 * bright;
+  return {
+    // Something better to mirror, once it's here
+    reflect(picture) {
+      picture.mapping = T.EquirectangularReflectionMapping;
+      scene.environment = picture;
+      scene.environmentIntensity = 0.5 + 2.2 * bright;
+    },
+    dispose: () => lamp.dispose(),
+  };
 }
 
 // ---- what the shiny parts reflect: a small made-up sky ----

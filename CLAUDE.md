@@ -57,7 +57,8 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `tools/world/`, `textures/world/` | the scripts that make the ground, shadows, skies, trees and walls in Blender, and the pictures they make | the world thread |
 | `view/map.js`, `view/kit.js` | route map, shared 3D pieces | the world thread |
 | `view/light.js` | the light everywhere: sun, sky light, fog, tone mapping, reflections. Nothing else makes its own | the world thread |
-| `view/cracks.js`, `view/hangar.js`, `play/hangar.js` | cracks and patches on the plane, and the hangar to see them in | metal fatigue |
+| `view/hangar.js` | the hangar, for looking planes over and behind the start page | the world thread |
+| `view/cracks.js`, `play/hangar.js` | cracks and patches on the plane, and walking around it in the hangar | metal fatigue |
 | `play/` | the stage, camera, effects, flights, how a place can end one (`endings.js`), the fleet on the map | flights: plane engineering; endings: routes and airfields |
 | `screens/` | one file per screen | whoever owns the subject |
 | `ui/sheet.js`, `state.js`, `main.js` | the page, what's going on now, the start | the build thread |
@@ -194,6 +195,13 @@ Each place has two pictures of its own, `<id>-colour` (the ground from above) an
 `tests/world.test.mjs` fails when a place has changed since its bake. The rest (`pack.py`, `sheet.py`, `trees.py`) say how to run them at the top.
 The sun is always in the same place, `SUN_FROM` in `view/light.js`, because the shadows are baked for it. Anything taken from outside
 the studio needs a line in `CREDITS.md`, and has to be free for any use.
+
+## The hangar
+
+`tools/world/hangar.py` builds it, lights it and bakes that light into `textures/world/hangar*.webp` (about 3 minutes, or 1 with `quick`).
+Nothing in it is lit while you play except by the torch, so after moving something, run it again, then `node tools/world/still.mjs` for the
+picture on the loading screen. That picture and the start page share one camera, `homeView()`, so the 3D takes over without a jump.
+Call `show(camera)` before drawing it: it hides the walls you're looking through.
 
 ## Checking
 
