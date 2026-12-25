@@ -1,0 +1,83 @@
+// The story of your airline: what each year brought, every design you flew, and what to try next time.
+// The ending shows it. Nothing here changes how the airline does.
+import { age, fashion, worth } from './economy.js';
+import { market, START_YEAR } from './eras.js';
+import { forecast } from './manage.js';
+
+// Call once a year has been flown. game.hall keeps one entry for each design that carried people:
+//   { mk, d (how it looked last), from, to (its first and last year), people, route (where it flew last) }
+export function remember(game, report) {
+  let people = 0;
+  for (const t of report.routes)
+    for (const [p, y] of t.planes) {
+      people += y.people;
+      let h = game.hall.find((h) => h.mk === p.mk);
+      if (!h) game.hall.push((h = { mk: p.mk, from: report.year, people: 0 }));
+      const { off, ...d } = p.d; // how it differed from the drawing doesn't show
+      Object.assign(h, { d, to: report.year, people: h.people + y.people, route: t.r.id });
+    }
+  game.log.push({ year: report.year, net: report.net, people: Math.round(people) });
+}
+
+// Every design you flew, oldest first. An airline saved before the hall was kept shows the planes it still has.
+export function designs(game) {
+  if (game.hall.length) return [...game.hall].sort((a, b) => a.mk - b.mk);
+  const seen = new Map();
+  for (const p of game.planes)
+    seen.set(p.mk, seen.get(p.mk) || { mk: p.mk, d: p.d, from: p.built, to: game.year - 1, people: 0, route: p.route });
+  return [...seen.values()].sort((a, b) => a.mk - b.mk);
+}
+
+export function lookBack(game) {
+  const most = (list, of) => list.reduce((a, x) => (!a || of(x) > of(a) ? x : a), null);
+  const flown = designs(game);
+  return {
+    years: game.log,
+    worth: worth(game),
+    people: game.log.reduce((a, y) => a + (y.people || 0), 0),
+    best: most(game.log, (y) => y.net),
+    worst: most(game.log, (y) => -y.net),
+    designs: flown,
+    star: most(flown, (h) => h.people), // the one that carried the most people
+    advice: advice(game),
+  };
+}
+
+// The biggest thing that held this airline back, in words.
+const OLD = 14; // years: an average fleet this old costs a lot to look after
+export function advice(game) {
+  const { planes, year } = game,
+    lines = forecast(game, year).filter((t) => t.planes.length),
+    total = (k) => lines.reduce((a, t) => a + t[k], 0),
+    old = planes.reduce((a, p) => a + age(p, year), 0) / Math.max(1, planes.length),
+    fuel = market(game).fuel / market(game, START_YEAR).fuel,
+    tech = game.tech.length;
+  const reasons = [
+    [
+      old > OLD,
+      `Your planes were ${Math.round(old)} years old on average. Old metal costs more to look after every year, so swap planes out before they get there.`,
+    ],
+    [
+      planes.length && planes.every((p) => fashion(p.d, year) < 1),
+      'Everyone else had newer, quieter engines, so your seats had to be cheap. Buy an engine from the workshop while it still counts.',
+    ],
+    [
+      total('room') && total('carried') / total('room') < 0.6,
+      'You flew a lot of empty seats. Try smaller planes, or busier places.',
+    ],
+    [
+      tech < 4,
+      `You bought ${tech ? `only ${tech}` : 'no'} new tech. Spend early on it next time, and it pays you back for years.`,
+    ],
+    [
+      total('want') > 2 * total('carried'),
+      'Most of the people who wanted to go were left behind. Try bigger planes, or more of them.',
+    ],
+    [lines.length < 4, 'You flew to only a few places. Try a plane made for somewhere nobody else can land.'],
+    [
+      fuel > 2,
+      `Fuel cost ${fuel.toFixed(1)} times what it did in ${START_YEAR}. A thriftier engine would have helped.`,
+    ],
+  ];
+  return reasons.find(([is]) => is)?.[1] || 'Hard to fault. Try it again with one kind of plane, or with none bigger than 40 seats.';
+}

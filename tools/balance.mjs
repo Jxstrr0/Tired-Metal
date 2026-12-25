@@ -62,11 +62,12 @@ export function bestPlane(game, r, left, style, budget = Infinity, tries = style
   return best;
 }
 
-export function play(style, seed, log) {
+// Plays one airline. Stops before flying `until` if you want it part way through: it's in the answer as `game`.
+export function play(style, seed, log, until = sim.END_YEAR + 1) {
   dice = seed;
   const game = { ...sim.newGame(), seed, era: seed },
-    out = { cracks: 0, broke: 0, refits: 0, built: 0, tech: 0, called: 0, worth: {}, fleet: {}, cash: {} };
-  while (game.year <= sim.END_YEAR) {
+    out = { game, cracks: 0, broke: 0, refits: 0, built: 0, tech: 0, called: 0, worth: {}, fleet: {}, cash: {} };
+  while (game.year < until) {
     const { year } = game,
       spare = () => game.cash - (game.planes.length ? 1.5 + 0.25 * game.planes.length : 0.3),
       bought = [];

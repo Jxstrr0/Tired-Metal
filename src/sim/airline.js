@@ -17,7 +17,8 @@
 //   offers, deals     contracts you could sign, and ones you did (see contracts.js)
 //   projects          families of planes and what you know about each, home: the one you're redesigning,
 //   sheet             a clean sheet you haven't built yet. See project.js.
-//   log               { year, net } for each year flown       seed   for the dice
+//   log               { year, net, people } for each year flown       seed   for the dice
+//   hall              every design you've flown, for the ending. See career.js.
 import { completeDesign, stats } from './design.js';
 import { START_CASH, START_YEAR } from './eras.js';
 import { place } from './places.js';
@@ -44,6 +45,7 @@ export const newGame = () => ({
   home: null,
   sheet: null,
   log: [],
+  hall: [],
   seed: 7,
 });
 

@@ -1,0 +1,49 @@
+// The look back at the end.  node --test tests/career.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as sim from '../src/sim/index.js';
+
+const STRONG = sim.completeDesign({ seats: 24, span: 25.5, hp: 1050, fuel: 1300, frame: 1.3 });
+function airline(years) {
+  const game = sim.newGame();
+  sim.buy(game, STRONG, 1, 1);
+  sim.assign(game);
+  for (let i = 0; i < years; i++) sim.flyYear(game);
+  return game;
+}
+
+test('the hall remembers a design after its planes are sold', () => {
+  const game = airline(3);
+  sim.sell(game, game.planes[0]);
+  const [h] = sim.lookBack(game).designs;
+  assert.deepEqual([h.mk, h.from, h.to, h.d.seats], [1, 1980, 1982, 24]);
+  assert.ok(sim.place(h.route));
+});
+
+test('people carried add up, and the busiest design is the star', () => {
+  const game = airline(2);
+  sim.buy(game, { ...STRONG, seats: 20 }, 1, 2);
+  sim.assign(game);
+  sim.flyYear(game);
+  const story = sim.lookBack(game),
+    byDesign = story.designs.reduce((a, h) => a + h.people, 0);
+  assert.ok(Math.abs(story.people - byDesign) < 3, `${story.people} and ${byDesign}`);
+  assert.ok(story.designs.every((h) => h.people <= story.star.people));
+  assert.ok(story.best.net >= story.worst.net);
+});
+
+test('advice fits what went wrong', () => {
+  const old = airline(1);
+  old.year = 2010;
+  assert.match(sim.advice(old), /years old on average/);
+  assert.match(sim.advice(airline(2)), /no new tech/);
+});
+
+test('an airline saved before the hall existed still gets an ending', () => {
+  const { hall, ...before } = airline(2);
+  before.log = before.log.map(({ year, net }) => ({ year, net }));
+  const story = sim.lookBack(sim.completeGame(before));
+  assert.equal(story.designs.length, 1);
+  assert.equal(story.star.mk, 1);
+  assert.ok(sim.lookBack(sim.newGame()).advice);
+});

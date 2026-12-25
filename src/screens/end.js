@@ -1,31 +1,92 @@
-// How it all turned out.
+// How it all turned out: what the airline is worth, what each year brought, and every plane you designed.
 import * as sim from '../sim/index.js';
-import { goToMap } from '../play/fleet.js';
+import { goToStrip } from '../play/stage.js';
 import { bestWorth, save } from '../save.js';
 import { showBench } from './bench.js';
 import { app } from '../state.js';
-import { onTap, show } from '../ui/sheet.js';
-import { money } from '../util.js';
+import { $, onTap, sheet, show } from '../ui/sheet.js';
+import { clamp, money, whole } from '../util.js';
+
+const GRADES = [
+  [200, 'One of the great airlines.'],
+  [80, "That's a serious airline."],
+  [25, 'A solid little airline.'],
+  [10, 'It made it, and not every airline does.'],
+  [-Infinity, 'It survived, just.'],
+];
 
 export function showEnd(broke) {
-  if (app.mode !== 'map') goToMap();
-  const w = sim.worth(app.game);
-  const best = bestWorth(w);
+  const { game } = app,
+    story = sim.lookBack(game),
+    best = bestWorth(story.worth);
+  const title = broke ? 'The bank took the keys' : `${sim.END_YEAR}: your airline is worth ${money(story.worth)}`,
+    verdict = broke ? `You ran out of money in ${game.year}.` : GRADES.find(([least]) => story.worth >= least)[1],
+    carried = story.people ? ` You carried ${crowd(story.people)} people.` : '',
+    record = !broke && best > story.worth ? ` Your best is ${money(best)}.` : '';
   show(
     'end',
-    `<h1>${broke ? 'The bank took the keys' : `${sim.END_YEAR}: your airline is worth ${money(w)}`}</h1><p>${broke ? 'You ran out of money. The next plane will know better.' : `You started with $10M. ${w > 200 ? "That's a serious airline." : w > 60 ? 'Solid. A better match of plane to route would push it higher.' : 'It survived. The plane was holding it back.'}`}${best > w && !broke ? ` Your best is ${money(best)}.` : ''}</p><p>${app.game.mk > 1 ? `It took you ${app.game.mk} designs.` : 'You did it all with one design.'} Next time, try ${app.game.planes.length > 2 ? 'one plane built to last' : 'three cheap ones'}.</p><button class="go" style="width:100%" id="again">Play again</button>`,
-    'map',
+    `<h1>${title}</h1><p>${verdict}${carried}${record}</p>
+    ${story.years.length > 1 ? yearBars(story) : ''}
+    ${story.designs.length ? `<h2>The planes you designed</h2><div class="hall">${story.designs.map((h) => `<button data-mk="${h.mk}">Mk ${h.mk}<small>${h.from}</small></button>`).join('')}</div><p id="about"></p>` : ''}
+    <p><b>Next time:</b> ${story.advice}</p>
+    <div class="row"><button class="go wide" id="again">Play again</button></div>`,
+    'bench', // so you can turn the plane around with a thumb
   );
-  onTap('#again', () => {
-    app.game = sim.newGame();
-    app.game.seed = app.game.era = 1 + Math.floor(Math.random() * 1e6);
-    app.design = { ...sim.FIRST_DESIGN };
-    app.route = sim.ROUTES[0].id;
-    app.stormSeen = false;
-    app.mode = '';
-    app.tries = 1;
-    app.part = 'span';
-    save();
-    showBench('A fresh $10M. This is the plane that hit the trees.');
+  if (story.star) parade(story.star, story);
+  else goToStrip();
+  onTap('[data-mk]', (b) =>
+    parade(
+      story.designs.find((h) => h.mk === +b.dataset.mk),
+      story,
+    ),
+  );
+  onTap('#again', startOver);
+}
+
+// Bring one of your designs back out, looking its age, at the last place it flew.
+function parade(h, story) {
+  const years = h.to - h.from + 1;
+  app.route = sim.place(h.route) ? h.route : sim.ROUTES[0].id;
+  goToStrip(h.d, h.mk, clamp(years / 25, 0, 1));
+  sheet.querySelectorAll('[data-mk]').forEach((b) => {
+    b.classList.toggle('on', +b.dataset.mk === h.mk);
+    if (+b.dataset.mk === h.mk) b.scrollIntoView({ block: 'nearest', inline: 'center' });
   });
+  const flew = years > 1 ? `Flew from ${h.from} to ${h.to}` : `Flew in ${h.from}`,
+    people = h.people ? ` and carried ${crowd(h.people)} people` : '',
+    star = h === story.star && story.designs.length > 1 ? ', more than any other' : '';
+  $('#about').textContent = `${h.d.seats} seats, ${sim.engineOf(h.d).name}. ${flew}${people}${star}.`;
+}
+
+// A bar for each year: up in blue for money made, down in red for money lost.
+function yearBars({ years, best, worst }) {
+  const W = 340,
+    H = 60,
+    top = Math.max(0.1, best.net),
+    low = Math.min(0, worst.net),
+    k = H / (top - low),
+    zero = top * k,
+    step = W / years.length;
+  const bars = years.map(({ net }, i) => {
+    const h = Math.max(1, Math.abs(net) * k);
+    return `<rect x="${(i * step).toFixed(1)}" y="${(net < 0 ? zero : zero - h).toFixed(1)}" width="${(step * 0.72).toFixed(1)}" height="${h.toFixed(1)}" class="${net < 0 ? 'lost' : ''}"/>`;
+  });
+  const words = `Best year ${best.year}, ${money(best.net)}.${worst.net < 0 ? ` Worst ${worst.year}, ${money(worst.net)}.` : ''}`;
+  return `<figure class="years"><svg viewBox="0 0 ${W} ${H + 1}" role="img" aria-label="Money made each year. ${words}">${bars.join('')}</svg><figcaption><span>${years[0].year}</span><span>${words}</span><span>${years.at(-1).year}</span></figcaption></figure>`;
+}
+
+// People, in numbers you can say out loud
+const crowd = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} million` : whole(Math.round(n / 1000) * 1000));
+
+function startOver() {
+  app.game = sim.newGame();
+  app.game.seed = app.game.era = 1 + Math.floor(Math.random() * 1e6);
+  app.design = { ...sim.FIRST_DESIGN };
+  app.route = sim.ROUTES[0].id;
+  app.stormSeen = false;
+  app.mode = '';
+  app.tries = 1;
+  app.part = 'span';
+  save();
+  showBench('A fresh $10M. This is the plane that hit the trees.');
 }

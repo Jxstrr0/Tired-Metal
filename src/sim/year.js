@@ -2,6 +2,7 @@
 // To add something that happens every year, write a step and call it from flyYear.
 import { roll } from './airline.js';
 import { interest, settle } from './bank.js';
+import { remember } from './career.js';
 import { newOffers, settleDeals, standing } from './contracts.js';
 import { stats } from './design.js';
 import { engineTrouble } from './engine-out.js';
@@ -98,7 +99,7 @@ function age(game, ev) {
 function nextYear(game, report) {
   game.name = Math.min(1, game.name + 0.04); // people slowly forgive
   game.year++;
-  game.log.push({ year: report.year, net: report.net });
+  remember(game, report);
   report.called = settle(game); // the bank may want some of its money back
   newOffers(game);
 }
