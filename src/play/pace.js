@@ -50,6 +50,7 @@ export function run(frame) {
     asleep = false;
   requestAnimationFrame(function loop(now) {
     requestAnimationFrame(loop);
+    if (renderer.getContext().isContextLost()) return; // the phone took the 3D picture away, see below
     const rate = drawRate(now);
     if (!rate) {
       if (asleep) return;

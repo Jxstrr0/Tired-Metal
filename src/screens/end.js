@@ -2,7 +2,9 @@
 import * as sim from '../sim/index.js';
 import { goToStrip } from '../play/stage.js';
 import { bestWorth, save } from '../save.js';
+import { track } from '../site/analytics.js';
 import { showBench } from './bench.js';
+import { bindEndRow, endRow } from './menu.js';
 import { app } from '../state.js';
 import { $, onTap, sheet, show } from '../ui/sheet.js';
 import { clamp, money, whole } from '../util.js';
@@ -29,7 +31,7 @@ export function showEnd(broke) {
     ${story.years.length > 1 ? yearBars(story) : ''}
     ${story.designs.length ? `<h2>The planes you designed</h2><div class="hall">${story.designs.map((h) => `<button data-mk="${h.mk}">Mk ${h.mk}<small>${h.from}</small></button>`).join('')}</div><p id="about"></p>` : ''}
     <p><b>Next time:</b> ${story.advice}</p>
-    <div class="row"><button class="go wide" id="again">Play again</button></div>`,
+    <div class="row"><button class="go wide" id="again">Play again</button></div>${endRow()}`,
     'bench', // so you can turn the plane around with a thumb
   );
   if (story.star) parade(story.star, story);
@@ -41,6 +43,8 @@ export function showEnd(broke) {
     ),
   );
   onTap('#again', startOver);
+  bindEndRow();
+  track('airline_ended', { broke: !!broke, year: game.year, worth: Math.round(story.worth), designs: story.designs.length });
 }
 
 // Bring one of your designs back out, looking its age, at the last place it flew.

@@ -5,6 +5,7 @@ import { save } from '../save.js';
 import { showAirline } from './airline.js';
 import { showBench } from './bench.js';
 import { bindFixes, findFixes, fixButtons } from './lesson.js';
+import { track } from '../site/analytics.js';
 import { app } from '../state.js';
 import { onTap, show } from '../ui/sheet.js';
 import { money, plural, whole } from '../util.js';
@@ -61,6 +62,7 @@ export function showBuild() {
     game.mk++;
     sim.buy(game, design, +b.dataset.n, game.mk);
     sim.built(game, design);
+    track('planes_built', { count: +b.dataset.n, design: game.mk, year: game.year, seats: design.seats });
     game.home = design.fam;
     app.trade = false;
     app.brief = null;

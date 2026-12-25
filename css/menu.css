@@ -1,0 +1,56 @@
+/* The start screen, Saves, Settings and Help */
+.trio button {
+  padding: 0 6px;
+  font-size: 19px;
+}
+.foot {
+  margin: 12px 0 0;
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.7;
+}
+.foot a {
+  display: inline-block;
+  padding: 10px 2px;
+  margin: -10px 0;
+  color: inherit;
+}
+.foot button {
+  font-size: 18px;
+  margin-bottom: 8px;
+}
+#sheet .go.wide + .need {
+  margin-top: 10px;
+}
+textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  resize: none;
+  color: var(--ink);
+  background: #f5f8fb;
+  font:
+    500 16px/1.35 Barlow,
+    Arial,
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+textarea:focus-visible,
+a:focus-visible {
+  outline: 3px solid #f28a1e;
+  outline-offset: 2px;
+}
+textarea,
+.code {
+  -webkit-user-select: text;
+  user-select: text;
+}
+#sheet .code {
+  color: var(--ink);
+  font:
+    700 26px/1.2 'Barlow Condensed',
+    Arial,
+    sans-serif;
+  letter-spacing: 0.04em;
+}

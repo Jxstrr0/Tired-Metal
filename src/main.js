@@ -12,14 +12,17 @@ import { showAirline } from './screens/airline.js';
 import { showBench } from './screens/bench.js';
 import { showDeal } from './screens/deal.js';
 import { showIntro } from './screens/intro.js';
+import { resume, showStart } from './screens/menu.js';
 import { showOrder } from './screens/order.js';
 import { showPlace } from './screens/place.js';
 import { showTestResult } from './screens/test-flight.js';
 import { showQuitResult, showStormResult, yearTick } from './screens/year.js';
 import * as sim from './sim/index.js';
+import { track } from './site/analytics.js';
+import { joinSite } from './site/index.js';
 import * as sound from './sound.js';
 import { app, lens, stage } from './state.js';
-import { $, home } from './ui/sheet.js';
+import { $, home, menu } from './ui/sheet.js';
 import { calm, clamp } from './util.js';
 
 // Move the world on by dt seconds, then draw it.
@@ -124,10 +127,26 @@ function goTo(screen) {
   else showIntro();
 }
 
+// A saved game opens on the start screen, unless you're already playing or the page only restarted to get the 3D picture
+// back (see play/pace.js).
+function open(screen) {
+  const opening = ['', 'start', 'intro'].includes(app.view);
+  let restarted = 0;
+  try {
+    restarted = +sessionStorage.getItem('tired-metal-restart');
+  } catch {}
+  if (screen && opening && Date.now() - restarted > 60000) showStart(screen);
+  else goTo(screen);
+}
+
 home.show = showAirline;
+menu.show = showStart;
+resume.go = goTo;
 fitScreen();
-goTo(await load(goTo));
+joinSite();
+open(await load(open));
 frame(0.016);
 $('#boot').remove();
 run(frame);
 watchPhone();
+track('game_ready');

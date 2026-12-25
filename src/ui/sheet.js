@@ -42,6 +42,9 @@ export const onTap = (sel, fn) =>
 // The 'Airline' button at the top. main.js fills this in, so this file doesn't need to know the screens.
 export const home = { show() {} };
 
+// The same for 'Menu', which is there on the airline's own screen.
+export const menu = { show() {} };
+
 const isBusy = () =>
   ['roll', 'climb', 'pull', 'fall', 'slide', 'storm', 'out', 'sink', 'ridge', 'overrun', 'splash'].includes(app.mode);
 
@@ -52,11 +55,13 @@ export function paintHud() {
       ? '<span class="pill num">Tired Metal</span>'
       : `<span class="pill">${Math.min(app.game.year, sim.END_YEAR)}</span><span class="pill" id="cash">${money(app.game.cash)}</span>`) +
     `<button id="mute">${sound.on ? 'Sound on' : 'Sound off'}</button>` +
-    (air && app.game.planes.length && app.view === 'bench' ? '<button id="back">Airline</button>' : '');
+    (air && app.game.planes.length && app.view === 'bench' ? '<button id="back">Airline</button>' : '') +
+    (app.view === 'air' ? '<button id="menu">Menu</button>' : '');
   $('#mute').onclick = () => {
     sound.wake();
     sound.setOn(!sound.on);
     paintHud();
   };
   if ($('#back')) $('#back').onclick = home.show;
+  if ($('#menu')) $('#menu').onclick = () => menu.show('air');
 }
