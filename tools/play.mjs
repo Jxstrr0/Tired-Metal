@@ -39,7 +39,7 @@ async function openGame(before) {
   page = await browser.newPage({ viewport: { width: +width, height: +height }, hasTouch: true });
   page.setDefaultTimeout(60000);
   page.on('pageerror', (e) => errors.push(e.stack || e.message));
-  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  page.on('console', (m) => m.type() === 'error' && errors.push(`${m.text()} ${m.location().url}`));
   page.on('response', (r) => r.status() >= 400 && errors.push(`${r.status()} ${r.url()}`));
   page.on('request', (r) => {
     const ours = r.url().startsWith('http://localhost') || /^(blob|data):/.test(r.url());
