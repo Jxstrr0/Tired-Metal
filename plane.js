@@ -74,5 +74,6 @@ export function buildPlane(d, mk = 1, tired = 0) {
     bend(B) { wings.forEach(w => w.set(B)); },
     spin(v, dt) { props.forEach(o => { o.pr.rotation.x += Math.min(v, 14) * dt * 3; o.disc.visible = v > 4; }); },
     gearUp(k) { gearK = k; gear.scale.y = Math.max(.01, k); gear.position.y = -r * .5 * (1 - k); gear.visible = k > .03; },
-    dispose() { root.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material?.map) { o.material.map.dispose(); } }); root.removeFromParent(); } };
+    // Width 0 frees the painted canvas now. Every slider step paints a new 4 MB one, and iPhones cap canvas memory.
+    dispose() { root.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material?.map) { o.material.map.dispose(); o.material.map.image.width = 0; } }); root.removeFromParent(); } };
 }
