@@ -6,7 +6,7 @@ import { buildPlane } from '../view/plane.js';
 import { ready } from '../view/plane/models.js';
 import { daylight } from '../view/light.js';
 import { renderer } from './stage.js';
-import { drawRate, sinceTouch, wakeView } from './wake.js';
+import { drawRate, sinceTouch } from './wake.js';
 
 const W = 300, // sharp enough for a phone, and about 25 KB each
   H = 120,
@@ -93,7 +93,6 @@ async function take(p) {
   renderer.setRenderTarget(before.film);
   plane.root.removeFromParent();
   plane.dispose();
-  wakeView(0.2);
   const pixels = new Uint8Array(film.width * film.height * 4);
   await renderer.readRenderTargetPixelsAsync(film, 0, 0, film.width, film.height, pixels);
   return develop(new ImageData(new Uint8ClampedArray(pixels.buffer), film.width, film.height));
@@ -102,7 +101,8 @@ async function take(p) {
 // Look at it from the right-hand side, a little from above, with its nose and tail at the edges and its wheels at the bottom
 function frame(camera, plane) {
   const box = new THREE.Box3().setFromObject(plane.body),
-    wide = (box.max.x - box.min.x) * 1.03,
+    { y: top } = new THREE.Box3().setFromObject(plane.root).max,
+    wide = Math.max((box.max.x - box.min.x) * 1.03, (top * 1.12 * W) / H), // a tall tail needs a wider picture
     tall = (wide * H) / W,
     middle = (box.max.x + box.min.x) / 2;
   Object.assign(camera, { left: -wide / 2, right: wide / 2, top: tall * 0.94, bottom: -tall * 0.06, near: 1, far: 400 });
