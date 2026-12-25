@@ -88,6 +88,5 @@ export function moveCamera(dt) {
   }
   lens.shake *= Math.exp(-dt * 4.5);
   camera.lookAt(look);
-  strip.sun.position.copy(p).add({ x: -40, y: 70, z: 45 });
-  strip.sun.target.position.copy(p);
+  strip.light.aim(p);
 }

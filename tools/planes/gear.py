@@ -51,12 +51,12 @@ def strut(part, foot, top, t, steer):
     rod(part, (knee[0], knee[1], -t * 0.95), (knee[0], knee[1], t * 0.95), t * 0.36, 'steel', 8, bevel=t * 0.1)
     rod(part, (-t, mid + 0.02, -t * 0.95), (-t, mid + 0.02, t * 0.95), t * 0.36, 'paint', 8, bevel=t * 0.1)
     # the pivot at the top and a brace that folds
-    rod(part, (0, top, -t * 2.6), (0, top, t * 2.6), t * 1.15, 'paint', 12, bevel=t * 0.2)
+    rod(part, (0, top, -t * 1.5), (0, top, t * 1.5), t * 1.15, 'paint', 12, bevel=t * 0.2)
     way = -1 if steer else 1
     rod(part, (way * t * 0.6, mid + 0.17, 0), (way * 0.42, top + 0.02, 0), t * 0.46, 'steel', 8)
     rod(part, (way * 0.21, (mid + top) / 2 + 0.05, -t * 0.7), (way * 0.21, (mid + top) / 2 + 0.05, t * 0.7), t * 0.6, 'paint', 8, bevel=t * 0.12)
     # hoses down to the brakes
-    pipe(part, [(-t * 1.05, top, t * 0.7), (-t * 1.12, mid + 0.12, t * 0.75), (-t * 2.0, mid - 0.05, t * 0.9), (-t * 0.9, foot + 0.02, t * 0.8)], t * 0.13, 'dark', 5)
+    pipe(part, [(-t * 0.9, top, t * 0.5), (-t * 0.95, mid + 0.12, t * 0.55), (-t * 1.7, mid - 0.05, t * 0.6), (-t * 0.8, foot + 0.02, t * 0.6)], t * 0.13, 'dark', 5)
     if steer:
         for z in (-1, 1):
             at = (t * 1.35, mid + 0.17, z * t * 1.9)

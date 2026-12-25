@@ -41,46 +41,89 @@ export function curve(xs, ys) {
 export function loft(rings, { closed = true, flip = false, uv, capStart = false, capEnd = false } = {}) {
   const R = rings.length,
     P = rings[0].length,
-    pos = [],
-    uvs = [],
-    idx = [];
-  rings.forEach((ring, i) =>
-    ring.forEach((p, j) => {
-      pos.push(p[0], p[1], p[2]);
-      if (uv) uvs.push(uv[i][j][0], uv[i][j][1]);
-      else uvs.push(i / (R - 1), j / P);
-    }),
-  );
-  const tri = (a, b, c) => (flip ? idx.push(a, b, c) : idx.push(a, c, b));
+    sides = closed ? P : P - 1,
+    caps = +capStart + +capEnd,
+    points = R * P + caps * (P + 1),
+    pos = new Float32Array(points * 3),
+    uvs = new Float32Array(points * 2),
+    idx = new Uint16Array((R - 1) * sides * 6 + caps * P * 3);
+  let n = 0,
+    at = 0;
+  const point = (p, u, v) => {
+    pos[n * 3] = p[0];
+    pos[n * 3 + 1] = p[1];
+    pos[n * 3 + 2] = p[2];
+    uvs[n * 2] = u;
+    uvs[n++ * 2 + 1] = v;
+  };
+  const tri = (a, b, c) => {
+    idx[at++] = a;
+    idx[at++] = flip ? b : c;
+    idx[at++] = flip ? c : b;
+  };
+  for (let i = 0; i < R; i++)
+    for (let j = 0; j < P; j++) uv ? point(rings[i][j], uv[i][j][0], uv[i][j][1]) : point(rings[i][j], i / (R - 1), j / P);
   for (let i = 0; i < R - 1; i++)
-    for (let j = 0; j < (closed ? P : P - 1); j++) {
+    for (let j = 0; j < sides; j++) {
       const a = i * P + j,
         b = i * P + ((j + 1) % P);
       tri(a, b, a + P);
       tri(b, b + P, a + P);
     }
-  const g = new T.BufferGeometry();
-  const cap = (i, end) => {
-    // a flat end gets its own points, so its edge stays sharp
-    const ring = rings[i],
-      o = pos.length / 3,
-      c = [0, 1, 2].map((k) => ring.reduce((s, p) => s + p[k], 0) / P);
-    pos.push(...c);
-    uvs.push(0.5, 0.5);
-    ring.forEach((p) => {
-      pos.push(p[0], p[1], p[2]);
-      uvs.push(0, 0);
-    });
-    for (let j = 0; j < P; j++)
-      end ? tri(o, o + 1 + j, o + 1 + ((j + 1) % P)) : tri(o, o + 1 + ((j + 1) % P), o + 1 + j);
+  // a flat end gets its own points, so its edge stays sharp
+  const cap = (ring, end) => {
+    const o = n;
+    point(
+      [0, 1, 2].map((k) => ring.reduce((s, p) => s + p[k], 0) / P),
+      0.5,
+      0.5,
+    );
+    for (const p of ring) point(p, 0, 0);
+    for (let j = 0; j < P; j++) {
+      const a = o + 1 + j,
+        b = o + 1 + ((j + 1) % P);
+      end ? tri(o, a, b) : tri(o, b, a);
+    }
   };
-  if (capStart) cap(0, false);
-  if (capEnd) cap(R - 1, true);
-  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
-  g.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2));
-  g.setIndex(idx);
-  g.computeVertexNormals();
+  if (capStart) cap(rings[0], false);
+  if (capEnd) cap(rings[R - 1], true);
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(pos, 3));
+  g.setAttribute('normal', new T.BufferAttribute(normals(pos, idx), 3));
+  g.setAttribute('uv', new T.BufferAttribute(uvs, 2));
+  g.setIndex(new T.BufferAttribute(idx, 1));
   return g;
+}
+
+// Which way each point faces: the average of the triangles round it.
+function normals(pos, idx) {
+  const out = new Float32Array(pos.length);
+  for (let i = 0; i < idx.length; i += 3) {
+    const a = idx[i] * 3,
+      b = idx[i + 1] * 3,
+      c = idx[i + 2] * 3;
+    const ux = pos[c] - pos[b],
+      uy = pos[c + 1] - pos[b + 1],
+      uz = pos[c + 2] - pos[b + 2],
+      vx = pos[a] - pos[b],
+      vy = pos[a + 1] - pos[b + 1],
+      vz = pos[a + 2] - pos[b + 2];
+    const x = uy * vz - uz * vy,
+      y = uz * vx - ux * vz,
+      z = ux * vy - uy * vx;
+    for (const o of [a, b, c]) {
+      out[o] += x;
+      out[o + 1] += y;
+      out[o + 2] += z;
+    }
+  }
+  for (let o = 0; o < out.length; o += 3) {
+    const k = 1 / (Math.hypot(out[o], out[o + 1], out[o + 2]) || 1);
+    out[o] *= k;
+    out[o + 1] *= k;
+    out[o + 2] *= k;
+  }
+  return out;
 }
 
 // Several skins, one draw call. Whatever a piece doesn't say about itself counts as 0.
@@ -165,7 +208,6 @@ export function turned(profile, sides = 24, { x = 0, y = 0, z = 0, squash = 1, e
 // the sky. tired: 0 new to 1 worn out. Dirt collects in the corners.
 const M4 = new T.Matrix4(),
   N3 = new T.Matrix3(),
-  V = new T.Vector3(),
   C = new T.Color(),
   GRIME = [0.07, 0.05, 0.035];
 export class Kit {
@@ -191,19 +233,29 @@ export class Kit {
     return it;
   }
 
-  place(it, i, p, n) {
-    V.set(p[0], p[1], p[2]).applyMatrix4(M4).toArray(it.pos, i * 3);
-    V.set(n[0], n[1], n[2]).applyMatrix3(N3).normalize().toArray(it.nor, i * 3);
+  // Written out in full because it runs for every point each time a slider moves.
+  place({ pos, nor }, i, x, y, z, nx, ny, nz) {
+    const m = M4.elements,
+      n = N3.elements,
+      o = i * 3;
+    pos[o] = m[0] * x + m[4] * y + m[8] * z + m[12];
+    pos[o + 1] = m[1] * x + m[5] * y + m[9] * z + m[13];
+    pos[o + 2] = m[2] * x + m[6] * y + m[10] * z + m[14];
+    const a = n[0] * nx + n[3] * ny + n[6] * nz,
+      b = n[1] * nx + n[4] * ny + n[7] * nz,
+      c = n[2] * nx + n[5] * ny + n[8] * nz,
+      k = 1 / (Math.sqrt(a * a + b * b + c * c) || 1);
+    nor[o] = a * k;
+    nor[o + 1] = b * k;
+    nor[o + 2] = c * k;
   }
 
-  ink(it, i, [r, g, b, metal, rough], open) {
+  ink({ col, mr }, i, ink, open) {
     const dirt = this.tired * clamp(1.15 - open, 0.12, 0.8);
-    it.col[i * 4] = lerp(r, GRIME[0], dirt);
-    it.col[i * 4 + 1] = lerp(g, GRIME[1], dirt);
-    it.col[i * 4 + 2] = lerp(b, GRIME[2], dirt);
-    it.col[i * 4 + 3] = open;
-    it.mr[i * 2] = metal * (1 - dirt);
-    it.mr[i * 2 + 1] = lerp(rough, 0.85, dirt);
+    for (let k = 0; k < 3; k++) col[i * 4 + k] = lerp(ink[k], GRIME[k], dirt);
+    col[i * 4 + 3] = open;
+    mr[i * 2] = ink[3] * (1 - dirt);
+    mr[i * 2 + 1] = lerp(ink[4], 0.85, dirt);
   }
 
   corners(it, index) {
@@ -218,14 +270,16 @@ export class Kit {
   // a shape made in code
   add(g, { color = '#fff', metal = 0, rough = 0.5, open = 1, paint, ...where } = {}) {
     set(where);
-    const { position: p, normal: n } = g.attributes,
-      index = g.index ? g.index.array : Array.from({ length: p.count }, (_, i) => i),
-      it = this.piece(p.count, index.length),
+    const p = g.attributes.position.array,
+      n = g.attributes.normal.array,
+      count = p.length / 3,
+      index = g.index ? g.index.array : Array.from({ length: count }, (_, i) => i),
+      it = this.piece(count, index.length),
       ink = [0, 0, 0, metal, rough];
     C.set(color).toArray(ink);
-    for (let i = 0; i < p.count; i++) {
-      if (paint) C.set(paint(p.getX(i), p.getY(i), p.getZ(i)) || color).toArray(ink);
-      this.place(it, i, [p.getX(i), p.getY(i), p.getZ(i)], [n.getX(i), n.getY(i), n.getZ(i)]);
+    for (let i = 0, o = 0; i < count; i++, o += 3) {
+      if (paint) C.set(paint(p[o], p[o + 1], p[o + 2]) || color).toArray(ink);
+      this.place(it, i, p[o], p[o + 1], p[o + 2], n[o], n[o + 1], n[o + 2]);
       this.ink(it, i, ink, open);
     }
     this.corners(it, index);
@@ -235,18 +289,17 @@ export class Kit {
   // a part from Blender. inks: from inks() in models.js. fit: changes each point before it's put in place
   put(part, { inks, fit, ...where } = {}) {
     set(where);
-    const n = part.open.length,
+    const { pos, nor, mat, open } = part,
+      n = open.length,
       it = this.piece(n, part.index.length),
-      p = [0, 0, 0],
-      q = [0, 0, 0];
-    for (let i = 0; i < n; i++) {
-      for (let k = 0; k < 3; k++) {
-        p[k] = part.pos[i * 3 + k];
-        q[k] = part.nor[i * 3 + k];
-      }
+      p = [0, 0, 0];
+    for (let i = 0, o = 0; i < n; i++, o += 3) {
+      p[0] = pos[o];
+      p[1] = pos[o + 1];
+      p[2] = pos[o + 2];
       fit?.(p);
-      this.place(it, i, p, q);
-      this.ink(it, i, inks[part.mat[i]], part.open[i]);
+      this.place(it, i, p[0], p[1], p[2], nor[o], nor[o + 1], nor[o + 2]);
+      this.ink(it, i, inks[mat[i]], open[i]);
     }
     this.corners(it, part.index);
     return this;

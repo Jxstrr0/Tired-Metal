@@ -181,7 +181,7 @@ export function addGear(p, bodyPaint) {
     wheels.push(g);
   };
   const x = m.low ? wx - root * 0.42 : wx - L * 0.055,
-    z = m.low ? r * 1.42 : r * 1.16,
+    z = m.low ? r * 1.42 : r * 1.08,
     y = m.low ? m.wy + m.rise(z / b) - root * 0.02 : -r * 0.58,
     single = r < 1.32 || (d.fat && r < 1.5);
   const main = leg(p, {

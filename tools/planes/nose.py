@@ -87,7 +87,7 @@ class Nose:
         return w, math.atan2(z / wide, (y - c) / h)
 
 
-def rounded(corners, r, step=0.05, curve=6):
+def rounded(corners, r, step=0.08, curve=5):
     """A polygon with round corners and evenly spaced points."""
     c, out = np.array(corners, float), []
     n = len(c)
@@ -167,7 +167,7 @@ def make(shape, deck):
         w = i / rows
         n = 24
         for j in range(n + 1):
-            grid.append((max(w, 0.004), math.pi * j / n))
+            grid.append((w, math.pi * j / n))
     grid = flat(*np.array(grid).T)
     outs = [flat(l['edge'][:, 0], l['edge'][:, 1]) for l in loops]
     keep = np.ones(len(grid), bool)
@@ -187,8 +187,17 @@ def make(shape, deck):
         skin.add(pos * m, facing(pos * m, f, nor * m), 'skin', nor * m)
 
     # ---- the lining inside, so you don't see out through the far wall ----
-    back = f[(w[f].min(1) > 0.40) & (a[f].max(1) < 2.0)]
-    inside = pos - nor * 0.035
+    sparse = np.array([(p, q) for p in np.linspace(0.40, 1, 9) for q in np.linspace(0, math.pi, 13)])
+    sparse = flat(*sparse.T)
+    clear = np.ones(len(sparse), bool)
+    for q in outs:
+        clear &= ~holds(q, sparse) & (near(q, sparse) > 0.09)
+    v, back = fill(sparse[clear], outs)
+    mid = v[back].mean(1)
+    back = back[~np.any([holds(q, mid) for q in outs], axis=0)]
+    w, a = unflat(v)
+    nor = nose.normal(w, a)
+    inside = nose.at(w, a) - nor * 0.035
     for s in (1, -1):
         m = np.array([1, 1, s])
         trim.add(inside * m, facing(inside * m, back, -nor * m), 'cabin', -nor * m)

@@ -113,7 +113,7 @@ def cowl(name):
         for s in ((1, -1) if c['pipe'] == 'both' else (1,)):
             at, way = exhaust_at(c, s)
             turn_on(bits, [(0.30, 0.165), (-0.44, 0.183), (-0.50, 0.175), (-0.50, 0.150)], 'burnt', 18, at, aim(way))
-            turn_on(bits, [(0.25, 0.001), (0.25, 0.148), (-0.50, 0.150)], 'dark', 18, at, aim(way))
+            turn_on(bits, [(-0.50, 0.150), (0.0, 0.148), (0.0, 0.001)], 'dark', 18, at, aim(way))
     else:
         for i in range(7):
             box(bits, (0.62, 0.028, 0.05), 'dark', (-2.1, 0.34 - i * 0.085, wide(2.1) * 0.985 - 0.02 * abs(i - 3) ** 1.3), bevel=0.3)

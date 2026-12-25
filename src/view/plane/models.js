@@ -9,15 +9,15 @@ export const INKS = {
   glass: ['#0b1016', 0, 0.05],
   steel: ['#a9afb6', 0.9, 0.34],
   chrome: ['#eef1f4', 1, 0.08],
-  paint: ['#e4e4df', 0, 0.36],
-  rubber: ['#1a1b1d', 0, 0.86],
+  paint: ['#eceae4', 0, 0.36],
+  rubber: ['#1f1e1d', 0, 0.86],
   dark: ['#15171a', 0, 0.6],
   burnt: ['#6b5c4e', 0.9, 0.42],
   main: ['#d3271e', 0, 0.24],
-  blade: ['#2b2f35', 0.35, 0.44],
+  blade: ['#2d2d2e', 0.1, 0.42],
   tip: ['#f2c230', 0, 0.4],
   band: ['#f2f2ec', 0, 0.4],
-  boot: ['#101113', 0, 0.7],
+  boot: ['#161616', 0, 0.7],
   cabin: ['#3a4048', 0, 0.85],
   seat: ['#3f4f63', 0, 0.9],
   dial: ['#d8f0e0', 0, 0.3],
@@ -40,6 +40,17 @@ export function readModels(file) {
   const long = new DataView(file).getUint32(0, true),
     list = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 4, long)));
   for (const name in list) shelf.set(name, unpack(file, 4 + long, list[name]));
+}
+
+// Fetches the parts. If they can't be had, or take longer than `patience` ms, the game goes on with the simple shapes.
+export async function loadModels(patience = 6000) {
+  const late = new Promise((done) => setTimeout(done, patience));
+  const get = async () => {
+    const file = await fetch('models/planes.bin.gz'),
+      unpacked = file.body.pipeThrough(new DecompressionStream('gzip'));
+    if (file.ok) readModels(await new Response(unpacked).arrayBuffer());
+  };
+  await Promise.race([get().catch(() => {}), late]);
 }
 
 function unpack(file, start, { at, points, corners, lo, size, about }) {

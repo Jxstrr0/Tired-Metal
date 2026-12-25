@@ -30,7 +30,7 @@ const b = await chromium.launch({
     args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
   }),
   p = await b.newPage();
-p.on('console', (m) => !/GPU stall|GL Driver/.test(m.text()) && console.log(m.type(), m.text().slice(0, 1500)));
+p.on('console', (m) => !/GPU stall|GL Driver/.test(m.text()) && console.log(m.type(), m.text().slice(0, 700)));
 p.on('pageerror', (e) => console.log('ERR', e.message, e.stack?.slice(0, 500)));
 await p.goto(`http://localhost:${srv.address().port}/`);
 await p.waitForFunction(() => window.shoot, null, { timeout: 8000 });
