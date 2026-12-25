@@ -27,5 +27,18 @@ jobs:
         run: |
           npm install --no-save --no-package-lock --ignore-scripts playwright-core@1.66.1
           CHROME_CHANNEL=chrome node tools/play.mjs /tmp/pictures
+  # At the same time as the first job, because the two together come close to its 10 minutes
+  phone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
       - name: Saves, sleep and sound
-        run: CHROME_CHANNEL=chrome node tools/phone.mjs
+        run: |
+          npm install --no-save --no-package-lock --ignore-scripts playwright-core@1.66.1
+          CHROME_CHANNEL=chrome node tools/phone.mjs

@@ -7,11 +7,13 @@ import { LAKE, bumps, chart, offLine, shapeOf, smooth } from './land.js';
 import { LOOKS, airfield } from './places.js';
 
 const plans = new Map(); // the last few, so going back to a place is quick
+export const KEPT = 6;
+export const planned = (id) => plans.get(id);
 export function layOut(r) {
   const plan = plans.get(r.id) || work(r);
   plans.delete(r.id);
   plans.set(r.id, plan);
-  if (plans.size > 4) plans.delete(plans.keys().next().value);
+  if (plans.size > KEPT) plans.delete(plans.keys().next().value);
   return plan;
 }
 function work(r) {

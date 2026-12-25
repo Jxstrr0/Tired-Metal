@@ -56,17 +56,20 @@ const jobs = [
   () => app.game.planes.slice(0, 20).forEach(pictureOf), // side-on, for the lists. They take turns by themselves
   () => fetchHangar(),
 ];
-// True once it's all done, side-on pictures too. From then on, a view where nothing moves costs nothing.
-export const allReady = () => !left && allTaken();
-let left = jobs.length;
+// Where the next flight may be: the place you're designing for, then wherever your planes go
+const likely = () => [...new Set([app.route, ...app.game.planes.map((p) => p.route)])].map(place).filter(Boolean);
+
+// True once there's nothing left to do, side-on pictures too. From then on, a view where nothing moves costs nothing.
+let done = false;
+export const allReady = () => done && allTaken();
 
 export function getReady() {
   startLoading();
   setTimeout(async function check() {
     if (isQuiet() || app.mode === 'start') {
-      await jobs.shift()();
-      left--;
+      if (jobs.length) await jobs.shift()();
+      else done = !strip.ahead(likely());
     }
-    if (jobs.length) setTimeout(check, 400);
+    setTimeout(check, done ? 3000 : 400);
   }, 400);
 }
