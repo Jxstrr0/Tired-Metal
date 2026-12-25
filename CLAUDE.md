@@ -55,7 +55,8 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `view/strip.js` | dresses one scene for each airfield, and its weather | the world thread |
 | `view/world/` | what airfields are made of: `places.js` how each one looks, `plan.js` where everything stands, `land.js` hills and ground, `buildings.js`, `trees.js`, `runway.js`, `water.js`, `sky.js` | the world thread |
 | `tools/world/`, `textures/world/` | the scripts that make the ground, shadows, skies, trees and walls in Blender, and the pictures they make | the world thread |
-| `view/map.js`, `view/kit.js` | route map, shared 3D pieces | the world thread |
+| `view/map.js`, `view/world/country.js`, `view/kit.js` | the route map, the country on it with a town for each place, shared 3D pieces | the world thread |
+| `view/world/town.js` | downtowns, rows of homes, bridges, terminals, for places and for the map | the world thread |
 | `view/light.js` | the light everywhere: sun, sky light, fog, tone mapping, reflections. Nothing else makes its own | the world thread |
 | `view/hangar.js` | the hangar, for looking planes over and behind the start page | the world thread |
 | `view/cracks.js`, `play/hangar.js` | cracks and patches on the plane, and walking around it in the hangar | metal fatigue |
@@ -207,13 +208,20 @@ airliner's side. The same three stripes, amber, red and maroon, are the edge of 
 
 1. A line in `PLACES` (`sim/places.js`) with one or two demands. The list of demands is at the top of that file.
    `opens` is its first year, and `setup` is what it costs to start there. Paid ones join `game.open`.
-2. A look in `LOOKS` (`view/world/places.js`), and a few shapes in `MARKS` (`view/map.js`). `build(b)` puts up the buildings with a
-   `Builder` (`view/world/buildings.js`), so they stay one mesh. Everything within about 230 m of the strip stands on flat ground.
+2. A look in `LOOKS` (`view/world/places.js`), and a small town in `TOWNS` (`view/world/country.js`). `build(b)` puts up the buildings with a
+   `Builder` (`view/world/buildings.js`), so they stay one mesh. Everything within about 230 m of the strip stands on flat ground. Whole
+   towns, bridges, ships, lighthouses and castles are ready-made in `town.js` and `places.js`. The fields of a look are explained at the top.
+   Land of its own (an island, a ridge, tables of rock) is `land.shape`; `land.frozen` is flat ice. A place may cost 25 draw calls and
+   120,000 triangles.
 3. Bake its ground and shadows (below).
 4. No plane that's best at one place should be best at another.
 
 Screens list `openPlaces(game)`, never all of `PLACES`. On the map, `show(ids, served)` frames places, `pick(x, y, ...)`
 turns a tap into a place's id, and `drag` moves the view.
+
+**Storms** (`view/world/storm.js`) are rain, snow or dust, by the look's `storm`. **Trees** are photographs on flat cards, one sheet of them a
+place: `north`, `leafy`, `palm` or `desert`. All but the firs are grown by `tools/world/trees.py`. **A shader that shows a picture** should
+multiply by `HERE` (`load.js`), which is 0 until the picture has really come, or the wrong colour shows after the phone drops its graphics.
 
 ## Baking a place
 
@@ -226,6 +234,12 @@ Each place has two pictures of its own, `<id>-colour` (the ground from above) an
 `tests/world.test.mjs` fails when a place has changed since its bake. The rest (`pack.py`, `sheet.py`, `trees.py`) say how to run them at the top.
 The sun is always in the same place, `SUN_FROM` in `view/light.js`, because the shadows are baked for it. Anything taken from outside
 the studio needs a line in `CREDITS.md`, and has to be free for any use.
+
+## The route map
+
+Everything on it is in `country.js`: `inland` and `height` make the shape, `RIVERS`, `farms` and `woods` cover it, and `TOWNS` puts a
+small town at each place, in metres, with the pieces the real airfields use. The land's colours, light and shadows are one picture. After
+changing any of it: `node tools/world/map.mjs /tmp/plan && /tmp/bl/bin/python tools/world/map.py /tmp/plan map`, about a minute.
 
 ## The hangar
 

@@ -2,6 +2,7 @@
 import { host, startLoading } from '../load.js';
 import { app, stage } from '../state.js';
 import * as THREE from 'three';
+import { fetchHangar } from '../view/hangar.js';
 import { place } from '../sim/places.js';
 import { makeMap } from '../view/map.js';
 import { buildLittlePlane } from '../view/plane/little.js';
@@ -14,8 +15,9 @@ import { drawRate, isQuiet, wakeView } from './wake.js';
 
 host.upload = (texture) => (renderer.initTexture(texture), true);
 host.wake = wakeView;
-// In the air is when a stutter shows. Everywhere else the view stands still or sleeps.
-host.busy = () => !['start', 'bench', 'map', 'hangar', ''].includes(app.mode) && drawRate() > 0;
+// In the air is when a stutter shows. Everywhere else the view stands still or sleeps. A storm can be over a place you haven't
+// seen today, though, and a bare plain for the whole flight is worse than a stutter as it starts.
+host.busy = () => !['start', 'bench', 'map', 'hangar', ''].includes(app.mode) && drawRate() > 0 && performance.now() - strip.newAt > 2500;
 
 // The graphics chip has to translate each kind of paint before it can draw it. three.js can wait for that without
 // freezing the page, so do it while the title is still up. Never wait long: drawing it anyway works too.
@@ -52,14 +54,19 @@ const jobs = [
     return translate(stage.map.scene).then(() => plane.dispose());
   },
   () => app.game.planes.slice(0, 20).forEach(pictureOf), // side-on, for the lists. They take turns by themselves
+  () => fetchHangar(),
 ];
 // True once it's all done, side-on pictures too. From then on, a view where nothing moves costs nothing.
-export const allReady = () => !jobs.length && allTaken();
+export const allReady = () => !left && allTaken();
+let left = jobs.length;
 
 export function getReady() {
   startLoading();
   setTimeout(async function check() {
-    if (isQuiet() || app.mode === 'start') await jobs.shift()();
+    if (isQuiet() || app.mode === 'start') {
+      await jobs.shift()();
+      left--;
+    }
     if (jobs.length) setTimeout(check, 400);
   }, 400);
 }

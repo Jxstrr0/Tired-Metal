@@ -14,6 +14,7 @@ from mathutils import Matrix, Vector
 W, H = 512, 1024  # each card, twice the size it ends up in the sheet
 # card: (model, object, turn in degrees)
 # or a spruce grown here from that model's twigs: ('spruce', how tall, how wide at the bottom, seed)
+# or one grown here from nothing: ('grow', which, seed)
 CARDS = {
     'spruce-a': ('spruce', 14, 4.6, 1),
     'spruce-b': ('spruce', 15, 3.4, 2),
@@ -29,6 +30,12 @@ CARDS = {
     'leafy-b': ('tree_small_02', 'tree_small_02_LOD1', 0),
     'leafy-c': ('island_tree_01', 'island_tree_01_LOD1', 0),
     'leafy-d': ('island_tree_02', 'island_tree_02_LOD1', 60),
+    'round-a': ('grow', 'leafy', 1),
+    'round-b': ('grow', 'leafy', 4),
+    'palm-a': ('grow', 'palm', 2),
+    'palm-b': ('grow', 'palm', 5),
+    'saguaro': ('grow', 'saguaro', 1),
+    'brush': ('grow', 'brush', 3),
     'quiver': ('quiver_tree_01', 'quiver_tree_01_LOD2', 0),
 }
 
@@ -89,9 +96,135 @@ def spruce(root, tall, wide, seed):
     return tall * 1.01, wide * 1.2
 
 
+# Collects flat bits, each with its own colour, and turns them into one thing to photograph.
+class Bits:
+    def __init__(self):
+        self.v, self.f, self.c = [], [], []
+
+    def quad(self, pts, colour):
+        i = len(self.v)
+        self.v += [tuple(p) for p in pts]
+        self.f.append((i, i + 1, i + 2, i + 3))
+        self.c.append(colour)
+
+    # a round stem through these points, [x, y, z, how thick]
+    def stem(self, line, colour, sides=10, ribs=0.0):
+        rings = []
+        for i, (x, y, z, r) in enumerate(line):
+            a, b = Vector(line[max(0, i - 1)][:3]), Vector(line[min(len(line) - 1, i + 1)][:3])
+            way = (b - a).normalized()
+            side = way.cross(Vector((0.3, 1, 0.2))).normalized()
+            over = way.cross(side)
+            rings.append([Vector((x, y, z)) + (side * math.cos(t) + over * math.sin(t)) * r * (1 - ribs * (k % 2)) for k, t in enumerate(np.linspace(0, 2 * math.pi, sides, endpoint=False))])
+        for i in range(len(rings) - 1):
+            for k in range(sides):
+                n = (k + 1) % sides
+                shade = (0.72 if ribs and k % 2 else 1) * (0.9 + 0.2 * ((i * 7) % 3) / 2)
+                self.quad((rings[i][k], rings[i][n], rings[i + 1][n], rings[i + 1][k]), [q * shade for q in colour])
+
+    def done(self):
+        me = bpy.data.meshes.new('tree')
+        me.from_pydata(self.v, [], self.f)
+        col = me.color_attributes.new('paint', 'FLOAT_COLOR', 'CORNER')
+        col.data.foreach_set('color', np.repeat(np.array([(*c[:3], 1) for c in self.c], 'f4'), 4, 0).ravel())
+        m = bpy.data.materials.new('tree')
+        m.use_nodes = True
+        t = m.node_tree
+        at = t.nodes.new('ShaderNodeVertexColor')
+        at.layer_name = 'paint'
+        b = t.nodes['Principled BSDF']
+        t.links.new(at.outputs['Color'], b.inputs['Base Color'])
+        b.inputs['Roughness'].default_value = 0.8
+        me.materials.append(m)
+        bpy.context.scene.collection.objects.link(bpy.data.objects.new('tree', me))
+        v = np.array(self.v)
+        return v[:, 2].max(), 2 * np.abs(v[:, 0]).max()
+
+
+# Trees grown from nothing, so there's nobody to credit and they can be as full as the game needs.
+def grow(kind, seed):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    rng, b = np.random.default_rng(seed), Bits()
+
+    def leaf(at, way, long, wide, colour):  # one flat leaf
+        way = Vector(way).normalized()
+        side = way.cross(Vector(rng.normal(size=3))).normalized() * wide / 2
+        a, c = Vector(at), Vector(at) + way * long
+        m = a + (c - a) * 0.45
+        b.quad((a, m + side, c, m - side), colour)
+
+    if kind == 'leafy':
+        # boughs, each with a ball of leaves around its end
+        tall, wide = 11, rng.uniform(7.5, 8.5)
+        bark = (0.09, 0.07, 0.05)
+        b.stem([(0, 0, 0, 0.34), (0.1, 0, 1.5, 0.25), (0.05, 0, 4, 0.2), (0, 0, 8, 0.08)], bark)
+        for _ in range(34):
+            u, a = rng.uniform(0.0, 1), rng.uniform(0, 6.283)
+            out = wide / 2 * math.sin(math.pi * (0.2 + 0.74 * u)) * math.sqrt(rng.uniform(0.15, 0.85))
+            c = Vector((math.cos(a) * out, math.sin(a) * out, 3.1 + 6.9 * u))
+            b.stem([(0, 0, max(1.6, c.z - out * 0.9 - 0.6), 0.09), (c.x * 0.6, c.y * 0.6, c.z - 0.5, 0.05), (*c, 0.02)], bark, 5)
+            size = rng.uniform(0.95, 1.65)
+            tone = rng.uniform(0.8, 1.2)
+            for _ in range(950):
+                d = Vector(rng.normal(size=3)).normalized()
+                d.z *= 0.75
+                k = rng.uniform(0.6, 1.05)
+                q = tone * rng.uniform(0.75, 1.25) * (0.62 + 0.38 * max(0, d.z) + 0.2 * k)
+                leaf(c + d * size * k, d + Vector(rng.normal(0, 0.6, 3)), 0.27, 0.17, (0.075 * q, 0.135 * q, 0.03 * q))
+    elif kind == 'palm':
+        tall = rng.uniform(9.5, 11)
+        lean = rng.uniform(0.6, 1.5) * (1 if seed % 2 else -1)
+        line = [(lean * (z / tall) ** 2, 0, z, 0.2 + 0.13 * math.exp(-z * 1.6) - 0.05 * z / tall + 0.018 * (i % 2)) for i, z in enumerate(np.linspace(0, tall, 46))]
+        b.stem(line, (0.21, 0.17, 0.125))
+        top = Vector(line[-1][:3])
+        for i in range(34):
+            a, up = i * 2.4 + rng.normal(0, 0.15), 1.15 - 1.75 * (i / 34) + rng.normal(0, 0.07)
+            long = rng.uniform(3.3, 4.1)
+            old = up < -0.35
+            p, way = top.copy(), up
+            for k in range(44):
+                f = k / 44
+                step = long / 44
+                way -= 0.042 + 0.02 * f
+                along = Vector((math.cos(a) * math.cos(way), math.sin(a) * math.cos(way), math.sin(way)))
+                n = p + along * step
+                side = along.cross(Vector((0, 0, 1))).normalized()
+                q = rng.uniform(0.8, 1.2) * (1.1 - 0.25 * (i / 34))
+                colour = (0.2 * q, 0.15 * q, 0.06 * q) if old else (0.085 * q, 0.15 * q, 0.035 * q)
+                b.quad((p - side * 0.03, p + side * 0.03, n + side * 0.03, n - side * 0.03), (0.16, 0.17, 0.06))
+                if k > 4:
+                    reach = 0.95 * math.sin(math.pi * (0.12 + 0.84 * f)) ** 0.7
+                    for s in (-1, 1):
+                        leaf(p, side * s + along * 0.55 + Vector((0, 0, -0.35 - 0.3 * rng.random())), reach, 0.085, colour)
+                p = n
+    elif kind == 'saguaro':
+        skin = (0.105, 0.145, 0.06)
+        def column(x, z0, z1, r, y=0.0, frm=None):
+            line = [(*frm, r * 0.7), (x * 0.75 + frm[0] * 0.25, y, frm[2] - 0.05, r * 0.95)] if frm else [(x, y, z0, r * 0.82)]
+            line += [(x, y, z, r * (0.9 + 0.12 * math.sin(math.pi * q))) for q, z in zip(np.linspace(0, 1, 14), np.linspace(z0 + 0.25, z1 - r, 14))]
+            line += [(x, y, z1 - r * 0.35, r * 0.72), (x, y, z1, r * 0.15)]
+            b.stem(line, skin, 26, 0.17)
+        column(0, 0, 7.2, 0.36)
+        column(1.25, 3.1, 5.9, 0.25, 0, (0.2, 0, 2.7))
+        column(-1.1, 4.0, 6.3, 0.23, 0.1, (-0.2, 0, 3.6))
+        column(0.55, 4.6, 5.6, 0.19, -0.6, (0.1, -0.2, 4.3))
+    else:  # brush: the dry bushes of the desert
+        for _ in range(60):
+            a, out = rng.uniform(0, 6.283), rng.uniform(0.25, 1.1)
+            c = Vector((math.cos(a) * out, math.sin(a) * out, rng.uniform(0.5, 1.45) * (1.15 - 0.45 * out)))
+            b.stem([(c.x * 0.1, c.y * 0.1, 0, 0.025), (c.x * 0.6, c.y * 0.6, c.z * 0.65, 0.016), (*c, 0.006)], (0.15, 0.11, 0.075), 4)
+            for _ in range(130):
+                d = Vector(rng.normal(size=3)) * 0.13
+                q = rng.uniform(0.7, 1.3)
+                leaf(c + d, d + Vector((0, 0, 0.1)), 0.085, 0.045, (0.16 * q, 0.17 * q, 0.075 * q))
+    return b.done()
+
+
 def shoot(root, out, card):
     what = CARDS[card]
-    if what[0] == 'spruce':
+    if what[0] == 'grow':
+        tall, wide = grow(*what[1:])
+    elif what[0] == 'spruce':
         tall, wide = spruce(root, *what[1:])
     else:
         tall, wide = stand(root, *what)
