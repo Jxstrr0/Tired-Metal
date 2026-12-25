@@ -2,6 +2,7 @@
 import { host, startLoading } from '../load.js';
 import { app, stage } from '../state.js';
 import * as THREE from 'three';
+import { fetchHangar } from '../view/hangar.js';
 import { makeMap } from '../view/map.js';
 import { buildLittlePlane } from '../view/plane/little.js';
 import { loadJets } from '../view/plane/models.js';
@@ -33,6 +34,7 @@ const jobs = [
     stage.map.scene.add(plane.root);
     return translate(stage.map.scene).then(() => plane.dispose());
   },
+  () => fetchHangar(),
 ];
 export function getReady() {
   startLoading();

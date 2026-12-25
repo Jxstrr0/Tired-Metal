@@ -2,11 +2,18 @@
 // tools/world/hangar.py builds it and bakes its light in Blender, so here it's mostly pictures on walls. Until the files
 // arrive it's a plain dark hall.
 import * as T from 'three';
-import { drop, parts, picture } from '../load.js';
+import { ahead, drop, parts, picture } from '../load.js';
 import { lamplight } from './light.js';
 
 // Its measurements in metres, for a plane 20 m across. They match hangar.py.
 const FOR = 20;
+const HALL_FILE = 'models/hangar.bin.gz',
+  WALL_PICTURE = 'textures/world/hangar.webp',
+  FLOOR_PICTURE = 'textures/world/hangar-floor.webp',
+  AROUND = 'textures/world/hangar-around.webp';
+// Fetch it all quietly, before anyone walks in
+export const fetchHangar = () => (ahead([WALL_PICTURE, FLOOR_PICTURE, AROUND]), parts(HALL_FILE).catch(() => {}));
+
 const HALL = { x0: -27, x1: 39, side: 27, eave: 13, door: 15, doorHigh: 10.5 };
 
 // The camera of the start page, and of the still picture on the loading screen (tools/world/still.mjs). It's the same on
@@ -30,8 +37,14 @@ const FOOT = `
   #include <colorspace_fragment>`;
 
 const WALLS = `${HEAD}
+// Steel sheets, for as long as the picture takes: brighter up by the lamps, and each wall a little different
+vec3 bare() {
+  vec3 way = abs(normalize(cross(dFdx(vAt), dFdy(vAt))));
+  float rib = abs(fract((way.x > way.z ? vAt.z : vAt.x) / 1.2) - .5);
+  return uPlain * (.45 + .4 * way.z + .75 * smoothstep(1., 11., vAt.y)) * (.86 + .28 * smoothstep(.05, .2, rib));
+}
 void main() {
-  vec3 c = mix(uPlain, texture2D(tPicture, vUv).rgb, uReady);
+  vec3 c = uReady > 0. ? texture2D(tPicture, vUv).rgb : bare();
   gl_FragColor = vec4(c * uLamps + torch(c), 1.);${FOOT}
 }`;
 // The floor is sealed concrete, so it mirrors the evening in the doorway and the lamps, blurred
@@ -75,20 +88,20 @@ export function makeHangar(size, { lamps = 1 } = {}) {
     uCone: { value: new T.Vector2(1, 0) }, // how narrow, how bright
     uEye: { value: new T.Vector3() },
   };
-  const paint = (name, plain, fragmentShader) => {
+  const paint = (path, plain, fragmentShader) => {
     const m = new T.ShaderMaterial({
       vertexShader: VERTEX,
       fragmentShader,
       uniforms: { ...shared, uReady: { value: 0 }, uPlain: { value: new T.Color(plain) }, tPicture: { value: null } },
     });
-    const t = picture(`textures/world/${name}.webp`, { color: plain, then: () => (m.uniforms.uReady.value = 1) });
+    const t = picture(path, { color: plain, then: () => (m.uniforms.uReady.value = 1) });
     m.uniforms.tPicture.value = t;
     mine.push(t);
     return m;
   };
 
   // the floor, a good way past the walls so there's always something to stand on
-  const floorPaint = paint('hangar-floor', '#4d463b', FLOOR),
+  const floorPaint = paint(FLOOR_PICTURE, '#4d463b', FLOOR),
     ground = new T.PlaneGeometry(200, 200, 1, 1).rotateX(-Math.PI / 2),
     at = ground.attributes.position;
   for (let i = 0; i < at.count; i++)
@@ -103,14 +116,14 @@ export function makeHangar(size, { lamps = 1 } = {}) {
   hall.add(floor, shade);
 
   // everything else
-  const wallPaint = paint('hangar', '#1a2027', WALLS);
-  parts('models/hangar.bin.gz')
+  const wallPaint = paint(WALL_PICTURE, '#5b5348', WALLS);
+  parts(HALL_FILE)
     .then((file) => {
       if (gone) return;
       for (const [name, g] of Object.entries(readHall(file))) hall.add((walls[name] = new T.Mesh(g, wallPaint)));
     })
     .catch(() => {}); // no signal: a floor and the dark will do
-  picture('textures/world/hangar-around.webp', { color: '#2a2622', keep: true, mipmaps: false, then: (t) => gone || lights.reflect(t) });
+  picture(AROUND, { color: '#2a2622', keep: true, mipmaps: false, then: (t) => gone || lights.reflect(t) });
 
   const torch = new T.SpotLight('#fff3da', 0, 0, 0.3, 0.55, 0);
   scene.add(torch, torch.target);

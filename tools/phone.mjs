@@ -272,10 +272,11 @@ const CHECKS = {
     { local: { [KEY]: airline(1990) }, handClock: true }, // so nothing moves between the two pictures
     async (p) => {
       const seen = await p.evaluate(async () => {
-        const { renderer } = await import('/src/play/stage.js'), { stage } = await import('/src/state.js');
+        const { renderer } = await import('/src/play/stage.js'), { stage } = await import('/src/state.js'), { allLoaded } = await import('/src/load.js');
         const gl = renderer.getContext(), lose = gl.getExtension('WEBGL_lose_context');
         const px = () => { TM.frame(0.001); const c = new Uint8Array(4); gl.readPixels(200, 700, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, c); return [...c]; };
         for (let i = 0; i < 60; i++) TM.frame(0.05); // let the camera arrive
+        await allLoaded(); // a picture arriving in between would change what's there
         const first = px();
         lose.loseContext();
         // The page hears about it a moment later. A frame before then, with something new to draw, must not trip.
@@ -284,6 +285,7 @@ const CHECKS = {
         await new Promise((done) => setTimeout(done, 300));
         lose.restoreContext();
         await new Promise((done) => setTimeout(done, 1200));
+        await allLoaded(); // the files go in again
         return [first, px()];
       });
       assert.ok(seen[0].some((v) => v > 0 && v < 255));
