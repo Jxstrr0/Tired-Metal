@@ -348,7 +348,8 @@ const CHECKS = {
           T = await import('three'),
           { renderer } = await import('/src/play/stage.js');
         await allLoaded(); // the planes have pictures of their own
-        const before = pictureMemory();
+        // the game goes on fetching pictures for later while this runs, so weigh only this one
+        const weight = () => pictureMemory('red.png');
         const target = new T.WebGLRenderTarget(1, 1), scene = new T.Scene(), eye = new T.OrthographicCamera(-1, 1, 1, -1, 0, 2);
         eye.position.z = 1;
         const look = (map) => {
@@ -367,9 +368,9 @@ const CHECKS = {
         all.push(look(map));
         host.busy = really;
         await allLoaded();
-        all.push(look(map), pictureMemory() - before > 16000);
+        all.push(look(map), weight() > 16000);
         drop(map);
-        return [...all, pictureMemory() - before];
+        return [...all, weight()];
       });
       assert.deepEqual(seen, ['plain', 'plain', 'red', true, 0]);
     },

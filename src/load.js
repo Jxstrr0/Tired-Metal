@@ -157,5 +157,6 @@ async function put(p, image) {
 export const HERE = 'float here(sampler2D t) { return textureSize(t, 0).x > 1 ? 1. : 0.; }';
 
 // ---- for the checks ----
-export const pictureMemory = () => [...pictures.values()].reduce((sum, p) => sum + p.bytes, 0);
+// How much of the graphics chip's memory pictures take, in bytes: all of them, or just the one from `path`
+export const pictureMemory = (path) => [...pictures.values()].reduce((sum, p) => sum + (path && p.path !== path ? 0 : p.bytes), 0);
 export const allLoaded = () => new Promise((go) => (idle.push(go), next()));
