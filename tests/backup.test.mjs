@@ -26,6 +26,6 @@ test('a code that was cut short, changed or made by something else says so', asy
 });
 
 test('a code with page code hidden in it is turned away', async () => {
-  for (const bad of [{ mk: '<img src=x>' }, { a: { b: ['x" onload="y'] } }, JSON.parse('{"__proto__":{"x":1}}'), { '<b>': 1 }])
+  for (const bad of [{ mk: '<img src=x>' }, { a: { b: ['x" onload="y'] } }, JSON.parse('{"__proto__":{"x":1}}'), { '<b>': 1 }, { deck: 'constructor' }])
     assert.ok((await fromCode(await toCode(JSON.stringify(bad)))).problem);
 });
