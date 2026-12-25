@@ -23,7 +23,10 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 |---|---|---|
 | `sim/places.js` | the places and what each asks for | routes and airfields |
 | `sim/fit.js` | can this design fly there? One rule per reason | plane engineering; places add rules |
-| `sim/design.js` | a design's fields and `stats()` | plane engineering |
+| `sim/design.js` | a design's fields, the ways to build a frame, and `stats()` | plane engineering |
+| `sim/project.js` | drawn versus real: families of planes, what you know so far, engineering cost | plane engineering |
+| `sim/lessons.js`, `screens/lesson.js` | why a check failed, and the smallest changes that fix it | plane engineering |
+| `sim/engine-out.js` | engines that quit in service | plane engineering |
 | `sim/parts.js` | every engine, wing, tip, skin and cockpit, and its numbers | tech tree and eras |
 | `sim/tech.js` | the tech tree, `limits()`, `choices()`, refits | tech tree and eras |
 | `sim/eras.js` | the span of years, fuel, crowds, fares, loans, news: `market(game, year)` | tech tree and eras |
@@ -51,15 +54,21 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
   `breakBody()` hand you loose pieces to throw; `spots` are the places metal cracks. The map uses
   `buildLittlePlane` (`view/plane/little.js`), one shape per design. Everything built needs a `dispose()`.
 - **Ids are for ever.** Saves point at places, engines and tech by id.
+- **A design is a drawing, a plane is real.** `d.off` is how the real one differs, and `stats()` uses it. Before a test the
+  player doesn't know it, so screens about a new design show `guess()` or `likely()` (`sim/project.js`), never `stats()`.
+  Call `trueTo(game, d)` after changing the engine on a real plane. Planes with the same `d.fam` are versions of one plane.
 - Random things in the rules use `roll(game)`, never `Math.random()`, so a reload doesn't change your luck.
 
 ## Adding things without getting in each other's way
 
 - A reason a plane can't fly somewhere: a rule in `RULES` (`sim/fit.js`).
+- How a check reads on the design screen: a line in `GAUGES` (`screens/bench.js`). Chips under a part's slider: `CHOICES`.
+- What the test flight says when a place turns a plane away: a line in `TURNED_AWAY` (`screens/test-flight.js`), and the
+  reason in `why()` (`sim/lessons.js`).
+- "Here's how to fix it" on any screen: `findFixes`, `fixButtons` and `bindFixes` (`screens/lesson.js`).
 - A part or a tech item: a row in `sim/parts.js`, unlocked by a row in `TECH` (`sim/tech.js`). Give it a catch. If the part of
   the game it needs isn't built yet, list its id in `WAITING` so nobody can buy a dud.
 - Something that depends on the year: read `market(game, year)`, never the year itself.
-- A tile on the design screen: a function in `TILES` (`screens/bench.js`).
 - A card at the start of a year: a function in `CARDS` (`screens/cards.js`).
 - Something that happens every year: a step in `sim/year.js`.
 - Something the player should deal with this year: a line in `desk()` (`sim/desk.js`), with a rank and a screen to open. It shows the top three.

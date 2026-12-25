@@ -35,9 +35,9 @@ function write(key, text) {
 
 // ---- packing and unpacking ----
 function pack() {
-  const { game, design, tries, stormSeen, route, tested, trade, view } = app;
+  const { game, design, tries, stormSeen, route, brief, trade, view } = app;
   const screen = !game.planes.length || DESIGNING.includes(view) ? 'bench' : 'air';
-  return { game, design, tries, stormSeen, route, tested, trade, screen, best: +read(KEY + '-best') || 0 };
+  return { game, design, tries, stormSeen, route, brief, trade, screen, best: +read(KEY + '-best') || 0 };
 }
 
 // Turns saved text back into a game, or null if it's missing or broken.
@@ -61,7 +61,7 @@ function open(save) {
   app.design = save.design;
   app.tries = save.tries || 0;
   app.stormSeen = !!save.stormSeen;
-  app.tested = save.tested || null;
+  app.brief = save.brief || null;
   app.trade = !!save.trade;
   if (place(save.route)) app.route = save.route;
   if (save.best > (+read(KEY + '-best') || 0)) write(KEY + '-best', save.best);

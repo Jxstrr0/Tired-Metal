@@ -139,6 +139,31 @@ const slotsFree = (game, r) => {
   return r.slots - sum(sim.trips(r, there));
 };
 
+// Turn a drawing into a plane: pay for the engineering, and test and adjust it until the real one can do the job.
+function engineer(game, drawn, r) {
+  const fits = (d) => sim.fit(d, r).ok && sim.stats(d).limit > sim.storm(sim.stats(d), r, 1.12);
+  const from = game.projects.filter((f) => f.first).find((f) => !sim.whyNew(f, drawn));
+  let d = sim.joinFamily(game, drawn, from);
+  for (let i = 0; i < 12 && !fits(d); i++) {
+    const s = sim.stats(d),
+      short = sim
+        .checks(d, r, s)
+        .filter((c) => !c.ok)
+        .map((c) => c.id);
+    d = {
+      ...d,
+      hp: d.hp * (short.some((id) => ['runway', 'climb'].includes(id)) ? 1.05 : 1),
+      fuel: d.fuel * (short.includes('range') ? 1.05 : 1),
+      frame: d.frame * (short.includes('wings') ? 1.05 : 1),
+      seats: short.some((id) => ['ice', 'stop'].includes(id)) ? d.seats - 1 : d.seats,
+    };
+  }
+  if (!fits(d)) return null;
+  game.cash -= sim.engineering(game, d);
+  sim.built(game, d);
+  return d;
+}
+
 // Buy what pays back best. With no room left, a better plane takes the place of the worst one.
 function expand(game, style, spare) {
   if (sim.roomLeft(game) < 1 && sim.fleetRoom(game) < style.fleet && spare() > sim.hangarCost(game) * 3)
@@ -183,7 +208,13 @@ function expand(game, style, spare) {
       if ((best.earns - worst.earns) * Math.min(10, yearsLeft) < best.s.price) break;
       sim.sell(game, worst.p);
     }
-    sim.buy(game, { ...best.d }, 1, ++game.mk);
+    const d = engineer(game, best.d, sim.ROUTES[best.i]);
+    if (!d) {
+      left[best.i] = 0; // the real plane can't do it, so try somewhere else
+      continue;
+    }
+    sim.buy(game, d, 1, ++game.mk);
+    if (game.planes.at(-1)?.d.fam !== d.fam) break; // the engineering used up the money
     if (!sim.isOpen(game, sim.ROUTES[best.i])) sim.openPlace(game, sim.ROUTES[best.i]);
     game.planes.at(-1).route = sim.ROUTES[best.i].id;
     left[best.i] -= sim.planeYear(
