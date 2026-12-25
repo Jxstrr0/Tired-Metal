@@ -57,7 +57,7 @@ export const TILES = [
     if (!t) return { tone: 'q', big: 'Not tested', small: storms };
     if (!t.exact) return { tone: t.safe < storm ? 'q' : '', big: `Held ${t.safe.toFixed(1)} g`, small: storms };
     if (t.exact < storm) return { tone: 'bad', big: `Snaps at ${t.exact.toFixed(1)} g`, small: storms };
-    return { tone: '', big: `Snaps at ${t.exact.toFixed(1)} g`, small: `metal lasts ${yearsText(sim.lasts(d, r, s))}` };
+    return { tone: '', big: `Snaps at ${t.exact.toFixed(1)} g`, small: `metal lasts ${yearsText(sim.jointLasts(d, r, 'wing'))}` };
   },
 ];
 

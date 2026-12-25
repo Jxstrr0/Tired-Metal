@@ -80,8 +80,8 @@ export function showTestResult() {
       m < 0
         ? `Storms at ${r.name} reach ${f.st.toFixed(1)} g. In service, that would have been full of people. Shorter wings or a stronger frame would fix it.`
         : m < 0.35
-          ? `That's only just past the ${f.st.toFixed(1)} g storms at ${r.name}. Every flight will tire the metal, and it'll crack in ${yearsText(sim.lasts(f.d, r, s))}.`
-          : `Storms at ${r.name} only reach ${f.st.toFixed(1)} g, so the metal should last ${yearsText(sim.lasts(f.d, r, s))} there. Both pilots landed safely.`;
+          ? `That's only just past the ${f.st.toFixed(1)} g storms at ${r.name}. Every flight will tire the metal, and it'll crack in ${yearsText(sim.jointLasts(f.d, r, 'wing'))}.`
+          : `Storms at ${r.name} only reach ${f.st.toFixed(1)} g, so the metal should last ${yearsText(sim.jointLasts(f.d, r, 'wing'))} there. Both pilots landed safely.`;
   } else if (why === 'tires') {
     h = 'Skinny tires, soft gravel';
     p = 'They dug in and tore the wheels off. Gravel needs fat tires.';

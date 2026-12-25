@@ -1,30 +1,4 @@
-// Storms and tired metal. Owned by the metal fatigue work.
-import { stats } from './design.js';
+// Storms. What they do to the metal over the years is in fatigue.js. Owned by the metal fatigue work.
 
 // How many g a storm puts on the wings. Big, light, fast planes get thrown about more.
 export const storm = (s, r, k = 1) => 1 + r.gust * k * (s.kmh / 450) * (255 / (s.mass / s.S));
-
-// How much of the metal's life one year on this route uses up. It climbs steeply near the limit.
-export const fatigueYear = (s, r) => 0.5 * (storm(s, r) / s.limit / 0.9) ** 5;
-
-// Years before the wings crack.
-export const lasts = (d, r, s = stats(d)) => 1 / fatigueYear(s, r);
-
-export const fixCost = (p) => stats(p.d).price * 0.14;
-
-// Planes whose metal gave out since the last look. Marks them as cracked.
-export function newlyCracked(game) {
-  const found = game.planes.filter((p) => (p.tired || 0) >= 1 && !p.cracked);
-  found.forEach((p) => (p.cracked = true));
-  return found;
-}
-
-export function repair(game, planes) {
-  for (const p of planes) {
-    game.cash -= fixCost(p);
-    p.d = { ...p.d, brace: 1 };
-    p.tired = 0;
-    p.cracked = false;
-    p.out = 0.25;
-  }
-}

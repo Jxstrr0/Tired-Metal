@@ -43,6 +43,7 @@ export function yearTick(dt) {
       w = app.game.planes
         .filter((p) => p.route != null && p.worst)
         .sort((a, b) => b.worst / sim.stats(b.d).limit - a.worst / sim.stats(a.d).limit)[0];
+    if (bad && !IN_THE_AIR.includes(bad.joint)) return showBroken(bad);
     if (bad || (!app.stormSeen && w)) {
       app.stormSeen = true;
       startStorm(bad || { p: w, r: sim.routeOf(w), hit: w.worst, limit: sim.stats(w.d).limit, type: 'held' });
@@ -51,6 +52,21 @@ export function yearTick(dt) {
   }
   if (k >= 1) showReport();
 }
+
+// Joints whose failure you see happen, in the storm. The others are told in words.
+const IN_THE_AIR = ['wing', 'engine', 'tank'];
+
+function showBroken(e) {
+  sound.crash();
+  show(
+    'stormdone',
+    `<h1>${sim.JOINTS[e.joint].breaks}</h1><p>${brokenText(e)}</p><button class="go" style="width:100%" id="ok">Keep going</button>`,
+    'map',
+  );
+  onTap('#ok', showReport);
+}
+const brokenText = (e) =>
+  `A crack nobody fixed gave out at ${e.r.name}. Everyone walked away. The repair costs ${money(e.bill)}, and fewer people want to fly with you.`;
 
 export function startStorm(e) {
   const d = { ...e.p.d };
@@ -98,10 +114,7 @@ export function showStormResult() {
         `The storm hit ${e.hit.toFixed(1)} g`,
         `The wings were only good for ${e.limit.toFixed(1)}. The crew got it down and everyone walked away. The repair costs ${money(e.bill || 0)}, with braces added.`,
       ],
-      failed: [
-        'The cracked wing gave out',
-        `The crew got it down and everyone walked away. The repair costs ${money(e.bill || 0)}, and fewer people want to fly with you.`,
-      ],
+      failed: [sim.JOINTS[e.joint || 'wing'].breaks, brokenText(e)],
     }[e.type];
   say('');
   show(
@@ -135,7 +148,9 @@ export function showReport() {
       .filter((p) => p.route != null)
       .map((p) => ({ p, m: p.worst / sim.stats(p.d).limit }))
       .sort((a, b) => b.m - a.m)[0];
-  if (r.ev.length) tips.push('A stronger frame or shorter wings would have ridden that storm out.');
+  if (r.ev[0]?.type === 'failed')
+    tips.push('Cracks only grow. Fix them early, or design the next plane so they never start.');
+  else if (r.ev.length) tips.push('A stronger frame or shorter wings would have ridden that storm out.');
   else if (closest && closest.m > 0.88)
     tips.push(
       `A storm used ${Math.round(closest.m * 100)}% of what your wings can take. Every one of those tires the metal.`,
@@ -151,7 +166,7 @@ export function showReport() {
     `<h1>${y}: ${r.net >= 0 ? 'you made' : 'you lost'} ${money(Math.abs(r.net))}</h1><ul class="lines">${r.routes
       .filter((x) => x.planes.length)
       .map((x) => `<li><span>${x.r.name}</span><b class="${x.profit < 0 ? 'neg' : ''}">${money(x.profit)}</b></li>`)
-      .join('')}${r.bills ? `<li><span>Storm repairs</span><b class="neg">${money(-r.bills)}</b></li>` : ''}</ul>${tips
+      .join('')}${r.bills ? `<li><span>Repairs</span><b class="neg">${money(-r.bills)}</b></li>` : ''}</ul>${tips
       .slice(0, 2)
       .map((x) => `<p>${x}</p>`)
       .join(

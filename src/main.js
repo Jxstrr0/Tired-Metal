@@ -3,6 +3,7 @@ import { moveCamera } from './play/camera.js';
 import { effectsTick, puff, worldPos } from './play/effects.js';
 import { placeFleet } from './play/fleet.js';
 import { flightTick, isFlying } from './play/flight.js';
+import { hangar, hangarTick } from './play/hangar.js';
 import { camera, fitScreen, renderer, setPlane, strip } from './play/stage.js';
 import { load } from './save.js';
 import { showAirline } from './screens/airline.js';
@@ -29,6 +30,11 @@ function frame(dt) {
   if (f.smoke && f.torn && (app.mode === 'storm' || app.mode === 'over') && !calm && app.plane.wings[0])
     puff(...worldPos(app.plane.wings[0].w).toArray(), 0.7, '#4b4f55');
   effectsTick(dt);
+  if (app.mode === 'hangar') {
+    hangarTick(dt);
+    if (!TM.skip) renderer.render(hangar.scene, camera);
+    return;
+  }
   moveCamera(dt);
   const onMap = app.mode === 'map' || app.mode === 'year';
   if (!TM.skip) renderer.render(onMap ? stage.map.scene : strip.scene, camera);

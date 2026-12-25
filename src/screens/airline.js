@@ -50,8 +50,8 @@ export function showAirline() {
   save();
 }
 
-// How worn the most tired of these planes is.
+// How worn the most tired of these planes is. A crack only shows here once somebody has found it.
 export const wearBar = (ps) => {
   const w = Math.max(...ps.map((p) => p.tired || 0));
-  return `<span class="wear"><u><i style="width:${clamp(w * 100, 3, 100)}%"></i></u>${ps.some((p) => p.cracked) ? '<span class="bad">Cracked, still flying</span>' : w < 0.05 ? 'Fresh metal' : `Metal ${Math.round(Math.min(1, w) * 100)}% worn`}</span>`;
+  return `<span class="wear"><u><i style="width:${clamp(w * 100, 3, 100)}%"></i></u>${ps.some(sim.hasKnownCrack) ? '<span class="bad">Cracked, still flying</span>' : w < 0.05 ? 'Fresh metal' : `Metal ${Math.round(Math.min(1, w) * 100)}% worn`}</span>`;
 };

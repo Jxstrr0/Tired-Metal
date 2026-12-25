@@ -1,29 +1,116 @@
-// The metal gave out: fix, keep flying, or scrap. Owned by the metal fatigue work.
+// A crack has been found: the plane in the hangar with the damage up close, and what to do about it.
+// Owned by the metal fatigue work.
 import * as sim from '../sim/index.js';
+import * as sound from '../sound.js';
+import { goToHangar, hangar, leanIn, leaveHangar, showMarks } from '../play/hangar.js';
 import { showAirline } from './airline.js';
 import { redesign } from './bench.js';
 import { app } from '../state.js';
 import { onTap, show } from '../ui/sheet.js';
-import { money } from '../util.js';
+import { money, plural, yearsText } from '../util.js';
 
-export function showCracks(ps) {
-  const cost = ps.reduce((a, p) => a + sim.fixCost(p), 0),
-    sell = ps.reduce((a, p) => a + sim.resale(p, app.game.year) * 0.7, 0),
-    one = ps.length === 1;
+const crackLength = (mm) => (mm < 10 ? `${Math.round(mm)} mm` : `${Math.round(mm / 10)} cm`);
+const cheap = (v) => (v < 0.095 ? `$${v.toFixed(2)}M` : money(v)); // a drilled hole costs less than $0.1M
+
+// How long a crack has, in words. Never a promise, because the weather decides.
+export function timeLeft(p, id) {
+  const r = sim.routeOf(p);
+  if (!r) return "It's parked, so it isn't getting any worse.";
+  const [bad, kind] = sim.yearsLeft(p, r, id, sim.ageing(app.game, p.d));
+  if (bad < 1) return kind < 2 ? 'It could give out any time this year.' : 'One bad year could finish it.';
+  if (bad >= 12) return 'It should hold for a long time yet.';
+  return `It should hold ${bad === kind ? 'about' : 'at least'} ${plural(bad, 'more year')}.`;
+}
+
+const CHANGES = {
+  frame: ['a stronger frame', 'a lighter frame'],
+  span: ['wider wings', 'shorter wings'],
+  hp: ['stronger engines', 'smaller engines'],
+  fuel: ['more fuel', 'less fuel'],
+  seats: ['more seats', 'fewer seats'],
+  fat: ['fat tires', 'skinny tires'],
+};
+const lifeText = (y) => (y >= 20 ? 'more than 20 years' : yearsText(y));
+// One line that points back at the design: how long it lasts here, and the change that would help most.
+export function moral(p, id) {
+  const r = sim.routeOf(p);
+  if (!r) return sim.JOINTS[id].why;
+  const { now, fixes } = sim.lesson(p.d, r, id, sim.ageing(app.game, p.d)),
+    fix = fixes[0],
+    cracks = `This design cracks here after ${lifeText(now)}.`;
+  if (now >= 20) return "The design isn't to blame. This metal is just old.";
+  if (!fix) return `${cracks} No single change fixes that and still flies to ${r.name}.`;
+  const up = fix.to === true || fix.to > p.d[fix.part];
+  return `${cracks} With ${CHANGES[fix.part][up ? 0 : 1]}, it would be ${lifeText(fix.years)}.`;
+}
+
+const shopTime = (out) =>
+  out < 0.02 ? 'Back by morning' : out < 0.12 ? 'A month in the shop' : 'Three months in the shop';
+const notes = (t) => ({
+  drill: `Stops it for about ${sim.HOLD_YEARS} years.`,
+  patch: t.glue ? 'As strong as before.' : 'As strong as before, but it tires sooner.',
+  rebuild: 'Stronger than new.',
+});
+
+// `planes` are of one design and all cracked at the same joint. The longest crack is the one you see.
+export function showCracks(id, planes) {
+  const sorted = [...planes].sort((a, b) => sim.metal(b)[id].crack - sim.metal(a)[id].crack),
+    p = sorted[0],
+    g = sim.metal(p)[id];
+  if (hangar.p === p) showMarks();
+  else goToHangar(p, g.spot);
+  leanIn(g.spot, 1.4); // the sheet covers most of the screen, so get close
+  choose(id, sorted, true);
+}
+
+function choose(id, planes, all) {
+  const [p] = planes,
+    g = sim.metal(p)[id],
+    t = sim.ageing(app.game, p.d),
+    group = all ? planes : [p],
+    jobs = sim.repairs(group, id, t),
+    spot = hangar.spots.find((s) => s.id === g.spot),
+    note = notes(t),
+    others = planes.length - 1;
   show(
     'crack',
-    `<h1>Tired metal</h1><p>${one ? `One of your planes has cracks` : `${ps.length} of your planes have the same cracks`}, right where the wings meet the body. ${ps.some((p) => !p.d.brace) ? 'The design flies too close to its limit.' : 'The braces bought it a few more years, and now those are up.'}</p><button class="opt go" id="a">Ground ${one ? 'it' : 'them'} and fix ${one ? 'it' : 'them'}<small>${money(cost)}. ${one ? 'It misses' : 'They miss'} three months, then ${one ? 'comes' : 'come'} back stronger.</small></button><button class="opt" id="b">Keep flying<small>Free. Each plane has about a 1 in 2 chance of a wing giving out this year.</small></button><button class="opt" id="c">Scrap ${one ? 'it' : 'them'} and design a better one<small>You get ${money(sell)} back.</small></button>`,
+    `<h1>${crackLength(g.crack)} crack at the ${spot?.name || sim.JOINTS[id].name}</h1>
+    <p>${timeLeft(p, id)} ${sim.JOINTS[id].why}</p>
+    ${others ? `<p><b style="color:var(--red)">${others === 1 ? 'Another plane of this design has one too.' : `${others} more of this design have one too.`}</b></p><div class="tabs"><button data-all="1" class="${all ? 'on' : ''}">Fix all ${planes.length}</button><button data-all="" class="${all ? '' : 'on'}">Just this one</button></div>` : ''}
+    ${jobs.map((j) => `<button class="opt" data-how="${j.how}">${j.name}, ${cheap(j.cost)}<small>${shopTime(j.out)}. ${note[j.how]}</small></button>`).join('')}
+    <p style="margin:10px 0 0">${moral(p, id)}</p>
+    <div class="row"><button class="alt" id="fly">Keep flying</button><button class="go" id="bench">Redesign it</button></div>`,
   );
-  onTap('#a', () => {
-    sim.repair(app.game, ps);
-    showAirline();
+  onTap('[data-all]', (b) => choose(id, planes, !!b.dataset.all));
+  onTap('[data-how]', (b) => {
+    sim.mend(app.game, group, id, b.dataset.how, t);
+    sound.good();
+    showMarks();
+    mended(b.dataset.how);
   });
-  onTap('#b', showAirline);
-  onTap('#c', () => {
-    app.game.cash += sell;
-    app.game.planes = app.game.planes.filter((p) => !ps.includes(p));
-    const d = ps[0].d;
-    if (!app.game.planes.length) app.design = { ...d };
-    redesign('Those cracks started at the wing root. A stronger frame, or shorter wings.');
+  onTap('#fly', back);
+  onTap('#bench', () => {
+    leaveHangar();
+    redesign(`${sim.JOINTS[id].why} ${moral(p, id)}`);
   });
+}
+
+// A look at the finished repair before you go back.
+function mended(how) {
+  const words = {
+    drill: ['Drilled, for now', 'A round hole stops a sharp crack. It will find a way around in a couple of years.'],
+    patch: ['Patched', 'The patch stays on the plane, so you can see what it has been through.'],
+    rebuild: ['Rebuilt', 'New metal in that joint, and more of it than before.'],
+  }[how];
+  show(
+    'mended',
+    `<h1>${words[0]}</h1><p>${words[1]}</p><button class="go" style="width:100%" id="ok">Back to the airline</button>`,
+  );
+  onTap('#ok', back);
+}
+
+function back() {
+  leaveHangar();
+  app.mode = ''; // so the airline screen brings the map back
+  showAirline();
 }

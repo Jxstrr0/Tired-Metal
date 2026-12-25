@@ -8,9 +8,10 @@ import { showNewEngine } from './new-engine.js';
 
 export const CARDS = [
   function cracks(game) {
-    const found = sim.newlyCracked(game);
-    if (found.length) showCracks(found);
-    return found.length > 0;
+    sim.mechanicsLook(game);
+    const crack = sim.nextCrack(game);
+    if (crack) showCracks(crack.id, crack.planes);
+    return !!crack;
   },
   function newEngine(game) {
     const id = sim.newestEngine(game.year);

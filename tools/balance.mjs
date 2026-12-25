@@ -5,6 +5,7 @@
 import * as sim from '../src/sim/index.js';
 
 const between = ([lo, hi, step]) => Math.round((lo + Math.random() * (hi - lo)) / step) * step;
+const FIX = process.env.FIX || 'rebuild'; // or patch, drill, or none to ignore every crack
 const sum = (list) => list.reduce((a, x) => a + x, 0);
 
 function randomDesign() {
@@ -23,9 +24,7 @@ export function play(first, count, plan) {
   sim.buy(game, d, count, 1);
   if (game.planes.length < count) return null; // couldn't afford them
   while (game.year <= sim.END_YEAR) {
-    const cracked = sim.newlyCracked(game);
-    out.cracks += cracked.length;
-    sim.repair(game, cracked);
+    fixCracks(game, out);
 
     const newest = sim.newestEngine(game.year);
     if (sim.ENGINES[newest].from === game.year && game.year > sim.START_YEAR) {
@@ -46,6 +45,15 @@ export function play(first, count, plan) {
     out.nets.push(report.net.toFixed(1));
   }
   return { ...out, worth: sim.worth(game), planes: game.planes.length };
+}
+
+// Rebuild every crack the mechanics find.
+function fixCracks(game, out) {
+  sim.mechanicsLook(game);
+  for (let c; (c = sim.nextCrack(game));) {
+    out.cracks += c.planes.length;
+    sim.mend(game, c.planes, c.id, FIX);
+  }
 }
 
 // Buy another plane if it would earn back half its price before the end.

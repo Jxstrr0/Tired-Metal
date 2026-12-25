@@ -5,6 +5,7 @@ export * from './design.js';
 export * from './economy.js';
 export * from './engines.js';
 export * from './eras.js';
+export * from './fatigue.js';
 export * from './fit.js';
 export * from './manage.js';
 export * from './places.js';

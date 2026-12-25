@@ -2,10 +2,12 @@
 //
 //   year, cash        name    how much people trust you, 0 to 1
 //   planes            { id, d (its design), mk, built (year), route (a place id, or null when parked),
-//                       tired (0 to 1), cracked, out (share of this year in the shop), worst (hardest storm, g) }
+//                       tired (0 to 1, how worn it looks), metal (each joint, see fatigue.js), looked (year you last
+//                       inspected it), out (share of this year in the shop), worst (hardest storm, g) }
 //   nextId            the next plane's id. Ids are never reused.
 //   mk                how many designs you've built. Planes of one design share a mk.
 //   tech              ids of the tech you own
+//   weak              weak spots you've found, by design: { mk: { joint: year } }
 //   seen              cards already shown, by id
 //   log               { year, net } for each year flown       seed   for the dice
 import { completeDesign, overhaul, stats } from './design.js';
@@ -19,6 +21,7 @@ export const newGame = () => ({
   name: 1,
   mk: 0,
   tech: [],
+  weak: {},
   seen: {},
   log: [],
   seed: 7,
