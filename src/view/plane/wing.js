@@ -53,12 +53,12 @@ function flapPiece(m, side, s0, s1, low) {
 
 // The long pods under the wing that carry the flaps, and on fast wings some of the fuel.
 function track(m, side, s, fat) {
-  const c = m.chord(s), R = c * .04 + fat, len = c * .62 + fat * 3, [x, y] = wingPoint(m, s, .52, -.7), rings = [], hinge = [];
+  const c = m.chord(s), R = c * .026 + fat * .8, len = c * .74 + fat * 3, [x, y] = wingPoint(m, s, .42, -.75), rings = [], hinge = [];
   for (let i = 0; i <= 12; i++) {
-    const u = i / 12, k = Math.sin(Math.PI * u ** .7) ** .75 * R + .002, w = u > .45 ? .55 : 0;
+    const u = i / 12, k = Math.sin(Math.PI * u ** .8) ** .7 * R + .002, w = u > .45 ? .55 : 0;
     rings.push(Array.from({ length: 10 }, (_, j) => { const a = j / 10 * Math.PI * 2; hinge.push(x - len * .45, y, w); return [x - u * len, y - R * .55 + Math.cos(a) * k * 1.25, side * (s * m.b) + Math.sin(a) * k]; }));
   }
-  const g = loft(rings, { uv: rings.map(q => q.map(() => [.6, s * m.b])) });
+  const g = loft(rings, { uv: rings.map(q => q.map(() => [.8, s * m.b])) });
   g.setAttribute('aHinge', new T.Float32BufferAttribute(hinge, 3));
   return g;
 }

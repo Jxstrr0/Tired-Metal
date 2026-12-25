@@ -3,11 +3,12 @@
 import * as T from 'three';
 import { measure } from './plane/shape.js';
 import { Kit, clamp, lerp, loft, turned } from './plane/geo.js';
-import { give, lettering, parts, take } from './plane/paint.js';
+import { copyOf, give, lettering, parts, take } from './plane/paint.js';
 import { bodySkin, bullet, fairing, fin, tailplane, trinkets } from './plane/body.js';
 import { flapSpan, wingGeometry, wingPoint } from './plane/wing.js';
 import { fan, jetInsides, jetPod, propExtras, propPod, propeller, pylon } from './plane/engine.js';
 import { leg } from './plane/gear.js';
+import { innards, seats, split, tear } from './plane/break.js';
 
 // Three colours for each new model of plane: main, second, dark.
 const LIVERIES = [['#d3271e', '#f08a1c', '#6d1a36'], ['#1657b4', '#1fa3c8', '#0f2c57'], ['#0e7a5f', '#f2b51d', '#123b3a'], ['#6a2c91', '#e5447a', '#2b1746'], ['#e0483e', '#8fb7cf', '#1d2738']];
@@ -34,7 +35,8 @@ export function buildPlane(d, mk = 1, tired = 0, opts = {}) {
   const bodyPaint = paint('body', { uNose: m.nl, uTail: m.tl, uPitch: pitch, uWin0: win0, uWin1: win0 + Math.floor((win1 - win0) / pitch) * pitch, uDeck: style > 1.5 ? 2 : m.deck === 'glass' ? 1 : 0, uReg: m.mount === 'tail' ? m.tl * 1.12 : m.tl * .74, uName: new T.Vector2(win0 - .1, nameLen), uOpen: m.build === 'open' ? 1 : 0, uText: lettering(opts.name || NAME, `C-G${letters[(mk * 7) % 23]}${letters[(mk * 11 + 4) % 23]}${letters[(mk * 5 + 9) % 23]}`) });
   const skin = mesh(bodySkin(m, far), bodyPaint), hump = mesh(fairing(m, far), bodyPaint);
   body.add(skin, hump);
-  if (!far) { const kit = new Kit(); trinkets(kit, m); body.add(small(kit)); }
+  let trims;
+  if (!far) { const kit = new Kit(); trinkets(kit, m); trims = small(kit); body.add(trims); }
 
   // ---- tail ----
   const tail = group(body), finMesh = mesh(fin(m, far), paint('tail', { uFin: 1, uSpanM: m.th, uChord: (m.finRoot + m.finTip) / 2 }));
@@ -72,7 +74,7 @@ export function buildPlane(d, mk = 1, tired = 0, opts = {}) {
   const strutted = m.strong && !m.low && m.wing === 'straight' && b < 17;
   for (const side of [1, -1]) {
     const w = group(plane, wx, wy, 0);
-    const q = paint('wing', { uB: b, uBm: b, uBend: 0, uFlap: 0, uBoot: jet ? 0 : 1, uFlapIn: f0, uFlapOut: f1, uWalk: Math.min(.3, m.es[0]), uBrace: d.brace ? 1 : 0, uChord: root, uSpare: m.build === 'spare' || (m.strong && !strutted) ? 1 : 0, uOpen: m.build === 'open' ? 1 : 0, uEz: new T.Vector4(ez[0] || 0, ez[1] || 0, 0, 0) });
+    const q = paint('wing', { uB: b, uBm: b, uBend: 0, uFlap: 0, uStress: 0, uBoot: jet ? 0 : 1, uFlapIn: f0, uFlapOut: f1, uWalk: Math.min(.3, m.es[0]), uBrace: d.brace ? 1 : 0, uChord: root, uSpare: m.build === 'spare' || (m.strong && !strutted) ? 1 : 0, uOpen: m.build === 'open' ? 1 : 0, uEz: new T.Vector4(ez[0] || 0, ez[1] || 0, 0, 0) });
     const wm = mesh(wingGeometry(m, side, far), q); wm.customDepthMaterial = q.userData.shadow; wm.frustumCulled = false; w.add(wm);
     const list = m.mount === 'wing' ? m.es.map(s => ({ s, g: engine(w, side, 'wing') })) : [], e = list[0]?.g || group(w);
 
@@ -87,7 +89,7 @@ export function buildPlane(d, mk = 1, tired = 0, opts = {}) {
     }
     tk.add(small(kit));
     if (!tank && !jet) {                                                              // no tip tank: the fuel hangs in a pod under the wing
-      const s = clamp(m.es.at(-1) + .24, 0, .82), pod = group(w), k = new Kit(), R = tr * .82, c = m.chord(s);
+      const s = clamp(m.es.at(-1) + .24, 0, .82), pod = group(w), k = new Kit(), R = tr * .62, c = m.chord(s);
       k.add(turned(Array.from({ length: 17 }, (_, i) => { const u = i / 16; return [R * lerp(4.6, -5.6, u), R * (u < .36 ? Math.sqrt(1 - ((.36 - u) / .36) ** 2.2) : 1 - .95 * ((u - .36) / .64) ** 2.2) + .001]; }), far ? 9 : 22), { color: '#f3f1ea', rough: .24, at: [m.lead(s) - c * .42, -R * 1.05 - c * .05, 0], paint: x => (x > R * 2.2 ? m.colors[0] : '#f3f1ea') });
       k.add(new T.BoxGeometry(c * .5, R * .7 + c * .06, .05), { color: '#f3f1ea', rough: .3, at: [m.lead(s) - c * .40, -R * .3 - c * .03, 0] });
       pod.add(small(k)); pods.push({ s, g: pod });
@@ -97,14 +99,16 @@ export function buildPlane(d, mk = 1, tired = 0, opts = {}) {
     if (strutted) { const k = new Kit(); k.add(new T.CylinderGeometry(.5, .5, 1, 14), { color: '#eceae4', rough: .3 }); st = small(k); w.add(st); }
     const ribs = [...pods];                                                                // things that ride on the bending wing
     const o = {
-      w, e, tk, side, st, engines: list, bend: 0, mesh: wm,
+      snapped: 0, pods, w, e, tk, side, st, engines: list, ribs, bend: 0, mesh: wm,
       rib(s) { let q2 = ribs.find(a => a.s === s); if (!q2) { q2 = { s, g: group(w) }; ribs.push(q2); o.set(o.bend); } return q2.g; },
       set(B) {
         o.bend = B; q.userData.u.uBend.value = B;
         const ride = (g, s, y = 0) => { const k = m.slope(B, s); g.position.set(g.userData.x || 0, m.rise(s) + m.lift(B, s) + y, side * (s * b - k * m.lift(B, s) * .3)); g.rotation.x = -side * Math.atan(k); };
-        for (const { s, g } of list) { g.userData.x = jet ? m.lead(s) - m.chord(s) * .12 + el * .34 : m.lead(s) - m.chord(s) * .5 + (el * .5 + root * .62) * .72; ride(g, s, jet ? -m.drop : -er * .55); }
-        ride(tk, 1); tk.position.z += side * (tipZ - b);
-        for (const q2 of ribs) ride(q2.g, q2.s);
+        for (const { s, g } of list) {
+          if (g.parent !== w) continue;                                             // torn off with the tip
+          g.userData.x = jet ? m.lead(s) - m.chord(s) * .12 + el * .34 : m.lead(s) - m.chord(s) * .5 + (el * .5 + root * .62) * .72; ride(g, s, jet ? -m.drop : -er * .55); }
+        if (tk.parent === w) { ride(tk, 1); tk.position.z += side * (tipZ - b); }
+        for (const q2 of ribs) if (q2.g.parent === w) q2.raw ? (q2.g.position.y = m.lift(B, q2.s)) : ride(q2.g, q2.s);
         if (st) {
           const s = .52, A = new T.Vector3(-wx + wx - root * .12, -wy - r * .42, side * r * .86), E = new T.Vector3(m.lead(s) - m.chord(s) * .36, m.rise(s) + m.lift(B, s) - .06, side * b * s), t = .11 + d.frame * .05;
           st.position.copy(A).lerp(E, .5); st.scale.set(t * 2.6, A.distanceTo(E), t * .8); st.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), E.sub(A).normalize());
@@ -125,20 +129,66 @@ export function buildPlane(d, mk = 1, tired = 0, opts = {}) {
   { const g = leg(Kit, parts(), m, { drop: noseY + H - m.wheel * .78, wheels: r < 1.15 ? 1 : 2, steer: true, k: .78 }); g.position.set(noseX, noseY, 0); g.userData.fold = [0, 0, 1.6]; wheels.push(g); }
   wheels.forEach(g => { own.push(g.children[0].geometry); gear.add(g); });
   if (!m.low) for (const side of [1, -1]) {                                          // blisters the legs fold into
-    const len = r * 3.6, g = loft(Array.from({ length: far ? 7 : 17 }, (_, i, n = far ? 6 : 16) => { const u = i / n, k = Math.sin(Math.PI * u ** .72) ** .62 + .002; return Array.from({ length: far ? 8 : 18 }, (_, j, p = far ? 8 : 18) => { const a = j / p * Math.PI * 2; return [mainX + len * (.44 - u), -r * .60 + Math.cos(a) * r * .33 * k, side * (r * .80 + Math.sin(a) * r * .46 * k)]; }); }));
+    const len = r * 3.6, g = loft(Array.from({ length: far ? 7 : 17 }, (_, i, n = far ? 6 : 16) => { const u = (1 - Math.cos(i / n * Math.PI)) / 2, k = Math.sin(Math.PI * u ** .72) ** .62 + .002; return Array.from({ length: far ? 8 : 18 }, (_, j, p = far ? 8 : 18) => { const a = j / p * Math.PI * 2; return [mainX + len * (.44 - u), -r * .60 + Math.cos(a) * r * .33 * k, side * (r * .80 + Math.sin(a) * r * .46 * k)]; }); }));
     body.add(mesh(g, bodyPaint));
   }
 
   // ---- places metal cracks ----
   const spots = far ? [] : findSpots(m, { body, tail, stab, wings, wheels, win0, pitch, hingeY, engines });
 
+  // Tears a wing off outside its engine and gives you the loose piece, already where it was. The stump stays on.
+  function breakWing(i) {
+    const o = wings[i];
+    if (o.snapped) return null;
+    const s = clamp(m.mount === 'wing' ? m.es[0] + (jet ? .07 : er * 1.1 / b) : .22, .2, .6), cut = s * b, out = group(o.w), B = o.bend, up = m.rise(s) + m.lift(B, s), side = o.side, ch = m.chord(s);
+    const q = copyOf(o.mesh.material); borrowed.push(q);
+    const loose = mesh(split(o.mesh, v => Math.abs(v.z) < cut), q); loose.customDepthMaterial = q.userData.shadow; loose.frustumCulled = false; out.add(loose);
+    // everything outboard goes with it
+    for (const x of [...o.engines, ...o.ribs]) if (x.s > s) out.add(x.g);
+    out.add(o.tk);
+    // torn ends
+    const ring = []; for (const c of [.98, .8, .6, .42, .26, .12, .03]) ring.push([c, 1]); for (const c of [.0, .06, .2, .36, .55, .75, .92]) ring.push([c, -1]);
+    for (const [parent, dir] of [[o.w, side], [out, -side]]) {
+      const kit = new Kit(), n = new T.Vector3(0, 0, dir), pts = ring.map(([c, k]) => { const p = wingPoint(m, s, c, k, side); return [p[0], p[1] + m.lift(B, s), side * cut + dir * .02]; });
+      tear(kit, pts, n, ch * .16); innards(kit, new T.Vector3(m.lead(s) - ch * .4, up, side * cut), n, ch * .16, ch * m.thick(s) * .5);
+      const t = small(kit); if (parent === o.w) { const g = group(o.w); g.add(t); t.position.y = -m.lift(B, s); o.ribs.push({ s, g, raw: true }); } else parent.add(t);
+    }
+    o.snapped = 1;
+    // move the pivot to the middle of the piece, so it tumbles properly
+    const c = new T.Vector3(m.lead(.7) - ch * .4, m.rise(.7) + m.lift(B, .7), side * b * .7); out.children.forEach(x => x.position.sub(c)); out.position.copy(c);
+    o.set(B);
+    return out;
+  }
+
+  // Breaks the body behind the cockpit and in front of the tail. Gives you the front and the back; the middle keeps the wings.
+  let broken = false;
+  function breakBody() {
+    if (broken) return [];
+    broken = true;
+    const [x0, x1] = m.cuts, front = group(plane), back = group(plane), loose = [];
+    for (const [g, keep] of [[front, v => v.x < x0], [back, v => v.x > x1]]) g.add(mesh(split(skin, keep), bodyPaint));
+    back.add(tail);
+    engines.forEach(e => { if (e.parent === body) back.add(e); });
+    for (const [x, dir, a, c] of [[x0, 1, body, front], [x1, -1, body, back]]) for (const [g, d2] of [[a, dir], [c, -dir]]) {
+      const kit = new Kit(); tear(kit, Array.from({ length: 22 }, (_, j) => m.skinAt(x, j / 22 * Math.PI * 2)), new T.Vector3(d2, 0, 0), r * .34);
+      seats(kit, m.section(x)[1], x - d2 * .5, d2, 1); g.add(small(kit));
+    }
+    if (trims) { const f = split(trims, v => v.x < x0); front.add(mesh(f, parts())); back.add(mesh(split(trims, v => v.x > x1), parts())); }
+    for (const [g, x] of [[front, (x0 + L / 2) / 2], [back, (x1 - L / 2) / 2]]) { g.children.forEach(o => (o.position.x -= x)); g.position.x = x; loose.push(g); }
+    return loose;
+  }
+
   const api = {
+    breakWing, breakBody,
+    // 0 calm, 1 about to go: the wing skin buckles
+    stress(k) { wings.forEach(w => { w.mesh.material.userData.u.uStress.value = clamp((k - .62) / .38, 0, 1); }); },
     root: top, plane, body, tail, wings, gear, wheels, props, engines, spots, H, L, r, span: d.span, size: m,
     pickables: [skin, hump, finMesh, ...stabs, ...wings.map(w => w.mesh), ...wheels.map(w => w.children[0])],
     bend(B) { wings.forEach(w => w.set(B)); },
     flaps(k) { wings.forEach(w => { w.mesh.material.userData.u.uFlap.value = k * (m.flaps ? .62 : .42); }); },
     // off: numbers of the engines that are stopped. They wind down instead of freezing.
     spin(v, dt, off = []) {
+      for (const w of wings) if (w.snapped) w.set(w.bend * Math.exp(-dt * 7));     // a broken stump springs back
       props.forEach((o, i) => {
         const want = off.includes(i) ? 0 : v; o.speed += (want - o.speed) * (want < o.speed && off.includes(i) ? 1 - Math.exp(-dt * 1.4) : 1);
         o.pr.rotation.x += Math.min(o.speed, 14) * dt * 3;
@@ -174,7 +224,7 @@ function findSpots(m, { body, tail, stab, wings, wheels, win0, pitch, hingeY, en
     const g = wheels[w.side > 0 ? 0 : 1]; add('gear' + R, 'Top of the wheel leg', g, v(.09 * m.size, -.22 * m.size, 0), v(1, 0, 0), v(0, 0, 1), .16, 2.2);
   }
   const wa = Math.PI / 2 - .24;                                             // the height of the windows, as an angle
-  for (const s of [1, -1]) { const x = L / 2 - win0 - pitch * 3 - .13, [p, n] = onBody(x, s * (wa - .16)); add('window' + (s > 0 ? 'R' : 'L'), 'Corner of a window', body, p, n, v(-1, .6, 0), .26, 2.2); }
+  for (const s of [1, -1]) { const x = L / 2 - win0 - pitch - .13, [p, n] = onBody(x, s * (wa - .16)); add('window' + (s > 0 ? 'R' : 'L'), 'Corner of a window', body, p, n, v(-1, .6, 0), .26, 2.2); }
   { const x = L / 2 - (win0 - pitch * .5 - .75) - .40, [p, n] = onBody(x, -(Math.PI / 2 - .15 - Math.min(.93, r * .62) / r + .06)); add('doorL', 'Corner of the door', body, p, n, v(-1, .8, 0), .32, 2.4); }
   { const [p, n] = onBody(L / 2 - m.nl * .5, -.95); add('cockpit', 'Cockpit window post', body, p, n, v(.2, 1, 0), .16, 2.2); }
   { const [p, n] = onBody(-L / 2 + m.tl * 1.15, Math.PI * .86); add('belly', 'Belly seam', body, p, n, v(1, 0, 0), .5, 3); }

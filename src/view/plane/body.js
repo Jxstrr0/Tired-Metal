@@ -1,6 +1,6 @@
 // The body: skin, wing fairing, tail fin, tailplane, and the small things bolted on.
 import * as T from 'three';
-import { clamp, curve, lerp, loft } from './geo.js';
+import { curve, lerp, loft } from './geo.js';
 
 const ring = (n, f) => Array.from({ length: n }, (_, j) => f(j / n * Math.PI * 2));
 
@@ -10,6 +10,7 @@ export function bodySkin(m, low) {
   for (let i = 0; i <= nose; i++) { const w = i / nose; xs.push(L / 2 - w * w * nl); }       // rings bunch up at the tip
   for (let i = 1; i < mid; i++) xs.push(lerp(L / 2 - nl, -L / 2 + tl, i / mid));
   for (let i = 0; i <= tail; i++) xs.push(lerp(-L / 2 + tl, -L / 2, i / tail));
+  if (!low) { xs.push(...m.cuts); xs.sort((p, q) => q - p); }
   xs[0] -= .0004 * nl;
   return loft(xs.map(x => ring(sides, a => m.skinAt(x, a))), { capStart: true, capEnd: true });
 }
@@ -40,9 +41,9 @@ export function fin(m, low) {
   const { th, finRoot, finTip, finLean, finX, finY, r } = m, n = low ? 6 : 12, cs = CH(low ? 5 : 12), rings = [], uv = [];
   for (let i = 0; i <= n; i++) {
     const s = i / n, y = s * th, dorsal = Math.max(0, 1 - s / .28) ** 2.2 * r * (m.jet ? .9 : 1.7);   // the long fillet running up from the body
-    const c0 = lerp(finRoot, finTip, s), front = finX - s * th * finLean, back = front - c0, c = c0 + dorsal, tk = c0 * .105 * (1 - .15 * s), round = s > .97 ? .55 : 1;
+    const c0 = lerp(finRoot, finTip, s), front = finX - s * th * finLean, c = c0 + dorsal, tk = c0 * .105 * (1 - .15 * s), round = s > .97 ? .55 : 1;
     const ringP = [], ringU = [];
-    const pt = (u, sg) => { const x = front + dorsal - u * c; ringP.push([x, finY + y - (1 - s) * .02, sg * even(u) * tk * round * .5]); ringU.push([clamp((front - x) / c0, 0, 1), s]); void back; };
+    const pt = (u, sg) => { const x = front + dorsal - u * c; ringP.push([x, finY + y - (1 - s) * .02, sg * even(u) * tk * round * .5]); ringU.push([(front - x) / c0, s]); };
     for (let j = cs.length - 1; j >= 0; j--) pt(cs[j], 1);
     for (let j = 1; j < cs.length - 1; j++) pt(cs[j], -1);
     rings.push(ringP); uv.push(ringU);

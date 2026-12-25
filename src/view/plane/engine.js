@@ -9,8 +9,9 @@ function bladeShape(kind, R, hub) {
   const paddle = kind === 'paddle', rings = [];
   const chord = paddle ? curve([0, .15, .4, .7, .92, 1], [.075, .10, .165, .175, .15, .10]) : curve([0, .15, .4, .7, .9, 1], [.07, .10, .20, .19, .115, .03]);
   const back = paddle ? () => 0 : curve([0, .35, .7, 1], [0, -.035, .01, .17]);              // curved blades sweep back at the tip
-  for (const u of [0, .06, .14, .24, .36, .48, .6, .7, .8, .859, .861, .899, .901, .95, .98, 1]) {
-    const y = lerp(hub, R, u), c = chord(u) * R, tw = lerp(1.02, .34, u ** .8), t = lerp(.30, .055, Math.min(1, u * 1.6)) * c * (u < .12 ? 1.5 : 1);
+  // the doubled steps near the end keep the painted tip's edges sharp
+  for (const v of [0, .06, .14, .24, .36, .48, .6, .7, .8, .859, .861, .899, .901, .95, .98, 1]) {
+    const y = v < .8 ? lerp(hub, R * .8, v / .8) : R * v, u = (y - hub) / (R - hub), c = chord(u) * R, tw = lerp(1.02, .34, u ** .8), t = lerp(.30, .055, Math.min(1, u * 1.6)) * c * (u < .12 ? 1.5 : 1);
     rings.push(Array.from({ length: 10 }, (_, j) => {
       const a = j / 10 * Math.PI * 2, p = Math.cos(a) * c * .5 - back(u) * R, q = Math.sin(a) * t * .5 * (1 + .35 * Math.cos(a));
       return [q * Math.cos(tw) + p * Math.sin(tw), y, p * Math.cos(tw) - q * Math.sin(tw)];
@@ -87,7 +88,7 @@ export function jetPod(m, low) {
   const { er, el, look } = m, sides = low ? 16 : 48, thin = look.long > 4;
   const outer = thin ? [[.0, 1.0], [.012, 1.045], [.035, 1.085], [.08, 1.13], [.18, 1.18], [.4, 1.2], [.65, 1.16], [.85, .98], [1, .80]] : [[0, 1.02], [.010, 1.075], [.03, 1.115], [.08, 1.165], [.2, 1.215], [.42, 1.225], [.65, 1.17], [.85, 1.03], [1, .90]];
   const inner = [[.10, .97], [.045, .955], [.018, .97], [.005, .995]], prof = [...inner, ...outer], uv = [];
-  const zig = (i, j) => (look.chevrons && i === prof.length - 1 ? (j % 4 < 2 ? (j % 2 ? .0 : -.07) : (j % 2 ? 0 : -.07)) * el * .9 : 0);
+  const zig = (i, j) => (look.chevrons && i === prof.length - 1 ? [0, .5, 1, .5][j % 4] * -er * .16 : 0);
   const g = turned(prof.map(([x, y]) => [el * (.5 - x), y * er]), sides, { edge: zig });
   prof.forEach(([x], i) => { for (let j = 0; j < sides; j++) uv.push(i < inner.length ? 0 : x, j / sides); });
   g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
@@ -97,7 +98,7 @@ export function jetPod(m, low) {
 export function jetInsides(kit, m) {
   const { er, el, look } = m, thin = look.long > 4, x = u => el * (.5 - u);
   // the duct you look into, and the fan's outer guide
-  kit.add(turned([[x(.10), er * .97], [x(.17), er * .985], [x(.17) - er * .3, er * .985]], 40, { inner: true }), { color: '#8f959d', metal: .5, rough: .45 });
+  kit.add(turned([[x(.10), er * .97], [x(.17), er * .985], [x(.17) - er * .3, er * .985]], 40, { inner: true }), { color: '#7d838b', metal: .15, rough: .6 });
   const back = new T.CircleGeometry(er * .98, 32); back.rotateY(Math.PI / 2); kit.add(back, { ...DARK, at: [x(.17) - er * .30, 0, 0] });
   // the hot end
   const inside = turned([[x(.86), er * (thin ? .84 : .93)], [x(.97), er * (thin ? .76 : .86)]], 36, { inner: true }); kit.add(inside, { ...DARK });

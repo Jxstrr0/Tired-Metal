@@ -69,7 +69,7 @@ float outline(float d, float w){ return seam(d, w, max(fwidth(d), 1e-5)); }
 void lay(inout vec3 c, vec3 k, float a){ c = mix(c, k, a); }
 // rivets along a seam: d across it, t along it
 float rivets(float d, float t, float f){ if (f > .022) return 0.; vec2 q = vec2(abs(abs(d) - .035), every(t, .065)); return (1. - smoothstep(.007, .007 + f, length(q))) * smoothstep(.022, .008, f); }
-vec3 bumpy(vec3 N, float h){ vec3 P = -vViewPosition, dx = dFdx(P), dy = dFdy(P), a = cross(dy, N), b = cross(N, dx); float det = dot(dx, a); vec3 g = sign(det) * (dFdx(h) * a + dFdy(h) * b); return normalize(abs(det) * N - g); }
+vec3 bumpy(vec3 N, float h){ h *= smoothstep(.05, .012, length(fwidth(vP))); vec3 P = -vViewPosition, dx = dFdx(P), dy = dFdy(P), a = cross(dy, N), b = cross(N, dx); float det = dot(dx, a); vec3 g = sign(det) * (dFdx(h) * a + dFdy(h) * b); return normalize(abs(det) * N - g); }
 `;
 
 // Skins: 0 aluminum, 1 bonded, 2 lithium, 3 carbon.
@@ -190,7 +190,7 @@ void paint(inout vec3 col){
 `;
 
 const WING = /* glsl */`
-uniform float uB, uBoot, uFlapIn, uFlapOut, uWalk, uBrace, uStyle, uChord, uSpare, uOpen;
+uniform float uStress, uB, uBoot, uFlapIn, uFlapOut, uWalk, uBrace, uStyle, uChord, uSpare, uOpen;
 uniform vec4 uEz;
 void paint(inout vec3 col){
   float c = vU.x, z = vU.y, s = z / uB, top = step(0., vN.y), f = max(fwidth(vP.x) + fwidth(vP.z), 1e-5) * .7, ch = uChord * (1. - .5 * s);
@@ -212,6 +212,8 @@ void paint(inout vec3 col){
   line = max(line, clamp(1. - (abs(spo) - .006) / f, 0., 1.) * min(1., .014 / f) * top * step(uFlapIn, s) * step(s, uFlapOut));
   col *= 1. - line * .5 - nail * .2; pHeight = -line * .005 + nail * .0015;
   float qx = sin(z * 3.14159 / .82), qy = sin(cx * 3.14159 / .3); pHeight += metalSkin * .0013 * qx * qx * qy * qy * (1. + uTired) * smoothstep(.06, .01, f);
+  // about to break: the thin skin buckles into slanting ripples, worst near the body, and the paint starts to crack along them
+  if (uStress > 0.) { float w = sin((z * 1.0 + cx * .9) * 13.) , zone = smoothstep(.62, .05, s) * smoothstep(.14, .24, c) * smoothstep(.70, .58, c) * uStress; pHeight += w * .016 * zone * metalSkin * smoothstep(.09, .02, f); col *= 1. - .30 * zone * smoothstep(.55, 1., w) * metalSkin; }
   // the front edge: rubber ice boots on props, polished metal on jets
   float le = inside((c - mix(.045, .06, uBoot)) * ch);
   if (uBoot > .5) { lay(col, vec3(.026), le); pRough = mix(pRough, .62, le); pMetal *= 1. - le; float rr = seam(every(z, .16), .008, f) * le; pHeight -= rr * .004; }
@@ -250,7 +252,7 @@ void paint(inout vec3 col){
   if (uFin > .5) line = max(line, seam((s - .5) * uSpanM, .01, f) * step(.68, c));
   float nail = rivets(rib, c * uChord, f) * (uSkin < .5 || (uSkin > 1.5 && uSkin < 2.5) ? 1. : 0.);
   col *= 1. - line * .5 - nail * .2; pHeight = -line * .005 + nail * .0015;
-  float le = inside((c - .05) * uChord); lay(col, vec3(.70, .71, .73), le); pMetal = mix(pMetal, 1., le); pRough = mix(pRough, .18, le);
+  float le = inside((c - .05) * uChord) * (uFin > .5 ? step(.29, s) : 1.); lay(col, vec3(.70, .71, .73), le); pMetal = mix(pMetal, 1., le); pRough = mix(pRough, .18, le);
   float old = uTired, dirt = old * (.6 * smoothstep(.6 - old * .25, .98, fbm(vec2(s * uSpanM * 4., c * 1.2)) * 1.55) + .35 * smoothstep(.09, 0., min(rib, abs(c - .68) * uChord)) * noise(vec2(s * 30., c * 9.)));
   lay(col, vec3(.115, .088, .062), clamp(dirt, 0., .75)); pRough = mix(pRough, .72, clamp(dirt + old * .22, 0., 1.)); pMetal *= 1. - dirt * .7;
   float rust = old * (uSkin < 2.5 ? 1. : 0.) * smoothstep(.62, .8, fbm(vec2(s * uSpanM * 2., c * 5.))) * smoothstep(.12, 0., min(rib, abs(c - .68) * uChord));
@@ -342,6 +344,12 @@ export function take(kind, values) {
     if (v?.isColor) u[k].value.copy(v); else u[k].value = v;
   }
   return m;
+}
+// A second copy of some paint, for a piece that has broken off and moves on its own.
+export function copyOf(m) {
+  const v = {}, u = m.userData.u;
+  for (const k in u) v[k] = u[k].value;
+  return take(m.userData.kind, v);
 }
 export function give(m) { if (m.userData.kind) pools[m.userData.kind].push(m); }
 

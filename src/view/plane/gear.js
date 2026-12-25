@@ -10,7 +10,7 @@ function wheel(kit, x, y, z, R, W, fat) {
   prof.push([h * .78, R * .965], [h * .98, R * .86], [h, R * .70], [h * .72, R * .56]);
   const g = turned(prof, 32); g.rotateY(Math.PI / 2);                       // axle now runs across the plane
   kit.add(g, { ...RUBBER, at: [x, y, z] });
-  const hub = turned([[-h * .70, R * .57], [-h * .80, R * .52], [-h * .5, R * .46], [-h * .42, R * .2], [-h * .8, R * .17], [-h * .84, .001]].concat([[h * .84, .001], [h * .8, R * .17], [h * .42, R * .2], [h * .5, R * .46], [h * .80, R * .52], [h * .70, R * .57]]), 24); hub.rotateY(Math.PI / 2);
+  const hub = turned([[-h * .84, .001], [-h * .8, R * .17], [-h * .42, R * .2], [-h * .5, R * .46], [-h * .80, R * .52], [-h * .70, R * .58], [h * .70, R * .58], [h * .80, R * .52], [h * .5, R * .46], [h * .42, R * .2], [h * .8, R * .17], [h * .84, .001]], 24); hub.rotateY(Math.PI / 2);
   kit.add(hub, { ...WHITE, at: [x, y, z] });
   for (const s of [-1, 1]) for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; kit.add(new T.CylinderGeometry(R * .05, R * .05, h * .1, 8), { color: '#22252a', rough: .7, at: [x + Math.cos(a) * R * .33, y + Math.sin(a) * R * .33, z + s * h * .47], rot: [Math.PI / 2, 0, 0] }); }
 }

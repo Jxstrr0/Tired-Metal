@@ -93,6 +93,7 @@ export function measure(d) {
     if (z < tl) { const v = 1 - z / tl, t = tailTop(v) * r, u = tailBot(v) * r; return [(t + u) / 2, (t - u) / 2, tailWide(v) * r]; }
     return [0, r, r];
   };
+  m.cuts = [m.wx + root * .62 + r * .7, Math.max(-L / 2 + tl * .95, m.wx - root - r * .6)];   // where a hard crash breaks it
   // a point on the skin: angle 0 is straight up, positive toward +z
   m.skinAt = (x, a) => { const [c, h, w] = m.section(x); return [x, c + Math.cos(a) * h, Math.sin(a) * w]; };
 
