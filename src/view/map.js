@@ -77,7 +77,9 @@ function landMaterial(light) {
 vec3 paint = texture2D(tMap, at).rgb;
 float wet = smoothstep(.02, .07, paint.b - paint.r) * step(paint.r, .3); // blue, and not snow
 vec3 grain = texture2D(tGrain, vAt.xz * .45).rgb * 2.;
-diffuseColor.rgb = mix(vec3(vAt.y > ${SEA + 0.01} ? .12 : .06, .2, vAt.y > ${SEA + 0.01} ? .1 : .3), paint * mix(grain, vec3(1.), max(wet, .45)), uReady);`,
+// until the picture is here: snow in the north, gold in the south
+vec3 plain = vAt.y > ${SEA + 0.01} ? mix(mix(vec3(.12, .19, .06), vec3(.7), smoothstep(-9., -14., vAt.z)), vec3(.35, .29, .1), smoothstep(14., 30., vAt.z)) : vec3(.03, .13, .2);
+diffuseColor.rgb = mix(plain, paint * mix(grain, vec3(1.), max(wet, .45)), uReady);`,
       )
       .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz);')
       .replace(
