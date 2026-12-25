@@ -104,6 +104,10 @@ const CHECKS = {
       assert.match(await p.evaluate((k) => localStorage.getItem(k), KEY + '-broken'), /^\{"game"/);
     },
   ],
+  'a save with a bent field falls back too, instead of never opening': [
+    { local: { [KEY]: { ...airline(1990), game: { ...airline(1990).game, log: null } }, [KEY + '-before']: airline(1989) } },
+    async (p) => assert.equal((await at(p)).year, 1989),
+  ],
   'a plane sent to a place that is gone gets parked': [
     { local: { [KEY]: { ...airline(1990), game: { ...airline(1990).game, planes: [{ mk: 1, built: 1988, route: 'atlantis', d: D }] } } } },
     async (p) => assert.equal(await p.evaluate(() => TM.app.game.planes[0].route), null),
