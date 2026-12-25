@@ -104,6 +104,10 @@ const CHECKS = {
       assert.match(await p.evaluate((k) => localStorage.getItem(k), KEY + '-broken'), /^\{"game"/);
     },
   ],
+  'a save with a bent field falls back too, instead of never opening': [
+    { local: { [KEY]: { ...airline(1990), game: { ...airline(1990).game, log: null } }, [KEY + '-before']: airline(1989) } },
+    async (p) => assert.equal((await at(p)).year, 1989),
+  ],
   'a plane sent to a place that is gone gets parked': [
     { local: { [KEY]: { ...airline(1990), game: { ...airline(1990).game, planes: [{ mk: 1, built: 1988, route: 'atlantis', d: D }] } } } },
     async (p) => assert.equal(await p.evaluate(() => TM.app.game.planes[0].route), null),
@@ -373,7 +377,13 @@ const CHECKS = {
   'the map is built ahead of time, while nobody is touching anything': [
     {},
     async (p) => {
-      await p.waitForFunction(async () => (await import('/src/state.js')).stage.map, null, { polling: 300 });
+      // Not waitForFunction: it takes a promise as a yes, so it would never wait here.
+      const built = await p.evaluate(async () => {
+        const { stage } = await import('/src/state.js');
+        for (let n = 0; n < 100 && !stage.map; n++) await new Promise((go) => setTimeout(go, 300));
+        return !!stage.map;
+      });
+      assert.ok(built);
       assert.notEqual(await p.evaluate(() => TM.app.mode), 'map');
     },
   ],
@@ -439,6 +449,66 @@ const CHECKS = {
       await thumb('pointermove', 2, 290);
       const [, zoom] = await at();
       assert.ok(zoom < 0.75 && zoom > 0.5, `zoom is ${zoom}`);
+    },
+  ],
+  'fingers never zoom the page, open a menu or highlight, but still tap, scroll and hold text to copy': [
+    {},
+    async (p) => {
+      const touch = await p.context().newCDPSession(p);
+      const send = (type, ...at) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y], id) => ({ x, y, id })) });
+      const middle = async (sel) => {
+        const b = await p.locator(sel).boundingBox();
+        return [b.x + b.width / 2, b.y + b.height / 2];
+      };
+      const stopped = (sel, type, init) => p.evaluate(([sel, type, init]) => {
+        const e = new PointerEvent(type, { bubbles: true, cancelable: true, ...init });
+        document.querySelector(sel).dispatchEvent(e);
+        return e.defaultPrevented;
+      }, [sel, type, init]);
+
+      // two quick taps press a button twice, and the browser only hears of the first
+      await p.evaluate(() => {
+        document.querySelector('#sheet').innerHTML = '<button id="twice">Tap</button><textarea id="box">code</textarea><button id="hold">Hold</button><div style="height:2000px"></div>';
+        window.taps = [];
+        window.held = [];
+        document.querySelector('#twice').onclick = (e) => window.taps.push(e.isTrusted);
+        addEventListener('touchstart', (e) => window.held.push(e.defaultPrevented));
+      });
+      const button = await middle('#twice');
+      const now = Date.now() / 1000; // times written down here, so a busy computer can't slow the taps
+      for (const [type, later] of [['touchStart', 0], ['touchEnd', 0.05], ['touchStart', 0.2], ['touchEnd', 0.25]])
+        await touch.send('Input.dispatchTouchEvent', {
+          type,
+          timestamp: now + later,
+          touchPoints: type === 'touchEnd' ? [] : [{ x: button[0], y: button[1] }],
+        });
+      await p.waitForFunction(() => window.taps.length === 2);
+      assert.deepEqual(await p.evaluate(() => window.taps), [true, false]);
+      const hears = async (sel) => {
+        await p.waitForTimeout(450);
+        await p.evaluate(() => (window.held = []));
+        await send('touchStart', typeof sel === 'string' ? await middle(sel) : sel);
+        await send('touchEnd');
+        return p.evaluate(() => !window.held[0]);
+      };
+      assert.equal(await hears('#hold'), false, 'holding the pull button reaches the browser');
+      assert.equal(await hears([200, 150]), false, 'touching the 3D view reaches the browser');
+      assert.equal(await hears('#box'), true, 'a text box lost its long press');
+
+      // menus and page zoom
+      assert.equal(await stopped('#twice', 'contextmenu', { pointerType: 'touch' }), true);
+      assert.equal(await stopped('#twice', 'contextmenu', { pointerType: 'mouse' }), false);
+      assert.equal(await stopped('#box', 'contextmenu', { pointerType: 'touch' }), false);
+      assert.equal(await stopped('#twice', 'gesturestart'), true);
+      const select = (sel) => p.evaluate((sel) => getComputedStyle(document.querySelector(sel)).userSelect, sel);
+      assert.deepEqual([await select('#twice'), await select('#box')], ['none', 'text']);
+
+      // a long sheet still scrolls under a thumb
+      await send('touchStart', [195, 650]);
+      for (let y = 630; y >= 450; y -= 20) await send('touchMove', [195, y]);
+      await send('touchEnd');
+      await p.waitForFunction(() => document.querySelector('#sheet').scrollTop > 80);
+      assert.equal(await p.evaluate(() => visualViewport.scale), 1);
     },
   ],
 };

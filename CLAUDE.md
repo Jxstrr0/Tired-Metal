@@ -162,6 +162,12 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
   part of the screen the panel covers, eased. Aim cameras with it, so the view slides when a panel changes size.
 - Thumbs are in `play/thumb.js`: drag, flick, and pinch on the design screen (`lens.zoom`). With less motion on, nothing slides or glides.
 
+## Touch
+
+`ui/gestures.js` and the `touch-action` lines in `css/style.css` stop Safari zooming, highlighting, or opening its magnifier and
+menus. Something new that scrolls needs its own `touch-action` (`pan-y` or `pan-x`). A new button that's held down goes in `PLAY`, and text
+people should be able to copy goes in `TEXT` and needs `user-select: text`.
+
 ## Keeping the phone cool
 
 - Settings change three things live: `setQuality('auto' | 'sharp' | 'saver')` (`play/pace.js`), `setVolume(0 to 1)` (`audio.js`) and

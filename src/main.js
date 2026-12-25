@@ -26,6 +26,7 @@ import { track } from './site/analytics.js';
 import { joinSite } from './site/index.js';
 import * as sound from './sound.js';
 import { app, stage } from './state.js';
+import './ui/gestures.js';
 import { $, home, menu } from './ui/sheet.js';
 import { calm } from './util.js';
 import { loadJets, loadModels } from './view/plane/models.js';
