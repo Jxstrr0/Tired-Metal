@@ -375,7 +375,13 @@ const CHECKS = {
   'the map is built ahead of time, while nobody is touching anything': [
     {},
     async (p) => {
-      await p.waitForFunction(async () => (await import('/src/state.js')).stage.map, null, { polling: 300 });
+      // Not waitForFunction: it takes a promise as a yes, so it would never wait here.
+      const built = await p.evaluate(async () => {
+        const { stage } = await import('/src/state.js');
+        for (let n = 0; n < 100 && !stage.map; n++) await new Promise((go) => setTimeout(go, 300));
+        return !!stage.map;
+      });
+      assert.ok(built);
       assert.notEqual(await p.evaluate(() => TM.app.mode), 'map');
     },
   ],
