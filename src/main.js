@@ -8,6 +8,7 @@ import { hangar, hangarTick, tapHangar } from './play/hangar.js';
 import { run } from './play/pace.js';
 import { firstPicture, getReady } from './play/ready.js';
 import { camera, fitScreen, setPlane, strip } from './play/stage.js';
+import { startTick } from './play/start.js';
 import { glide, watchThumbs } from './play/thumb.js';
 import { watchPhone } from './phone.js';
 import { load } from './save.js';
@@ -43,12 +44,12 @@ function frame(dt) {
   if (f.smoke && f.torn && (app.mode === 'storm' || app.mode === 'over') && !calm && app.plane.wings[0])
     puff(...worldPos(app.plane.wings[0].w).toArray(), 0.7, '#4b4f55');
   effectsTick(dt);
-  if (app.mode === 'hangar') {
+  if (app.mode === 'start') startTick(dt);
+  else if (app.mode === 'hangar') {
     hangarTick(dt);
     if (!TM.skip) draw(hangar.scene);
     return;
-  }
-  moveCamera(dt);
+  } else moveCamera(dt);
   const onMap = app.mode === 'map' || app.mode === 'year';
   if (!onMap) strip.tick(dt);
   if (!TM.skip) draw(onMap ? stage.map.scene : strip.scene);
@@ -109,7 +110,7 @@ function goTo(screen) {
   else showIntro();
 }
 
-// A saved game opens on the start screen, unless you're already playing or the page only restarted to get the 3D picture
+// The game opens on the start page, unless you're already playing or the page only restarted to get the 3D picture
 // back (see play/pace.js).
 function open(screen) {
   const opening = ['', 'start', 'intro'].includes(app.view);
@@ -117,7 +118,7 @@ function open(screen) {
   try {
     restarted = +sessionStorage.getItem('tired-metal-restart');
   } catch {}
-  if (screen && opening && Date.now() - restarted > 60000) showStart(screen);
+  if (opening && Date.now() - restarted > 60000) showStart(screen);
   else goTo(screen);
 }
 
@@ -130,7 +131,8 @@ const [screen] = await Promise.all([load(open), loadModels()]);
 open(screen);
 await firstPicture();
 frame(0.016);
-$('#boot').remove();
+$('#boot').classList.add('gone'); // fades out over the start page
+setTimeout(() => $('#boot').remove(), 500);
 run(frame);
 watchPhone();
 getReady();

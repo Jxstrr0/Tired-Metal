@@ -1,1 +1,25 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" fill="#d9352b"/><path d="M16 4l2 9 11 6v3l-11-3-1 6 3 2v2l-4-1-4 1v-2l3-2-1-6-11 3v-3l11-6z" fill="#fff"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- The tail of a tired plane: a crack from the front edge that somebody has stopped with a drilled hole.
+       After changing it, run: node tools/icons.mjs -->
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#1f5fb4"/><stop offset="1" stop-color="#7fc3ea"/></linearGradient>
+    <linearGradient id="skin" gradientUnits="userSpaceOnUse" x1="100" x2="1024"><stop stop-color="#fffdf6"/><stop offset="1" stop-color="#e2dccd"/></linearGradient>
+    <path id="tail" d="M-900 882L262 862 132 164Q122 112 176 112H400Q446 112 474 152L838 716Q880 780 1024 800L1900 860V1900H-900Z"/>
+    <clipPath id="inside"><use href="#tail"/></clipPath>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#sky)"/>
+  <g id="art">
+    <use href="#tail" fill="#14243a" opacity=".22" transform="translate(34 26)"/>
+    <use href="#tail" fill="url(#skin)"/>
+    <g clip-path="url(#inside)">
+      <path fill="#d9352b" d="M0 90h720v188H0zM-900 930h2800v970H-900z"/>
+      <path fill="#f39a2b" d="M0 278h820v118H0z"/>
+      <path fill="#7b1d33" d="M0 396h820v96H0z"/>
+      <path stroke="#14243a" stroke-width="9" opacity=".3" d="M212 112l138 750"/>
+      <path fill="#14243a" d="M791.8 563.9L683.1 591.7L634.4 541.5L555.7 641.2L509.1 587L428.4 676.8L431.6 691.2L514.9 613L564.3 678.8L645.6 590.5L696.9 652.3L808.2 636.1Z"/>
+    </g>
+    <circle cx="424" cy="690" r="32" fill="#14243a"/>
+    <g fill="#9fb0c0"><circle cx="436" cy="850" r="17"/><circle cx="522" cy="850" r="17"/><circle cx="608" cy="850" r="17"/><circle cx="694" cy="850" r="17"/><circle cx="780" cy="850" r="17"/><circle cx="866" cy="850" r="17"/><circle cx="952" cy="850" r="17"/></g>
+    <g fill="#fff"><circle cx="432" cy="845" r="7"/><circle cx="518" cy="845" r="7"/><circle cx="604" cy="845" r="7"/><circle cx="690" cy="845" r="7"/><circle cx="776" cy="845" r="7"/><circle cx="862" cy="845" r="7"/><circle cx="948" cy="845" r="7"/></g>
+  </g>
+</svg>

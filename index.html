@@ -52,8 +52,10 @@
 <link rel="modulepreload" href="src/play/pace.js">
 <link rel="modulepreload" href="src/play/ready.js">
 <link rel="modulepreload" href="src/play/stage.js">
+<link rel="modulepreload" href="src/play/start.js">
 <link rel="modulepreload" href="src/play/thumb.js">
 <link rel="modulepreload" href="src/play/wake.js">
+<link rel="modulepreload" href="src/prefs.js">
 <link rel="modulepreload" href="src/save.js">
 <link rel="modulepreload" href="src/screens/airline.js">
 <link rel="modulepreload" href="src/screens/bank.js">
@@ -143,7 +145,7 @@
 <!-- end of the files -->
 </head>
 <body>
-<div id="boot"><h1>Tired Metal</h1><p id="bootmsg">Rolling the plane out…</p></div>
+<div id="boot"><h1>Tired Metal</h1><p id="bootmsg" role="status">Rolling the plane out…</p></div>
 <canvas id="c" aria-label="3D view of the plane and airfield"></canvas>
 <div id="hud"></div><div id="big" aria-live="polite"></div><div id="tags"></div>
 <main id="sheet"></main>

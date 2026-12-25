@@ -23,7 +23,7 @@ export const say = (b, s = '') => {
 export function show(v, html, m) {
   const moved = v !== app.view,
     was = sheet.offsetHeight;
-  app.view = v;
+  app.view = sheet.dataset.view = v;
   if (m) app.mode = m;
   sheet.innerHTML = html;
   sheet.scrollTop = 0;
@@ -61,6 +61,7 @@ const isBusy = () =>
   ['roll', 'climb', 'pull', 'fall', 'slide', 'storm', 'out', 'sink', 'ridge', 'overrun', 'splash'].includes(app.mode);
 
 export function paintHud() {
+  if (app.mode === 'start') return (hud.innerHTML = ''); // the start page has its own title, and sound is in Settings
   const air = app.view !== 'intro' && !isBusy();
   hud.innerHTML =
     (app.view === 'intro'
