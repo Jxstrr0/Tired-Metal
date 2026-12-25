@@ -295,6 +295,7 @@ export function makeMap() {
 
   // ---- looking around ----
   let shown = ['gravel', 'river', 'point'],
+    flown = shown,
     pull = [0, 0],
     view = null,
     goal = { x: 0, z: -2.6, far: 40 },
@@ -302,12 +303,13 @@ export function makeMap() {
   const v = new T.Vector3(),
     sin = Math.sin(TILT),
     cos = Math.cos(TILT);
-  function fit(W, H, left, top, bottom) {
-    const pts = [HOME, ...shown.map(at)],
+  // Stand back far enough to see these places in the part of the screen no panel covers.
+  function fit(ids, W, H, left, top, bottom) {
+    const pts = [HOME, ...ids.map(at)],
       ky = Math.tan(((FOV / 2) * Math.PI) / 180),
       xs = pts.map((q) => q[0]),
       kx = (ky * (W - left - 96)) / H,
-      tall = (ky * Math.max(120, H - top - bottom - 50)) / H; // room for the labels
+      tall = (ky * Math.max(56, H - top - bottom - 50)) / H; // room for the labels
     goal.x = (Math.min(...xs) + Math.max(...xs)) / 2;
     let lo = -30,
       hi = 60;
@@ -323,13 +325,16 @@ export function makeMap() {
       if (Math.max(...rise) + Math.min(...rise) > 0) hi = z;
       else lo = z;
     }
-    goal.far = Math.min(140, Math.max(30, goal.far));
+    goal.far = Math.max(30, goal.far);
+    return goal.far < 140;
   }
   return {
     scene,
-    // Which places to frame and join to home. `served` get a white line, the others a faint one and a ring.
-    show(ids, served = ids) {
-      shown = [...ids];
+    // Which places to join to home. `served` get a white line, the others a faint one and a ring. The view takes in
+    // `frame`, or all of them when there's room and only the served ones when there isn't.
+    show(ids, served = ids, frame = null) {
+      shown = frame || [...ids];
+      flown = frame || (served.length ? [...served] : shown);
       asked = '';
       pull = [0, 0];
       let k = 0,
@@ -370,7 +375,9 @@ export function makeMap() {
     aim(cam, W, H, { left = 0, top = 64, bottom = 0 } = {}, dt = 0) {
       const now = [W, H, left, Math.round(bottom / 24)].join();
       if (now !== asked) {
-        fit(W, H, left, top, bottom);
+        // Under a tall panel there isn't room for the whole map, so keep to the places you serve.
+        if (!fit(shown, W, H, left, top, bottom)) fit(flown, W, H, left, top, bottom);
+        goal.far = Math.min(140, goal.far);
         asked = now;
       }
       const x = Math.min(EDGE.x[1], Math.max(EDGE.x[0], goal.x + pull[0])),
