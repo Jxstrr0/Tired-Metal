@@ -49,6 +49,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `sim/year.js` | flies one year, in named steps | shared: add a step, keep it short |
 | `sim/career.js`, `screens/end.js` | what every year and design did, and the look back at the end | the build thread |
 | `sim/airline.js` | the saved airline, buying, the dice | shared: add a field with a default |
+| `tools/planes/`, `models/`, `textures/plane-*` | the scripts that make plane parts in Blender and paint the wear, and the files they make | planes for every era |
 | `view/plane.js`, `view/plane/` | the 3D plane, one file per kind of part; `paint.js` draws livery, windows, rivets, dirt | planes for every era |
 | `sound.js`, `sound/engines.js` | all sound, made in code; one voice per engine id | planes for every era |
 | `view/strip.js`, `view/map.js`, `view/kit.js` | airstrip, route map, shared 3D pieces | routes and airfields |
@@ -70,6 +71,10 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 - **Metal.** `metal(p)` (`sim/fatigue.js`) holds each joint of a plane: how worn, how long its crack is, whether anyone
   has found it. Read it through that function, which fills it in for old saves. Show the player only what's been found:
   `worry(game, p)` and `hasKnownCrack(p)` are safe. `p.tired` is just the worst of it, for the paint and the wear bar.
+- **Blender's parts** (`view/plane/models.js`): `part('cowl_t80')` hands you points, triangles, what each point is made of and
+  how open it is to the sky, or nothing until the file has loaded, so always keep a simple shape to fall back on. The game puts parts
+  together and stretches them to the design. Wings, tail and the tube of the body are still made in code. To change a part, edit its
+  script in `tools/planes/` and run `python tools/planes/make.py` (`wear.py` for the dirt, chips and dents). Never edit the files they make.
 - **The plane model** (`buildPlane(d, mk, tired, opts)`): `bend`, `stress`, `flaps`, `gearUp` and `spin` move it; `breakWing(i)` and
   `breakBody()` hand you loose pieces to throw; `spots` are the places metal cracks. The map uses
   `buildLittlePlane` (`view/plane/little.js`), one shape per design. Everything built needs a `dispose()`.

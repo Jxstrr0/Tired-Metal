@@ -1,7 +1,8 @@
 // The plane's paint. Livery, windows, panel lines, rivets and dirt are all worked out by the
-// graphics chip, straight from where each point sits on the plane. There are no pictures to
-// store, so it stays sharp however close you look and dragging a slider costs no memory.
+// graphics chip, straight from where each point sits on the plane, so it stays sharp however
+// close you look and dragging a slider costs no memory. Only the marks of age come from pictures.
 import * as T from 'three';
+import { picture } from '../../load.js';
 
 // ---- the airline's name, drawn once and shared by every plane ----
 let titles, titlesText;
@@ -36,13 +37,14 @@ export function lettering(name, reg) {
 }
 
 const COMMON = /* glsl */ `
-varying vec3 vP; varying vec3 vN; varying vec2 vU;
+varying vec3 vP; varying vec3 vN; varying vec2 vU; varying float vOpen;
 uniform float uTired, uSkin, uR, uL, uSeed;
 uniform vec3 uC0, uC1, uC2, uBase;
-float pRough, pMetal, pHeight;
+uniform sampler2D uWear, uDents;
+const float PAINT = .76; // even white paint soaks up about a quarter of the light, which leaves room for shape and shine
+float pRough, pMetal, pHeight, pOpen;
 float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
-float fbm(vec2 p){ return noise(p) * .55 + noise(p * 2.3 + 7.) * .3 + noise(p * 5.1 + 3.) * .15; }
 // how much of this pixel lies inside a shape, given the distance to its edge
 float inside(float d){ return clamp(.5 - d / max(fwidth(d), 1e-5), 0., 1.); }
 float box(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
@@ -51,6 +53,25 @@ float seam(float d, float w, float f){ return (1. - smoothstep(w, w + f, abs(d))
 float every(float x, float step){ return abs(fract(x / step + .5) - .5) * step; }
 float outline(float d, float w){ return seam(d, w, max(fwidth(d), 1e-5)); }
 void lay(inout vec3 c, vec3 k, float a){ c = mix(c, k, a); }
+// Age, the same way on every part. p: metres across and along the way dirt runs. edge: 1 on a seam, where water sits.
+// low: 1 where dirt collects. thin: 1 for sheet metal, which dents and rusts; 0 for carbon.
+void age(inout vec3 col, vec2 p, float edge, float low, float thin, float clean){
+  float old = uTired; if (old <= 0.) return;
+  vec3 w = texture2D(uWear, p / 3.).rgb, far = texture2D(uWear, p / 7.7 + .37).rgb;
+  // paint goes chalky, in patches
+  float grey = dot(col, vec3(.3, .55, .15)); col = mix(col, vec3(grey * .75 + .16), old * .34 * far.b * clean * (1. - pMetal)); pRough = mix(pRough, .62, old * (.35 + .4 * far.b) * clean);
+  // runs of dirty water, from the seams down
+  float dirt = smoothstep(.98 - old * .52, 1.5 - old * .45, w.r * .72 + far.r * .42 + edge * .30 + low * .28) * .80 * clean;
+  lay(col, vec3(.120, .092, .064), dirt); pRough = mix(pRough, .8, dirt); pMetal *= 1. - dirt * .6;
+  // paint lets go: first the green primer shows, then the metal under it
+  float loose = w.g * .62 + far.g * .38 + edge * .20 + low * .06, cut = 1.22 - old * .37, chip = smoothstep(cut, cut + .02, loose) * clean, under = smoothstep(cut - .035, cut - .02, loose) * clean;
+  lay(col, thin > .5 ? vec3(.30, .31, .18) : vec3(.20, .20, .21), under * .9); pMetal *= 1. - under; pRough = mix(pRough, .7, under);
+  lay(col, thin > .5 ? vec3(.50, .51, .52) : vec3(.045, .046, .05), chip); pMetal = mix(pMetal, .55 * thin, chip); pRough = mix(pRough, .58, chip); pHeight -= under * .0006;
+  // rust, deep in the bare patches and weeping from the seams
+  float rust = thin * clean * old * clamp(smoothstep(cut + .07, cut + .19, loose) + edge * smoothstep(.62, .95, w.r * .55 + far.g * .55) * .8, 0., 1.);
+  lay(col, mix(vec3(.30, .105, .030), vec3(.14, .055, .024), w.r), rust * .9); pRough = mix(pRough, .92, rust); pMetal *= 1. - rust;
+  pHeight += thin * (texture2D(uDents, p / 4.3).r - .6) * .030 * old * old * clean;
+}
 // rivets along a seam: d across it, t along it
 float rivets(float d, float t, float f){ if (f > .022) return 0.; vec2 q = vec2(abs(abs(d) - .035), every(t, .065)); return (1. - smoothstep(.007, .007 + f, length(q))) * smoothstep(.022, .008, f); }
 vec3 bumpy(vec3 N, float h){ h *= smoothstep(.05, .012, length(fwidth(vP))); vec3 P = -vViewPosition, dx = dFdx(P), dy = dFdy(P), a = cross(dy, N), b = cross(N, dx); float det = dot(dx, a); vec3 g = sign(det) * (dFdx(h) * a + dFdy(h) * b); return normalize(abs(det) * N - g); }
@@ -58,7 +79,7 @@ vec3 bumpy(vec3 N, float h){ h *= smoothstep(.05, .012, length(fwidth(vP))); vec
 
 // Skins: 0 aluminum, 1 bonded, 2 lithium, 3 carbon.
 const BODY = /* glsl */ `
-uniform float uNose, uTail, uPitch, uWin0, uWin1, uDeck, uStyle, uOpen, uReg; uniform vec2 uName;
+uniform float uPanes, uNose, uTail, uPitch, uWin0, uWin1, uDeck, uStyle, uOpen, uReg; uniform vec2 uName; uniform vec3 uWing;
 uniform sampler2D uText;
 void paint(inout vec3 col){
   float x = vP.x, a = uL * .5 - x, z = x + uL * .5, side = vP.z < 0. ? -1. : 1.;
@@ -120,7 +141,8 @@ void paint(inout vec3 col){
   float shade = hash(vec2(id, side * 3. + uSeed)), blind = step(.62, shade) * step(ws.y * (1. - 2.2 * (shade - .55)), wy);
   vec3 pane = mix(vec3(.018, .026, .038), vec3(.09, .10, .11), clamp(.5 - wy / ws.y * .5, 0., 1.));
   pane = mix(pane, vec3(.62, .61, .57), blind * .8);
-  lay(col, pane, glass); pRough = mix(pRough, mix(.06, .4, blind), glass); pMetal *= 1. - glass; pHeight -= glass * .012;
+  lay(col, pane, glass); pRough = mix(pRough, mix(.06, .4, blind), glass); pMetal *= 1. - glass;
+  col *= 1. - glass * .75 * smoothstep(.2, 1., wy / ws.y + abs(wk) / ws.x * .15); lay(col, vec3(.80, .81, .82), rim * smoothstep(-.6, -1.1, wy / ws.y) * .6);   // set into the wall: shade above, light on the sill
 
   // ---- doors ----
   float dx0 = a - (uWin0 - uPitch * .5 - .75), dx1 = a - (uWin1 + uPitch * .5 + .75), dh = min(.93, uR * .62), dy = h - uR * .05 - .1;
@@ -152,24 +174,21 @@ void paint(inout vec3 col){
     float g0 = clamp(.5 - gd / f, 0., 1.), rim2 = clamp(.5 - (gd - .03) / f, 0., 1.) - g0;
     if (uStyle < .5) { float glare = inside((length(vec2(vP.z * 1.15, 0.)) - uR * (.30 + .10 * a / uNose))) * step(a, uNose * .5) * smoothstep(.10, .13, a / uNose) * step(y, lo); lay(col, vec3(.022, .024, .028), glare); pRough = mix(pRough, .75, glare); }
     if (uDeck > 1.5) { float mask = clamp(.5 - (gd - .085 * uR) / f, 0., 1.); lay(col, vec3(.012, .014, .018), mask); pRough = mix(pRough, .3, mask); pMetal *= 1. - mask; }
-    else { lay(col, vec3(.30, .32, .35), rim2); pMetal = mix(pMetal, .7, rim2); }
+    else { lay(col, vec3(.30, .32, .35), rim2 * uPanes); pMetal = mix(pMetal, .7, rim2 * uPanes); }
+    g0 *= uPanes; rim2 *= uPanes;
     lay(col, mix(vec3(.016, .024, .036), vec3(.05, .07, .09), clamp((y - lo) / (hi - lo), 0., 1.)), g0);
-    pRough = mix(pRough, .04, g0); pMetal *= 1. - g0; pHeight = mix(pHeight, -.01, g0);
+    pRough = mix(pRough, .04, g0); pMetal *= 1. - g0;
     glass = max(glass, g0);
   }
   float rad0 = seam(a - uNose * .13, .006, f); col *= 1. - rad0 * .4;           // the radar dome's joint
 
-  // ---- age: rain streaks, soot, stains round the rivets ----
-  float old = uTired, clean = 1. - glass;
-  float streak = fbm(vec2(a * 7., h * .55 + side * 9.)) * fbm(vec2(a * 1.1, h * 2.)), under = smoothstep(uR * .4, -uR * 1.2, h);
-  float dirt = smoothstep(.55 - old * .42, .95 - old * .25, streak * 1.9) * old * .72;
-  dirt += old * .5 * under * fbm(vec2(a * .5, vP.z * 3.)) ;
-  dirt += old * .5 * smoothstep(.10, 0., lap) * noise(vec2(a * 3., h)) * metalSkin;
-  float drip = in0 * smoothstep(.0, .10, -(wy + ws.y)) * smoothstep(.75, .1, -(wy + ws.y)) * smoothstep(ws.x * 1.3, 0., wk) * noise(vec2(id * 3., side)) * old * .7;
-  dirt = clamp(dirt + drip, 0., .8) * clean;
-  lay(col, vec3(.115, .088, .062), dirt); pRough = mix(pRough, .72, clamp(dirt * 1.3 + old * .22 * clean, 0., 1.)); pMetal *= 1. - dirt * .7;
-  float rust = old * metalSkin * clean * smoothstep(.16, .0, min(frame, lap)) * smoothstep(.50, .68, fbm(vec2(a * 2.6, h * 2.6 + side * 5.)));
-  lay(col, vec3(.26, .095, .028), rust * .85); pRough = mix(pRough, .9, rust); pMetal *= 1. - rust;
+  // ---- age ----
+  float clean = 1. - glass, under = smoothstep(uR * .4, -uR * 1.2, h);
+  float drip = in0 * smoothstep(.0, .10, -(wy + ws.y)) * smoothstep(.75, .1, -(wy + ws.y)) * smoothstep(ws.x * 1.3, 0., wk);
+  // both sides read the same marks, shifted by how far across they are: no join along the top, and no mirror image
+  age(col, vec2(a + vP.z * .6, h), max(smoothstep(.13, .0, min(frame, lap)), drip * .9), under, metalSkin, clean);
+  // less light gets in under the wing
+  pOpen = 1. - .5 * smoothstep(uWing.y, uWing.y * .4, abs(x - uWing.x)) * smoothstep(uR * 1.1, 0., abs(vP.y - uWing.z)) * step(0., (uWing.z - vP.y) * sign(uWing.z));
 }
 `;
 
@@ -179,7 +198,7 @@ uniform vec4 uEz;
 void paint(inout vec3 col){
   float c = vU.x, z = vU.y, s = z / uB, top = step(0., vN.y), f = max(fwidth(vP.x) + fwidth(vP.z), 1e-5) * .7, ch = uChord * (1. - .5 * s);
   col = uSkin > 2.5 ? vec3(.80, .81, .82) : mix(vec3(.70, .72, .74), vec3(.80, .81, .82), top); pRough = .3; pMetal = 0.;
-  if (uSkin < 1.5) { float bare = step(.055, c) * step(c, .7); col = mix(col, vec3(.62, .64, .67), bare); pMetal = bare * .85; pRough = mix(pRough, .30, bare); }
+  if (uSkin < 1.5) { float bare = step(.055, c) * step(c, .7); col = mix(col, vec3(.78, .79, .81), bare); pMetal = bare * .62; pRough = mix(pRough, .36, bare); }
   float fc = max(fwidth(c), 1e-5) * 1., cx = c * ch;
   // tip colours
   float tip = s - .93;
@@ -199,8 +218,8 @@ void paint(inout vec3 col){
   // about to break: the thin skin buckles into slanting ripples, worst near the body, and the paint starts to crack along them
   if (uStress > 0.) { float w = sin((z * 1.0 + cx * .9) * 13.) , zone = smoothstep(.62, .05, s) * smoothstep(.14, .24, c) * smoothstep(.70, .58, c) * uStress; pHeight += w * .016 * zone * metalSkin * smoothstep(.09, .02, f); col *= 1. - .30 * zone * smoothstep(.55, 1., w) * metalSkin; }
   // the front edge: rubber ice boots on props, polished metal on jets
-  float le = inside((c - mix(.045, .06, uBoot)) * ch);
-  if (uBoot > .5) { lay(col, vec3(.026), le); pRough = mix(pRough, .62, le); pMetal *= 1. - le; float rr = seam(every(z, .16), .008, f) * le; pHeight -= rr * .004; }
+  float le = inside((c - mix(.045, .04, uBoot)) * ch);
+  if (uBoot > .5) { lay(col, vec3(.045), le); pRough = mix(pRough, .62, le); pMetal *= 1. - le; float rr = seam(every(z, .16), .008, f) * le; pHeight -= rr * .004; }
   else { lay(col, vec3(.72, .73, .75), le); pMetal = mix(pMetal, 1., le); pRough = mix(pRough, .16, le); }
   // where you may walk
   if (top > .5) { float w = max(seam((c - .20) * ch, .012, f), seam((c - .60) * ch, .012, f)) * step(s, uWalk); w = max(w, seam((s - uWalk) * uB, .012, f) * step(.20, c) * step(c, .60)); lay(col, vec3(.10, .11, .13), w * .8); }
@@ -212,12 +231,11 @@ void paint(inout vec3 col){
   // soot behind the engines, grime along the seams, stains at the root
   float old = uTired, soot = 0.;
   for (int i = 0; i < 2; i++) if (uEz[i] > 0.) soot = max(soot, smoothstep(.55, .0, abs(z - uEz[i]) ) * smoothstep(.25, .8, c));
-  soot *= (.12 + .6 * old) * uBoot * (.6 + .4 * noise(vec2(z * 9., cx)));
-  float dirt = old * (.55 * smoothstep(.58 - old * .25, .95, fbm(vec2(z * 5., cx * .8)) * 1.5) + .4 * smoothstep(.10, 0., min(rib, sp)) * noise(vec2(z * 6., cx * 3.)) + .25 * smoothstep(.5, 1., c));
-  dirt = clamp(dirt + soot, 0., .82);
-  lay(col, vec3(.10, .078, .058), dirt); pRough = mix(pRough, .75, clamp(dirt + old * .25, 0., 1.)); pMetal *= 1. - dirt * .75;
-  float rust = old * metalSkin * (smoothstep(.62, .8, fbm(vec2(z * 2.4, cx * 2.4))) * smoothstep(.12, 0., min(rib, sp)) + smoothstep(1.4, .1, root) * smoothstep(.45, .75, fbm(vec2(z * 3., cx * 2.))) * .9);
-  lay(col, vec3(.25, .092, .028), clamp(rust, 0., .85)); pRough = mix(pRough, .9, clamp(rust, 0., 1.)); pMetal *= 1. - clamp(rust, 0., 1.);
+  soot *= (.12 + .6 * old) * uBoot * (.6 + .4 * texture2D(uWear, vec2(z, cx) / 2.).r);
+  soot = clamp(soot, 0., .82); lay(col, vec3(.055, .048, .042), soot); pRough = mix(pRough, .8, soot); pMetal *= 1. - soot;
+  age(col, vec2(z + top * 5., cx), max(smoothstep(.11, 0., min(rib, sp)), smoothstep(1.2, .1, root) * .5), smoothstep(.55, 1., c) * .6, metalSkin, 1. - le * .6);
+  // less light gets in beside the body, and next to an engine
+  pOpen = 1. - .45 * smoothstep(.55, 0., root) - .35 * (1. - top) * smoothstep(1.3, .3, uEz.x > 0. ? min(abs(z - uEz.x), uEz.y > 0. ? abs(z - uEz.y) : 9.) : 9.);
 }
 `;
 
@@ -237,10 +255,8 @@ void paint(inout vec3 col){
   float nail = rivets(rib, c * uChord, f) * (uSkin < .5 || (uSkin > 1.5 && uSkin < 2.5) ? 1. : 0.);
   col *= 1. - line * .5 - nail * .2; pHeight = -line * .005 + nail * .0015;
   float le = inside((c - .05) * uChord) * (uFin > .5 ? step(.29, s) : 1.); lay(col, vec3(.70, .71, .73), le); pMetal = mix(pMetal, 1., le); pRough = mix(pRough, .18, le);
-  float old = uTired, dirt = old * (.6 * smoothstep(.6 - old * .25, .98, fbm(vec2(s * uSpanM * 4., c * 1.2)) * 1.55) + .35 * smoothstep(.09, 0., min(rib, abs(c - .68) * uChord)) * noise(vec2(s * 30., c * 9.)));
-  lay(col, vec3(.115, .088, .062), clamp(dirt, 0., .75)); pRough = mix(pRough, .72, clamp(dirt + old * .22, 0., 1.)); pMetal *= 1. - dirt * .7;
-  float rust = old * (uSkin < 2.5 ? 1. : 0.) * smoothstep(.62, .8, fbm(vec2(s * uSpanM * 2., c * 5.))) * smoothstep(.12, 0., min(rib, abs(c - .68) * uChord));
-  lay(col, vec3(.26, .095, .028), rust * .85); pRough = mix(pRough, .9, rust);
+  age(col, vec2(s * uSpanM + uFin * 4., c * uChord), smoothstep(.10, 0., min(rib, abs(c - .68) * uChord)), smoothstep(.2, 0., s) * uFin, uSkin < 2.5 ? 1. : 0., 1. - le * .6);
+  pOpen = 1.;
 }
 `;
 
@@ -261,8 +277,10 @@ void paint(inout vec3 col){
     lay(col, vec3(.80, .81, .83), lip); pMetal = mix(pMetal, 1., lip); pRough = mix(pRough, .12, lip);
     lay(col, vec3(.42, .39, .36), hot); pMetal = mix(pMetal, .9, hot); pRough = mix(pRough, .38, hot);
   }
-  float old = uTired, dirt = old * (.7 * smoothstep(.55 - old * .2, .95, fbm(vec2(m * .7, vU.y * 26.)) * 1.5) * smoothstep(.0, .4, x) + .3 * smoothstep(.10, 0., cut)) + (.10 + .5 * old) * smoothstep(.55, 1., x) * noise(vec2(vU.y * 40., m));
-  lay(col, vec3(.085, .068, .052), clamp(dirt, 0., .8)); pRough = mix(pRough, .72, clamp(dirt + old * .2, 0., 1.)); pMetal *= 1. - clamp(dirt, 0., 1.) * .7;
+  float soot = (.10 + .5 * uTired) * smoothstep(.45, 1., x) * texture2D(uWear, vec2(vU.y * uR * 3., m) / 2.).r;
+  lay(col, vec3(.06, .05, .042), soot); pRough = mix(pRough, .8, soot); pMetal *= 1. - soot;
+  age(col, vec2(vU.y * uR * 6.28, m), smoothstep(.10, 0., min(cut, lat)), smoothstep(-.2, -1., y / uR) * .5, 1., 1.);
+  float deep = smoothstep(.55, .12, vOpen); lay(col, vec3(.03), deep); pRough = mix(pRough, .8, deep); pMetal *= 1. - deep; pOpen = 1.;   // inside the intake
 }
 `;
 
@@ -280,6 +298,17 @@ vec3 flex(vec3 p, inout vec3 n){
   return p;
 }
 `;
+
+// Corners and crevices get less light from the sky, and reflect less of it.
+const CORNERS = `float open = clamp(vOpen, 0., 1.) * pOpen; reflectedLight.indirectDiffuse *= open; reflectedLight.directDiffuse *= mix(1., open, .45);
+reflectedLight.indirectSpecular *= smoothstep(.1, .9, open);`;
+
+// The pictures of wear from tools/planes/wear.py, shared by every plane. Until they arrive they're plain: no marks at all.
+let wear;
+export function wearPictures() {
+  const get = (name, color) => ({ value: picture(`textures/${name}.webp`, { color, repeat: true, data: true }) });
+  return (wear ??= { uWear: get('plane-wear', '#807380'), uDents: get('plane-dents', '#999999') });
+}
 
 const pools = {};
 function build(kind) {
@@ -300,15 +329,15 @@ function build(kind) {
   for (const k in U) u[k] = { value: U[k] };
   if (flexes) Object.assign(u, { uBend: { value: 0 }, uBm: { value: 1 }, uFlap: { value: 0 } });
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, u);
+    Object.assign(sh.uniforms, u, wearPictures());
     sh.vertexShader = sh.vertexShader
       .replace(
         '#include <common>',
-        `#include <common>\nvarying vec3 vP; varying vec3 vN; varying vec2 vU;\n${flexes ? FLEX : ''}`,
+        `#include <common>\nvarying vec3 vP; varying vec3 vN; varying vec2 vU; varying float vOpen; attribute float aShade;\n${flexes ? FLEX : ''}`,
       )
       .replace(
         '#include <beginnormal_vertex>',
-        `#include <beginnormal_vertex>\nvN = normal; vU = uv; vP = position;\n${flexes ? 'vec3 flexed = flex(position, objectNormal);' : ''}`,
+        `#include <beginnormal_vertex>\nvN = normal; vU = uv; vP = position; vOpen = 1. - aShade;\n${flexes ? 'vec3 flexed = flex(position, objectNormal);' : ''}`,
       )
       .replace('#include <begin_vertex>', flexes ? 'vec3 transformed = flexed;' : '#include <begin_vertex>');
     sh.fragmentShader = sh.fragmentShader
@@ -317,10 +346,11 @@ function build(kind) {
         'void main() {',
         `${KINDS[kind].replace(/COCK_X|COCK_LO|COCK_HI|POST_A|POST_B|AZ_END/g, (k) => ({ COCK_X: '.60', COCK_LO: '.40', COCK_HI: '.72', POST_A: '.62', POST_B: '1.12', AZ_END: '1.62' })[k])}\nvoid main() {`,
       )
-      .replace('#include <color_fragment>', 'paint(diffuseColor.rgb);')
+      .replace('#include <color_fragment>', 'paint(diffuseColor.rgb); diffuseColor.rgb *= mix(PAINT, 1., pMetal);')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = pRough;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = pMetal;')
-      .replace('#include <normal_fragment_maps>', 'normal = bumpy(normal, pHeight);');
+      .replace('#include <normal_fragment_maps>', 'normal = bumpy(normal, pHeight);')
+      .replace('#include <aomap_fragment>', CORNERS);
   };
   m.customProgramCacheKey = () => 'plane-' + kind;
   if (flexes) {
@@ -372,11 +402,52 @@ export const parts = (() => {
         .replace('#include <common>', '#include <common>\nvarying vec2 vMR;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMR = uv;');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec2 vMR;')
+        .replace('#include <common>', '#include <common>\nvarying vec2 vMR; float vOpen, pOpen = 1.;')
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vMR.y;')
-        .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vMR.x;');
+        .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vMR.x;')
+        .replace('#include <aomap_fragment>', `vOpen = vColor.a; ${CORNERS}`)
+        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(.76, 1., vMR.x);');
     };
     m.customProgramCacheKey = () => 'plane-parts';
     return m;
   };
 })();
+
+// Cockpit glass: you see in when you look straight at it, and the sky when you don't.
+let pane;
+export function glass() {
+  if (pane) return pane;
+  pane = new T.MeshStandardMaterial({
+    color: '#0b0c0d',
+    roughness: 0.04,
+    transparent: true,
+    opacity: 0.4,
+  });
+  pane.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `float slant = 1. - abs(dot(normal, normalize(vViewPosition))), shine = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b));
+      diffuseColor.a = clamp(opacity + pow(slant, 3.) * .6 + shine * .5, 0., 1.);
+      gl_FragColor = vec4(outgoingLight, diffuseColor.a);`,
+    );
+  };
+  return pane;
+}
+
+// The soft dark patch where the plane meets the ground, which the sun's shadow alone doesn't give you. It fades out as the
+// plane lifts off or tips over.
+let patch;
+export function underneath() {
+  return (patch ||= new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -6,
+    polygonOffsetUnits: -24,
+    vertexShader: `attribute float aDark; varying vec2 vQ; varying float vDark;
+      void main(){ vQ = uv * 2. - 1.; vDark = aDark * (1. - smoothstep(.2, 2.5, modelMatrix[3].y)) * smoothstep(.9, .98, modelMatrix[1].y);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+    fragmentShader: `varying vec2 vQ; varying float vDark;
+      void main(){ float k = max(0., 1. - dot(vQ, vQ)); gl_FragColor = vec4(.035, .03, .025, k * k * vDark); }`,
+  }));
+}

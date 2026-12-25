@@ -1,5 +1,6 @@
 // The places metal cracks: where they are on this plane, which way they face, and where to look from.
 import * as T from 'three';
+import { part } from './models.js';
 import { wingPoint } from './wing.js';
 
 export function findSpots(m, { body, tail, stab, wings, wheels, win0, pitch, engines }) {
@@ -64,7 +65,9 @@ export function findSpots(m, { body, tail, stab, wings, wheels, win0, pitch, eng
     add('doorL', 'Corner of the door', body, p, n, v(-1, 0.8, 0), 0.32, 2.4);
   }
   {
-    const [p, n] = onBody(L / 2 - m.nl * 0.5, -0.95);
+    // on the post between the first two windows
+    const [x, a] = part('nose_' + m.deck)?.about.post ?? [-(m.nl / r) * 0.5, 0.95],
+      [p, n] = onBody(L / 2 + x * r, -a);
     add('cockpit', 'Cockpit window post', body, p, n, v(0.2, 1, 0), 0.16, 2.2);
   }
   {
