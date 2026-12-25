@@ -1,0 +1,38 @@
+// The bank. It lends against the planes, so worn-out metal means less money.
+import { loanRate } from './eras.js';
+import { fleetValue } from './manage.js';
+
+const LENDS = 0.6; // share of what the fleet would sell for
+export const rate = (game) => loanRate(game.year);
+export const loanLimit = (game) => fleetValue(game) * LENDS;
+export const credit = (game) => Math.max(0, loanLimit(game) - (game.loan || 0));
+export function borrow(game, n) {
+  n = Math.min(n, credit(game));
+  game.loan = (game.loan || 0) + n;
+  game.cash += n;
+  return n;
+}
+export function repay(game, n) {
+  n = Math.min(n, game.loan || 0, Math.max(0, game.cash));
+  game.loan -= n;
+  game.cash -= n;
+  return n;
+}
+export const interest = (game) => (game.loan || 0) * rate(game);
+// At the start of a year: the bank wants its money back if the planes no longer cover the loan,
+// and an overdraft becomes a loan while there's room. Returns what it took, for the card.
+export function settle(game) {
+  // a little slack, so a loan isn't called in the year it was taken
+  const over = (game.loan || 0) - (loanLimit(game) / LENDS) * 0.75;
+  let called = 0;
+  if (over > 0.05) {
+    called = over;
+    game.cash -= over;
+    game.loan -= over;
+  }
+  if (game.cash < 0) borrow(game, -game.cash);
+  return called;
+}
+// Short: you have to sell something before you can fly. Broke: selling everything wouldn't cover it.
+export const short = (game) => (game.cash < -0.005 ? -game.cash : 0);
+export const broke = (game) => short(game) > 0 && game.cash + fleetValue(game) < (game.loan || 0);

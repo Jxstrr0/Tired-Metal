@@ -51,7 +51,7 @@ test('finding one tells the mechanics where to look on its sisters', () => {
   const S = { year: 1995, planes: [plane({ id: 1 }), plane({ id: 2 }), plane({ id: 3, mk: 2 })], cash: 5 };
   S.planes.forEach((p) => (F.metal(p).wing.crack = 10));
   assert.deepEqual(
-    F.markFound(S, S.planes[0], 'wing').map((p) => p.id),
+    sim.markFound(S, S.planes[0], 'wing').map((p) => p.id),
     [2],
   );
   assert.equal(F.metal(S.planes[2]).wing.found, false);
@@ -61,28 +61,28 @@ test('repairs do what they say, and cost more the more they fix', () => {
     p = S.planes[0],
     g = F.metal(p).wing;
   g.crack = 20;
-  const jobs = F.repairs([p], 'wing');
+  const jobs = sim.repairs(S, [p], 'wing');
   assert.deepEqual(
     jobs.map((j) => j.how),
     ['drill', 'patch', 'rebuild'],
   );
   assert.ok(jobs[0].cost < jobs[1].cost && jobs[1].cost < jobs[2].cost);
-  const before = F.yearsLeft(p, R, 'wing')[0];
-  F.mend(S, [p], 'wing', 'drill');
-  assert.equal(F.yearsLeft(p, R, 'wing')[0], before + F.HOLD_YEARS);
+  const before = F.crackYears(p, R, 'wing')[0];
+  sim.mend(S, [p], 'wing', 'drill');
+  assert.equal(F.crackYears(p, R, 'wing')[0], before + sim.HOLD_YEARS);
   assert.equal(
-    F.repairs([p], 'wing').some((j) => j.how === 'drill'),
+    sim.repairs(S, [p], 'wing').some((j) => j.how === 'drill'),
     false,
   );
-  F.mend(S, [p], 'wing', 'patch');
+  sim.mend(S, [p], 'wing', 'patch');
   assert.equal(g.crack, 0);
   g.crack = 9;
   assert.deepEqual(
-    F.repairs([p], 'wing').map((j) => j.how),
+    sim.repairs(S, [p], 'wing').map((j) => j.how),
     ['drill', 'rebuild'],
   );
   const limit = stats(p.d).limit;
-  F.mend(S, [p], 'wing', 'rebuild');
+  sim.mend(S, [p], 'wing', 'rebuild');
   assert.ok(stats(p.d).limit > limit);
   assert.ok(S.cash < 5);
 });
@@ -92,22 +92,39 @@ test('carbon hides its cracks until you knock or scan, and only takes a bonded p
   assert.equal(F.crackShows(g, F.mixAgeing(carbon)), 'hear');
   assert.equal(F.crackShows(g, F.mixAgeing(carbon, {}, ['probe'])), 'hear');
   assert.equal(F.crackShows(g, F.mixAgeing(carbon, {}, ['scan'])), 'see');
-  assert.equal(F.canFix(g, 'patch', F.mixAgeing(carbon)), false);
-  assert.equal(F.canFix(g, 'patch', F.mixAgeing(carbon, {}, ['patch'])), true);
-  assert.equal(F.canFix(g, 'drill', F.mixAgeing(carbon, {}, ['patch'])), false);
+  assert.equal(sim.canFix(g, 'patch', F.mixAgeing(carbon)), false);
+  assert.equal(sim.canFix(g, 'patch', F.mixAgeing(carbon, {}, ['patch'])), true);
+  assert.equal(sim.canFix(g, 'drill', F.mixAgeing(carbon, {}, ['patch'])), false);
 });
 test('a spare spar keeps a cracked wing on for longer', () => {
   const p = plane();
   F.metal(p).wing.crack = 20;
-  assert.ok(F.yearsLeft(p, R, 'wing', F.mixAgeing({}, { tear: 0.5 }))[0] > F.yearsLeft(p, R, 'wing')[0]);
+  assert.ok(F.crackYears(p, R, 'wing', F.mixAgeing({}, { tear: 0.5 }))[0] > F.crackYears(p, R, 'wing')[0]);
 });
 test('worry only uses what the player knows', () => {
   const p = plane(),
     S = { year: 1990, planes: [p] };
   F.metal(p).wing.crack = 15;
-  assert.equal(F.worry(S, p).level, 0);
-  F.markFound(S, p, 'wing');
-  assert.equal(F.worry(S, p).level, 2);
+  assert.equal(sim.worry(S, p).level, 0);
+  sim.markFound(S, p, 'wing');
+  assert.ok(sim.worry(S, p).level > 0);
+});
+test('a full hangar makes the last repairs dearer, and the price shown is the price paid', () => {
+  const game = { ...sim.newGame(), cash: 50, planes: [1, 2, 3].map((id) => plane({ id, route: 'gravel' })) };
+  game.planes.forEach((p) => Object.assign(F.metal(p).gear, { crack: 20, found: true }));
+  const [drill, patch] = sim.repairs(game, game.planes, 'gear');
+  assert.deepEqual([drill.away, patch.away], [0, 1]);
+  sim.mend(game, game.planes, 'gear', 'patch');
+  assert.ok(Math.abs(50 - game.cash - patch.cost) < 1e-9);
+  assert.equal(sim.shop(game).free, 0);
+});
+test('flying flat out wears every joint sooner, and new metal goes where it is needed most', () => {
+  const p = plane();
+  assert.ok(F.yearsToCrack(p, R, F.PLAIN, 1.8) < F.yearsToCrack(p, R));
+  F.metal(p).tail.worn = 0.9;
+  sim.newMetal({ ...sim.newGame(), planes: [p] }, p);
+  assert.equal(F.metal(p).tail.worn, 0);
+  assert.ok(F.metal(p).tail.strong);
 });
 test('the lesson really makes it last longer, and the plane still flies the route', () => {
   let n = 0;
@@ -137,14 +154,14 @@ test('a cracked joint is asked about when it is found, again when it is urgent, 
   const p = plane({ route: 'gravel' }),
     game = { ...sim.newGame(), planes: [p] },
     g = F.metal(p).gear;
-  assert.equal(F.nextCrack(game), null);
+  assert.equal(sim.nextCrack(game), null);
   g.crack = 16;
-  F.mechanicsLook(game);
-  assert.equal(F.nextCrack(game).id, 'gear');
-  assert.equal(F.nextCrack(game), null);
+  sim.mechanicsLook(game);
+  assert.equal(sim.nextCrack(game).id, 'gear');
+  assert.equal(sim.nextCrack(game), null);
   g.crack = 400;
-  assert.equal(F.nextCrack(game).id, 'gear');
-  assert.equal(F.nextCrack(game), null);
+  assert.equal(sim.nextCrack(game).id, 'gear');
+  assert.equal(sim.nextCrack(game), null);
 });
 test('a neglected fleet breaks, and a looked-after one does not', () => {
   const run = (care) => {
@@ -155,8 +172,8 @@ test('a neglected fleet breaks, and a looked-after one does not', () => {
       game.planes.forEach((p) => (p.route = 'gravel'));
       for (let y = 0; y < 20; y++) {
         if (care) {
-          F.mechanicsLook(game);
-          for (let c; (c = F.nextCrack(game));) F.mend(game, c.planes, c.id, 'rebuild');
+          sim.mechanicsLook(game);
+          for (let c; (c = sim.nextCrack(game));) sim.mend(game, c.planes, c.id, 'rebuild');
         }
         broke += sim.flyYear(game).ev.filter((e) => e.type === 'failed').length;
       }

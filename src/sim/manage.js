@@ -1,51 +1,191 @@
-// Running the fleet: who flies where, and what the year should bring.
-// Owned by the airline management work.
-import { planeYear } from './economy.js';
+// Running the airline: which plane goes where, how hard it's flown, the standby, the hangars
+// and what a year should earn. Rules only, no drawing, so the simulated airlines can play it.
+import { planeYear, resale } from './economy.js';
 import { demand } from './eras.js';
+import { ageing, metalUsed, saleShare, yearsToCrack } from './fatigue.js';
+import { stats } from './design.js';
 import { fit } from './fit.js';
 import { place, ROUTES } from './places.js';
 
-export const OFFICE = 0.3; // what the airline costs to run each year, whatever it flies
-export const PARKED = 0.15; // a parked plane, each year
+// ---- how hard you fly a place ----
+// Flat out carries more people, but it means overtime for the crews and no time to look after
+// the plane, so the metal tires faster. Easy is cheap and kind to the metal, and a few people
+// go elsewhere. crew multiplies what the crews and upkeep cost.
+export const PACES = {
+  easy: { name: 'Easy', flights: 0.75, wear: 0.55, people: 0.92, crew: 0.8 },
+  steady: { name: 'Steady', flights: 1, wear: 1, people: 1, crew: 1 },
+  flat: { name: 'Flat out', flights: 1.25, wear: 1.8, people: 1.03, crew: 1.35 },
+};
+export const paceAt = (game, id) => PACES[game.pace?.[id]] || PACES.steady;
+export function setPace(game, id, key) {
+  game.pace = { ...game.pace, [id]: key };
+  if (key === 'steady') delete game.pace[id];
+}
+export const wearPace = (game, p) => (p.route == null ? 0 : paceAt(game, p.route).wear);
+// Years until this plane is due to crack at a place, from how worn it is today
+export const yearsLeft = (game, p, r = place(p.route)) =>
+  yearsToCrack(p, r, ageing(game, p.d), paceAt(game, r.id).wear);
 
-export const fleetRoom = (_game) => 6; // the most planes you can own
+// ---- the fleet ----
 export const routeOf = (p) => place(p.route);
+export const PER_HANGAR = 6; // planes that fit in a hangar
+export const BAYS = 2; // planes one hangar can work on in a year
+export const hangars = (game) => game.hangars || 1;
+export const fleetRoom = (game) => hangars(game) * PER_HANGAR; // the most planes you can own
+export const roomLeft = (game) => fleetRoom(game) - game.planes.length;
+export const hangarCost = (game) => 1.5 + hangars(game);
+export function buyHangar(game) {
+  game.cash -= hangarCost(game);
+  game.hangars = hangars(game) + 1;
+}
+// Planned work fits in your own hangar until the bays are full. After that another shop does it
+// for half as much again, so a tired plane can always be fixed, but it pays to spread the work out.
+export function shop(game) {
+  const busy = game.planes.filter((p) => p.shop === game.year).length,
+    free = Math.max(0, hangars(game) * BAYS - busy);
+  return { free, k: free ? 1 : 1.5 };
+}
+export function sendToShop(game, p, cost, out) {
+  const k = shop(game).k;
+  game.cash -= cost * k;
+  p.out = Math.min(0.9, (p.out || 0) + out);
+  p.shop = game.year;
+  return cost * k;
+}
+// What someone would pay today. Worn metal is worth less, and cracks have to be owned up to.
+export const saleValue = (game, p) => resale(p, game.year) * (1 - 0.35 * Math.min(1, p.tired || 0)) * saleShare(p);
+export const fleetValue = (game) => game.planes.reduce((a, p) => a + saleValue(game, p), 0);
+export function sell(game, p) {
+  game.cash += saleValue(game, p);
+  game.planes = game.planes.filter((q) => q !== p);
+}
 
-// What each route would do this year with the planes on it now:
-// { r, want, carried, profit, planes: [[plane, its year]] }
-export function forecast(game, year = game.year) {
-  return ROUTES.map((r) => {
-    let left = demand(r, year, game.name);
-    const t = { r, want: left, carried: 0, profit: 0, planes: [] };
-    for (const p of game.planes.filter((p) => p.route === r.id && fit(p.d, r).ok)) {
-      const y = planeYear(p, r, year, left);
+// Every design needs its own spare parts and training, so each one past the first costs money
+// a year. Versions of one plane (the same d.fam) share both. The biggest family counts as the first.
+export function typeCosts(game) {
+  const by = {};
+  for (const p of game.planes) (by[p.d.fam ?? 'mk' + p.mk] ||= []).push(p);
+  return Object.values(by)
+    .sort((a, b) => b.length - a.length)
+    .slice(1)
+    .map((ps) => ({ mk: ps[0].mk, cost: 0.1 + 0.03 * stats(ps[0].d).price }));
+}
+
+// ---- what a year should bring ----
+// One line for each place:
+//   { r, want, carried, room (seats a day), income, profit, missed (people a day), planes: [[plane, its year]], cover }
+// Planes in the shop miss part of the year, and a parked plane that can fly the same trip steps
+// in for them. Each time it does is a line in `cover`: { p, for, share (of the year), won (money) }.
+export function forecast(game, year = game.year, places = ROUTES) {
+  const spare = game.planes.filter((p) => p.route == null).map((p) => ({ p, time: 1 - (p.out || 0) }));
+  return places.map((r) => {
+    const pace = paceAt(game, r.id),
+      want = demand(r, year, game.name) * pace.people;
+    const t = { r, want, carried: 0, room: 0, income: 0, profit: 0, missed: 0, planes: [], cover: [] };
+    let left = want;
+    for (const p of game.planes) {
+      if (p.route !== r.id || !fit(p.d, r).ok) continue;
+      const y = planeYear(p, r, year, left, pace.flights),
+        extra = (y.cost - y.fuel) * (pace.crew - 1);
+      y.cost += extra;
+      y.profit -= extra;
       left -= y.carried;
       t.carried += y.carried;
+      t.room += y.room;
+      t.income += y.income;
       t.profit += y.profit;
       t.planes.push([p, y]);
+      let gap = p.out || 0;
+      for (const s of spare) {
+        const share = Math.min(gap, s.time);
+        if (share < 0.02 || !fit(s.p.d, r).ok) continue;
+        const c = planeYear({ ...s.p, out: 0 }, r, year, y.carried, pace.flights),
+          won = (c.income - c.fuel) * share;
+        if (won <= 0) continue;
+        gap -= share * Math.min(1, c.room / y.carried);
+        s.time -= share;
+        t.income += c.income * share;
+        t.profit += won;
+        t.cover.push({ p: s.p, for: p, share, won });
+      }
+      t.missed += Math.max(0, gap) * y.carried;
     }
     return t;
   });
 }
+export const PARKED = 0.1; // a year of keeping an idle plane ready to go
+// A bigger airline needs a bigger office: a share of ticket sales, so money doesn't pile up by itself
+export const office = (routes) => 0.1 + 0.05 * routes.reduce((a, t) => a + t.income, 0);
+// What the airline costs to run in a year, on top of its flights. Takes the year's forecast.
+export function overheads(game, routes) {
+  return {
+    office: office(routes),
+    parked: game.planes.filter((p) => p.route == null).length * PARKED,
+    types: typeCosts(game).reduce((a, t) => a + t.cost, 0),
+  };
+}
+
 export const routeProfit = (game) => forecast(game).reduce((a, t) => a + t.profit, 0);
 
-// Put parked planes where they earn the most. With `all`, park every plane first.
-export function assign(game, all) {
-  if (all) game.planes.forEach((p) => (p.route = null));
-  for (const p of game.planes) {
-    if (p.route != null) continue;
-    const base = routeProfit(game);
-    let best = 0,
-      at = null;
-    for (const r of ROUTES) {
-      if (!fit(p.d, r).ok) continue;
-      p.route = r.id;
-      const gain = routeProfit(game) - base;
-      if (gain > best || at == null) {
-        best = gain;
-        at = r.id;
-      }
-    }
-    p.route = at;
+// ---- putting planes where they do best ----
+// Worth of a plane at a place: what it adds, less the metal it uses up getting it
+export function placeValue(game, p, id) {
+  const was = p.route,
+    r = place(id),
+    profit = () => forecast(game, game.year, [r])[0].profit;
+  if (!fit(p.d, r).ok) return null;
+  p.route = null;
+  const base = profit();
+  p.route = id;
+  const adds = profit() - base;
+  p.route = was;
+  return {
+    adds,
+    years: yearsLeft(game, p, r),
+    worth: adds - metalUsed(p, r, ageing(game, p.d), paceAt(game, id).wear),
+  };
+}
+export function bestPlace(game, p) {
+  let best = null;
+  for (const r of ROUTES) {
+    if (!isOpen(game, r)) continue;
+    const v = placeValue(game, p, r.id);
+    if (v && (!best || v.worth > best.worth)) best = { id: r.id, ...v };
   }
+  return best;
+}
+// Send out the planes given, best earner first. Returns the ones that found work.
+export function dispatch(game, planes) {
+  const todo = [...planes],
+    sent = [];
+  todo.forEach((p) => {
+    p.route = null;
+    p.standby = false;
+  });
+  while (todo.length) {
+    const c = todo
+      .map((p) => ({ p, b: bestPlace(game, p) }))
+      .filter((x) => x.b)
+      .sort((a, b) => b.b.worth - a.b.worth)[0];
+    if (!c || (c.b.worth <= 0 && sent.length)) break;
+    c.p.route = c.b.id;
+    sent.push(c.p);
+    todo.splice(todo.indexOf(c.p), 1);
+  }
+  return sent;
+}
+// Send out every parked plane that isn't on standby. With `all`, start again with the whole fleet.
+export const assign = (game, all) =>
+  dispatch(
+    game,
+    game.planes.filter((p) => !p.standby && (all || p.route == null)),
+  );
+
+// ---- opening places ----
+// The first plane you send somewhere pays to set the place up. After that it stays open.
+export const canOpen = (game, r) => (r.opens || 0) <= game.year;
+export const isOpen = (game, r) => canOpen(game, r) && (!r.setup || !!game.open?.includes(r.id));
+export function openPlace(game, r) {
+  game.cash -= r.setup || 0;
+  game.open = [...(game.open || []), r.id];
 }

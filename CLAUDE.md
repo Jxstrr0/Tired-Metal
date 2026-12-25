@@ -26,12 +26,16 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `sim/design.js` | a design's fields, limits, `stats()`, overhauls | plane engineering (formulas), tech tree (limits, overhaul) |
 | `sim/engines.js`, `sim/eras.js` | engines; years, fuel, crowds | tech tree and eras |
 | `sim/economy.js` | one plane's year on one route, resale, worth | tech tree and eras |
-| `sim/manage.js` | who flies where, forecast, fleet room | airline management |
-| `sim/wear.js` | storms, tired metal, repairs | metal fatigue |
+| `sim/manage.js` | who flies where, how hard, standby planes, hangars, the year's forecast | airline management |
+| `sim/bank.js`, `sim/contracts.js` | the loan; jobs people pay for, each one a design brief | airline management |
+| `sim/desk.js` | the three things that most need the player this year | airline management; any subject can add a line |
+| `sim/wear.js`, `sim/fatigue.js` | storms; the six joints that crack, why, and how fast | metal fatigue |
+| `sim/finding.js`, `sim/repairs.js` | who knows about which crack; drill, patch, rebuild | metal fatigue |
 | `sim/year.js` | flies one year, in named steps | shared: add a step, keep it short |
 | `sim/airline.js` | the saved airline, buying, the dice | shared: add a field with a default |
 | `view/plane.js`, `sound.js` | the 3D plane; all sound | planes for every era |
 | `view/strip.js`, `view/map.js`, `view/kit.js` | airstrip, route map, shared 3D pieces | routes and airfields |
+| `view/cracks.js`, `view/hangar.js`, `view/spots.js`, `play/hangar.js` | cracks and patches on the plane, and the hangar to see them in | metal fatigue |
 | `play/` | the stage, camera, effects, flights, the fleet on the map | flights: plane engineering |
 | `screens/` | one file per screen | whoever owns the subject |
 | `ui/sheet.js`, `state.js`, `save.js`, `main.js` | the page, what's going on now, saving, the clock | the build thread |
@@ -41,6 +45,9 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 - **A design** (`sim/design.js`, `DEFAULTS`): plain data. A new field needs a default there that means "like before".
 - **The airline** (`sim/airline.js`): a new field needs a default in `newGame()`. A plane has `id`, `d`, `mk`, `built`,
   `route` (a place's id, or null when parked), `out`. Old saves must load, and there's a test for it.
+- **Metal.** `metal(p)` (`sim/fatigue.js`) holds each joint of a plane: how worn, how long its crack is, whether anyone
+  has found it. Read it through that function, which fills it in for old saves. Show the player only what's been found:
+  `worry(game, p)` and `hasKnownCrack(p)` are safe. `p.tired` is just the worst of it, for the paint and the wear bar.
 - **Ids are for ever.** Saves point at places, engines and tech by id.
 - Random things in the rules use `roll(game)`, never `Math.random()`, so a reload doesn't change your luck.
 
@@ -50,6 +57,8 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 - A tile on the design screen: a function in `TILES` (`screens/bench.js`).
 - A card at the start of a year: a function in `CARDS` (`screens/cards.js`).
 - Something that happens every year: a step in `sim/year.js`.
+- Something the player should deal with this year: a line in `desk()` (`sim/desk.js`), with a rank and a screen to open. It shows the top three.
+- Planned work on a plane: `sendToShop()` (`sim/manage.js`) takes the money and the time, and knows if the hangar is full.
 - A new kind of moment in the air: a step in `STEPS` (`play/flight.js`).
 
 ## Checking

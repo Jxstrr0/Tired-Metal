@@ -16,7 +16,7 @@ const cheap = (v) => (v < 0.095 ? `$${v.toFixed(2)}M` : money(v)); // a drilled 
 export function timeLeft(p, id) {
   const r = sim.routeOf(p);
   if (!r) return "It's parked, so it isn't getting any worse.";
-  const [bad, kind] = sim.yearsLeft(p, r, id, sim.ageing(app.game, p.d));
+  const [bad, kind] = sim.yearsFor(app.game, p, id);
   if (bad < 1) return kind < 2 ? 'It could give out any time this year.' : 'One bad year could finish it.';
   if (bad >= 12) return 'It should hold for a long time yet.';
   return `It should hold ${bad === kind ? 'about' : 'at least'} ${plural(bad, 'more year')}.`;
@@ -68,7 +68,7 @@ function choose(id, planes, all) {
     g = sim.metal(p)[id],
     t = sim.ageing(app.game, p.d),
     group = all ? planes : [p],
-    jobs = sim.repairs(group, id, t),
+    jobs = sim.repairs(app.game, group, id, t),
     spot = hangar.spots.find((s) => s.id === g.spot),
     note = notes(t),
     others = planes.length - 1;
@@ -77,7 +77,7 @@ function choose(id, planes, all) {
     `<h1>${crackLength(g.crack)} crack at the ${spot?.name || sim.JOINTS[id].name}</h1>
     <p>${timeLeft(p, id)} ${sim.JOINTS[id].why}</p>
     ${others ? `<p><b style="color:var(--red)">${others === 1 ? 'Another plane of this design has one too.' : `${others} more of this design have one too.`}</b></p><div class="tabs"><button data-all="1" class="${all ? 'on' : ''}">Fix all ${planes.length}</button><button data-all="" class="${all ? '' : 'on'}">Just this one</button></div>` : ''}
-    ${jobs.map((j) => `<button class="opt" data-how="${j.how}">${j.name}, ${cheap(j.cost)}<small>${shopTime(j.out)}. ${note[j.how]}</small></button>`).join('')}
+    ${jobs.map((j) => `<button class="opt" data-how="${j.how}">${j.name}, ${cheap(j.cost)}<small>${shopTime(j.out)}. ${note[j.how]}${j.away ? ' Your hangar is full, so another shop does it for more.' : ''}</small></button>`).join('')}
     <p style="margin:10px 0 0">${moral(p, id)}</p>
     <div class="row"><button class="alt" id="fly">Keep flying</button><button class="go" id="bench">Redesign it</button></div>`,
   );

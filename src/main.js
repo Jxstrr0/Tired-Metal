@@ -8,6 +8,7 @@ import { camera, fitScreen, renderer, setPlane, strip } from './play/stage.js';
 import { load } from './save.js';
 import { showAirline } from './screens/airline.js';
 import { showBench } from './screens/bench.js';
+import { showDeal } from './screens/deal.js';
 import { showIntro } from './screens/intro.js';
 import { showTestResult } from './screens/test-flight.js';
 import { showStormResult, yearTick } from './screens/year.js';
@@ -80,6 +81,8 @@ const TM = (window.TM = {
   sim,
   frame,
   skip: false, // true to move the world without drawing it
+  home: showAirline,
+  deal: showDeal,
   set(d) {
     Object.assign(app.design, d);
     app.tested = null;

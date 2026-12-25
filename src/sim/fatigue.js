@@ -7,14 +7,13 @@ import { stats, LIMITS } from './design.js';
 import { flights } from './economy.js';
 import { engineOf } from './engines.js';
 import { fit } from './fit.js';
-import { place } from './places.js';
 import { storm } from './wear.js';
 
 // `bill` is what it costs when it breaks, as a share of the plane's price.
 // `places` are the spot ids on the 3D plane, without the L or R side letter. `parts` are the sliders to blame, worst first.
 export const JOINTS = {
   wing: {
-    name: 'wing root',
+    name: 'wing',
     cause: 'wings',
     places: ['root', 'spar'],
     parts: ['frame', 'span'],
@@ -68,8 +67,7 @@ export const JOINTS = {
     bill: 0.26,
   },
 };
-const IDS = Object.keys(JOINTS);
-const sameDesign = (a, b) => a.mk === b.mk;
+export const IDS = Object.keys(JOINTS);
 const ONE_OF = ['door', 'belly', 'tail', 'stab']; // places with no left and right
 const spotId = (place, side) => (place === 'door' ? 'doorL' : ONE_OF.includes(place) ? place : place + side);
 
@@ -172,6 +170,10 @@ function strainOf(p, r, s) {
   return x;
 }
 
+// How much of a joint's life one year uses up. The edges of a riveted patch tire sooner.
+const yearOf = (g, id, x, r, s, t, pace) =>
+  wearRate(x[id], laps(id, r, s), t) * pace * (g.patched && !g.glued ? 1.6 : 1);
+
 // One plane's year. `luck` is how the year's worst storm compared with a normal one (about 0.8 to 1.12).
 // `pace` is how hard the route is flown (1 is normal). Returns the groups that broke. The caller turns those into bills and scenes.
 export function wearYear(p, r, luck = 1, t = PLAIN, pace = 1) {
@@ -183,7 +185,7 @@ export function wearYear(p, r, luck = 1, t = PLAIN, pace = 1) {
     const g = m[id];
     // A crack never breaks in the year it starts, so there is always a chance to find it first.
     if (!g.crack) {
-      g.worn += wearRate(x[id], laps(id, r, s), t) * quirk(p, id) * pace * (g.patched && !g.glued ? 1.6 : 1);
+      g.worn += yearOf(g, id, x, r, s, t, pace) * quirk(p, id);
       if (g.worn >= 1) {
         g.worn = 1;
         g.crack = FIRST;
@@ -200,7 +202,7 @@ export function wearYear(p, r, luck = 1, t = PLAIN, pace = 1) {
 export const wornMost = (p) => Math.max(...IDS.map((id) => metal(p)[id].worn));
 export const hasKnownCrack = (p) => IDS.some((id) => metal(p)[id].crack > 0 && metal(p)[id].found);
 // How many more years this crack has on this route: [if the weather is bad, if it is kind]. 0 means it could go this year.
-export function yearsLeft(p, r, id, t = PLAIN) {
+export function crackYears(p, r, id, t = PLAIN, pace = 1) {
   const s = stats(p.d),
     x = strainOf(p, r, s)[id],
     g = metal(p)[id];
@@ -210,12 +212,52 @@ export function yearsLeft(p, r, id, t = PLAIN) {
       y = 0;
     for (; y < 30; y++) {
       if (hold > 0) hold--;
-      else mm *= Math.exp(growth(x, t));
+      else mm *= Math.exp(growth(x, t) * pace);
       if (breaks(x * luck, mm, t)) break;
     }
     return y;
   };
   return g.crack ? [until(1.12), until(0.8)] : [30, 30];
+}
+
+// Years before the most worn joint should crack on this route. An estimate: no two planes are quite the same.
+export function yearsToCrack(p, r, t = PLAIN, pace = 1) {
+  const s = stats(p.d),
+    x = strainOf(p, r, s),
+    m = metal(p);
+  return Math.min(...IDS.map((id) => (1 - m[id].worn) / yearOf(m[id], id, x, r, s, t, pace)));
+}
+// What a year of flying this route takes out of the metal, in the money it would cost to put back
+export function metalUsed(p, r, t = PLAIN, pace = 1) {
+  const s = stats(p.d),
+    x = strainOf(p, r, s),
+    m = metal(p);
+  return IDS.reduce((a, id) => a + Math.min(3, yearOf(m[id], id, x, r, s, t, pace)) * rebuildCost(p, id, t), 0);
+}
+
+// ---- new metal ----
+export const SIZE = { wing: 1, engine: 0.7, gear: 0.6, body: 0.8, tank: 0.6, tail: 0.8 }; // how big a job each one is, next to the wing
+export const REBUILD = 0.14; // share of the plane's price for the biggest joint
+export const rebuildCost = (p, id, t = PLAIN) => stats(p.d).price * REBUILD * SIZE[id] * t.fix;
+export const FRESH = {
+  crack: 0,
+  worn: 0,
+  hold: 0,
+  found: false,
+  drilled: false,
+  patched: false,
+  glued: false,
+  told: 0,
+};
+export function rebuildJoint(p, id) {
+  Object.assign(metal(p)[id], FRESH, { strong: true });
+  if (id === 'wing') p.d = { ...p.d, brace: 1 };
+  p.tired = wornMost(p);
+}
+// The joint that most needs work: the longest crack, or else the most worn
+export function worstJoint(p) {
+  const m = metal(p);
+  return [...IDS].sort((a, b) => m[b].crack - m[a].crack || m[b].worn - m[a].worn)[0];
 }
 
 // ---- finding them ----
@@ -242,128 +284,9 @@ export function complaints(p) {
   );
 }
 
-// Mark a crack as found. Your mechanics then know where to look on every plane of that design, so you hunt for each weak spot once.
-export function markFound(game, p, id, year = game.year) {
-  game.weak ??= {};
-  (game.weak[p.mk] ??= {})[id] ??= year;
-  metal(p)[id].found = true;
-  return checkWeakSpots(game)
-    .filter((c) => c.p !== p && c.p.mk === p.mk && c.id === id)
-    .map((c) => c.p);
-}
-// Every year the mechanics check the weak spots you already know about. Returns what they turned up.
-export function checkWeakSpots(game) {
-  const out = [];
-  for (const p of game.planes)
-    for (const id of Object.keys(game.weak?.[p.mk] || {})) {
-      const g = metal(p)[id];
-      if (g.crack && !g.found) {
-        g.found = true;
-        out.push({ p, id });
-      }
-    }
-  return out;
-}
-
-// With nobody looking closely, the mechanics still turn up a crack once it's as long as a thumb. Carbon hides even that.
-export function mechanicsLook(game) {
-  checkWeakSpots(game);
-  for (const p of game.planes)
-    for (const id of IDS) {
-      const g = metal(p)[id];
-      if (g.crack >= 15 && !g.found && crackShows(g, ageing(game, p.d)) === 'see') markFound(game, p, id);
-    }
-}
-// The next cracked joint you have something to decide about: when it's found, and again when it could go this year.
-// Returns { id, planes } with the planes of one design together, or null. It won't ask the same thing twice.
-export function nextCrack(game) {
-  const news = (p, id) => {
-    const g = metal(p)[id];
-    if (!g.crack || !g.found || g.hold > 0) return 0;
-    const now = p.route != null && yearsLeft(p, place(p.route), id, ageing(game, p.d))[0] < 1 ? 2 : 1;
-    return now > g.told ? now : 0;
-  };
-  for (const p of game.planes)
-    for (const id of IDS) {
-      if (!news(p, id)) continue;
-      const planes = game.planes.filter((q) => sameDesign(p, q) && news(q, id));
-      planes.forEach((q) => (metal(q)[id].told = news(q, id)));
-      return { id, planes };
-    }
-  return null;
-}
-
-// How worried to be about a plane, going only by what the player knows, never by the hidden truth. 2 is urgent.
-export function worry(game, p) {
-  const m = metal(p),
-    bad = IDS.filter((id) => m[id].found && m[id].crack && !(m[id].hold > 0)).sort(
-      (a, b) => m[b].crack - m[a].crack,
-    )[0];
-  if (bad) return { level: 2, id: bad, words: `Cracked at the ${JOINTS[bad].name}, still flying` };
-  const [felt] = complaints(p);
-  if (felt) return { level: 2, words: COMPLAINTS[felt] };
-  const held = IDS.find((id) => m[id].found && m[id].crack);
-  if (held) return { level: 1, id: held, words: `Drilled crack at the ${JOINTS[held].name}, holding for now` };
-  const since = game.year - (p.looked ?? p.built);
-  return since >= 5
-    ? {
-        level: 1,
-        words: p.looked == null ? `Flown ${since} years, never looked over` : `Not looked over for ${since} years`,
-      }
-    : { level: 0, words: '' };
-}
 // What a buyer pays, as a share of the normal price. They can see patches and any crack you've found.
 export const saleShare = (p) =>
   Object.values(metal(p)).reduce((k, g) => k * (g.crack && g.found ? 0.7 : g.patched ? 0.95 : 1), 1);
-
-// ---- repairs ----
-// share: cost as a share of the plane's price. out: share of the year in the shop.
-const FIXES = {
-  drill: { name: 'Drill the ends', share: 0.012, out: 0.01 }, // a round hole stops a sharp crack, for a while
-  patch: { name: 'Rivet on a patch', share: 0.05, out: 0.08 }, // full strength, but the edges of the patch tire sooner
-  rebuild: { name: 'Rebuild the joint', share: 0.14, out: 0.25 }, // stronger than new
-};
-const SIZE = { wing: 1, engine: 0.7, gear: 0.6, body: 0.8, tank: 0.6, tail: 0.8 }; // how big a job each one is, next to the wing
-export const HOLD_YEARS = 2; // years a drilled crack stays put
-// Drilling works once per crack, and there's no riveting a patch on top of a patch. A bonded patch sticks to carbon too.
-export function canFix(g, how, t = PLAIN) {
-  if (how === 'drill') return t.patch && g.crack > 0 && !g.drilled;
-  if (how === 'patch') return (t.patch || t.glue) && !g.patched;
-  return true;
-}
-// The choices for one or more planes of the same design. Doing sisters together shares the tools and the drawings.
-export function repairs(ps, id, t = PLAIN) {
-  const price = stats(ps[0].d).price,
-    bulk = ps.length > 1 ? 0.8 : 1;
-  return Object.entries(FIXES)
-    .filter(([how]) => ps.some((p) => canFix(metal(p)[id], how, t)))
-    .map(([how, f]) => {
-      const n = ps.filter((p) => canFix(metal(p)[id], how, t)).length;
-      return { how, name: f.name, n, cost: Math.max(0.03, price * f.share * SIZE[id] * t.fix) * n * bulk, out: f.out };
-    });
-}
-const FRESH = { crack: 0, worn: 0, hold: 0, found: false, drilled: false, patched: false, glued: false, told: 0 };
-export function rebuildJoint(p, id) {
-  Object.assign(metal(p)[id], FRESH, { strong: true });
-  if (id === 'wing') p.d = { ...p.d, brace: 1 };
-}
-export function mend(game, ps, id, how, t = PLAIN) {
-  const job = repairs(ps, id, t).find((j) => j.how === how);
-  if (!job) return null;
-  for (const p of ps) {
-    const g = metal(p)[id];
-    if (!canFix(g, how, t)) continue;
-    if (how === 'drill') {
-      g.drilled = true;
-      g.hold = HOLD_YEARS;
-      g.told = 0;
-    } else if (how === 'rebuild') rebuildJoint(p, id);
-    else Object.assign(g, FRESH, { patched: true, glued: t.glue });
-    p.out = Math.min(0.9, (p.out || 0) + job.out);
-  }
-  game.cash -= job.cost;
-  return job;
-}
 
 // ---- back to the bench ----
 // What would have saved it: the smallest move of each guilty slider that makes this spot last, and still flies the route.
