@@ -38,6 +38,9 @@ export function expected(game) {
   );
 }
 
+// The same year with a fifth of the people gone, to see if the airline could take a slump
+export const leanYear = (game) => expected({ ...game, name: (game.name ?? 1) * 0.8 });
+
 // The worst storm of the year for each plane, and what a year of flying does to its metal. Returns what broke:
 //   torn    the storm was stronger than the wings     failed   a cracked `joint` gave out (an id from JOINTS)
 function weather(game) {

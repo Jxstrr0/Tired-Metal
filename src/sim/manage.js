@@ -53,7 +53,9 @@ export function sendToShop(game, p, cost, out) {
   return cost * k;
 }
 // What someone would pay today. Worn metal is worth less, and cracks have to be owned up to.
-export const saleValue = (game, p) => resale(p, game.year) * (1 - 0.35 * Math.min(1, p.tired || 0)) * saleShare(p);
+// In a slump everyone is selling, so prices drop, and with them what the bank will lend.
+export const saleValue = (game, p) =>
+  resale(p, game.year) * Math.sqrt(market(game).slump) * (1 - 0.35 * Math.min(1, p.tired || 0)) * saleShare(p);
 export const fleetValue = (game) => game.planes.reduce((a, p) => a + saleValue(game, p), 0);
 export function sell(game, p) {
   game.cash += saleValue(game, p);
@@ -133,6 +135,11 @@ export function overheads(game, routes) {
   };
 }
 
+// What the year's fuel comes to, for the choice to buy it ahead
+export const fuelBill = (game) =>
+  forecast(game)
+    .flatMap((t) => t.planes)
+    .reduce((a, [, y]) => a + y.fuel, 0);
 export const routeProfit = (game) => forecast(game).reduce((a, t) => a + t.profit, 0);
 
 // ---- putting planes where they do best ----

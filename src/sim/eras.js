@@ -129,12 +129,13 @@ export const fuelPrice = (year, game) => {
 };
 // People and fares against the opening year. grow is for places filling up faster (above 1) or slower.
 export function market(game, year = game.year, grow = 1) {
-  let people = (1 + GROWTH * grow) ** (year - START_YEAR),
-    fare = FARE ** (year - START_YEAR);
+  const people = (1 + GROWTH * grow) ** (year - START_YEAR);
+  let fare = FARE ** (year - START_YEAR);
+  let slump = 1; // the share of the usual crowd still flying, 1 in a normal year
   const news = [];
   for (const e of slumps(game, year)) {
     const i = year - e.year - shift(game, e);
-    if (i >= 0 && i < e.people.length) people *= 1 - (1 - e.people[i]) * deep(game, e);
+    if (i >= 0 && i < e.people.length) slump *= 1 - (1 - e.people[i]) * deep(game, e);
     if (!i) news.push({ kind: 'slump', ...e });
   }
   for (const e of WARS) {
@@ -165,7 +166,8 @@ export function market(game, year = game.year, grow = 1) {
     });
   return {
     fuel: game?.lock && year < game.lock.until ? game.lock.price : now,
-    people,
+    people: people * slump,
+    slump,
     fare,
     news,
     loan: loanRate(year),

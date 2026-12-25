@@ -15,13 +15,16 @@ export function showBank() {
     sell = need && [...game.planes].sort((a, b) => usefulness(a) - usefulness(b))[0],
     most = Math.max(game.loan, sim.loanLimit(game)),
     least = Math.max(0, game.loan - Math.max(0, game.cash)),
+    hint = sim.outlook(game),
     last = app.report?.lines?.filter((l) => Math.abs(l.amount) > 0.005);
   show(
     'bank',
     `<h1>${need ? `You're ${money(need)} short` : 'Money'}</h1>
     ${sell ? `<button class="opt go" id="sell">Sell ${sim.planeName(sell)}${sell.route ? ` at ${sim.routeOf(sell).name}` : ''}<small>${money(sim.saleValue(game, sell))}. Your planes can't take off until the bills are paid.</small></button>` : ''}
-    <p style="margin-top:8px">The bank lends against your planes, and worn metal counts for less. It charges ${Math.round(sim.rate(game) * 100)}% a year.</p>
-    ${most > 0.1 ? `<div class="dial"><b class="num" id="val"></b><span id="cost"></span></div><input type="range" id="loan" aria-label="Loan" min="0" max="${most.toFixed(2)}" step="0.1" value="${game.loan}">` : ''}
+    ${hint ? `<p style="margin-top:8px"><b>${hint}</b></p>` : ''}
+    <p style="margin-top:8px">The bank lends against your planes, and worn metal counts for less. It charges ${Math.round(sim.rate(game) * 100)}% a year${trend(game)}.</p>
+    ${most > 0.1 ? `<div class="dial"><b class="num" id="val"></b><span id="cost"></span></div><input type="range" id="loan" aria-label="Loan" min="0" max="${most.toFixed(2)}" step="0.1" value="${game.loan}"><p id="lean"></p>` : ''}
+    ${need ? '' : fuelDeal(game)}
     ${last ? `<h2 class="sub">${app.report.year}</h2><ul class="lines">${last.map((l) => `<li><span>${l.what}</span><b class="${l.amount < 0 ? 'neg' : ''}">${money(l.amount)}</b></li>`).join('')}</ul>` : ''}
     <div class="row"><button class="go" id="back">${need ? 'Back' : 'Done'}</button></div>`,
   );
@@ -29,6 +32,10 @@ export function showBank() {
     $('#val').textContent = game.loan > 0.01 ? `Owe ${money(game.loan)}` : 'No loan';
     $('#cost').textContent =
       game.loan > 0.01 ? `${money(sim.interest(game))} a year in interest` : `you can borrow ${money(most)}`;
+    // the question a loan really asks: could you still pay it if the crowds stayed home?
+    const lean = sim.leanYear(game);
+    $('#lean').innerHTML =
+      `If a fifth of your passengers stayed home, you'd ${lean < 0 ? `<b class="bad">lose ${money(-lean)}</b>` : `still make ${money(lean)}`} this year.`;
   };
   const slider = $('#loan');
   if (slider) {
@@ -47,6 +54,12 @@ export function showBank() {
       if (need) showBank();
     };
   }
+  onTap('#lock', () => {
+    game.lock = sim.lockOffer(game);
+    sound.good();
+    save();
+    showBank();
+  });
   onTap('#sell', () => {
     sim.sell(game, sell);
     sound.coin();
@@ -56,4 +69,19 @@ export function showBank() {
   onTap('#back', showAirline);
 }
 
+// Fuel at a fixed price for three years: safe if it jumps, dear if it drops.
+function fuelDeal(game) {
+  const free = sim.fuelBill({ ...game, lock: null });
+  if (free < 0.05) return '';
+  if (game.lock?.until > game.year) {
+    const saved = free - sim.fuelBill(game);
+    return `<p>Your fuel price is fixed until ${game.lock.until}. ${Math.abs(saved) < 0.05 ? "It's about what others pay" : saved > 0 ? `It saves you ${money(saved)} this year` : `Without it you'd pay ${money(-saved)} less this year`}.</p>`;
+  }
+  const lock = sim.lockOffer(game);
+  return `<button class="opt" id="lock">Buy three years of fuel ahead<small>${money(sim.fuelBill({ ...game, lock }))} this year, not ${money(free)}. The price stays put until ${lock.until}, whatever happens.</small></button>`;
+}
+const trend = (game) => {
+  const ahead = sim.loanRate(game.year) - sim.loanRate(game.year - 2);
+  return Math.abs(ahead) < 0.012 ? '' : ahead > 0 ? ', and rates are climbing' : ', and rates are coming down';
+};
 const usefulness = (p) => (p.route ? (sim.placeValue(app.game, p, p.route)?.adds ?? 0) : -1);

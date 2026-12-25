@@ -273,6 +273,9 @@ async function manage() {
   });
   must((await page.evaluate(() => TM.app.game.loan)) === 2, 'the loan slider did not borrow');
   await picture('bank');
+  await see('#lock', 'bank');
+  must(await page.evaluate(() => TM.app.game.lock?.until === 1992), 'the fuel deal was not signed');
+  await picture('fuel-ahead');
   // a crack nobody has found: the crew complains, and you hunt for it
   await page.evaluate(() => {
     const p = TM.app.game.planes[0];
