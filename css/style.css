@@ -44,6 +44,8 @@
   -webkit-tap-highlight-color: transparent;
   -webkit-user-select: none;
   user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
 }
 html,
 body {
@@ -57,7 +59,8 @@ body {
     'Helvetica Neue',
     Arial,
     sans-serif;
-  touch-action: manipulation;
+  touch-action: none; /* the page never moves or zooms. What scrolls says so itself. See ui/gestures.js */
+  overscroll-behavior: none;
 }
 canvas {
   position: fixed;
@@ -148,6 +151,8 @@ button:active {
   z-index: 2;
   max-height: 74%;
   overflow-y: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
 }
 #sheet:empty {
   display: none;

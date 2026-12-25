@@ -134,6 +134,12 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
   whole game, or 90 MB of pictures on the graphics chip. A 1024 picture is about 5.6 MB there, whatever its file weighs.
 - A slider calls `setPlaneSoon()`, not `setPlane()`, so building planes never holds up the thumb.
 
+## Touch
+
+`ui/gestures.js` and the `touch-action` lines in `css/style.css` stop Safari zooming, highlighting, or opening its magnifier and
+menus. Something new that scrolls needs its own `touch-action` (`pan-y` or `pan-x`). A new button that's held down goes in `PLAY`, and text
+people should be able to copy goes in `TEXT` and needs `user-select: text`.
+
 ## Keeping the phone cool
 
 - Settings change three things live: `setQuality('auto' | 'sharp' | 'saver')` (`play/pace.js`), `setVolume(0 to 1)` (`audio.js`) and

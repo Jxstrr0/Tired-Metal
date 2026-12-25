@@ -23,6 +23,7 @@ import { track } from './site/analytics.js';
 import { joinSite } from './site/index.js';
 import * as sound from './sound.js';
 import { app, lens, stage } from './state.js';
+import './ui/gestures.js';
 import { $, home, menu } from './ui/sheet.js';
 import { calm, clamp } from './util.js';
 
