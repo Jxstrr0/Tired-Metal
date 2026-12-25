@@ -9,19 +9,33 @@ const look = new THREE.Vector3();
 
 const eye = new THREE.Vector3(-20, 8, 20);
 
+// The part of the screen the panel covers. When the panel changes size this follows smoothly, so the view slides instead
+// of jumping.
+const covered = { left: 0, bottom: 0 };
+let placed = false;
+export function room(dt) {
+  const wide = innerWidth >= 900,
+    tall = sheet.offsetHeight,
+    k = !placed || calm ? 1 : 1 - Math.exp(-dt * 11);
+  placed = true;
+  covered.left += ((wide && tall ? 460 : 0) - covered.left) * k;
+  covered.bottom += ((wide ? 0 : tall) - covered.bottom) * k;
+  return covered;
+}
+
 export function moveCamera(dt) {
   const W = innerWidth,
     H = innerHeight,
     wide = W >= 900,
     sh = sheet.offsetHeight,
     onMap = app.mode === 'map' || app.mode === 'year';
-  if (onMap) return stage.map.aim(camera, W, H, { left: wide && sh ? 460 : 0, bottom: wide ? 0 : sh }, dt);
+  const { left, bottom } = room(dt);
+  if (onMap) return stage.map.aim(camera, W, H, { left, bottom }, dt);
   camera.aspect = W / H;
-  const px = wide && sh ? 460 : 0,
-    py = wide ? 0 : sh;
+  const py = wide ? 0 : sh;
   camera.fov = W < H ? 50 : 40;
   camera.clearViewOffset();
-  camera.setViewOffset(W, H, -px / 2, py / 2 - 18, W, H);
+  camera.setViewOffset(W, H, -left / 2, bottom / 2 - 18, W, H);
   camera.updateProjectionMatrix();
   let L = new THREE.Vector3(),
     E = new THREE.Vector3(),
@@ -32,7 +46,8 @@ export function moveCamera(dt) {
     lens.orbit += lens.spinIdle * dt;
     const vis = wide ? 1 : (H - py) / H,
       d =
-        ((wide ? 1.75 : 1.17) *
+        (lens.zoom *
+          (wide ? 1.75 : 1.17) *
           Math.max(app.plane.span, app.plane.L) *
           (W < H ? (1.12 / Math.max(0.42, (W / H) * 1.05)) * 0.92 : 0.95)) /
         Math.sqrt(Math.max(0.5, vis * 1.35));
