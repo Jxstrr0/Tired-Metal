@@ -21,7 +21,7 @@ keeps the pieces looking like one game. It goes away when the pass is done.
 The build thread merges the shared branch into `main` when what's in it looks finished on every screen, in this order:
 
 1. **The 3D:** planes, places, map and hangar, with the start page, in the white look.
-2. **The new interface** on every screen, once Kelbo has picked it.
+2. **The new interface**, Cheatline, on every screen, once Kelbo has seen pictures of it from the real game.
 
 Before each release: every place a player can reach has its new look, the whole game played at 360 x 640 and 390 x 760, every picture looked
 at, the rules tests, `tools/phone.mjs`, and a look at speed by the speed thread.
@@ -43,9 +43,10 @@ Need something changed in a part that isn't yours? Ask its thread, so it's only 
 
 - **What Kelbo has said yes to (25 December 2026):** Gravel Lake, "it looks pretty good tbh". The first Blender plane, "the plane looks good
   too". Every other place and plane should match those two.
-- **The interface is open again.** Kelbo picked Flight deck, saw it, and on 25 December asked for a few more to choose from: "going full
-  reskin here". So the shared branch wears the white look that's live now, and the planes and places can go out without waiting. The new
-  look comes in as one pull request once Kelbo has picked it. Flight deck is kept in the history: commit 1668f57, pull request 30.
+- **The interface will be Cheatline** (Kelbo's pick, 25 December, over Flight deck and three others): the stripes painted on the
+  planes run through every screen and become the buttons, sliders and charts. Until its one pull request is in, the shared branch
+  wears the white look that's live now. That pull request merges after the first release, unless both are ready together. Flight
+  deck is kept in the history: commit 1668f57, pull request 30.
 - **Until then**, anything new on the page uses the colours and buttons that are already in `css/style.css`.
 - **A bright world.** Outside it's daylight in the North. Kelbo asked for the hangar behind the start page and on loading screens.
 - **One light for all of it.** `play/stage.js` holds the tone mapping and exposure, and the light in `view/strip.js`, `view/map.js` and
