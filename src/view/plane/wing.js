@@ -1,12 +1,18 @@
 // The wings: one smooth skin each, with real flaps, tips and tracks.
 import * as T from 'three';
+import { hang, inksFor, shaded } from './bits.js';
 import { Kit, clamp, join, lerp, loft, turned } from './geo.js';
+import { INK, PART, inks, part } from './models.js';
 
 const CREAM = '#f3f1ea';
 const yt = (x) => 5 * (0.2969 * Math.sqrt(x) - 0.126 * x - 0.3516 * x * x + 0.2843 * x ** 3 - 0.1036 * x ** 4);
 const camber = (x, k) => k * 4 * x * (1 - x) * (1 - 0.3 * x);
 const CH = (n) => Array.from({ length: n + 1 }, (_, i) => (1 - Math.cos((i / n) * Math.PI)) / 2);
 const FLAP = 0.71; // where the flap starts, front to back
+const LIP = 0.84; // the top skin reaches back over the flap this far
+const NIB = 0.745; // and over the aileron this far
+const AILERON = 0.935; // where the aileron ends, root to tip
+const arch = (m) => (m.wing === 'straight' ? 0.022 : 0.014);
 
 // Where on the wing (s: root 0 to tip 1, c: front 0 to back 1, over: +1 top skin, -1 bottom).
 export function wingPoint(m, s, c, over, side = 1) {
@@ -15,17 +21,15 @@ export function wingPoint(m, s, c, over, side = 1) {
   return [m.lead(s) - c * ch, m.rise(s) + (camber(c, k) + over * yt(c) * m.thick(s)) * ch, side * s * m.b];
 }
 
-export function wingSkin(m, side, low) {
-  const cs = CH(low ? 6 : 15),
-    secs = [],
-    n = low ? 7 : 26,
+// One slice of the wing at s.
+const slice = (m, s) => ({ s, x: m.lead(s), y: m.rise(s), z: s * m.b, c: m.chord(s), t: m.thick(s), a: 0 });
+const slices = (m, from, to, n) => Array.from({ length: n + 1 }, (_, i) => slice(m, lerp(from, to, i / n)));
+
+// The slices from the last bit of plain wing out to the very end, whatever kind of tip it has.
+function tipSlices(m, low) {
+  const secs = [],
     { b, tip } = m,
-    k = m.wing === 'straight' ? 0.022 : 0.014;
-  for (let i = 0; i <= n; i++) {
-    const s = (i / n) ** 0.92;
-    secs.push({ s, x: m.lead(s), y: m.rise(s), z: s * b, c: m.chord(s), t: m.thick(s), a: 0 });
-  }
-  const last = secs.at(-1);
+    last = slice(m, 1);
   if (tip === 'winglet') {
     // the wing curves up and keeps going
     const R = b * 0.035 + last.c * 0.25,
@@ -70,20 +74,20 @@ export function wingSkin(m, side, low) {
       });
     }
   } else
-    for (const [u, q] of [
-      [0.35, 0.94],
-      [0.7, 0.78],
-      [0.92, 0.5],
-      [1, 0.18],
-    ])
-      secs.push({
-        ...last,
-        z: last.z + u * last.c * 0.1,
-        t: last.t * q,
-        x: last.x - (1 - q) * last.c * 0.06,
-        c: last.c * (1 - (1 - q) * 0.1),
-      });
-  const rings = [],
+    for (let i = 1; i <= (low ? 3 : 8); i++) {
+      // rounded off, like the end of a loaf
+      const a = (i / (low ? 3 : 8)) * 1.45,
+        q = Math.cos(a);
+      secs.push({ ...last, z: last.z + Math.sin(a) * last.c * 0.13, t: last.t * q, x: last.x - (1 - q) * last.c * 0.16, c: last.c * (1 - (1 - q) * 0.2) });
+    }
+  return secs;
+}
+
+// Skin over some slices. top, under: how far back each side goes, so there's room for a flap or an aileron behind it.
+function skinOver(m, side, secs, low, { top = 1, under = 1, ...ends } = {}) {
+  const cs = CH(low ? 6 : 15),
+    k = arch(m),
+    rings = [],
     uv = [];
   for (const q of secs) {
     const P = [],
@@ -93,45 +97,109 @@ export function wingSkin(m, side, low) {
         P.push([q.x - c * q.c, q.y + Math.cos(q.a) * t, side * (q.z - Math.sin(q.a) * t)]);
         U.push([c, q.z]);
       };
-    for (let j = cs.length - 1; j >= 0; j--) pt(cs[j], 1);
-    for (let j = 1; j < cs.length; j++) pt(cs[j], -1);
+    for (let j = cs.length - 1; j >= 0; j--) pt(cs[j] * top, 1);
+    for (let j = 1; j < cs.length; j++) pt(cs[j] * under, -1);
     rings.push(P);
     uv.push(U);
   }
-  return loft(rings, { uv, closed: false, flip: side < 0, capEnd: true });
+  return loft(rings, { uv, closed: false, flip: side < 0, capUv: [PART + INK.paint, secs[0].z], ...ends });
 }
 
-// One flap. It hides inside the back of the wing until it slides out and tips down.
-function flapPiece(m, side, s0, s1, low) {
-  const n = low ? 2 : 8,
-    cs = CH(low ? 4 : 8),
+// The hollow behind the skin, where the flap or the aileron sits: green primer, and dark.
+function hollow(m, side, secs, top, under) {
+  const k = arch(m),
+    at = (q, c, o) => [q.x - c * q.c, q.y + (camber(c, k) + o * yt(c) * q.t) * q.c, side * q.z],
+    middle = (top + under) / 2,
+    g = loft(
+      secs.map((q) => [at(q, under, -1), at(q, under - 0.012, 0.1), at(q, middle - 0.03, 0.8), at(q, top, 0.93), at(q, top, 1)]),
+      { closed: false, flip: side < 0, uv: secs.map((q) => Array(5).fill([PART + INK.primer, q.z])) },
+    );
+  return shaded(g, 0.8);
+}
+
+// The wing without its flaps and ailerons.
+export function wingSkin(m, side, low) {
+  const [s0, s1] = flapSpan(m),
+    end = [...slices(m, AILERON, 1, 3), ...tipSlices(m, low)];
+  if (low) return [skinOver(m, side, [...slices(m, 0, 1, 7), ...tipSlices(m, low)], low, { capEnd: true })];
+  const inner = slices(m, s0, s1, 13),
+    outer = slices(m, s1, AILERON, 7);
+  return [
+    skinOver(m, side, slices(m, 0, s0, 4), low, { capEnd: true }),
+    skinOver(m, side, inner, low, { top: LIP, under: FLAP - 0.01 }),
+    hollow(m, side, inner, LIP, FLAP - 0.01),
+    skinOver(m, side, outer, low, { top: NIB, under: FLAP }),
+    hollow(m, side, outer, NIB, FLAP),
+    skinOver(m, side, end, low, { capStart: true, capEnd: true }),
+  ];
+}
+
+// A flap or an aileron. Closed, it lies flush with the wing. follow: 1 for a flap, which slides out and tips down.
+function flapPiece(m, side, s0, s1, follow) {
+  const n = follow ? 8 : 6,
+    cs = CH(9),
+    k = arch(m),
+    front = FLAP + 0.006,
+    lip = follow ? LIP : NIB,
     rings = [],
     uv = [],
     hinge = [];
-  for (let i = 0; i <= n; i++) {
-    const s = lerp(s0, s1, i / n),
-      c = m.chord(s) * (1 - FLAP) * 0.985,
-      [hx, hy] = wingPoint(m, s, FLAP, 0),
-      end = wingPoint(m, s, 0.985, 0),
-      P = [],
-      U = [];
+  for (const q of slices(m, s0, s1, n)) {
+    const P = [],
+      U = [],
+      [hx, hy] = wingPoint(m, q.s, FLAP, 0);
     const pt = (u, o) => {
-      P.push([hx - u * c, lerp(hy, end[1], u) + o * yt(u) * m.thick(s) * 0.42 * m.chord(s), side * s * m.b]);
-      U.push([lerp(FLAP + 0.04, 1, u), s * m.b]);
-      hinge.push(hx, hy - m.thick(s) * m.chord(s) * 0.3, 1);
+      const c = lerp(front, 1, u),
+        blunt = Math.min(1, Math.sqrt((c - front) / (o > 0 ? lip - front : 0.05))), // the round nose
+        under = o > 0 && c < lip + 0.008 ? 0.86 : 1; // clear of the skin over it
+      P.push([q.x - c * q.c, q.y + (camber(c, k) + o * yt(c) * blunt * under * q.t) * q.c, side * q.z]);
+      U.push([c, q.z]);
+      hinge.push(hx, hy - q.t * q.c * 0.3, follow);
     };
     for (let j = cs.length - 1; j >= 0; j--) pt(cs[j], 1);
     for (let j = 1; j < cs.length; j++) pt(cs[j], -1);
     rings.push(P);
     uv.push(U);
   }
-  const g = loft(rings, { uv, closed: false, flip: side < 0, capStart: true, capEnd: true });
+  const g = loft(rings, { uv, closed: false, flip: side < 0, capStart: true, capEnd: true, capUv: [PART + INK.paint, s0 * m.b] });
   // the flat ends turn round the same hinge as the ring they close
   for (const at of [0, rings.length - 1])
     for (let j = 0; j <= rings[0].length; j++)
       hinge.push(...hinge.slice(at * rings[0].length * 3, at * rings[0].length * 3 + 3));
   g.setAttribute('aHinge', new T.Float32BufferAttribute(hinge, 3));
   return g;
+}
+
+// Wicks, vortex generators, and what carries the flaps.
+function fittings(m, side, fuel) {
+  const list = [],
+    [s0, s1] = flapSpan(m),
+    k = m.size;
+  // follow: how much it goes with the flap
+  const put = (name, s, c, over, scale, follow = 0, dy = 0) => {
+    const p = wingPoint(m, s, c, over, side);
+    const [hx, hy] = wingPoint(m, s, FLAP, 0);
+    list.push({
+      name,
+      at: [p[0], p[1] + dy, p[2]],
+      scale: [scale[0], scale[1], side * scale[2]],
+      v: s * m.b,
+      hinge: [hx, hy - m.thick(s) * m.chord(s) * 0.3, follow],
+    });
+  };
+  for (const s of [0.76, 0.84, 0.92, 0.97]) put('wick', s, 0.995, 0, [0.2 * k, 0.2 * k, 0.2 * k]);
+  for (let i = 0; i < 14; i++) put('vane', lerp(s1 - 0.12, AILERON, i / 13), 0.16, 1, [0.075 * k, 0.07 * k, 0.075 * k], 0, -0.004);
+  for (let i = 0; i < 3; i++) {
+    const s = lerp(s0 + 0.09, s1 - 0.03, (i + 0.35) / 2.7),
+      c = m.chord(s);
+    if (m.flaps || m.jet) {
+      const R = c * 0.026 + fuel * 0.8,
+        size = [c * 0.74 + fuel * 3, R * 1.15, R];
+      put('canoe_front', s, 0.42, -0.75, size, 0);
+      put('canoe_back', s, 0.42, -0.75, size, 0.55);
+    } else put('flap_arm', s, 0.6, -0.9, [c * 0.2, c * 0.15, c * 0.13], 0.3);
+  }
+  return hang(list);
 }
 
 // The long pods under the wing that carry the flaps, and on fast wings some of the fuel.
@@ -164,17 +232,19 @@ export const flapSpan = (m) => {
   return [s0, m.flaps ? 0.74 : 0.62];
 };
 
+// Fast wings carry some of the fuel in the pods that hold the flaps, so they grow with it.
+const podFuel = (m) => (m.jet ? Math.cbrt(m.d.fuel / Math.max(20, m.S)) * 0.028 * m.size : 0);
+
 export function wingGeometry(m, side, low) {
-  const list = [wingSkin(m, side, low)],
-    [s0, s1] = flapSpan(m),
-    kink = m.wing === 'straight' ? null : 0.37;
-  if (kink && !low) list.push(flapPiece(m, side, s0, kink - 0.01, low), flapPiece(m, side, kink + 0.01, s1, low));
-  else if (!low) list.push(flapPiece(m, side, s0, s1, low));
-  if (!low && (m.flaps || m.jet)) {
-    const n = m.wing === 'straight' ? 3 : 3,
-      fuel = m.jet ? Math.cbrt(m.d.fuel / Math.max(20, m.S)) * 0.028 * m.size : 0;
-    for (let i = 0; i < n; i++) list.push(track(m, side, lerp(s0 + 0.09, s1 - 0.03, (i + 0.35) / (n - 0.3)), fuel));
-  }
+  const list = wingSkin(m, side, low),
+    [s0, s1] = flapSpan(m);
+  if (low) return join(list);
+  if (m.wing === 'straight') list.push(flapPiece(m, side, s0 + 0.002, s1 - 0.002, 1));
+  else list.push(flapPiece(m, side, s0 + 0.002, 0.368, 1), flapPiece(m, side, 0.372, s1 - 0.002, 1));
+  list.push(flapPiece(m, side, s1 + 0.003, AILERON - 0.002, 0));
+  if (part('canoe_front')) list.push(fittings(m, side, podFuel(m)));
+  else if (m.flaps || m.jet)
+    for (let i = 0; i < 3; i++) list.push(track(m, side, lerp(s0 + 0.09, s1 - 0.03, (i + 0.35) / 2.7), podFuel(m)));
   return join(list);
 }
 
@@ -198,13 +268,17 @@ function wingTip(p, side, R) {
     x = m.lead(1) - chord * 0.45,
     tank = m.tip === 'tank',
     main = m.colors[0];
-  kit.add(new T.SphereGeometry((tank ? 0.07 : 0.05) * m.size, 10, 8), {
-    color: side > 0 ? '#12c25a' : '#f0271c',
-    rough: 0.1,
-    at: tank ? [x + R * 4.4, 0, R * 0.2 * side] : [x + chord * 0.39, 0, 0],
-    scale: [1.7, 0.8, 0.8],
-  });
-  if (tank) {
+  const colour = side > 0 ? '#12c25a' : '#f0271c',
+    at = tank ? [x + R * 4.4, 0, R * 0.2 * side] : [x + chord * 0.33, 0, chord * 0.04 * side],
+    light = !far && part('tip_light');
+  if (light) kit.put(light, { inks: inks({ lamp: [colour, 0, 0.08] }), at, scale: (tank ? 0.16 : 0.17) * m.size });
+  else kit.add(new T.SphereGeometry(0.06 * m.size, 10, 8), { color: colour, rough: 0.1, at, scale: [1.7, 0.8, 0.8] });
+  if (tank && !far && part('tank')) {
+    // the same tank as under the wing, all in the airline's colour
+    const own = inks({ main: [main, 0, 0.24], paint: [main, 0, 0.24], lamp: [colour, 0, 0.08] });
+    kit.put(part('tank'), { inks: own, at: [x, 0, 0], scale: [R, R, R * side] });
+    kit.put(part('tank_arm'), { inks: p.ink, at: [x - R * 4.2, 0, side * R * 0.3], scale: [R * 1.7, R * 1.1, R * 0.1], rot: [side * Math.PI / 2, 0, 0] });
+  } else if (tank) {
     const band = (at) => (Math.abs(at - R * 1.3) < R * 0.32 ? CREAM : main);
     kit.add(drop(R, 4.5, 5.4, 0.4, 0.96, far ? 10 : 24), { color: main, rough: 0.22, at: [x, 0, 0], paint: band });
     const fin = new T.BoxGeometry(R * 1.8, R * 0.07, R * 1.1);
@@ -220,6 +294,11 @@ function fuelPod(p, s, R) {
     c = m.chord(s),
     paint = (x) => (x > R * 2.2 ? m.colors[0] : CREAM);
   const at = [m.lead(s) - c * 0.42, -R * 1.05 - c * 0.05, 0];
+  if (!far && part('tank')) {
+    kit.put(part('tank'), { inks: p.ink, at, scale: R });
+    kit.put(part('tank_arm'), { inks: p.ink, at: [at[0] + c * 0.02, at[1] + R * 0.9, 0], scale: [c * 0.55, c * 0.06 + R * 0.2, c * 0.045] });
+    return p.small(kit);
+  }
   kit.add(drop(R, 4.6, 5.6, 0.36, 0.95, far ? 9 : 22), { color: CREAM, rough: 0.24, at, paint });
   const post = new T.BoxGeometry(c * 0.5, R * 0.7 + c * 0.06, 0.05);
   kit.add(post, { color: CREAM, rough: 0.3, at: [m.lead(s) - c * 0.4, -R * 0.3 - c * 0.03, 0] });
@@ -233,7 +312,8 @@ function strut(p, side) {
     s = 0.52,
     thick = 0.11 + m.d.frame * 0.05,
     up = new T.Vector3(0, 1, 0);
-  kit.add(new T.CylinderGeometry(0.5, 0.5, 1, 14), { color: '#eceae4', rough: 0.3 });
+  if (!p.far && part('brace')) kit.put(part('brace'), { inks: p.ink, at: [0, -0.5, 0] });
+  else kit.add(new T.CylinderGeometry(0.5, 0.5, 1, 14), { color: '#eceae4', rough: 0.3 });
   const mesh = p.small(kit);
   const follow = (B) => {
     const low = new T.Vector3(-m.root * 0.12, -m.wy - m.r * 0.42, side * m.r * 0.86),
@@ -263,6 +343,9 @@ function wingPaint(p, braced) {
     uChord: m.root,
     uSpare: m.build === 'spare' || (m.strong && !braced) ? 1 : 0,
     uOpen: m.build === 'open' ? 1 : 0,
+    uReal: p.far ? 0 : 1,
+    uJet: m.jet ? 1 : 0,
+    uInk: inksFor(p),
     uEz: new T.Vector4(props[0] || 0, props[1] || 0, 0, 0),
   });
 }
@@ -279,7 +362,7 @@ export function addWing(p, side, engine) {
   mesh.frustumCulled = false;
   w.add(mesh);
 
-  const engines = m.mount === 'wing' ? m.es.map((s) => ({ s, g: engine(w, side, 'wing') })) : [],
+  const engines = m.mount === 'wing' ? m.es.map((s) => ({ s, g: engine(w, side, 'wing', s) })) : [],
     tankR = 0.13 + Math.cbrt(d.fuel) * 0.021,
     tk = group(w),
     tipOut = m.tip === 'tank' ? tankR * 0.55 : m.chord(1) * 0.06,

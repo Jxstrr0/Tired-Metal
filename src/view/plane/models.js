@@ -32,7 +32,10 @@ export const INKS = {
 const NAMES = Object.keys(INKS);
 export const INK = Object.fromEntries(NAMES.map((name, i) => [name, i])); // their numbers
 
-const shelf = new Map(); // name -> { pos, nor, mat, open, index, about }
+// In a painted skin, a point whose first uv number is over this is a small part with its own colour: PART + INK.steel, say.
+export const PART = 10;
+
+const shelf = new Map(); // name -> { pos, nor, mat, open, index, about }, and the files already read
 export const part = (name) => shelf.get(name);
 export const ready = () => shelf.size > 0;
 
@@ -43,12 +46,14 @@ export function readModels(file) {
   for (const name in list) shelf.set(name, unpack(file, 4 + long, list[name]));
 }
 
-// Fetches the parts. If they can't be had, or take longer than `patience` ms, the game goes on with the simple shapes.
-export async function loadModels(patience = 6000) {
+// Fetches a file of parts. If it can't be had, or takes longer than `patience` ms, the game goes on with the simple shapes.
+async function fetchParts(path, patience) {
   const late = new Promise((done) => setTimeout(done, patience));
-  const get = parts('models/planes.bin.gz').then(readModels);
-  await Promise.race([get.catch(() => {}), late]);
+  await Promise.race([parts(path).then((file) => shelf.has(path) || (readModels(file), shelf.set(path, true))).catch(() => {}), late]);
 }
+export const loadModels = (patience = 6000) => fetchParts('models/planes.bin.gz', patience);
+// Jet engines come later, because nobody can build one in the first years.
+export const loadJets = (patience = 6000) => fetchParts('models/jets.bin.gz', patience);
 
 function unpack(file, start, { at, points, corners, lo, size, about }) {
   let o = start + at;

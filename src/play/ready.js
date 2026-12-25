@@ -4,6 +4,7 @@ import { app, stage } from '../state.js';
 import * as THREE from 'three';
 import { makeMap } from '../view/map.js';
 import { buildLittlePlane } from '../view/plane/little.js';
+import { loadJets } from '../view/plane/models.js';
 import { warmEffects } from './effects.js';
 import { camera, renderer, strip } from './stage.js';
 import { start } from './start.js';
@@ -36,6 +37,7 @@ export async function firstPicture() {
 
 // One job at a time, each at a moment when nothing moves and nobody is touching the phone.
 const jobs = [
+  () => loadJets(),
   () => translate(warmEffects(), strip.scene),
   () => (stage.map ??= makeMap()),
   () => {

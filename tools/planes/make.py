@@ -1,4 +1,4 @@
-"""Makes every plane part and packs them into models/planes.bin.gz. Takes about ten seconds.
+"""Makes every plane part and packs them into models/planes.bin.gz and models/jets.bin.gz. Takes about ten seconds.
 
 Needs Python with Blender as a module:  pip install bpy numpy scipy scikit-image
   python tools/planes/make.py
@@ -20,17 +20,22 @@ def run(job):
 
 
 if __name__ == '__main__':
+    import jets
     import kit
     import props
 
     shapes = json.loads(subprocess.run(['node', os.path.join(HERE, 'shapes.mjs')], check=True, capture_output=True).stdout)
     jobs = [('nose', 'make', shape, deck) for deck, shape in shapes['noses'].items()]
     jobs += [('props', 'cowl', name) for name in props.COWLS]
-    jobs += [('props', 'blades'), ('gear', 'make')]
+    jobs += [('props', 'blades'), ('gear', 'make'), ('wing', 'make'), ('pods', 'make')]
+    jobs += [('jets', 'engine', name) for name in jets.JETS]
     parts, about = {}, {}
     with ProcessPoolExecutor() as pool:
         for made, facts in pool.map(run, jobs):
             parts.update(made)
             about.update(facts)
     os.makedirs(os.path.join(ROOT, 'models'), exist_ok=True)
-    kit.save(os.path.join(ROOT, 'models', 'planes.bin.gz'), parts, about)
+    # Jets have a file of their own, because nobody can build one in the first years.
+    jet = {name for name in parts if name.split('_')[-1] in jets.JETS or name.split('_')[0] == 'jet'}
+    for file, some in (('planes', parts.keys() - jet), ('jets', jet)):
+        kit.save(os.path.join(ROOT, 'models', file + '.bin.gz'), {name: parts[name] for name in parts if name in some}, about)

@@ -2,7 +2,8 @@
 // Its parts are in plane/: shape.js measures it, paint.js paints it, and each kind of part has its own file.
 // To look at one up close: node tools/studio.mjs
 import * as T from 'three';
-import { bodySkin, bullet, fairing, fin, tailplane, trinkets } from './plane/body.js';
+import { bodySkin, fairing, trinkets } from './plane/body.js';
+import { inksFor } from './plane/bits.js';
 import { inks, part } from './plane/models.js';
 import { breakBody, breakWing } from './plane/break.js';
 import { engineMaker } from './plane/engine.js';
@@ -11,6 +12,7 @@ import { Kit, clamp, skinOf } from './plane/geo.js';
 import { give, glass, lettering, parts, take, underneath } from './plane/paint.js';
 import { measure } from './plane/shape.js';
 import { findSpots } from './plane/spots.js';
+import { bullet, fin, tailplane } from './plane/tail.js';
 import { addWing } from './plane/wing.js';
 
 // Three colours for each new model of plane: main, second, dark.
@@ -223,6 +225,7 @@ function addBody(p, mk, name) {
     uWing: new T.Vector3(m.wx, m.root * 0.62, m.wy),
     uPanes: !far && part('nose_' + m.deck) ? 0 : 1, // paint the cockpit windows on, or leave it to the real ones
     uOpen: m.build === 'open' ? 1 : 0,
+    uStab: new T.Vector3(-m.L / 2 + m.r * 0.9 + m.sc * 0.5, m.sc * 0.62, m.tTail ? 0 : 1), // where a low tailplane tilts
     uText: lettering(name, `C-G${letter(mk * 7)}${letter(mk * 11 + 4)}${letter(mk * 5 + 9)}`),
   });
   const skin = mesh(bodySkin(m, far), paint),
@@ -262,15 +265,17 @@ function addTail(p) {
   const { m, far, mesh, group } = p,
     tail = group(p.body),
     flat = tailplane(m, far),
-    stab = group(tail, flat.x, flat.y, 0);
-  const upright = mesh(fin(m, far), p.paint('tail', { uFin: 1, uSpanM: m.th, uChord: (m.finRoot + m.finTip) / 2 })),
-    paint = p.paint('tail', { uFin: 0, uSpanM: m.sb, uChord: m.sc * 0.75 }),
+    stab = group(tail, flat.x, flat.y, 0),
+    look = { uInk: inksFor(p), uReal: far ? 0 : 1, uBoot: m.jet ? 0 : 1 };
+  const upright = mesh(fin(m, far), p.paint('tail', { ...look, uFin: 1, uSpanM: m.th, uChord: (m.finRoot + m.finTip) / 2 })),
+    paint = p.paint('tail', { ...look, uFin: 0, uSpanM: m.sb, uChord: m.sc * 0.75 }),
     sides = flat.pieces.map((shape) => mesh(shape, paint));
   tail.add(upright);
   stab.add(...sides);
   if (m.tTail) {
     const kit = p.kit();
-    kit.add(bullet(m), { color: m.colors[0], rough: 0.25 });
+    if (!far && part('bullet')) kit.put(part('bullet'), { inks: p.ink, scale: [m.finTip * 1.5, m.finTip * 0.125, m.finTip * 0.125] });
+    else kit.add(bullet(m), { color: m.colors[0], rough: 0.25 });
     stab.add(p.small(kit));
   }
   return { tail, stab, skins: [upright, ...sides] };
