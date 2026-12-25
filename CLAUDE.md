@@ -148,7 +148,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
   for you), `picture(path, { color })` for a texture that's a plain colour until its file arrives, `drop(texture)` when you leave,
   `ahead(paths)` for what might be next. Everything must look fine with only the plain colour.
 - `play/ready.js` builds the map and warms up the paint for smoke and wreckage while nobody touches the phone. Something slow the first time
-  it's shown? Add a job there.
+  it's shown? Add a job there. After the jobs it lays out the places your planes may go next, a step at a time (`strip.ahead`).
 - `tools/play.mjs` fails over 250 draw calls or 400,000 triangles in a view, 1.5 MB before the first plane (pictures aside), 12 MB for the
   whole game, or 90 MB of pictures on the graphics chip. A 1024 picture is about 5.6 MB there, whatever its file weighs.
 - A slider calls `setPlaneSoon()`, not `setPlane()`, so building planes never holds up the thumb.

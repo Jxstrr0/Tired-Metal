@@ -1112,7 +1112,8 @@ function castle(b, x, z) {
     b.add(new T.ConeGeometry(r * 1.16, r * 1.7, 12).translate(0, h + 2.5 + r * 0.85 + f, 0), '#6b6a70', x + dx, 0, z + dz);
   }
   const f = y - b.height(x, z);
-  b.block(34, 40, 26, stone, x - 4, z - 8, { ...side, row: 'stoneWindows', first: 'brick', y: f, parapet: 2 });
+  b.block(34, 40, 26, stone, x - 4, z - 8, { ...side, y: f, parapet: 2 });
+  for (const k of [-1, 1]) for (let i = 0; i < 9; i++) b.box(1.6, 3.4, 0.4, '#2b2d30', x - 14 + (i % 3) * 10, z - 8 + k * 13.1, y + 17 + Math.floor(i / 3) * 8 - b.height(x - 14 + (i % 3) * 10, z - 8 + k * 13.1));
   b.block(12, 54, 12, '#cfc0a2', x - 14, z - 14, { ...side, y: f, parapet: 2 });
   b.gabled(40, 15, 14, '#cbbd9f', '#a5573c', x + 12, z + 18, { y: f, row: 'stoneWindows', first: 'stoneWindows', gable: 'brick', roofRow: 'tiles', pitch: 0.9 });
   b.bar([x - 14, y + 54, z - 14], [x - 14, y + 68, z - 14], 0.4, '#e9e9e2', [0, 0, 0]);

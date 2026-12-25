@@ -6,7 +6,7 @@ import { daylight } from './light.js';
 import { buildingMaterial } from './world/buildings.js';
 import { bumps, groundMaterial, landMesh } from './world/land.js';
 import { LOOKS } from './world/places.js';
-import { layOut, waterAt } from './world/plan.js';
+import { KEPT, layOut, planned, waterAt } from './world/plan.js';
 import { asphaltColour, blend, gravelColour, paintMesh, sheet } from './world/runway.js';
 import { makeSky } from './world/sky.js';
 import { STORMS, makeStorm } from './world/storm.js';
@@ -181,9 +181,12 @@ export function makeStrip() {
     strike(camera) {
       if (bad) flashed = storm.strike(camera);
     },
-    // Work out a place you may go to next, while nothing is moving. Half the wait is in here.
-    ahead(r) {
-      shapes(r);
+    // Work out places you may go to next, while nothing is moving: nearly all of the wait is in here. One step of one
+    // place at a time, so a tap never waits long. False once there's nothing left to do.
+    ahead(places) {
+      const r = places.slice(0, KEPT - 1).find((r) => !planned(r.id)?.walls);
+      if (r) step(r);
+      return !!r;
     },
     tick(dt, eye) {
       if (water) water.uniforms.uTime.value += dt;
@@ -199,16 +202,20 @@ export function makeStrip() {
 
 // A place's plan, with its land and buildings as meshes. They stay with the plan, so coming back is quick.
 function shapes(r) {
-  const l = layOut(r),
+  while (!planned(r.id)?.walls) step(r);
+  return layOut(r);
+}
+// The plan first, then the land, then the buildings
+function step(r) {
+  if (!planned(r.id)) return layOut(r);
+  const l = planned(r.id),
     { look } = l;
   if (!l.land) {
     const [shore, rock, snow, grass] = ['#8b8468', look.rock || '#85837a', '#eef3f6', look.ground].map((c) => new T.Color(c));
     l.land = landMesh(l.height, l.len, l.map, (x, y, z, steep) =>
       y < (waterAt(look) || -1.4) + 0.6 ? shore : steep > 0.12 ? rock : look.snowAt && y > look.snowAt ? snow : grass,
     );
-  }
-  l.walls ??= l.b.mesh();
-  return l;
+  } else l.walls = l.b.mesh();
 }
 const wear = (mesh, material) => ((mesh.material = material), mesh);
 
