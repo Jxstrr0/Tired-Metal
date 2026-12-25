@@ -9,6 +9,7 @@ import { showAirline } from './screens/airline.js';
 import { showBench } from './screens/bench.js';
 import { showDeal } from './screens/deal.js';
 import { showIntro } from './screens/intro.js';
+import { showPlace } from './screens/place.js';
 import { showTestResult } from './screens/test-flight.js';
 import { showStormResult, yearTick } from './screens/year.js';
 import * as sim from './sim/index.js';
@@ -55,19 +56,31 @@ function overTick(dt) {
 }
 
 // Drag to look around the plane.
-let drag = null;
+let drag = null,
+  tapped = null; // where the thumb came down
 $('#c').onpointerdown = (e) => {
-  drag = [e.clientX, e.clientY];
+  drag = tapped = [e.clientX, e.clientY];
   lens.spinIdle = 0;
 };
 addEventListener('pointermove', (e) => {
   if (!drag) return;
+  if (app.mode === 'map') stage.map.drag(e.clientX - drag[0], e.clientY - drag[1], innerHeight);
   lens.orbit += (e.clientX - drag[0]) * 0.009;
   lens.tilt = clamp(lens.tilt + (e.clientY - drag[1]) * 0.005, 0.04, 1.2);
   drag = [e.clientX, e.clientY];
 });
-addEventListener('pointerup', () => (drag = null));
-addEventListener('pointercancel', () => (drag = null));
+addEventListener('pointerup', (e) => {
+  if (tapped && Math.hypot(e.clientX - tapped[0], e.clientY - tapped[1]) < 10) tapMap(...tapped);
+  drag = tapped = null;
+});
+addEventListener('pointercancel', () => (drag = tapped = null));
+
+// Tap a place on the map to open it, on any screen about running the airline.
+function tapMap(x, y) {
+  if (app.mode !== 'map' || !['air', 'place', 'plane', 'fleet', 'bank', 'deal'].includes(app.view)) return;
+  const id = stage.map.pick(x, y, camera, innerWidth, innerHeight);
+  if (sim.place(id)) showPlace(id);
+}
 
 // For tools/play.mjs, which plays the game by itself: it steps the clock and reads what's on.
 const TM = (window.TM = {

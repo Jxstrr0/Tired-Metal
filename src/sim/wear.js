@@ -7,8 +7,11 @@ export const storm = (s, r, k = 1) => 1 + r.gust * k * (s.kmh / 450) * (255 / (s
 // How much of the metal's life one year on this route uses up. It climbs steeply near the limit.
 export const fatigueYear = (s, r) => 0.5 * (storm(s, r) / s.limit / 0.9) ** 5;
 
+// Sea air eats metal however gently you fly. A thicker frame lasts longer.
+export const saltYear = (d, r) => (r.salt || 0) / d.frame;
+
 // Years before the wings crack.
-export const lasts = (d, r, s = stats(d)) => 1 / fatigueYear(s, r);
+export const lasts = (d, r, s = stats(d)) => 1 / (fatigueYear(s, r) + saltYear(d, r));
 
 export const fixCost = (p) => stats(p.d).price * 0.14;
 
