@@ -405,21 +405,23 @@ const CHECKS = {
       const thumb = (type, id, x, y = 250) =>
         p.evaluate(([type, pointerId, clientX, clientY]) =>
           document.querySelector('#c').dispatchEvent(new PointerEvent(type, { pointerId, clientX, clientY, bubbles: true })), [type, id, x, y]);
-      await p.evaluate(async () => { // all inside the page, so a busy computer can't slow the thumb down
+      await p.evaluate(() => { // 90 px in 160 ms by our own clock, so a busy computer can't slow the thumb down
         const c = document.querySelector('#c');
         const send = (type, clientX) => c.dispatchEvent(new PointerEvent(type, { pointerId: 1, clientX, clientY: 250, bubbles: true }));
+        let now = performance.now();
+        performance.now = () => now; // hides the real one until it's deleted below
         send('pointerdown', 100);
         for (let x = 110; x <= 200; x += 10) {
-          await new Promise((go) => setTimeout(go, 16));
+          now += 16;
           send('pointermove', x);
         }
         send('pointerup', 200); // straight after the last move
+        delete performance.now;
       });
       const [thrown] = await at();
-      // GitHub's machines can take half a second to draw one picture, so wait for it to glide instead of looking once
-      let glided = thrown;
-      for (let i = 0; i < 60 && glided <= thrown + 0.02; i++) {
-        await p.waitForTimeout(100);
+      let glided = thrown; // a busy computer may take a while to draw the next few frames
+      for (let i = 0; i < 20 && glided <= thrown + 0.02; i++) {
+        await p.waitForTimeout(250);
         [glided] = await at();
       }
       assert.ok(glided > thrown + 0.02, `it didn't glide: ${thrown} to ${glided}`);

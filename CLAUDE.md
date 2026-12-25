@@ -62,6 +62,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `view/cracks.js`, `play/hangar.js` | cracks and patches on the plane, and walking around it in the hangar | metal fatigue |
 | `play/` | the stage, camera, effects, flights, how a place can end one (`endings.js`), the fleet on the map | flights: plane engineering; endings: routes and airfields |
 | `screens/` | one file per screen | whoever owns the subject |
+| `css/style.css`, `css/airline.css`, `ui/icons.js`, `ui/dials.js`, `look/` | the look: colours, type, buttons, icons, dials, the panel's paint and wear (made by `tools/look.py`) | the interface thread |
 | `ui/sheet.js`, `state.js`, `main.js` | the page, what's going on now, the start | the build thread |
 | `screens/menu.js`, `screens/saves.js`, `css/menu.css` | the start page, Settings, Help, and the Saves screen | start page and settings |
 | `play/start.js` | the start page's view: your newest plane flying over the place it works, with its own camera | start page and settings |
@@ -172,6 +173,21 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
   materials, use `InstancedMesh`, merge what never moves. `tools/play.mjs` prints the cost and fails past its `BUDGET`.
 - Free what you replace: `dispose()` geometry, materials, pictures and `InstancedMesh`es, and set a canvas's width to 0.
 - `sound.js` must make its lasting sounds inside `onStart()`, because iOS can take the sound away and it starts over.
+
+## The look of the page
+
+Kelbo picked "Flight deck" (25 Dec 2026): the page is a dark instrument panel, and the world outside the window stays bright.
+
+- Use the variables at the top of `css/style.css`, never a new colour. The one typeface is B612, drawn for Airbus cockpits. It's wide,
+  so check new words at 360 px.
+- One red button (`go`) on a screen: the thing you most likely want next. Anything else is a plain `button` or an `opt`. Add `guard`, the
+  striped surround, only when it sets off something you can't take back: a take-off, a year, a new plane, a new airline.
+- A lit cream button (`on`) is the one that's picked. Amber means soon or not sure, red means bad news. Warning lights (`need`) are only
+  for things that need the player this year.
+- How close something is to a limit goes on a dial (`ui/dials.js`), always with the number or words beside it.
+- `turnTo(id, words)` (`ui/sheet.js`) rolls the year and money drums. Never set their text yourself.
+- `data-age` on `<html>` goes from 0 to 3 with the years: the paint wears off the panels.
+- A new icon is one path in `ui/icons.js`, and always has words beside it or an `aria-label`.
 
 ## Adding a place
 
