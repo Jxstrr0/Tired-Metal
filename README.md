@@ -11,4 +11,4 @@ In development by Longlight Interactive. **Play it:** https://tiredmetal.longlig
 
 `CLAUDE.md` says where everything lives. `HANDOFF.md` is where the idea started.
 
-three.js is MIT (`vendor/three-LICENSE.txt`). The Barlow fonts are under the Open Font License (`fonts/OFL.txt`).
+three.js is MIT (`vendor/three-LICENSE.txt`). The B612 typeface, drawn for Airbus cockpits, is under the Open Font License (`fonts/OFL.txt`).
