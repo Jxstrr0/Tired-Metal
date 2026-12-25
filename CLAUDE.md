@@ -55,6 +55,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `view/cracks.js`, `view/hangar.js`, `play/hangar.js` | cracks and patches on the plane, and the hangar to see them in | metal fatigue |
 | `play/` | the stage, camera, effects, flights, how a place can end one (`endings.js`), the fleet on the map | flights: plane engineering; endings: routes and airfields |
 | `screens/` | one file per screen | whoever owns the subject |
+| `css/style.css`, `css/airline.css`, `ui/icons.js`, `look/` | the look: colours, type, buttons, icons, the metal pictures (made by `tools/look.py`) | the interface thread |
 | `ui/sheet.js`, `state.js`, `main.js` | the page, what's going on now, the start | the build thread |
 | `screens/menu.js`, `screens/saves.js`, `css/menu.css` | the start screen, Settings, Help, and the Saves screen | the launch thread |
 | `site/` | everything that ties it to longlight.games (below) | the launch thread |
@@ -130,6 +131,15 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
   materials, use `InstancedMesh`, merge what never moves. `tools/play.mjs` prints the cost and fails past its `BUDGET`.
 - Free what you replace: `dispose()` geometry, materials, pictures and `InstancedMesh`es, and set a canvas's width to 0.
 - `sound.js` must make its lasting sounds inside `onStart()`, because iOS can take the sound away and it starts over.
+
+## The look of the page
+
+- Use the variables at the top of `css/style.css`, never a new colour. `--stencil` is for big words only, `--label` for names, buttons
+  and numbers, `--text` for sentences.
+- One red button (`go`) on a screen: the thing you most likely want next. Anything else is a plain `button` or an `opt`.
+- Green (`on`) means picked, amber means soon or not sure, red words mean bad news.
+- `data-age` on `<html>` goes from 0 to 3 with the years: the panels get grubbier and the red paint chips.
+- A new icon is one path in `ui/icons.js`, and always has words beside it or an `aria-label`.
 
 ## Adding a place
 

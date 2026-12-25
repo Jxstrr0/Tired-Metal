@@ -8,6 +8,7 @@ import { redesign, routeStatus } from './bench.js';
 import { showPlane } from './plane.js';
 import { rivalButton, showRival } from './rival.js';
 import { app } from '../state.js';
+import { icon } from '../ui/icons.js';
 import { onTap, show } from '../ui/sheet.js';
 import { money, whole, yearsText } from '../util.js';
 
@@ -36,7 +37,7 @@ export function showPlace(id) {
     ${deals.map((o) => `<p class="ask">${sim.KINDS[o.kind].who} pays ${money(o.pay)} a year until ${o.until} for ${lower(sim.KINDS[o.kind].say(o.need))}</p>`).join('')}
     ${rivalButton(t)}
     ${here.length ? paces(id, here) : ''}
-    ${here.map((p) => `<button class="place" data-plane="${p.id}"><b>${sim.planeName(p)}</b><span></span>${wearBar([p], `cracks in ${yearsText(sim.yearsLeft(game, p))} at this pace`)}</button>`).join('')}
+    ${here.map((p) => `<button class="place" data-plane="${p.id}"><b>${sim.planeName(p)}</b><span></span>${wearBar([p], `cracks in ${yearsText(sim.yearsLeft(game, p))} at this pace`)}${icon('go', 18)}</button>`).join('')}
     ${open ? '' : `<button class="opt go" id="open" ${game.cash < r.setup ? 'disabled' : ''}>Open it<small>${money(r.setup)} for a counter, fuel and a crew. It stays open for good.</small></button>`}
     ${sends.length ? `<h2 class="sub">Send a plane</h2>${sends.map((s) => `<button class="opt" data-send="${s.p.id}">${sim.planeName(s.p)}, ${s.p.route ? `from ${sim.routeOf(s.p).name}` : 'parked'}<small>${signed(s.gain)} a year in all. Cracks in ${yearsText(s.years)} there.</small></button>`).join('')}` : ''}
     ${open && !here.length && !sends.length ? `<p class="lead">${whyNot(r)}</p>` : ''}

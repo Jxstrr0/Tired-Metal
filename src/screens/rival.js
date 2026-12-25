@@ -7,6 +7,7 @@ import { showAirline, signed } from './airline.js';
 import { redesign } from './bench.js';
 import { showPlace } from './place.js';
 import { app } from '../state.js';
+import { icon } from '../ui/icons.js';
 import { onTap, show } from '../ui/sheet.js';
 import { plural, whole } from '../util.js';
 
@@ -17,7 +18,7 @@ export function rivalButton(line) {
   const c = sim.contest(app.game, line);
   if (!c) return '';
   const { name, colors } = sim.rivalOf(c.s);
-  return `<button class="need rival" id="rival"><i class="who" style="background:${colors[0]}"></i>${name} ${c.coming ? `is coming in ${c.s.from}` : `takes ${sim.inTen(c.share)} people`}<small>${edge(c)}</small></button>`;
+  return `<button class="need rival" id="rival"><i class="who" style="background:${colors[0]}"></i><span>${name} ${c.coming ? `is coming in ${c.s.from}` : `takes ${sim.inTen(c.share)} people`}<small>${edge(c)}</small></span>${icon('go')}</button>`;
 }
 // The main reason people pick one airline over the other
 const edge = (c) =>

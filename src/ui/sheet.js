@@ -3,6 +3,7 @@ import * as sim from '../sim/index.js';
 import * as sound from '../sound.js';
 import { app } from '../state.js';
 import { money } from '../util.js';
+import { icon } from './icons.js';
 
 export const $ = (s) => document.querySelector(s);
 
@@ -48,15 +49,19 @@ export const menu = { show() {} };
 const isBusy = () =>
   ['roll', 'climb', 'pull', 'fall', 'slide', 'storm', 'out', 'sink', 'ridge', 'overrun', 'splash'].includes(app.mode);
 
+// The panels get grubbier and the paint chips as the airline gets older. css/style.css has the three stages.
+const AGES = [1988, 1998, 2010];
+
 export function paintHud() {
+  document.documentElement.dataset.age = AGES.filter((y) => app.game.year >= y).length;
   const air = app.view !== 'intro' && !isBusy();
   hud.innerHTML =
     (app.view === 'intro'
-      ? '<span class="pill num">Tired Metal</span>'
-      : `<span class="pill">${Math.min(app.game.year, sim.END_YEAR)}</span><span class="pill" id="cash">${money(app.game.cash)}</span>`) +
-    `<button id="mute">${sound.on ? 'Sound on' : 'Sound off'}</button>` +
+      ? '<div class="plate"><span class="pill">Tired Metal</span></div>'
+      : `<div class="plate"><span class="pill">${Math.min(app.game.year, sim.END_YEAR)}</span><span class="pill" id="cash">${money(app.game.cash)}</span></div>`) +
+    `<button id="mute" aria-label="Sound" aria-pressed="${sound.on}">${icon(sound.on ? 'sound' : 'quiet')}</button>` +
     (air && app.game.planes.length && app.view === 'bench' ? '<button id="back">Airline</button>' : '') +
-    (app.view === 'air' ? '<button id="menu">Menu</button>' : '');
+    (app.view === 'air' ? `<button id="menu" aria-label="Menu">${icon('menu')}</button>` : '');
   $('#mute').onclick = () => {
     sound.wake();
     sound.setOn(!sound.on);

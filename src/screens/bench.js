@@ -10,6 +10,7 @@ import { save } from '../save.js';
 import { showBuild } from './build.js';
 import { catchOf, findFixes, knownChecks } from './lesson.js';
 import { app } from '../state.js';
+import { icon } from '../ui/icons.js';
 import { $, onTap, sheet, show } from '../ui/sheet.js';
 import { clamp, money, whole, yearsText } from '../util.js';
 
@@ -257,7 +258,7 @@ export function showBench(msg) {
       .join('')}</div>
   <div class="checks"></div><p id="about"></p>
   <div class="parts">${Object.entries(PARTS)
-    .map(([k, v]) => `<button data-p="${k}" class="${k === app.part ? 'on' : ''}">${v[0]}</button>`)
+    .map(([k, v]) => `<button data-p="${k}" class="${k === app.part ? 'on' : ''}">${icon(k)}${v[0]}</button>`)
     .join('')}</div>
   <div class="dial"><b class="num" id="val"></b><span>${aboutChoice(choices) || about}</span></div>
   ${lim ? `<input type="range" id="sl" aria-label="${name}" min="${lim[0]}" max="${lim[1]}" step="${lim[2]}" value="${app.design[app.part]}">` : ''}${choices.map(pickRow).join('')}

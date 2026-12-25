@@ -40,7 +40,7 @@ export function showStart(screen = where) {
     'start',
     `<h1>Tired Metal</h1><p>${summary(game)}</p>
     <button class="go wide" id="on">Continue</button>
-    ${backupDue() ? '<button class="need" id="due">Back up your airline<small>Then a lost phone can\'t take it with it.</small></button>' : ''}
+    ${backupDue() ? '<button class="need" id="due"><span></span><span>Back up your airline<small>Then a lost phone can\'t take it with it.</small></span></button>' : ''}
     ${menuRow()}`,
     'bench',
   );

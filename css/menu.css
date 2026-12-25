@@ -25,20 +25,17 @@
 textarea {
   width: 100%;
   padding: 10px 12px;
-  border: 2px solid var(--line);
-  border-radius: 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
   resize: none;
   color: var(--ink);
-  background: #f5f8fb;
-  font:
-    500 16px/1.35 Barlow,
-    Arial,
-    sans-serif;
+  background: var(--shine);
+  font: 500 16px/1.35 var(--text);
   overflow-wrap: anywhere;
 }
 textarea:focus-visible,
 a:focus-visible {
-  outline: 3px solid #f28a1e;
+  outline: 3px solid var(--ink);
   outline-offset: 2px;
 }
 textarea,
@@ -48,9 +45,6 @@ textarea,
 }
 #sheet .code {
   color: var(--ink);
-  font:
-    700 26px/1.2 'Barlow Condensed',
-    Arial,
-    sans-serif;
+  font: 800 26px/1.2 var(--label);
   letter-spacing: 0.04em;
 }

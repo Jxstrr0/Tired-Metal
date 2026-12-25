@@ -16,6 +16,7 @@ import { showPlane } from './plane.js';
 import { showRival } from './rival.js';
 import { startYear } from './year.js';
 import { app } from '../state.js';
+import { icon } from '../ui/icons.js';
 import { onTap, show } from '../ui/sheet.js';
 import { clamp, money, plural, whole } from '../util.js';
 
@@ -29,6 +30,10 @@ const GO = {
   plane: showPlane,
   rival: showRival,
 };
+
+// The drawing beside each of those lines
+const ICONS = { bank: 'money', deal: 'paper', order: 'paper', place: 'place', rival: 'place' };
+const needIcon = (n) => (n.key.startsWith('metal') ? 'crack' : ICONS[n.go[0]] || 'plane');
 
 export function showAirline() {
   const game = app.game;
@@ -47,10 +52,10 @@ export function showAirline() {
   show(
     'air',
     `${first ? '<p class="lead">Your planes are on the routes that suit them. Tap a route to change it.</p>' : ''}
-    ${needs.map((n, i) => `<button class="need ${n.rank >= 60 ? 'now' : ''}" data-need="${i}">${n.title}<small>${n.words}</small></button>`).join('')}
+    ${needs.map((n, i) => `<button class="need ${n.rank >= 60 ? 'now' : ''}" data-need="${i}">${icon(needIcon(n), 26)}<span>${n.title}<small>${n.words}</small></span>${icon('go')}</button>`).join('')}
     ${flown.map(flownRow).join('')}
     ${others.map(emptyRow).join('')}
-    <div class="bar"><button class="alt" id="fleet">Planes</button><button class="alt" id="bank">Money</button><button class="alt" id="des">Design</button><button class="alt ${canBuyTech(game) ? 'new' : ''}" id="tech">Tech</button><button class="go" id="yr">${sim.short(game) ? 'Pay the bills' : `Fly ${game.year}<small>about ${signed(next)}</small>`}</button></div>`,
+    <div class="bar"><button id="fleet">${icon('plane')}Planes</button><button id="bank">${icon('money')}Money</button><button id="des">${icon('design')}Design</button><button class="${canBuyTech(game) ? 'new' : ''}" id="tech">${icon('wrench')}Workshop</button><button class="go" id="yr">${sim.short(game) ? 'Pay the bills' : `Fly ${game.year}<small>about ${signed(next)}</small>`}</button></div>`,
   );
   onTap('[data-need]', (b) => {
     const [screen, what] = needs[+b.dataset.need].go;
@@ -78,11 +83,11 @@ function flownRow(t) {
     deal ? 'contract' : '',
     t.rival ? `against ${sim.rivalOf(sim.rivalAt(app.game, t.r.id)).name}` : '',
   ];
-  return `<button class="place" data-place="${t.r.id}"><b>${t.r.name}</b><b class="${t.profit < 0 ? 'bad' : ''}">${signed(t.profit)}</b><small>${facts.filter(Boolean).join(', ')}</small>${wearBar(t.planes.map(([p]) => p))}</button>`;
+  return `<button class="place" data-place="${t.r.id}"><b>${t.r.name}</b><b class="${t.profit < 0 ? 'bad' : ''}">${signed(t.profit)}</b><small>${facts.filter(Boolean).join(', ')}</small>${wearBar(t.planes.map(([p]) => p))}${icon('go', 18)}</button>`;
 }
 
 const emptyRow = (t) =>
-  `<button class="place empty" data-place="${t.r.id}"><b>${t.r.name}</b><span></span><small>${sim.isOpen(app.game, t.r) ? 'Nobody flies there.' : `Costs ${money(t.r.setup)} to open.`} ${whole(t.want)} people a day want to go${t.rival ? `, after ${sim.rivalOf(sim.rivalAt(app.game, t.r.id)).name}` : ''}</small></button>`;
+  `<button class="place empty" data-place="${t.r.id}"><b>${t.r.name}</b><span></span><small>${sim.isOpen(app.game, t.r) ? 'Nobody flies there.' : `Costs ${money(t.r.setup)} to open.`} ${whole(t.want)} people a day want to go${t.rival ? `, after ${sim.rivalOf(sim.rivalAt(app.game, t.r.id)).name}` : ''}</small>${icon('go', 18)}</button>`;
 
 // How worn the most tired of these planes is. A crack only shows here once somebody has found it.
 export const wearBar = (ps, words) => {
