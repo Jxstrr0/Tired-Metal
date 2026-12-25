@@ -3,6 +3,9 @@ import { app } from '../state.js';
 import { bits, chutes } from './effects.js';
 
 let awakeUntil = 0;
+let touchedAt = 0;
+let most = 60; // pictures a second, 30 with Battery saver on
+export const setMostFrames = (n) => (most = n);
 
 // Draw for a few more seconds. Any touch does this already. Call it if the view changes by itself,
 // such as a picture that finishes loading.
@@ -10,8 +13,12 @@ export function wakeView(seconds = 3) {
   awakeUntil = Math.max(awakeUntil, performance.now() + seconds * 1000);
 }
 
+function touched() {
+  touchedAt = performance.now();
+  wakeView();
+}
 for (const touch of ['pointerdown', 'pointermove', 'pointerup', 'click', 'input', 'keydown', 'wheel'])
-  addEventListener(touch, () => wakeView(), { capture: true, passive: true });
+  addEventListener(touch, touched, { capture: true, passive: true });
 document.addEventListener('visibilitychange', () => wakeView());
 
 // The design screen, the map and the hangar stand still. So does a crash, once the pieces and the pilots are down.
@@ -23,7 +30,11 @@ function standingStill() {
 
 // How often to draw: 60 times a second in the air, 30 when only the scenery drifts, 0 to sleep.
 export function drawRate(now = performance.now()) {
-  const touched = now < awakeUntil;
-  if (standingStill()) return touched ? 60 : 0;
-  return app.mode === 'over' && !touched ? 30 : 60;
+  const awake = now < awakeUntil;
+  if (app.mode === 'start') return awake || now < touchedAt + 20000 ? 30 : 0; // the start page turns slowly for a while
+  if (standingStill()) return awake ? most : 0;
+  return app.mode === 'over' && !awake ? 30 : most;
 }
+
+// True when nothing moves and nobody has touched anything lately, so a short freeze wouldn't show.
+export const isQuiet = () => !document.hidden && drawRate() === 0;

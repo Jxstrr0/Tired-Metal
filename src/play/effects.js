@@ -13,6 +13,20 @@ const cube = new THREE.BoxGeometry(1, 1, 1);
 
 const puffG = new THREE.IcosahedronGeometry(1, 1);
 
+// One of each, never shown, so their paint is ready before the first crash (see ready.js). They're kept, because
+// three.js forgets paint nobody uses.
+let kept;
+export function warmEffects() {
+  if (kept) return kept;
+  kept = new THREE.Group();
+  kept.add(
+    new THREE.Mesh(puffG, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.75 })),
+    new THREE.Mesh(cube, new THREE.MeshStandardMaterial()),
+    new THREE.Mesh(cube, new THREE.MeshStandardMaterial({ side: 2 })), // a parachute
+  );
+  return kept;
+}
+
 export function clearBits() {
   [...bits.map((b) => b.o), ...puffs.map((b) => b.o), ...chutes.map((c) => c.o)].forEach((o) => o.removeFromParent());
   bits = [];
