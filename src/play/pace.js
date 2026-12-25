@@ -28,7 +28,7 @@ function setRatio(r) {
 }
 
 function watch(ms) {
-  if (ms > 100) return; // a hiccup, like a new place being built
+  if (ms > 250) return; // a hiccup, like a new place being built
   note(ms);
   batch.push(ms);
   if (batch.length < BATCH) return;

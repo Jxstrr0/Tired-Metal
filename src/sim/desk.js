@@ -1,0 +1,139 @@
+// What needs you this year. The airline runs itself as you left it, so this list is short on
+// purpose: the three things most worth a decision, each with somewhere to go and do it.
+import { credit, short } from './bank.js';
+import { KINDS, standing } from './contracts.js';
+import { bestPlace, forecast, roomLeft, saleValue, typeCosts, yearsLeft } from './manage.js';
+import { place } from './places.js';
+
+const M = (v) => `$${Math.abs(v).toFixed(1)}M`,
+  n0 = (v) => Math.round(v).toLocaleString('en-CA');
+const count = (n) => ['No', 'One', 'Two', 'Three'][n] || String(n);
+export const planeName = (p) => `Mk ${p.mk || 1}`;
+
+// `worry` comes from the metal rules: how concerned to be about a plane, from what the player
+// knows. Each item is { key, rank, title, words, go: [screen, what] }, highest rank first.
+export function desk(game, { worry, max = 3 } = {}) {
+  const out = [],
+    add = (rank, key, title, words, go) => out.push({ rank, key, title, words, go });
+  const fc = forecast(game),
+    need = short(game);
+  if (need)
+    add(
+      100,
+      'short',
+      `You're ${M(need)} short`,
+      credit(game) > 0.05
+        ? 'Borrow against the planes, or sell one.'
+        : 'The bank has lent all it will. Sell a plane to keep flying.',
+      ['bank'],
+    );
+
+  for (const o of game.deals || []) {
+    const st = standing(game, o, fc),
+      r = place(o.place),
+      now = game.year >= o.from;
+    if (st.ok) continue;
+    const cost = !now
+      ? `It starts in ${o.from}.`
+      : o.strikes
+        ? 'Miss again and you lose the contract.'
+        : `It costs ${M(o.fine)} if you miss.`;
+    add(!now ? 55 : o.strikes ? 90 : 80, 'deal' + o.id, `${KINDS[o.kind].who} at ${r.name}`, `${st.why}. ${cost}`, [
+      'deal',
+      o.id,
+    ]);
+  }
+  for (const o of game.offers || []) {
+    const st = standing(game, o, fc),
+      state = st.ok ? 'You already do it.' : st.have.length ? `${st.why}.` : "It needs a plane you don't have.";
+    add(
+      48,
+      'offer' + o.id,
+      `${KINDS[o.kind].who} at ${place(o.place).name}`,
+      `${M(o.pay)} a year for ${o.years} years. ${state}`,
+      ['deal', o.id],
+    );
+  }
+  if (worry)
+    for (const p of game.planes) {
+      const w = worry(game, p);
+      if (w?.level)
+        add(
+          w.level > 1 ? 75 : 40,
+          'metal' + p.id,
+          `${planeName(p)}${p.route ? ` at ${place(p.route).name}` : ''}`,
+          w.words,
+          ['plane', p.id],
+        );
+    }
+
+  for (const t of fc) {
+    if (!t.planes.length) continue;
+    const full = t.room ? t.carried / t.room : 1,
+      left = t.want - t.carried;
+    const tired = t.planes.map(([p]) => ({ p, y: yearsLeft(game, p, t.r) })).sort((a, b) => a.y - b.y)[0];
+    if (!worry && tired.y < 1.5)
+      add(
+        60,
+        'worn' + tired.p.id,
+        `${t.r.name} is wearing out ${planeName(tired.p)}`,
+        `The wings crack in about ${tired.y < 0.75 ? 'a season' : 'a year'} there. Move it, rest it or bring it in.`,
+        ['plane', tired.p.id],
+      );
+    if (t.profit < -0.05)
+      add(
+        50 + Math.min(10, -t.profit * 5),
+        'loss' + t.r.id,
+        `${t.r.name} loses ${M(t.profit)} a year`,
+        full < 0.6
+          ? `${n0((1 - full) * 100)}% of the seats fly empty. A smaller plane would do.`
+          : 'The plane costs more to run than the tickets bring in.',
+        ['place', t.r.id],
+      );
+    else if (left > Math.max(15, t.want * 0.35) && roomLeft(game) > 0)
+      add(
+        20 + (left / t.want) * 15,
+        'left' + t.r.id,
+        `${n0(left)} people a day left behind`,
+        `${t.r.name} could fill more seats than you send.`,
+        ['place', t.r.id],
+      );
+  }
+
+  // p.standby means the player parked it on purpose
+  const idle = game.planes.filter((p) => p.route == null && !p.standby);
+  if (idle.length) {
+    const one = idle.length === 1,
+      b = bestPlace(game, idle[0]),
+      work = b && b.worth > 0.1;
+    add(
+      work ? 52 : 22,
+      'idle',
+      `${count(idle.length)} ${one ? 'plane has' : 'planes have'} nothing to do`,
+      work
+        ? `${planeName(idle[0])} would earn about ${M(b.adds)} a year at ${place(b.id).name}.`
+        : `Keep ${one ? 'it' : 'them'} on standby, or sell for ${M(idle.reduce((a, p) => a + saleValue(game, p), 0))}.`,
+      ['plane', idle[0].id],
+    );
+  }
+  const types = typeCosts(game),
+    cost = types.reduce((a, t) => a + t.cost, 0);
+  if (types.length > 1 && cost > 0.5)
+    add(
+      18,
+      'types',
+      `${types.length + 1} different designs`,
+      `Parts and training for the extra ones cost ${M(cost)} a year.`,
+      ['fleet'],
+    );
+
+  // one line for each place or plane is enough, and the most serious one wins
+  const seen = new Set();
+  return out
+    .sort((a, b) => b.rank - a.rank)
+    .filter((x) => {
+      const k = x.go.join();
+      return !seen.has(k) && seen.add(k);
+    })
+    .slice(0, max);
+}

@@ -1,0 +1,112 @@
+// One place: how hard you fly it, and which planes go.
+import * as sim from '../sim/index.js';
+import * as sound from '../sound.js';
+import { goToMap } from '../play/fleet.js';
+import { save } from '../save.js';
+import { showAirline, signed, wearBar } from './airline.js';
+import { redesign, routeStatus } from './bench.js';
+import { showPlane } from './plane.js';
+import { app } from '../state.js';
+import { onTap, show } from '../ui/sheet.js';
+import { money, whole, yearsText } from '../util.js';
+
+export function showPlace(id) {
+  const game = app.game,
+    r = sim.place(id),
+    open = sim.isOpen(game, r),
+    [t] = sim.forecast(game, game.year, [r]),
+    here = t.planes.map(([p]) => p),
+    deals = game.deals.filter((o) => o.place === id),
+    sends = open ? couldSend(id) : [];
+
+  const people = here.length
+    ? `You carry ${whole(t.carried)} of the ${whole(t.want)} people who want to go each day.`
+    : `${whole(t.want)} people a day want to go.`;
+  show(
+    'place',
+    `<h1>${r.name}</h1><p>${r.what}, ${whole(r.dist)} km away. ${people}</p>
+    <p class="asks">${sim
+      .asks(r)
+      .filter((a) => !a.text.endsWith('km away'))
+      .slice(0, 3)
+      .map((a) => `<span>${a.text}</span>`)
+      .join('')}</p>
+    ${deals.map((o) => `<p class="ask">${sim.KINDS[o.kind].who} pays ${money(o.pay)} a year until ${o.until} for ${lower(sim.KINDS[o.kind].say(o.need))}</p>`).join('')}
+    ${here.length ? paces(id, here) : ''}
+    ${here.map((p) => `<button class="place" data-plane="${p.id}"><b>${sim.planeName(p)}</b><span></span>${wearBar([p], `cracks in ${yearsText(sim.yearsLeft(game, p))} at this pace`)}</button>`).join('')}
+    ${open ? '' : `<button class="opt go" id="open" ${game.cash < r.setup ? 'disabled' : ''}>Open it<small>${money(r.setup)} for a counter, fuel and a crew. It stays open for good.</small></button>`}
+    ${sends.length ? `<h2 class="sub">Send a plane</h2>${sends.map((s) => `<button class="opt" data-send="${s.p.id}">${sim.planeName(s.p)}, ${s.p.route ? `from ${sim.routeOf(s.p).name}` : 'parked'}<small>${signed(s.gain)} a year in all. Cracks in ${yearsText(s.years)} there.</small></button>`).join('')}` : ''}
+    ${open && !here.length && !sends.length ? `<p class="lead">${whyNot(r)}</p>` : ''}
+    <div class="row"><button class="alt" id="back">Back</button><button class="${here.length || sends.length || !open ? 'alt' : 'go'}" id="des">Design for here</button></div>`,
+  );
+  onTap('[data-pace]', (b) => {
+    sim.setPace(game, id, b.dataset.pace);
+    showPlace(id);
+  });
+  onTap('[data-plane]', (b) => showPlane(+b.dataset.plane));
+  onTap('[data-send]', (b) => {
+    sendTo(
+      game.planes.find((p) => p.id === +b.dataset.send),
+      id,
+    );
+    showPlace(id);
+  });
+  onTap('#open', () => {
+    sim.openPlace(game, r);
+    sound.good();
+    showPlace(id);
+  });
+  onTap('#back', showAirline);
+  onTap('#des', () => {
+    app.route = id;
+    redesign();
+  });
+  save();
+}
+
+const lower = (s) => s[0].toLowerCase() + s.slice(1);
+
+export function sendTo(p, id) {
+  p.route = id;
+  p.standby = false;
+  goToMap(); // the little planes move to their new places
+}
+
+// The three paces, each with what it would earn here and how long the metal would last
+function paces(id, here) {
+  const game = app.game,
+    now = game.pace[id] || 'steady';
+  const buttons = Object.entries(sim.PACES).map(([key, pace]) => {
+    sim.setPace(game, id, key);
+    const profit = sim.forecast(game, game.year, [sim.place(id)])[0].profit,
+      years = Math.min(...here.map((p) => sim.yearsLeft(game, p)));
+    return `<button data-pace="${key}" class="${key === now ? 'on' : ''}" aria-pressed="${key === now}">${pace.name}<small>${signed(profit)}<br>${lasts(years)}</small></button>`;
+  });
+  sim.setPace(game, id, now);
+  return `<div class="pace">${buttons.join('')}</div>`;
+}
+const lasts = (y) =>
+  y > 20
+    ? 'lasts 20+ years'
+    : y < 1
+      ? 'cracks this year'
+      : `lasts ${Math.round(y)} ${Math.round(y) === 1 ? 'year' : 'years'}`;
+
+// Planes that could come here, best change for the whole airline first
+function couldSend(id) {
+  const game = app.game;
+  return game.planes
+    .filter((p) => p.route !== id && sim.fit(p.d, sim.place(id)).ok)
+    .map((p) => {
+      const there = sim.placeValue(game, p, id),
+        now = p.route ? sim.placeValue(game, p, p.route) : null;
+      return { p, years: there.years, gain: there.adds - (now ? now.adds : -sim.PARKED) };
+    })
+    .sort((a, b) => b.gain - a.gain)
+    .slice(0, 3);
+}
+
+function whyNot(r) {
+  const p = app.game.planes.at(-1);
+  return p ? `None of your planes can fly here. ${sim.planeName(p)}: ${routeStatus(p.d, r)}.` : 'You have no planes.';
+}

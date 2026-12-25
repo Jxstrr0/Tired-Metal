@@ -1,11 +1,9 @@
 // Where the camera goes in each mode. It leaves room for the sheet at the bottom of the screen.
 import { camera, strip } from './stage.js';
-import { app, lens } from '../state.js';
+import { app, lens, stage } from '../state.js';
 import * as THREE from 'three';
 import { sheet } from '../ui/sheet.js';
-import { calm, clamp } from '../util.js';
-
-let sway = 0; // the slow drift over the map
+import { calm } from '../util.js';
 
 const look = new THREE.Vector3();
 
@@ -17,24 +15,14 @@ export function moveCamera(dt) {
     wide = W >= 900,
     sh = sheet.offsetHeight,
     onMap = app.mode === 'map' || app.mode === 'year';
+  if (onMap) return stage.map.aim(camera, W, H, { left: wide && sh ? 460 : 0, bottom: wide ? 0 : sh }, dt);
   camera.aspect = W / H;
   const px = wide && sh ? 460 : 0,
     py = wide ? 0 : sh;
-  camera.fov = onMap ? 40 : W < H ? 50 : 40;
+  camera.fov = W < H ? 50 : 40;
   camera.clearViewOffset();
-  camera.setViewOffset(W, H, -px / 2, py / 2 - (onMap ? 0 : 18), W, H);
+  camera.setViewOffset(W, H, -px / 2, py / 2 - 18, W, H);
   camera.updateProjectionMatrix();
-  if (onMap) {
-    const f = clamp(
-      1.25 * (H / Math.max(260, H - py)) * Math.max(1, 0.62 / (W / Math.max(260, H - py))) * 0.68,
-      0.8,
-      2.3,
-    );
-    sway += dt * 0.1;
-    camera.position.set(Math.sin(sway) * 0.6, 27 * f, 25 * f);
-    camera.lookAt(0, 0, -2.6);
-    return;
-  }
   let L = new THREE.Vector3(),
     E = new THREE.Vector3(),
     k = 1 - Math.exp(-dt * 5);

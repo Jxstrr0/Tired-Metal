@@ -45,7 +45,8 @@ const inCloud = (year, at) => ({ save: { at, year, save: JSON.stringify(airline(
 // ---- the page, dressed up before it loads ----
 // `local` fills localStorage. `cloud` pretends to be the claude.ai page, with these documents, answering after `delay`
 // (or, with 'later', when window.answer() is called).
-function dress({ local, cloud, delay = 50, noStorage }) {
+function dress({ local, cloud, delay = 50, noStorage, handClock }) {
+  if (handClock) window.requestAnimationFrame = (fn) => (window.next = fn); // the check calls next(time) itself
   if (noStorage) Storage.prototype.setItem = Storage.prototype.getItem = () => { throw Error('refused'); };
   else if (local && !localStorage.getItem('dressed'))
     for (const [k, v] of Object.entries({ ...local, dressed: 1 })) localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
@@ -132,7 +133,7 @@ const CHECKS = {
   'an older save in the account does not win, and gets replaced': [
     { local: { [KEY]: airline(1992, 9) }, cloud: inCloud(1989, 5) },
     async (p) => {
-      await p.evaluate(() => { TM.app.game.cash = 6; document.querySelector('[data-m]').click(); });
+      await p.evaluate(() => { TM.app.game.cash = 6; TM.home(); });
       await until(p, () => docs.save.year === 1992);
       assert.equal((await at(p)).year, 1992);
     },
@@ -174,6 +175,39 @@ const CHECKS = {
       await p.mouse.move(100, 200);
       assert.ok((await countFrames(p, 1000)) > 0, 'a touch did not wake it');
     },
+  ],
+  'a slow phone gets fewer pixels while things move, and full sharpness at rest': [
+    { local: { [KEY]: airline(1990) }, handClock: true, pixels: 3 },
+    async (p) =>
+      assert.deepEqual(
+        await p.evaluate(async () => {
+          const { renderer } = await import('/src/play/stage.js');
+          TM.skip = true;
+          let now = performance.now();
+          const frames = (ms) => { for (let i = 0; i < 46; i++) next((now += ms)); return renderer.getPixelRatio(); };
+          document.querySelector('#yr').click();
+          const seen = [frames(40), frames(30), frames(17)];
+          TM.app.mode = 'map';
+          next((now += 9000));
+          return [...seen, renderer.getPixelRatio()];
+        }),
+        [1.75, 1.5, 1.5, 2],
+      ),
+  ],
+  'Low Power Mode, where fewer pixels change nothing, keeps its sharpness': [
+    { local: { [KEY]: airline(1990) }, handClock: true, pixels: 3 },
+    async (p) =>
+      assert.equal(
+        await p.evaluate(async () => {
+          const { renderer } = await import('/src/play/stage.js');
+          TM.skip = true;
+          let now = performance.now();
+          document.querySelector('#yr').click();
+          for (let i = 0; i < 150; i++) next((now += 33.3));
+          return renderer.getPixelRatio();
+        }),
+        2,
+      ),
   ],
   'the 3D picture comes back after the phone drops it': [
     { local: { [KEY]: airline(1990) } },
@@ -237,7 +271,7 @@ let failed = 0;
 async function worker() {
   for (let c; (c = todo.shift()); ) {
     const [name, [setup, check]] = c;
-    const page = await browser.newPage({ viewport: { width: 390, height: 760 }, hasTouch: true }),
+    const page = await browser.newPage({ viewport: { width: 390, height: 760 }, hasTouch: true, deviceScaleFactor: setup.pixels || 1 }),
       errors = [];
     page.setDefaultTimeout(30000);
     page.on('pageerror', (e) => errors.push(e.stack || e.message));

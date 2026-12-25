@@ -2,23 +2,21 @@
 import { stats } from './design.js';
 import { isOutdated } from './engines.js';
 import { fuelPrice } from './eras.js';
+import { openShare, speedPay } from './places.js';
 
 const DAYS = 330; // flying days in a year
 
-// Round trips a day: eight flying hours, with half an hour on the ground at each end.
-export const flights = (s, r) => 8 / (2 * (r.dist / s.kmh + 0.5));
-
-// One plane's year on a route that still has `left` people a day waiting each way.
-export function planeYear(p, r, year, left) {
+// One plane's year on a route that still has `left` people a day waiting each way, flying `trips` round trips a day
+// (from trips() in places.js, which knows about the pace and crowded airports).
+export function planeYear(p, r, year, left, trips) {
   const s = stats(p.d),
-    work = 1 - (p.out || 0), // share of the year it isn't in the shop
-    trips = flights(s, r),
+    work = (1 - (p.out || 0)) * openShare(r, year), // share of the year it isn't in the shop and the place is open
     room = trips * p.d.seats;
   const carried = Math.min(room, left),
     full = carried / room;
 
-  // Once rivals fly a newer engine, a loud old plane has to sell cheaper seats. People pay a bit more for a fast one.
-  const ticket = r.fare * (isOutdated(p.d, year) ? 0.86 : 1) * (0.85 + 0.15 * Math.min(1.3, s.kmh / 450));
+  // Once rivals fly a newer engine, a loud old plane has to sell cheaper seats. People pay more for a fast one.
+  const ticket = r.fare * (isOutdated(p.d, year) ? 0.86 : 1) * speedPay(r, s.kmh);
   const useful = Math.min(1, 0.35 + 0.65 * full * 1.05); // empty flights get dropped
   const income = (carried * 2 * DAYS * ticket * work) / 1e6;
 
@@ -30,4 +28,4 @@ export function planeYear(p, r, year, left) {
 }
 
 export const resale = (p, year) => stats(p.d).price * 0.62 * 0.92 ** (year - p.built);
-export const worth = (game) => game.planes.reduce((a, p) => a + resale(p, game.year), game.cash);
+export const worth = (game) => game.planes.reduce((a, p) => a + resale(p, game.year), game.cash - (game.loan || 0));

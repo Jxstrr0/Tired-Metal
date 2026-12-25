@@ -26,7 +26,9 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `sim/design.js` | a design's fields, limits, `stats()`, overhauls | plane engineering (formulas), tech tree (limits, overhaul) |
 | `sim/engines.js`, `sim/eras.js` | engines; years, fuel, crowds | tech tree and eras |
 | `sim/economy.js` | one plane's year on one route, resale, worth | tech tree and eras |
-| `sim/manage.js` | who flies where, forecast, fleet room | airline management |
+| `sim/manage.js` | who flies where, how hard, standby planes, hangars, the year's forecast | airline management |
+| `sim/bank.js`, `sim/contracts.js` | the loan; jobs people pay for, each one a design brief | airline management |
+| `sim/desk.js` | the three things that most need the player this year | airline management; any subject can add a line |
 | `sim/wear.js` | storms, tired metal, repairs | metal fatigue |
 | `sim/year.js` | flies one year, in named steps | shared: add a step, keep it short |
 | `sim/airline.js` | the saved airline, buying, the dice | shared: add a field with a default |
@@ -51,11 +53,13 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 - A tile on the design screen: a function in `TILES` (`screens/bench.js`).
 - A card at the start of a year: a function in `CARDS` (`screens/cards.js`).
 - Something that happens every year: a step in `sim/year.js`.
+- Something the player should deal with this year: a line in `desk()` (`sim/desk.js`), with a rank and a screen to open. It shows the top three.
+- Planned work on a plane: `sendToShop()` (`sim/manage.js`) takes the money and the time, and knows if the hangar is full.
 - A new kind of moment in the air: a step in `STEPS` (`play/flight.js`).
 
 ## Saves
 
-- Kept in the browser (`save.js`) and in Kelbo's Claude account (`cloud.js`), because iPhones clear page storage. The account
+- Kept in the browser (`save.js`) and in the player's Claude account (`cloud.js`), because iPhones clear page storage. The account
   copy needs the private page published with the `db` and `user` capabilities. Anywhere else it does nothing.
 - Call `save()` when a screen has settled, never in the middle of a year. Anything new to remember goes in `game` or a
   design, with a default, and it's saved by itself.
@@ -69,6 +73,17 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
   materials, use `InstancedMesh`, merge what never moves. `tools/play.mjs` prints the cost and fails past its `BUDGET`.
 - Free what you replace: `dispose()` geometry, materials, pictures and `InstancedMesh`es, and set a canvas's width to 0.
 - `sound.js` must make its lasting sounds inside `onStart()`, because iOS can take the sound away and it starts over.
+
+## Adding a place
+
+1. A line in `PLACES` (`sim/places.js`) with one or two demands. The list of demands is at the top of that file.
+   `opens` is its first year, and `setup` is what it costs to start there. Paid ones join `game.open`.
+2. A look in `LOOKS` (`view/strip.js`) and a few shapes in `MARKS` (`view/map.js`). Use `Baker` (`view/kit.js`), so the
+   whole scene stays a handful of meshes and smooth on a phone.
+3. No plane that's best at one place should be best at another.
+
+Screens list `openPlaces(game)`, never all of `PLACES`. On the map, `show(ids, served)` frames places, `pick(x, y, ...)`
+turns a tap into a place's id, and `drag` moves the view.
 
 ## Checking
 
