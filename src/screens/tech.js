@@ -140,10 +140,7 @@ export function showNews(game) {
     fresh = game.year > sim.START_YEAR ? sim.newThisYear(game) : [],
     hint = sim.outlook(game),
     offer = hint.startsWith('Oil') && !(game.lock?.until > game.year) ? sim.lockOffer(game) : null;
-  if (!news.length && !fresh.length && !hint) {
-    game.seen[id] = 1;
-    return false;
-  }
+  if (!news.length && !fresh.length && !hint) return false;
   const again = () => showNews(game),
     head = news[0]?.title || (fresh.length ? 'new in the shops' : 'word going around');
   show(

@@ -89,6 +89,21 @@ let n = 0;
 const picture = async (name) => {
   await page.screenshot({ path: `${out}/${String(n++).padStart(2, '0')}-${name}.jpg`, type: 'jpeg', quality: 85 });
 };
+// What the phone has to draw for one frame. Lots of separate pieces (calls) slow a phone more than lots of triangles.
+const BUDGET = { calls: 700, triangles: 400000 };
+const cost = async (name) => {
+  const c = await page.evaluate(async () => {
+    const { renderer } = await import('/src/play/stage.js');
+    const { info } = renderer;
+    info.autoReset = false; // so the shadows are counted too
+    info.reset();
+    TM.frame(0.001);
+    info.autoReset = true;
+    return { calls: info.render.calls, triangles: info.render.triangles, pictures: info.memory.textures };
+  });
+  console.log(`to draw ${name}: ${c.calls} calls, ${c.triangles} triangles, ${c.pictures} pictures in memory`);
+  for (const k in BUDGET) must(c[k] <= BUDGET[k], `${name} is too much for a phone: ${c[k]} ${k}, the most is ${BUDGET[k]}`);
+};
 const must = (ok, what) => {
   if (!ok) throw Error(what);
 };
@@ -115,11 +130,13 @@ async function play() {
   await tap('#fix');
   await run(1);
   await picture('bench');
+  await cost('the design screen');
   await page.evaluate(() => TM.set({ span: 25.5 }));
   await tap('#test');
   await run(12, 'climb');
   await run(1.3);
   await picture('climb');
+  await cost('the climb');
   await run(6, 'pull');
   await page.evaluate(() => (TM.app.flight.hold = true));
   await run(2);
@@ -147,6 +164,7 @@ async function play() {
     if (!seen.has(v)) {
       seen.add(v);
       await picture(v);
+      if (v === 'air') await cost('the map');
       console.log(`${v}: ${await text()}`);
     }
     if (v === 'end') break;
@@ -156,6 +174,7 @@ async function play() {
       if ((await page.evaluate(() => TM.app.mode)) === 'storm') {
         await run(2.6);
         if (!seen.has('storm')) await picture('storm');
+        if (!seen.has('storm')) await cost('a storm');
         seen.add('storm');
         await run(8, 'stormdone');
       }

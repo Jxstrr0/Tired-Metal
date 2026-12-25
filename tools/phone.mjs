@@ -1,0 +1,297 @@
+// Checks the things that go wrong on a real phone: saves that get lost, a view that never rests, sound that doesn't
+// come back. Each check opens the real page by itself.
+//   node tools/phone.mjs [words from a check's name]
+// Needs Playwright, or playwright-core and Chrome. It's Chrome pretending, so it can't prove how an iPhone behaves.
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+
+const root = path.resolve(import.meta.dirname, '..');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
+const server = http
+  .createServer((req, res) => {
+    const file = path.join(root, req.url === '/' ? 'index.html' : req.url.split('?')[0]);
+    if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) return res.writeHead(404).end();
+    res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' });
+    res.end(fs.readFileSync(file));
+  })
+  .listen(0);
+const require = createRequire(import.meta.url);
+const { chromium } = (() => {
+  try {
+    return require('playwright');
+  } catch {
+    return require('playwright-core');
+  }
+})();
+const browser = await chromium.launch({
+  channel: process.env.CHROME_CHANNEL,
+  args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+});
+
+// ---- saves to test with ----
+const D = { seats: 24, span: 25.5, hp: 1050, fuel: 1300, frame: 1.3, fat: true };
+const airline = (year, at) => ({
+  at,
+  game: { year, cash: 7, mk: 1, log: [], seen: { ['news' + year]: 1 }, planes: [{ mk: 1, built: 1988, route: 'gravel', d: D }] },
+  design: D,
+  tries: 3,
+  stormSeen: true,
+});
+const inCloud = (year, at) => ({ save: { at, year, save: JSON.stringify(airline(year, at)) } });
+
+// ---- the page, dressed up before it loads ----
+// `local` fills localStorage. `cloud` pretends to be the claude.ai page, with these documents, answering after `delay`
+// (or, with 'later', when window.answer() is called).
+function dress({ local, cloud, delay = 50, noStorage, handClock }) {
+  if (handClock) window.requestAnimationFrame = (fn) => (window.next = fn); // the check calls next(time) itself
+  if (noStorage) Storage.prototype.setItem = Storage.prototype.getItem = () => { throw Error('refused'); };
+  else if (local && !localStorage.getItem('dressed'))
+    for (const [k, v] of Object.entries({ ...local, dressed: 1 })) localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
+  let hidden = false;
+  Object.defineProperty(document, 'hidden', { get: () => hidden });
+  window.hide = (v) => { hidden = v; document.dispatchEvent(new Event('visibilitychange')); };
+  if (!cloud) return;
+  window.docs = cloud;
+  const doc = (p) => {
+    const parts = p.split('/'), name = parts.pop();
+    if (parts.join('/') !== 'data/users/me') throw Error('wrong folder: ' + p);
+    const snap = () => ({ exists: name in docs, data: () => Object.freeze(docs[name]), metadata: { fromCache: false } });
+    return {
+      set: async (body) => { docs[name] = JSON.parse(JSON.stringify(body)); },
+      onSnapshot(fn) {
+        fn({ exists: false, data() {}, metadata: { fromCache: true } }); // an early answer that means nothing
+        if (delay === 'later') window.answer = () => fn(snap());
+        else setTimeout(() => fn(snap()), delay);
+        return () => {};
+      },
+    };
+  };
+  window.claude = { use: async (name) => (name === 'db' ? { doc } : { id: async () => 'me' }) };
+}
+
+const KEY = 'tired-metal-1';
+const saved = (p, key = KEY) => p.evaluate((key) => JSON.parse(localStorage.getItem(key)), key);
+const at = (p) => p.evaluate(() => ({ view: TM.app.view, year: TM.app.game.year, planes: TM.app.game.planes.length }));
+const until = (p, fn, arg) => p.waitForFunction(fn, arg, { polling: 50 });
+const ready = (p) => until(p, () => window.TM && !document.querySelector('#boot'));
+const countFrames = (p, ms) =>
+  p.evaluate(async (ms) => {
+    const { renderer } = await import('/src/play/stage.js');
+    const first = renderer.info.render.frame;
+    await new Promise((done) => setTimeout(done, ms));
+    return renderer.info.render.frame - first;
+  }, ms);
+
+const CHECKS = {
+  'a save from the first test still opens': [
+    { local: { [KEY]: airline(1990) } },
+    async (p) => assert.deepEqual(await at(p), { view: 'air', year: 1990, planes: 1 }),
+  ],
+  'a finished airline opens at its end screen': [
+    { local: { [KEY]: airline(2099) } },
+    async (p) => assert.equal((await at(p)).view, 'end'),
+  ],
+  'a broken save falls back to last year, and is kept': [
+    { local: { [KEY]: '{"game":{"planes":[{', [KEY + '-before']: airline(1989) } },
+    async (p) => {
+      assert.equal((await at(p)).year, 1989);
+      assert.match(await p.evaluate((k) => localStorage.getItem(k), KEY + '-broken'), /^\{"game"/);
+    },
+  ],
+  'a plane sent to a place that is gone gets parked': [
+    { local: { [KEY]: { ...airline(1990), game: { ...airline(1990).game, planes: [{ mk: 1, built: 1988, route: 'atlantis', d: D }] } } } },
+    async (p) => assert.equal(await p.evaluate(() => TM.app.game.planes[0].route), null),
+  ],
+  'a half-made design survives leaving the page': [
+    {},
+    async (p) => {
+      await p.evaluate(() => TM.set({ span: 20 }));
+      await p.evaluate(() => { TM.app.design.span = 27; hide(true); });
+      await p.reload();
+      await ready(p);
+      assert.equal((await at(p)).view, 'bench');
+      assert.equal(await p.evaluate(() => TM.app.design.span), 27);
+    },
+  ],
+  'the iPhone cleared the page: the account brings it back': [
+    { cloud: inCloud(1992, 5) },
+    async (p) => {
+      assert.deepEqual(await at(p), { view: 'air', year: 1992, planes: 1 });
+      assert.equal((await saved(p)).game.year, 1992);
+    },
+  ],
+  'a newer save in the account wins if you have not touched anything': [
+    { local: { [KEY]: { ...airline(1989, 1), game: { ...airline(1989).game, seen: {} } } }, cloud: inCloud(1992, 5), delay: 'later' },
+    async (p) => {
+      assert.equal((await at(p)).view, 'news'); // a year's news on the screen doesn't count as playing
+      await p.evaluate(() => answer());
+      await until(p, () => TM.app.game.year === 1992);
+      assert.equal(await p.evaluate(() => docs.save.year), 1992);
+    },
+  ],
+  'an older save in the account does not win, and gets replaced': [
+    { local: { [KEY]: airline(1992, 9) }, cloud: inCloud(1989, 5) },
+    async (p) => {
+      await p.evaluate(() => { TM.app.game.cash = 6; TM.home(); });
+      await until(p, () => docs.save.year === 1992);
+      assert.equal((await at(p)).year, 1992);
+    },
+  ],
+  'a late answer is offered, never forced, and nothing is written over': [
+    { cloud: inCloud(1992, 5), delay: 'later' },
+    async (p) => {
+      await p.evaluate(() => TM.set({ span: 20 })); // you've started a new one
+      await p.evaluate(() => answer());
+      await until(p, () => document.querySelector('#notice'));
+      await p.waitForTimeout(1800);
+      assert.equal(await p.evaluate(() => docs.save.year), 1992);
+      assert.equal((await at(p)).view, 'bench');
+      await p.click('#notice button');
+      assert.deepEqual(await at(p), { view: 'air', year: 1992, planes: 1 });
+    },
+  ],
+  'starting over keeps the old airline in the account': [
+    { local: { [KEY]: airline(1994, 9) }, cloud: inCloud(1994, 9) },
+    async (p) => {
+      await p.evaluate(() => { Object.assign(TM.app.game, TM.sim.newGame(), { seed: 5 }); TM.set({ span: 20 }); hide(true); });
+      await until(p, () => docs.save.year < 1994 && docs.before);
+      assert.equal(await p.evaluate(() => docs.before.year), 1994);
+    },
+  ],
+  'no storage at all: it plays, and says so': [
+    { noStorage: true },
+    async (p) => {
+      await until(p, () => document.querySelector('#notice'));
+      await p.evaluate(() => TM.set({ span: 20 }));
+      assert.equal((await at(p)).view, 'bench');
+    },
+  ],
+  'the view sleeps when nothing moves, and wakes to a touch': [
+    { local: { [KEY]: airline(1990) } },
+    async (p) => {
+      await p.waitForTimeout(4500);
+      assert.equal(await countFrames(p, 1000), 0, 'the map kept drawing');
+      await p.mouse.move(100, 200);
+      assert.ok((await countFrames(p, 1000)) > 0, 'a touch did not wake it');
+    },
+  ],
+  'a slow phone gets fewer pixels while things move, and full sharpness at rest': [
+    { local: { [KEY]: airline(1990) }, handClock: true, pixels: 3 },
+    async (p) =>
+      assert.deepEqual(
+        await p.evaluate(async () => {
+          const { renderer } = await import('/src/play/stage.js');
+          TM.skip = true;
+          let now = performance.now();
+          const frames = (ms) => { for (let i = 0; i < 46; i++) next((now += ms)); return renderer.getPixelRatio(); };
+          document.querySelector('#yr').click();
+          const seen = [frames(40), frames(30), frames(17)];
+          TM.app.mode = 'map';
+          next((now += 9000));
+          return [...seen, renderer.getPixelRatio()];
+        }),
+        [1.75, 1.5, 1.5, 2],
+      ),
+  ],
+  'Low Power Mode, where fewer pixels change nothing, keeps its sharpness': [
+    { local: { [KEY]: airline(1990) }, handClock: true, pixels: 3 },
+    async (p) =>
+      assert.equal(
+        await p.evaluate(async () => {
+          const { renderer } = await import('/src/play/stage.js');
+          TM.skip = true;
+          let now = performance.now();
+          document.querySelector('#yr').click();
+          for (let i = 0; i < 150; i++) next((now += 33.3));
+          return renderer.getPixelRatio();
+        }),
+        2,
+      ),
+  ],
+  'the 3D picture comes back after the phone drops it': [
+    { local: { [KEY]: airline(1990) } },
+    async (p) => {
+      const seen = await p.evaluate(async () => {
+        const { renderer } = await import('/src/play/stage.js');
+        const gl = renderer.getContext(), lose = gl.getExtension('WEBGL_lose_context');
+        const px = () => { TM.frame(0.001); const c = new Uint8Array(4); gl.readPixels(200, 700, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, c); return [...c]; };
+        const first = px();
+        lose.loseContext();
+        await new Promise((done) => setTimeout(done, 300));
+        lose.restoreContext();
+        await new Promise((done) => setTimeout(done, 1200));
+        return [first, px()];
+      });
+      assert.ok(seen[0].some((v) => v > 0 && v < 255));
+      seen[0].forEach((v, i) => assert.ok(Math.abs(v - seen[1][i]) < 12, JSON.stringify(seen)));
+    },
+  ],
+  'sound starts with a tap, rests while you are away, and comes back': [
+    {},
+    async (p) => {
+      const state = () => p.evaluate(async () => (await import('/src/audio.js')).audioState());
+      const is = (s) => until(p, async (s) => (await import('/src/audio.js')).audioState() === s, s);
+      await p.mouse.click(200, 200);
+      await is('running');
+      await p.evaluate(() => hide(true));
+      await is('suspended');
+      await p.evaluate(() => hide(false));
+      await is('running');
+      await p.click('#mute');
+      assert.equal(await state(), 'off');
+      await p.reload();
+      await ready(p);
+      assert.equal(await state(), 'off', 'it forgot that sound was off');
+    },
+  ],
+  'sound the iPhone will not give back is started fresh': [
+    {},
+    async (p) => {
+      await p.mouse.click(200, 200);
+      const fresh = await p.evaluate(async () => {
+        const audio = await import('/src/audio.js'), old = audio.ac;
+        await old.suspend();
+        old.resume = () => Promise.reject(Error('interrupted'));
+        const tap = () => dispatchEvent(new Event('pointerup'));
+        tap();
+        await new Promise((done) => setTimeout(done, 900));
+        tap();
+        await new Promise((done) => setTimeout(done, 400));
+        return audio.ac !== old && audio.ac.state;
+      });
+      assert.equal(fresh, 'running');
+    },
+  ],
+};
+
+const only = process.argv.slice(2).join(' ');
+const todo = Object.entries(CHECKS).filter(([name]) => name.includes(only));
+let failed = 0;
+async function worker() {
+  for (let c; (c = todo.shift()); ) {
+    const [name, [setup, check]] = c;
+    const page = await browser.newPage({ viewport: { width: 390, height: 760 }, hasTouch: true, deviceScaleFactor: setup.pixels || 1 }),
+      errors = [];
+    page.setDefaultTimeout(30000);
+    page.on('pageerror', (e) => errors.push(e.stack || e.message));
+    try {
+      await page.addInitScript(dress, setup);
+      await page.goto(`http://localhost:${server.address().port}/`);
+      await ready(page);
+      await check(page);
+      assert.deepEqual(errors, []);
+      console.log('ok    ' + name);
+    } catch (e) {
+      failed++;
+      console.log(`FAIL  ${name}\n${e.message}\n${errors.join('\n')}`);
+    }
+    await page.close();
+  }
+}
+await Promise.all([worker(), worker(), worker()]);
+await browser.close();
+server.close();
+if (failed) process.exitCode = 1;
