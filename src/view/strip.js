@@ -4,14 +4,14 @@ import * as T from 'three';
 import { drop, picture } from '../load.js';
 import { daylight } from './light.js';
 import { buildingMaterial } from './world/buildings.js';
-import { LAKE, bumps, groundMaterial, landMesh } from './world/land.js';
+import { bumps, groundMaterial, landMesh } from './world/land.js';
 import { LOOKS } from './world/places.js';
-import { layOut } from './world/plan.js';
+import { layOut, waterAt } from './world/plan.js';
 import { asphaltColour, blend, gravelColour, paintMesh, sheet } from './world/runway.js';
 import { makeSky } from './world/sky.js';
 import { STORMS, makeStorm } from './world/storm.js';
 import { treeCards } from './world/trees.js';
-import { waterMaterial } from './world/water.js';
+import { seaOver, waterMaterial } from './world/water.js';
 
 const layer = (n) => ({ polygonOffset: true, polygonOffsetFactor: -n, polygonOffsetUnits: -n * 4 }); // flat things at one height
 const GREY = '#bcbcbc'; // what a ground tile averages, so a stand-in for one changes nothing
@@ -20,13 +20,14 @@ const PLAIN = new T.DataTexture(new Uint8Array([255, 255, 0, 255]), 1, 1);
 PLAIN.needsUpdate = true;
 const STRIPS = { gravel: ['gravel', 2.3], ice: ['snow', 9], paved: ['asphalt', 7] }; // surface: [tile, metres each covers]
 
+const SHARED = /tile-(grass|asphalt)|trees-north/; // the map and the hangar use these too
 const SKY = { repeat: true, mipmaps: false, sharp: 1 };
 
 export function makeStrip() {
   const scene = new T.Scene(),
     sky = makeSky(),
     dyn = new T.Group(),
-    own = [], // pictures only this place uses
+    held = new Set(), // the pictures only this place uses
     light = daylight(scene),
     storm = makeStorm();
   scene.add(sky.dome, dyn, storm.group);
@@ -39,8 +40,9 @@ export function makeStrip() {
     day = null, // { name, texture }: the sky this place has when there's no storm
     flashed = null; // which way the last lightning was
 
-  const file = (name, options) => picture(`textures/world/${name}.webp`, options);
-  const tile = (name) => file('tile-' + name, { color: GREY, repeat: true });
+  const file = (name, options) => picture(`textures/world/${name}.webp`, options),
+    hold = (texture) => (SHARED.test(texture.name) || held.add(texture), texture);
+  const tile = (name) => hold(file('tile-' + name, { color: GREY, repeat: true }));
   // Something flat at height 0, in front of anything with a lower level
   const flat = (light, kind, level) => {
     const [name, size] = STRIPS[kind] || [kind, 6];
@@ -67,7 +69,7 @@ export function makeStrip() {
     }
     const name = (shown = 'sky-' + (bad ? 'storm' : look.photo || 'fair'));
     if (!bad && day?.name !== name) {
-      if (day) drop(day.texture); // the last place's sky: it's 16 MB
+      if (day) drop(day.texture); // the last place's sky: it's 9 MB
       day = { name };
     }
     sky.photo(null);
@@ -90,7 +92,8 @@ export function makeStrip() {
         m.material?.dispose();
       });
       dyn.clear();
-      own.splice(0).forEach(drop);
+      const before = [...held]; // let go of below, unless this place uses them too
+      held.clear();
       place = r.id;
       this.newAt = performance.now();
       const l = shapes(r),
@@ -100,14 +103,15 @@ export function makeStrip() {
       this.end = look.end;
       this.sea = look.sea || 0;
       this.edge = look.edge;
-      this.heightAt = look.land?.lakes || look.land?.rivers ? (x, z) => Math.max(LAKE, height(x, z)) : height;
+      const level = waterAt(look);
+      this.heightAt = level ? (x, z) => Math.max(level, height(x, z)) : height;
       const kind = r.surface === 'ice' ? 'ice' : r.surface === 'gravel' || r.soft ? 'gravel' : 'paved',
-        mine = (what, options) => own[own.push(file(`${r.id}-${what}`, options)) - 1],
+        mine = (what, options) => hold(file(`${r.id}-${what}`, options)),
         lit = look.pictures ? mine('light', { color: '#ff0', data: true, sharp: 1 }) : PLAIN;
 
       // the land
       let painted = () => {}; // once the ground's own picture is here
-      if (!look.sea) {
+      {
         const m = groundMaterial({ tile: tile(look.tile || 'grass'), tile2: tile('rock'), size: 4.5, colour: PLAIN, light: lit });
         if (look.pictures)
           m.userData.u.tColour.value = mine('colour', {
@@ -133,6 +137,7 @@ export function makeStrip() {
             : kind === 'ice'
               ? (x, z) => blend(main, '#e4f1f6', 0.5 + 0.8 * bumps(x / 30, z / 7))
               : asphaltColour(main, len);
+      if (look.tidy) cols.forEach((c) => c[1] === 1 && (c[1] = 1.4)); // no grass in the cracks
       add(sheet(-60, len, [...cols, ...cols.slice(0, -1).reverse().map(([z, a]) => [-z, a])], colour, top, map, 9), 2);
       const marks = linesFor(kind, len);
       add(paintMesh(marks, lines, map), 1);
@@ -148,24 +153,24 @@ export function makeStrip() {
         walls = buildingMaterial(paint, light, { top: look.sky[0], low: look.sky[1] });
       dyn.add(wear(l.walls, walls));
       if (l.trees.length) {
-        const woods = treeCards(l.trees, 'north', light, {
-          colour: file('trees-north', { color: '#000', then: () => (woods.visible = true) }),
-          turn: file('trees-north-turn', { color: '#8080ff', data: true }),
-        });
+        const kind = look.trees.sheet || 'north',
+          woods = treeCards(l.trees, kind, light, {
+            colour: hold(file('trees-' + kind, { color: '#000', then: () => (woods.visible = true) })),
+            turn: hold(file(`trees-${kind}-turn`, { color: '#8080ff', data: true })),
+          });
         woods.visible = false; // nothing to show until their photos come
         if (look.trees.tint) woods.material.uniforms.uTint.value.set(look.trees.tint);
         dyn.add(woods);
       }
       water = null;
-      const lakes = look.land?.lakes || look.land?.rivers;
-      if (lakes || look.sea || l.w.pos.length) {
+      if (level) {
         water = waterMaterial(file('tile-waves', { color: '#808080', data: true, repeat: true }), light, look.water);
-        Object.assign(water, look.sea || lakes ? {} : layer(1));
-        const g = lakes || look.sea ? new T.CircleGeometry(5200, 40).rotateX(-Math.PI / 2) : l.w.mesh(water).geometry,
+        const g = look.sea ? seaOver(l.land.geometry, level) : new T.CircleGeometry(5200, 40).rotateX(-Math.PI / 2),
           m = new T.Mesh(g, water);
-        if (lakes || look.sea) m.position.set(len / 2, look.sea ? -look.sea : LAKE, 0);
+        m.position.set(look.sea ? 0 : len / 2, level, 0);
         add(m, 4);
       }
+      before.filter((t) => !held.has(t)).forEach(drop);
       dress();
     },
     weather(stormy) {
@@ -196,10 +201,10 @@ export function makeStrip() {
 function shapes(r) {
   const l = layOut(r),
     { look } = l;
-  if (!l.land && !look.sea) {
+  if (!l.land) {
     const [shore, rock, snow, grass] = ['#8b8468', look.rock || '#85837a', '#eef3f6', look.ground].map((c) => new T.Color(c));
     l.land = landMesh(l.height, l.len, l.map, (x, y, z, steep) =>
-      y < -0.8 ? shore : steep > 0.12 ? rock : look.snowAt && y > look.snowAt ? snow : grass,
+      y < (waterAt(look) || -1.4) + 0.6 ? shore : steep > 0.12 ? rock : look.snowAt && y > look.snowAt ? snow : grass,
     );
   }
   l.walls ??= l.b.mesh();

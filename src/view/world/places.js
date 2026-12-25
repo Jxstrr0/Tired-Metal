@@ -1,12 +1,17 @@
 // How each place looks: its land, sky, trees and buildings. What it asks of a plane is in sim/places.js.
 import * as T from 'three';
-import { bridge, cars, downtown, homes, lotOf, streetsOf, tank, terminal } from './town.js';
-import { TAU, between, boat, city, house, island, parked, peak, pick, rnd, tower, wobble } from '../kit.js';
+import { crests, rough, smooth } from './land.js';
+import { bridge, cars, cathedral, church, clockTower, crane, dome, downtown, farm, fisher, freighter, homes, lighthouse, lotOf, sailboat, streetsOf, tank, terminal, terrace, waterTower } from './town.js';
+import { TAU, between, boat, parked, peak, pick, rnd } from '../kit.js';
 
 // ---- the places ----
 // end: what's waiting past the strip: 'trees', 'rock', 'sea', 'ice' or 'open'. play/endings.js uses it when a take-off goes wrong.
 // sea: how far below the strip the water is, for places standing in it.   edge: how far past the strip the land stops.
-// build(b, len, w) adds what makes the place itself. b is baked, w is for shiny water.
+// build(b, len) adds what makes the place itself. paving(b, len) lays slabs and painted lines.
+// kind: its colours, in KINDS in tools/world/ground.py.   photo: its sky.   storm: 'snow' or 'dust', if not rain.
+// trees: { sheet, cards: which pictures in it (trees.js), many, tall, gaps, above, below, keep(x, z, len) }.   tidy: no weeds in the asphalt.
+// streets, paths: [how wide, x, z, x, z...].   lots, yards, aprons: [x, z, half as long, half as wide].
+// water: { deep, shallow } colours, for places by the sea.
 const NORTH = {
   haze: [350, 2300],
   sky: ['#4a86bf', '#cfdfe8'],
@@ -17,6 +22,50 @@ const NORTH = {
   trees: {},
   roof: '#d9352b',
 };
+// Capital City's middle
+const CAPITAL = { x: 800, z: -1160, cols: 7, rows: 5, lot: [88, 62], street: 16 };
+// Exchange's towers, on the far bank
+const WALL = { x: 392, z: -712, cols: 9, rows: 4, lot: [88, 62], street: 14 };
+// Old Harbour's streets run along the water, on three sides of it
+const OLD_STREETS = [
+  [8, -130, -350, 1330, -350],
+  [8, -130, -412, 1330, -412],
+  [8, -60, -474, 1330, -474],
+  [8, 1430, -330, 1430, 340],
+  [8, 1492, -330, 1492, 340],
+  [8, -10, 380, 1210, 380],
+];
+// Far Shore's old town
+const OLD_TOWN = [
+  ...[-342, -404, -466, -622].map((z) => [8, 110, z, 1170, z]),
+  [8, 110, -546, 590, -546],
+  [8, 760, -546, 970, -546],
+  [8, 110, -342, 110, -690],
+];
+// Copper Mesa: [x, z, how long, how wide, how tall], and the pit: [x, z, half as long, half as wide]
+const MESAS = [[250, -980, 330, 200, 150], [1420, -720, 300, 170, 185], [2050, -1050, 420, 260, 210], [-700, -760, 260, 210, 140], [520, 820, 340, 180, 165], [1650, 760, 270, 200, 150], [3050, -520, 230, 250, 190], [3300, 700, 300, 260, 160], [-1300, 500, 400, 260, 180]];
+const PIT = [780, -590, 215, 185];
+// Metres inside a box with round corners, measured from its middle: `a` and `b` are half its sides. Less than 0 is outside.
+function inBox(x, z, a, b, r) {
+  const p = Math.abs(x) - a + r,
+    q = Math.abs(z) - b + r;
+  return r - Math.hypot(Math.max(p, 0), Math.max(q, 0)) - Math.min(0, Math.max(p, q));
+}
+// Down to the sea, `d` metres out from the top of the bank. The slope is BANK in play/endings.js.
+const cliff = (d, sea) => Math.max(-sea - 9, (sea * d) / 48);
+// High Notch's ridge: it stands across the end of the strip, and falls away to a gap right where you're heading
+function notch(x, z, h, len, fine) {
+  const off = Math.abs(z),
+    rise = smooth(46, 340, off),
+    crest = 78 + 330 * rise * (0.62 + 0.75 * crests(z / 460 + 2, 0.4, 3)),
+    wide = 220 + (crest - 78) * 0.75,
+    from = Math.abs(x - len - 700 - 70 * rise * rough(z / 260, 3, 2)) / wide;
+  // a valley behind the gap, so what you see through it is sky
+  if (x > len + 500) h *= 1 - 0.9 * Math.exp(-((z / (x - len - 100) / 0.3) ** 2)) * smooth(500, 900, x - len);
+  if (from >= 1) return h;
+  const crags = rise * 46 * rough(x / 95, z / 95, 3 + fine) * smooth(0, 0.3, 1 - from);
+  return Math.max(h, crest * (1 - from) + crags);
+}
 // Rivertown's middle: its streets are in the ground's picture and its buildings stand between them
 const CITY = { x: 381, z: -666, cols: 6, rows: 4, lot: [88, 46], street: 14 };
 const height = (b, x, z) => b.height(x, z);
@@ -176,486 +225,681 @@ export const LOOKS = {
   ice: {
     storm: 'snow',
     ...NORTH,
-    sky: ['#5d9fd0', '#f1f3ee'],
-    fog: '#e6eef0',
-    ground: '#e6eff3',
-    shoulder: '#f7fbfc',
+    kind: 'ice',
+    pictures: true,
+    photo: 'clear',
+    sky: ['#5b97c9', '#e3ecef'],
+    fog: '#dfe9ed',
+    haze: [450, 3400],
+    ground: '#e4ebef',
+    shoulder: '#eef3f5',
     strip: '#9cc9dd',
     end: 'ice',
-    land: { rise: 6, hills: [50, 180], seed: 4 },
-    snowAt: 0.5,
+    light: { bounce: '#c3d3dc' },
+    land: { rise: 26, hills: [90, 330], start: 1000, seed: 4, frozen: [[0, 930, 3600, 1015, 3], [2300, 200, 1700, 900, 2]] },
+    snowAt: -40,
     tile: 'snow',
-    trees: { many: 0.25, tall: [5, 9], far: true },
-    build(b, len, w) {
-      // ploughed snow along both sides, cracks in the ice, and rough ice where the ploughing stops
+    trees: { many: 0.3, tall: [5, 10], gaps: 0.02, tint: '#c2cfd0', keep: (x, z, len) => z < -235 || Math.abs(x - len / 2) > len / 2 + 900 },
+    paths: [
+      [7, 60, -96, 420, -100, 560, -150, 700, -260],
+      [6, 90, -150, 420, -150],
+      [6, 90, -96, 90, -210, 40, -260],
+      [6, 420, -100, 420, -200],
+      [5, 300, -100, 330, -40, 400, 60, 560, 190, 900, 420], // the ice road out to the fishing
+    ],
+    yards: [[4, -40, 42, 12], [150, -198, 60, 14]],
+    build(b, len) {
+      // ploughed snow along both sides, and the rough ice where the ploughing stops
       for (const k of [-1, 1])
-        for (let x = -60; x < len + 40; x += 13)
-          b.box(
-            15,
-            between(1, 2),
-            between(3, 5),
-            pick(['#ffffff', '#eef5f8']),
-            x,
-            k * between(19, 21),
-            0,
-            between(-0.1, 0.1),
-          );
-      for (let i = 0; i < 120; i++) {
-        const s = between(3, 13),
-          g = new T.TetrahedronGeometry(s, 0);
-        g.rotateZ(rnd() * 3);
-        g.scale(1, 0.6, 1);
-        b.add(g, pick(['#cfe6f0', '#b7d9e8', '#f6fbfd']), len + between(70, 260), s * 0.15, between(-190, 190));
+        for (let x = -58; x < len + 30; x += 8.5) {
+          if (k < 0 && x < 60) continue; // open to the hangar
+          lump(b, x, k * between(19.5, 21.5), between(5, 7.5), between(1, 2.1), '#f6fafb');
+        }
+      // sheets of ice pushed up on end where the bay squeezes
+      const slab = (x, z, s) =>
+        b.add(new T.BoxGeometry(s, s * 0.16, s * between(0.5, 0.9)).rotateZ(between(0.35, 1.15) * (rnd() < 0.5 ? -1 : 1)).rotateX(between(-0.4, 0.4)), pick(['#bfe0ec', '#a5d0e1', '#d9edf3', '#eef7fa']), x, s * 0.26, z, rnd() * 3);
+      for (let i = 0; i < 230; i++) slab(len + 74 + rnd() ** 1.6 * 210, between(-210, 210), between(2.5, 10));
+      for (const [x0, z0, x1, z1, n] of [[-300, 210, 700, 330, 90], [700, 330, 1500, 240, 70], [-900, 560, 300, 700, 60], [500, 760, 1900, 620, 80]])
+        for (let i = 0; i < n; i++) {
+          const q = (i + rnd()) / n;
+          slab(x0 + (x1 - x0) * q + between(-7, 7), z0 + (z1 - z0) * q + Math.sin(q * 11) * 26 + between(-7, 7), between(2, 7.5));
+        }
+      // a freighter the bay froze around
+      freighter(b, 470, 128, 0.16, 118, { hull: '#9c3527', keel: '#1f2b33', deck: '#7d4a3a', sunk: 0 });
+      for (let i = 0; i < 34; i++) slab(470 + between(-62, 62), 128 + pick([-1, 1]) * between(10, 14), between(2, 4.5));
+      // the village on the shore
+      const paint = { walls: ['#b23a2e', '#2f6d9c', '#d8a23c', '#e6e1d3', '#4f7f63', '#7a5a86'], roofs: ['#edf2f4', '#e4ebee', '#f3f6f7'], every: 23, back: 13, pitch: 0.95, roofRow: 'plaster', chimney: 1.1, up: 0.6 };
+      homes(b, 105, -98, 415, -100, { ...paint, sides: [-1] });
+      homes(b, 105, -150, 415, -150, paint);
+      homes(b, 470, -112, 690, -245, { ...paint, gap: 0.25 });
+      // the store, the church and the school
+      b.gabled(26, 5, 13, '#2f6d9c', '#edf2f4', 128, -200, { row: 'metal', first: 'doors', gable: 'metal', roofRow: 'plaster', pitch: 0.4 });
+      b.block(36, 4.2, 14, '#c9a24a', 176, -201, { row: 'sidingWindows', first: 'sidingWindows', roof: '#eef3f5', parapet: 0.3 });
+      church(b, 372, -196, '#f0ede4', '#a8382c', 0);
+      // fishing huts out on the ice, each with a hole and a sledge
+      for (let i = 0; i < 13; i++) {
+        const x = 560 + (i % 5) * 34 + between(-9, 9),
+          z = 175 + Math.floor(i / 5) * 38 + between(-9, 9),
+          turn = rnd() * 3;
+        b.gabled(3.6, 2.3, 2.8, pick(['#b23a2e', '#2f6d9c', '#d8a23c', '#4f7f63', '#8a6b44']), '#eef3f5', x, z, { turn, row: 'planks', first: 'planks', gable: 'planks', roofRow: 'plaster', over: 0.2 });
+        b.bar([x + 1, 2, z], [x + 1, 4.4, z], 0.16, '#2b3034', [x, 0, z]);
+        b.box(2.6, 0.3, 0.8, '#7c5a38', x + 4, z + 2.5, 0.2, turn);
       }
-      for (let i = 0; i < 26; i++)
-        w.flat(
-          between(60, 260),
-          between(0.5, 1.3),
-          '#7fb4cc',
-          between(-300, len + 300),
-          (rnd() < 0.5 ? -1 : 1) * between(30, 330),
-          rnd() * 3,
-        );
-      // a ship the bay froze around, and the village on the shore
-      b.box(120, 15, 22, '#a33a2c', 420, -330, 0, 0.25);
-      b.box(118, 3, 21, '#23303c', 420, -330, 15, 0.25);
-      b.box(24, 18, 16, '#f1efe6', 378, -320, 17, 0.25);
-      b.box(7, 14, 7, '#f28a1e', 380, -320, 35, 0.25);
-      b.box(1.5, 30, 1.5, '#8a5a3a', 450, -338, 17);
-      for (let i = 0; i < 12; i++)
-        house(
-          b,
-          110 + (i % 6) * 21,
-          -120 - Math.floor(i / 6) * 28,
-          8.5,
-          pick(['#d9352b', '#3a78a8', '#f2c14e', '#e9e4d6']),
-          '#ffffff',
-        );
-      for (let i = 0; i < 16; i++) {
-        const g = new T.CylinderGeometry(0.6, 0.6, 1.6, 8);
-        b.add(g, i % 4 ? '#1f5f8b' : '#d9352b', 22 + (i % 8) * 1.4, 0.8, -33 - Math.floor(i / 8) * 1.5);
+      for (const [x, z, c, turn] of [[32, -34, '#a8382c', 0.3], [36, -33, '#2f5f86', 0.1], [330, -84, '#d0a52c', 1.2], [600, 160, '#a8382c', 2], [660, 205, '#2f5f86', 0.6]]) {
+        b.box(2.4, 0.5, 0.75, c, x, z, 0.35, turn);
+        b.box(0.8, 0.5, 0.7, '#23282c', x, z, 0.8, turn);
+        b.box(2.8, 0.14, 1.1, '#23282c', x, z, 0.1, turn);
       }
+      for (let i = 0; i < 5; i++) tank(b, 520 + (i % 3) * 22, -196 - Math.floor(i / 3) * 21, 8, 8, i === 1 ? '#c9d2d4' : '#ecebe4');
     },
   },
   ridge: {
     ...NORTH,
-    sky: ['#1f6fbe', '#cfe6f3'],
-    ground: '#87a064',
-    shoulder: '#8fa869',
-    haze: [600, 5200],
+    kind: 'alpine',
+    pictures: true,
+    photo: 'fair',
+    sky: ['#2c6db0', '#c3d8e6'],
+    fog: '#b9cfdd',
+    ground: '#66753f',
+    shoulder: '#7d8a4c',
+    haze: [700, 5600],
     end: 'rock',
-    land: { rise: 22, hills: [240, 1150], sharp: true, start: 1100, seed: 5 },
-    snowAt: 520,
-    trees: {},
+    // The ridge past the end, with the one gap you can fly through. `climb` in sim/places.js is the slope to its floor, and
+    // RIDGE in play/endings.js is where planes that can't make it meet it.
+    land: { rise: 26, hills: [260, 1250], sharp: true, start: 760, seed: 5, shape: notch },
+    snowAt: 285,
+    trees: { below: 235, tall: [9, 19], gaps: -0.16, keep: (x, z, len) => (x < len + 90 || Math.abs(z) > 62) && (z < -262 || z > 74 || x > len + 60 || x < -90 || z > -92) },
+    streets: [
+      [8, 40, -94, 470, -94],
+      [7, 90, -142, 430, -142],
+      [7, 90, -94, 90, -190, 430, -190],
+      [7, 260, -94, 260, -190],
+      [7, 430, -94, 430, -190],
+      [8, 470, -94, 700, -140, 860, -230],
+      [8, 40, -94, -300, -130, -900, -90],
+    ],
+    lots: [[260, -142, 176, 58]],
+    yards: [[62, -80, 26, 9]],
     build(b, len) {
-      // the ridge past the end, with the one gap you can fly through. `climb` in places.js is the slope to its floor.
-      const rock = ['#7d8a90', '#6d7a82', '#8b9599'];
-      for (const k of [-1, 1]) {
-        peak(b, len + 690, k * 235, 215, 255, rock, 165);
-        peak(b, len + 760, k * 440, 220, 190, rock, 165);
-        peak(b, len + 560, k * 330, 130, 95, rock, 400);
+      // a mountain town: steep roofs, balconies, a church
+      const paint = { walls: ['#e9dcc0', '#dccaa6', '#cdb48a', '#efe8d8', '#b98f63'], roofs: ['#6f3c2a', '#7d4932', '#5b4436', '#4f4a46'], every: 24, back: 13, size: [11.5, 3.1, 9.6], pitch: 0.95, gable: 'planks', over: 1.3, chimney: 1 };
+      homes(b, 100, -142, 420, -142, paint);
+      homes(b, 280, -94, 460, -94, { ...paint, sides: [-1] });
+      homes(b, 100, -190, 420, -190, { ...paint, sides: [-1], gap: 0.2 });
+      homes(b, 480, -96, 690, -138, { ...paint, gap: 0.25 });
+      church(b, 226, -118, '#f1ece0', '#6f3c2a', 0);
+      // the grand lodge, looking down the valley
+      const lodge = (w, h, d, x, z, turn = 0) => b.gabled(w, h, d, '#a87a4c', '#4b5a50', x, z, { turn, row: 'stoneWindows', first: 'stoneWindows', gable: 'planks', pitch: 1.05, over: 1.6, chimney: 2 });
+      lodge(56, 13, 18, 330, -224);
+      lodge(26, 16, 17, 330, -218, Math.PI / 2);
+      lodge(20, 9.6, 15, 300, -214, Math.PI / 2);
+      lodge(20, 9.6, 15, 360, -214, Math.PI / 2);
+      // a cable car up to the ridge
+      const top = [len + 560, 255],
+        foot = [430, -232],
+        n = 7,
+        at = (i) => {
+          const q = i / n;
+          const x = foot[0] + (top[0] - foot[0]) * q,
+            z = foot[1] - top[1] * q * 1.35;
+          return [x, height(b, x, z), z];
+        };
+      b.gabled(17, 7, 12, '#c9c2b2', '#a8382c', ...[foot[0], foot[1]], { row: 'metal', first: 'glass', gable: 'metal', roofRow: 'metalRoof', pitch: 0.4 });
+      for (let i = 1; i <= n; i++) {
+        const [x, y, z] = at(i),
+          [X, Y, Z] = at(i - 1),
+          up = i === n ? 8 : 24;
+        b.box(1.7, up, 1.7, '#8f9a9f', x, z, -2);
+        b.box(0.8, 0.8, 8, '#8f9a9f', x, z, up - 2.4);
+        for (const k of [-3.4, 3.4]) b.bar([X, Y + (i === 1 ? 8 : 22), Z + k], [x, y + up - 2, z + k], 0.22, '#23282c', [0, 0, 0]);
+        if (i % 2 === 0) {
+          const q = [(x + X) / 2, (y + Y) / 2 + 17.6, (z + Z) / 2 + (i % 4 ? 3.4 : -3.4)];
+          b.bar([q[0], q[1], q[2]], [q[0], q[1] + 5, q[2]], 0.3, '#23282c', [0, 0, 0]);
+          b.bar([q[0] - 2.6, q[1] - 1.6, q[2]], [q[0] + 2.6, q[1] - 1.6, q[2]], 3.2, '#c9301f', [0, 0, 0]);
+        }
       }
-      peak(b, len + 700, 0, 260, 84, ['#7e8d74', '#76846f']);
-      // boulders where the strip runs out
-      for (let i = 0; i < 26; i++)
-        peak(b, len + between(80, 130), between(-60, 60), between(3, 8), between(4, 9), rock);
-      for (let i = 0; i < 18; i++)
-        house(
-          b,
-          150 + (i % 6) * 26,
-          -100 - Math.floor(i / 6) * 32,
-          11,
-          pick(['#efe5cf', '#e3d2b0', '#d9c3a0']),
-          pick(['#8a4b32', '#6f3c2a']),
-        );
-      b.box(6, 20, 6, '#f1efe6', 235, -108);
-      const spire = new T.ConeGeometry(5.4, 15, 4);
-      spire.rotateY(Math.PI / 4);
-      b.add(spire, '#8a4b32', 235, 27.5, -108);
-      // a cable car up the side
-      for (let i = 0; i < 5; i++) b.box(1.6, 20 + i * 8, 1.6, '#aab3b9', 330 + i * 55, -190 - i * 60);
-      for (let i = 0; i < 3; i++) b.box(5, 5, 4, '#d9352b', 350 + i * 80, -211 - i * 87, 17 + i * 12);
+      // boulders where the strip runs out, and more fallen off the ridge
+      for (let i = 0; i < 90; i++) {
+        const far = rnd() ** 1.5,
+          r = between(1.2, 4.5) * (1 + far * 1.4);
+        boulder(b, len + 78 + far * 330, between(-75, 75) * (1 + far), r, pick(['#8d8c86', '#7b7a75', '#9a978d']));
+      }
     },
   },
   capital: {
     ...NORTH,
-    sky: ['#3a8dd0', '#e2eef2'],
-    ground: '#86a35b',
-    haze: [500, 3200],
+    kind: 'farms',
+    pictures: true,
+    photo: 'fair',
+    sky: ['#4585bd', '#d5e2e8'],
+    fog: '#c9d8df',
+    ground: '#76804a',
+    shoulder: '#7f8a4e',
+    haze: [600, 4200],
     end: 'open',
-    land: { rise: 5, hills: [30, 120], seed: 6 },
-    trees: { many: 0.25, gaps: 0.05 },
+    land: { rise: 5, hills: [30, 130], seed: 6, rivers: [[150, -4200, -620, -1900, -700, -700, -560, 300, -640, 1200, -560, 2100, -690, 3200, -560, 4600, -700, 6800, -620]] },
+    trees: { many: 0.5, gaps: 0.16, keep: clearOf([[-80, 1000, -330, 60], [-80, 2700, 60, 300]]) },
     hangar: false,
+    tidy: true,
+    streets: [
+      ...streetsOf(CAPITAL),
+      [45, -60, 250, 2700, 250], // the second runway
+      ...[120, 760, 1400, 2040, 2560].map((x) => [23, x, 0, x, 250]),
+      [23, 30, 128, 2600, 128],
+      [16, 60, -262, 760, -262, 1240, -330, 1500, -470, 1500, -800], // the road into town
+      [12, 760, -262, 1700, -240, 2700, -330, 4200, -300],
+      [16, -1500, -300, 60, -262],
+      [16, 1130, -800, 1500, -800],
+      [9, 1700, -240, 1700, -480],
+      [9, 1560, -360, 2500, -400],
+    ],
+    lots: [lotOf(CAPITAL), [330, -292, 330, 24], [40, -200, 110, 50]],
+    aprons: [[380, -92, 470, 62]],
     build(b, len) {
-      // the terminal, its piers and everybody else's planes
-      b.box(330, 16, 40, '#dfe4e6', 190, -190);
-      b.box(332, 9, 41, '#4d7d9c', 190, -190, 4);
-      b.box(338, 2, 48, '#ffffff', 190, -190, 16);
-      for (const x of [70, 190, 310]) {
-        b.box(20, 10, 74, '#dfe4e6', x, -135);
-        b.box(21, 4, 75, '#4d7d9c', x, -135, 4);
-        [-1, 1].forEach((k) =>
-          parked(b, x + k * 34, -128, 40, pick(['#1c5fb8', '#2b8a5b', '#f28a1e', '#7a1f3d']), k * -0.2 + Math.PI / 2),
-        );
+      // the terminal: one long hall under a curved roof, with piers full of planes
+      b.block(420, 11, 34, '#dfe2e0', 400, -218, { row: 'office', first: 'glass', roof: '#9aa0a2', parapet: 0.8 });
+      b.arch(27, 210, 400, -216, 0, '#c9d2d6', 'metalRoof', 0.82);
+      for (const k of [-1, 1]) b.block(0.6, 17, 42, '#8fb0c0', 400 + k * 104.6, -216, { row: 'glass', first: 'glass' });
+      for (const k of [-1, 1]) b.box(430, 0.9, 7, '#eceeec', 400, -218 + k * 20, 10.6);
+      const airlines = ['#1c5fb8', '#2b7a55', '#d96f1e', '#7a1f3d', '#5c2f86', '#c23a2c'];
+      [230, 400, 570].forEach((x, i) => {
+        b.block(15, 7.6, 104, '#d9dcda', x, -150, { row: 'glass', first: 'metal', roof: '#a3a9ab', parapet: 0.4 });
+        for (const z of [-178, -132])
+          for (const k of [-1, 1]) {
+            b.box(17, 2.8, 2.8, '#b9bfc0', x + k * 15, z + 7, 4, k * 0.35);
+            parked(b, x + k * 45, z, 38, airlines[(i * 4 + (z > -150 ? 2 : 0) + (k > 0 ? 1 : 0)) % 6], k * -0.12 + (k > 0 ? Math.PI : 0));
+          }
+        b.block(24, 9, 20, '#d9dcda', x, -94, { row: 'glass', first: 'metal', roof: '#a3a9ab', parapet: 0.4 });
+      });
+      // the tower everyone knows the airport by
+      b.add(new T.CylinderGeometry(3.6, 5.4, 58, 14, 1, true).translate(0, 29, 0), '#e4e3dc', 668, 0, -214);
+      b.add(new T.CylinderGeometry(8.4, 3.6, 6, 14, 1, true).translate(0, 61, 0), '#cfd1cc', 668, 0, -214);
+      tower8(b, 668, 64, -214, 7.6, 9.4, 5, '#26343c');
+      tower8(b, 668, 69, -214, 10, 9, 1, '#d9d5c8', 'metalRoof');
+      b.bar([668, 70, -214], [668, 84, -214], 0.4, '#d9352b', [668, 0, -214]);
+      // big hangars by the start of the strip, where your own plane stands
+      for (const [x, c] of [[-22, '#2f5f86'], [62, '#d9352b']]) {
+        b.block(74, 17, 52, '#c3c9cb', x, -96, { row: 'metal', first: 'metal', roof: '#8d9698', roofRow: 'metalRoof', parapet: 0.8 });
+        b.box(74.6, 2.6, 0.6, c, x, -69.8, 14.6);
+        b.box(56, 12.6, 0.4, '#141a1e', x, -69.9);
+        for (const k of [-1, 1]) for (let i = 0; i < 2; i++) b.block(9.2, 12.6, 0.5, '#aeb7ba', x + k * (23.5 - i * 8.6), -69.2 + i * 0.7, { row: 'metal', first: 'metal', roof: '#8d9698' });
       }
-      b.box(9, 56, 9, '#eef0ee', 400, -170);
-      b.box(19, 8, 19, '#294b66', 400, -170, 56);
-      b.box(21, 2, 21, '#fff', 400, -170, 64);
-      for (let i = 0; i < 5; i++) {
-        const g = new T.CylinderGeometry(13, 13, 12, 18);
-        b.add(g, '#f4f3ee', 470 + i * 32, 6, -210);
-      }
-      city(b, 60, 300, 1700, -1250, -820, 30, 190, ['#cfd6d9', '#b9c5cc', '#d8cdbb', '#a8b8c2']);
-      for (let i = 0; i < 4; i++)
-        parked(b, 520 + i * 70, -95, between(38, 54), pick(['#d9352b', '#1c5fb8', '#6a2c91']), 0.3);
+      parked(b, -22, -44, 34, '#2b7a55', Math.PI / 2 + 0.1);
+      for (let i = 0; i < 6; i++) tank(b, 760 + (i % 3) * 34, -196 - Math.floor(i / 3) * 32, 13, 13, i === 4 ? '#d9d5c8' : '#efeee8');
+      // cars, all day long
+      cars(b, 60, -312, 110, 2, { every: 5.6, gap: 12 });
+      b.block(110, 12.8, 34, '#b7b5ad', 730, -300, { row: 'stoneWindows', roof: '#8b8d8c', parapet: 1 });
+      // downtown over the river
+      downtown(b, CAPITAL, (x, z) => 2.4 + 40 * Math.exp(-(((x - 1130) / 170) ** 2) - ((z + 1000) / 120) ** 2) + 12 * Math.exp(-(((x - 1330) / 150) ** 2) - ((z + 880) / 110) ** 2), { empty: 0.1 });
+      dome(b, 760, -790);
+      bridge(b, 1500, -500, 1500, -700, { arches: 2, high: 6, wide: 16, colour: '#8a9aa3' });
+      const paint = { walls: ['#e3ddcc', '#b9c4c8', '#b5705a', '#c9b98f', '#d8d3c7'], roofs: ['#4a4640', '#5d5148', '#6b4a3b', '#565c60'], every: 25 };
+      homes(b, 1570, -360, 2490, -400, paint);
+      homes(b, 1720, -243, 2650, -324, { ...paint, gap: 0.2 });
     },
     paving(b, len) {
-      b.flat(len + 60, 40, '#4b5058', len / 2, 240);
-      b.flat(700, 130, '#8b9196', 300, -110);
-      for (let x = 200; x < len; x += 520) b.flat(24, 220, '#5a6067', x, 125);
-      b.flat(len, 22, '#5a6067', len / 2, -48);
+      for (let x = 60; x < len; x += 60) b.flat(30, 1, '#dfe0d8', x, 250);
+      b.flat(940, 1, '#c9a93a', 380, -36);
     },
   },
   isle: {
     ...NORTH,
-    sky: ['#3f8fc4', '#dfecef'],
-    fog: '#cfe3ea',
-    ground: '#3f86a6',
+    kind: 'island',
+    pictures: true,
+    photo: 'wispy',
+    sky: ['#4a8bc0', '#d3e1e7'],
+    fog: '#c4d6de',
+    haze: [600, 4200],
+    ground: '#6a7b43',
     sea: 16,
+    water: { deep: '#164a60', shallow: '#4f9a92' },
     edge: 70,
     end: 'sea',
-    shoulder: '#8fae5e',
-    trees: null,
+    shoulder: '#7f8a4c',
+    // An island just big enough, with cliffs all around, and a few smaller ones where the gulls live
+    land: {
+      shape(x, z, h, len, fine) {
+        const mid = len / 2,
+          crag = rough(x / 105, z / 105, 4 + fine),
+          d = inBox(x - mid + 60, z + 165, mid + 130, 285, 120) + 62 * crag * smooth(70, 190, Math.abs(z)),
+          top = 50 * Math.exp(-(((x - 640) / 260) ** 2) - ((z + 345) / 78) ** 2) + 17 * Math.exp(-(((x - len + 10) / 90) ** 2) - ((z + 262) / 70) ** 2);
+        let y = d < 0 ? cliff(d, 16) : top * smooth(0, 75, d) * smooth(60, 110, -z) * (0.85 + 0.6 * crag);
+        for (const [X, Z, r, tall] of [[1500, -520, 95, 34], [1660, -330, 48, 22], [-420, -560, 80, 30], [-560, -380, 38, 16], [1250, 480, 60, 20], [-300, 470, 40, 13], [3300, -2300, 800, 210], [-2300, -2500, 700, 170], [2700, 1900, 500, 120]]) {
+          const q = r - Math.hypot(x - X, z - Z) + r * 0.75 * crag;
+          if (q > -90) y = Math.max(y, q < 0 ? cliff(q, 16) : tall * smooth(-r * 0.2, r * 0.85, q) * (0.8 + 0.5 * crag));
+        }
+        return y;
+      },
+    },
+    trees: { many: 0.3, tall: [3, 7], gaps: 0.3, above: 3 },
+    paths: [[5, 940, -236, 860, -170, 700, -128]],
+    streets: [[7, 60, -84, 170, -100, 620, -100, 700, -128], [6, 170, -100, 190, -152, 600, -152, 620, -100]],
+    lots: [[110, -72, 40, 11]],
     build(b, len) {
-      island(
-        b,
-        len / 2 - 48,
-        -45,
-        (a) => [(len / 2 + 95) * wobble(a, 0.5), 185 * wobble(a, 1.3)],
-        16,
-        '#86a857',
-        () => pick(['#8a8478', '#776f64', '#9a9384']),
-      );
-      for (let i = 0; i < 16; i++) {
-        const a = rnd() * TAU,
-          s = between(8, 30);
-        peak(b, len / 2 + Math.cos(a) * (len * 0.5 + between(140, 420)), Math.sin(a) * between(290, 640), s, s * 1.1, [
-          '#7b746a',
-          '#8d867a',
-        ]);
-      }
-      // the lighthouse, the harbour and the drying sheds
-      const lx = len - 40,
-        lz = -140;
-      for (let i = 0; i < 5; i++) {
-        const g = new T.CylinderGeometry(4.6 - i * 0.4, 5 - i * 0.4, 7, 12);
-        b.add(g, i % 2 ? '#fbfaf6' : '#d9352b', lx, 3.5 + i * 7, lz);
-      }
-      const lamp = new T.CylinderGeometry(2.6, 2.6, 4, 10);
-      b.add(lamp, '#ffe9a3', lx, 37, lz);
-      const cap = new T.ConeGeometry(3.6, 4, 10);
-      b.add(cap, '#33424f', lx, 41, lz);
-      for (let i = 0; i < 20; i++)
-        house(
-          b,
-          160 + (i % 10) * 27 + between(-4, 4),
-          -105 - Math.floor(i / 10) * 34,
-          9.5,
-          pick(['#fbfaf6', '#d9352b', '#3a78a8', '#f2c14e', '#5d9b84']),
-          pick(['#4b5058', '#6b4a3b']),
-          between(-0.2, 0.2),
-        );
-      for (let i = 0; i < 9; i++)
-        boat(
-          b,
-          between(60, 640),
-          between(-420, -290),
-          between(14, 26),
-          pick(['#d9352b', '#1c5fb8', '#2b8a5b', '#f28a1e']),
-          -16,
-          rnd() * 3,
-        );
-      peak(b, 40, -165, 70, 34, ['#7ea052', '#74954b']);
+      const paint = { walls: ['#f0ede4', '#b23a2e', '#3f7299', '#d9ae4a', '#5d8f78', '#e8e2d2', '#c9756a'], roofs: ['#4b5058', '#5d4a40', '#3f464d'], every: 22, back: 12, size: [9.6, 3, 7.4], pitch: 0.95 };
+      homes(b, 180, -100, 620, -100, { ...paint, sides: [-1] });
+      homes(b, 200, -152, 600, -152, paint);
+      homes(b, 640, -108, 710, -130, { ...paint, gap: 0 });
+      church(b, 420, -196, '#f3f1ea', '#4b5058', 0);
+      lighthouse(b, len - 10, -262);
+      // the fishing harbour at the foot of the slope: a breakwater, a pier, boats and drying sheds
+      const quay = [330, -492];
+      for (let i = 0; i < 46; i++) boulder(b, quay[0] - 130 + i * 5.6, quay[1] - 72 - 26 * Math.sin((i / 45) * Math.PI), between(3, 6), pick(['#8b8781', '#6f6c68', '#9b978f']));
+      const pier = (x, z, w, d) => {
+        b.box(w, 1, d, '#8a6d49', x, z, 2.2);
+        for (let i = 0; i < 5; i++) for (const k of [-1, 1]) b.box(0.6, 7, 0.6, '#5a4632', x + (w > d ? -w / 2 + (i * w) / 4 : (k * w) / 2), z + (w > d ? (k * d) / 2 : -d / 2 + (i * d) / 4), -4.5);
+      };
+      pier(quay[0], quay[1] - 10, 7, 64);
+      pier(quay[0] + 60, quay[1] - 8, 7, 58);
+      for (let i = 0; i < 12; i++) fisher(b, quay[0] + (i % 2) * 60 + (Math.floor(i / 2) % 2 ? 9 : -9), quay[1] - 36 + Math.floor(i / 4) * 21, between(12, 17), pick(['#c23a2c', '#2f6d9c', '#3d7a5c', '#e0dccd', '#d98a2b']), Math.PI / 2 + between(-0.1, 0.1));
+      for (let i = 0; i < 7; i++) fisher(b, between(-500, len + 700), between(330, 900) * (rnd() < 0.5 ? 1 : -1.1), between(14, 22), pick(['#c23a2c', '#2f6d9c', '#3d7a5c', '#e0dccd']), rnd() * 6);
+      freighter(b, 1900, 700, 0.5, 130, { hull: '#2f5f86', boxes: 6 });
+    },
+    paving(b) {
+      b.flat(150, 24, '#8d9092', 60, -42);
+      b.flat(20, 26, '#7d8184', 40, -24);
     },
   },
   harbour: {
     ...NORTH,
-    sky: ['#4d92c6', '#ecebe2'],
-    fog: '#dfe5e2',
-    ground: '#3f7f9c',
+    kind: 'island',
+    pictures: true,
+    photo: 'puffy',
+    sky: ['#4a8bc0', '#dfe5e3'],
+    fog: '#ced9dc',
+    haze: [500, 3800],
+    ground: '#6f7c47',
     sea: 6,
+    water: { deep: '#1a4c5c', shallow: '#4c8a86' },
     edge: 58,
     end: 'sea',
-    ring: { colours: ['#8aa0a4', '#98aaa8'], h: [30, 90] },
-    trees: null,
+    trees: { sheet: 'leafy', cards: [0, 1], many: 0.5, gaps: 0.12, tall: [7, 13], keep: (x, z, len) => z < -620 || z > 470 || x > len + 610 },
     hangar: false,
+    tidy: true,
+    // The strip is an island in the old harbour, and the city stands on three sides of it. The fourth is the open sea.
+    land: {
+      shape(x, z, h, len, fine) {
+        const mid = len / 2,
+          lumps = rough(x / 170 + 3, z / 170, 3 + fine),
+          d = inBox(x - mid + 70, z + 22, mid + 128, 122, 60) + 10 * lumps * smooth(60, 110, Math.abs(z + 22)),
+          coast = Math.min(Math.max(-302 - z, x - len - 232, z - 332), x + 1500 + 500 * rough(z / 700, 1, 2)) + 14 * lumps * smooth(0, 60, Math.max(-z - 330, z - 360, x - len - 260));
+        const city = coast < 0 ? -17 * smooth(-4, 52, -coast) : 105 * smooth(30, 1300, coast) * (0.8 + 0.9 * rough(x / 520 + 8, z / 520, 4 + fine));
+        return Math.max(d < 0 ? cliff(d, 6) : 0, city);
+      },
+    },
+    streets: [
+      ...OLD_STREETS,
+      [10, -20, -78, 330, -78],
+      [10, 330, -78, 330, -345],
+    ],
+    lots: [[600, -424, 760, 116], [1540, 0, 140, 420], [600, 395, 640, 56], [150, -82, 190, 34]],
+    aprons: [[140, -58, 176, 22]],
     build(b, len) {
-      const stone = ['#c9785a', '#d8b48a', '#e2d6bf', '#b76049', '#a9b4b5'];
-      island(
-        b,
-        len / 2 - 20,
-        -20,
-        (a) => [(len / 2 + 80) * (1 + 0.02 * Math.sin(a * 9)), 120 * (1 + 0.05 * Math.sin(a * 5))],
-        6,
-        '#93a86a',
-        '#8d8a82',
-      );
-      // the old town on both shores, and straight ahead: they're who you keep awake
-      for (const [x0, x1, z0, z1, n] of [
-        [-200, len + 200, -620, -300, 70],
-        [len + 240, len + 620, -300, 330, 52],
-        [0, len, 330, 620, 34],
-      ]) {
-        b.box(x1 - x0 + 60, 6, z1 - z0 + 60, '#a59f92', (x0 + x1) / 2, (z0 + z1) / 2, -6);
-        for (let i = 0; i < n; i++) {
-          const x = between(x0, x1),
-            z = between(z0, z1),
-            w = between(18, 30),
-            h = between(12, 34);
-          tower(b, x, z, w, h, between(16, 26), pick(stone), '#3d4c59');
-          b.box(w * 0.7, 4, 12, '#7b4334', x, z, h);
-        }
+      const town = { walls: ['#c9785a', '#d8b48a', '#e2d6bf', '#b76049', '#a9b4b5', '#d99f5f', '#c98f86', '#8fa3a0', '#e9dfc9'], roofs: ['#9a4a33', '#8a4230', '#a5573c', '#5b5f63'] };
+      for (const s of OLD_STREETS) for (let i = 1; i + 3 < s.length; i += 2) terrace(b, s[i], s[i + 1], s[i + 2], s[i + 3], town);
+      cathedral(b, 250, -375, 78);
+      cathedral(b, len + 350, -20, 62);
+      clockTower(b, 700, -320);
+      bridge(b, 330, -128, 330, -316, { arches: 0, high: 4, wide: 11, colour: '#6f7d78' });
+      // the terminal: small, with gates only just wide enough
+      b.block(110, 7, 15, '#e8e4d8', 74, -88, { row: 'office', first: 'glass', roof: '#8a8e8f', parapet: 0.8 });
+      b.box(114, 0.7, 19, '#3f7f9c', 74, -87, 7.6);
+      b.block(8, 21, 8, '#e8e4d8', 144, -90, { row: 'siding', roof: '#8a8e8f' });
+      tower8(b, 144, 21, -90, 4.6, 5.4, 3.4, '#26343c');
+      tower8(b, 144, 24.4, -90, 6, 5.4, 0.7, '#3f7f9c', 'metalRoof');
+      for (let i = 0; i < 6; i++) {
+        b.box(1.1, 4.4, 24, '#e8e4d8', -32 + i * 23, -65); // the walls between them are the 23 m
+        b.box(1.3, 0.8, 24.2, '#f28a1e', -32 + i * 23, -65, 4.4);
       }
-      for (const [x, z, h] of [
-        [260, -330, 78],
-        [len + 300, -60, 66],
-      ]) {
-        b.box(14, h, 14, '#d8c8a6', x, z);
-        const s = new T.ConeGeometry(11, 34, 4);
-        s.rotateY(Math.PI / 4);
-        b.add(s, '#4f8d7c', x, h + 17, z);
-        b.box(9, 9, 15, '#fbfaf6', x, z, h - 14);
-      }
-      // narrow gates: the walls between them are the 23 m
-      b.box(96, 9, 14, '#f1efe6', 24, -62);
-      b.box(97, 4, 14.6, '#3f7f9c', 24, -62, 3);
-      for (let i = 0; i < 5; i++) b.box(1.2, 5, 20, '#f28a1e', -22 + i * 23, -46);
       // the noise meter by the strip
-      b.box(1, 12, 1, '#4b5058', 90, -26);
-      b.box(9, 6, 1, '#14243a', 90, -26, 10);
-      b.box(6.5, 1.3, 1.4, '#58c06a', 89, -26, 13.6);
-      b.box(3.4, 1.3, 1.4, '#f2c14e', 87.5, -26, 11.4);
-      for (let i = 0; i < 12; i++)
-        boat(
-          b,
-          between(-100, len + 100),
-          (rnd() < 0.5 ? -1 : 1) * between(170, 270),
-          between(12, 34),
-          pick(['#fbfaf6', '#1c5fb8', '#d9352b', '#2b8a5b']),
-          -6,
-          between(-0.4, 0.4),
-        );
+      for (const x of [86, 94]) b.box(0.6, 11, 0.6, '#4b5058', x, -26);
+      b.box(11, 6.4, 1, '#14243a', 90, -26, 9);
+      for (const [i, c] of [[0, '#58c06a'], [1, '#58c06a'], [2, '#58c06a'], [3, '#f2c14e'], [4, '#f2c14e'], [5, '#39424a'], [6, '#39424a']]) b.box(1, 1.2 + i * 0.55, 1.3, c, 86.2 + i * 1.3, -26, 10);
+      // the working harbour
+      for (let i = 0; i < 26; i++) sailboat(b, between(-160, len + 150), pick([-1, 1]) * between(178, 268), between(9, 16), pick(['#f4f2ea', '#2f5f86', '#a8382c', '#3d7a5c']), rnd() * 6);
+      for (let i = 0; i < 16; i++) sailboat(b, 420 + i * 13, -292, between(8, 12), pick(['#f4f2ea', '#2f5f86', '#a8382c']), Math.PI / 2, true);
+      freighter(b, 1040, 288, 0, 104, { hull: '#23465f', boxes: 6 });
+      freighter(b, -640, -190, -0.5, 120, { hull: '#7a2f28', boxes: 6 });
+      for (const x of [990, 1050, 1110]) crane(b, x, 344);
+      for (let i = 0; i < 7; i++) fisher(b, 900 + i * 22, -288, 14, pick(['#c23a2c', '#2f6d9c', '#3d7a5c', '#d98a2b']), Math.PI / 2);
+      for (let i = 0; i < 6; i++) b.gabled(34, 9, 17, pick(['#a5583f', '#8f4c38', '#7d5a4a']), '#5b5f63', 800 + i * 38, -322, { turn: Math.PI / 2, row: 'brickWindows', gable: 'brick', roofRow: 'metalRoof', pitch: 0.7, over: 0.2 });
+    },
+    paving(b) {
+      for (let i = 0; i < 6; i++) b.flat(0.5, 40, '#e0a02a', -20 + i * 23, -46);
     },
   },
   commons: {
     ...NORTH,
-    sky: ['#4796d4', '#e8f0ea'],
-    ground: '#93ad5e',
+    kind: 'farms',
+    pictures: true,
+    photo: 'puffy',
+    sky: ['#4a8bc4', '#d9e6e8'],
+    fog: '#c9d9dd',
+    haze: [450, 3400],
+    ground: '#758148',
+    shoulder: '#7f8b4d',
     end: 'trees',
-    land: { rise: 6, hills: [30, 120], seed: 7 },
-    trees: { many: 0.5, gaps: 0.05 },
-    build(b, len) {
-      // rows of the same house, and a car park that fills up every morning
-      for (let i = 0; i < 90; i++) {
-        const x = 150 + (i % 18) * 27,
-          r = Math.floor(i / 18);
-        house(
-          b,
-          x,
-          -130 - r * 34 - (r > 1 ? 10 : 0),
-          9.5,
-          pick(['#efe9da', '#d9dfe0', '#e3cfae', '#c8d5cb']),
-          pick(['#7b4334', '#5d6670', '#8a5a3a']),
-        );
-      }
-      for (let i = 0; i < 90; i++)
-        b.box(
-          4.2,
-          1.6,
-          1.9,
-          pick(['#d9352b', '#1c5fb8', '#f4f3ee', '#23272e', '#aeb6bf', '#f2c14e', '#2b8a5b']),
-          62 + (i % 15) * 5.4,
-          -52 - Math.floor(i / 15) * 6.5,
-          0,
-          Math.PI / 2,
-        );
-      for (const x of [980, 1040]) {
-        b.box(12, 30, 12, '#dcd6c8', x, -210);
-        b.box(14, 3, 14, '#a33a2c', x, -210, 30);
-      }
+    land: {
+      rise: 7, hills: [35, 140], seed: 7,
+      rivers: [
+        [120, -4200, -1500, -2300, -1000, -1100, -640, -200, -560, 500, -520, 1000, -455, 1420, -300, 1900, -120, 2700, 120, 4600, 260],
+        [100, 420, -4200, 520, -2700, 860, -1700, 1180, -950, 1420, -300],
+      ],
     },
-    paving(b, len) {
-      b.flat(90, 44, '#6a7076', 100, -68);
-      b.flat(520, 8, '#6a7076', 380, -147);
-      b.flat(520, 8, '#6a7076', 380, -215);
-      b.flat(9, 700, '#6a7076', 640, -400);
-      for (let i = 0; i < 46; i++) {
-        const a = rnd() * TAU,
-          d = between(480, 1500);
-        b.flat(
-          between(120, 260),
-          between(90, 190),
-          pick(['#c9b75e', '#a9b85a', '#7f9f4e', '#b5a055', '#8fae5e']),
-          len / 2 + Math.cos(a) * d,
-          Math.sin(a) * d,
-          0.2,
-        );
-      }
+    trees: { sheet: 'leafy', cards: [0, 1], tall: [7, 14], many: 0.6, gaps: 0.1, keep: clearOf([[40, 240, -110, -30], [130, 860, -400, -100], [130, 860, 90, 330]]) },
+    streets: [
+      [10, -1600, -96, 40, -92, 900, -92, 1240, -200],
+      ...[-150, -206, -262, -318].map((z) => [7, 160, z, 840, z]),
+      ...[160, 500, 840].map((x) => [7, x, -92, x, -318]),
+      [10, 840, -92, 1010, 120, 1000, 1500, 1150, 4200],
+      ...[150, 206, 262].map((z) => [7, 160, z, 1006, z]),
+      [7, 160, 150, 160, 262],
+      [10, 500, -318, 500, -700, 380, -1500],
+    ],
+    lots: [[118, -70, 62, 18]],
+    aprons: [[118, -66, 60, 17]],
+    build(b) {
+      // street after street of the same house, and a car park that fills up every morning
+      const paint = { walls: ['#e9e2d0', '#c9d0d1', '#d9c29c', '#b7c4ba', '#cbb0a0', '#a9b7c2'], roofs: ['#6b4a3b', '#565c60', '#5d5148', '#4a4640'], every: 19, back: 12.5, gap: 0.03 };
+      for (const z of [-150, -206, -262, -318]) homes(b, 172, z, 830, z, paint);
+      for (const z of [150, 206, 262]) homes(b, 172, z, 990, z, { ...paint, every: 21 });
+      cars(b, 62, -79, 38, 4, { gap: 8.2, empty: 0.06 });
+      terminal(b, 206, -62, 34, '#2f7a5c', { floors: 1 });
+      waterTower(b, 905, -250, '#d9e0df', '#a33a2c');
+      church(b, 905, -160, '#ece6d8', '#565c60', Math.PI / 2);
+      // the school, with its ball field, and the shops
+      b.block(64, 7, 20, '#a5583f', 928, 190, { row: 'brickWindows', roof: '#8b8d8c', parapet: 0.8, turn: Math.PI / 2 });
+      b.block(110, 5.4, 18, '#d8cdb6', 960, -70, { row: 'plaster', first: 'glass', roof: '#85898a', parapet: 1.6 });
+      for (let i = 0; i < 6; i++) b.box(16, 1.5, 0.5, ['#c23a2c', '#2f6d9c', '#d9a53a', '#3d7a5c', '#7a4a6a', '#c98a2b'][i], 914 + i * 18.4, -60.6, 4);
+      cars(b, 912, -50, 34, 1, { empty: 0.3 });
+      // both rivers have a bridge, and boats
+      bridge(b, 500, -468, 500, -580, { arches: 1, high: 5, wide: 11, colour: '#a8463a' });
+      for (let i = 0; i < 9; i++) boat(b, 640 + i * 62, -505 + i * 5, between(6, 10), pick(['#f0eee6', '#c23a2c', '#2f5f86']), 0, 0.12);
+      // farmyards out in the fields
+      for (const [x, z, turn] of [[-480, 420, 0.3], [-700, -330, 1.2], [1500, 520, 0.2], [330, 700, 1.5], [1700, -620, 0.6]]) farm(b, x, z, turn);
+    },
+    paving(b) {
+      b.flat(150, 24, '#8d9092', 60, -42);
+      b.flat(20, 26, '#7d8184', 40, -24);
     },
   },
   money: {
     ...NORTH,
-    sky: ['#2c7cc4', '#f0e6d2'],
-    fog: '#e5e3d8',
-    ground: '#8ea462',
-    haze: [500, 3000],
+    kind: 'town',
+    pictures: true,
+    photo: 'clear',
+    sky: ['#3f83c0', '#e3e2d6'],
+    fog: '#d3dadb',
+    haze: [600, 4200],
+    ground: '#77814c',
+    shoulder: '#7f8a4e',
     end: 'open',
-    land: { rise: 5, hills: [30, 90], seed: 8 },
-    trees: { many: 0.25, gaps: 0.05 },
-    build(b, len, w) {
-      w.flat(3000, 150, '#4f93b4', 900, -330, -0.03);
-      const glass = ['#7fa9c4', '#5f8db0', '#c9a45c', '#a9c4d2', '#3f6684'];
-      for (let i = 0; i < 64; i++) {
-        const x = between(150, 1500),
-          d = Math.abs(x - 760) / 700,
-          h = between(60, 280) * (1.15 - d * 0.8);
-        tower(b, x, between(-820, -450), between(26, 46), h, between(26, 44), pick(glass), '#dfe9ee');
+    tidy: true,
+    land: { rise: 5, hills: [30, 110], seed: 8, rivers: [[190, -4200, -900, -2300, -560, -900, -360, 200, -345, 1100, -350, 1900, -390, 2700, -300, 3600, 100, 6000, 300]] },
+    trees: { sheet: 'leafy', cards: [0, 1], tall: [7, 14], many: 0.45, gaps: 0.1, keep: clearOf([[-90, 460, -235, -30]]) },
+    streets: [...streetsOf(WALL), [16, 480, -150, 480, -500], [14, -1500, -200, 60, -150, 480, -150, 2100, -170, 4200, -350], [9, 60, -150, 60, -90]],
+    lots: [lotOf(WALL), [210, -120, 200, 26]],
+    aprons: [[250, -56, 190, 26]],
+    build(b) {
+      // glass towers on the far bank, the tallest of them gold
+      const glass = [
+        { row: 'mirror', first: 'glass', walls: ['#8fbdd6', '#6b9dbd', '#a9cfe0', '#5a8bad', '#d9bd7a', '#b8dbe6'], most: 99 },
+        { row: 'mirror', first: 'glass', walls: ['#7fb0cc', '#c4dfe9', '#8fd0c8'], most: 99 },
+        { row: 'office', first: 'glass', walls: ['#dfe3e2', '#cfd8dc', '#c9b993'], most: 40 },
+      ];
+      downtown(b, WALL, (x, z) => 5 + 44 * Math.exp(-(((x - 800) / 330) ** 2) - ((z + 640) / 170) ** 2), { empty: 0.16, styles: glass, skip: ['4,1'] });
+      const X = WALL.x + 4 * 102,
+        Z = WALL.z + 76;
+      [[54, 0, 122], [44, 122, 112], [32, 234, 74], [20, 308, 34]].forEach(([w, y, h]) => b.block(w, h, w * 0.86, '#ffc94f', X, Z, { y, row: 'mirror', first: 'glass', roof: '#a88a45', parapet: 1.5 }));
+      b.bar([X, 340, Z], [X, 402, Z], 1.6, '#e6cf95', [X, 0, Z]);
+      bridge(b, 480, -238, 480, -462, { arches: 2, high: 6, wide: 15, colour: '#8f9aa1' });
+      // their own planes and the cars that brought them
+      terminal(b, 128, -84, 78, '#23303c');
+      for (let i = 0; i < 7; i++) parked(b, 216 + i * 25, -58, 17, pick(['#23303c', '#a58a45', '#7a1f3d', '#2f5f86']), Math.PI / 2 + between(-0.05, 0.05));
+      for (let i = 0; i < 9; i++) {
+        b.box(6.4, 0.8, 1.9, '#15191d', 88 + i * 9, -66, 0.35);
+        b.box(3.8, 0.6, 1.7, '#2a3238', 88 + i * 9, -66, 1.15);
       }
-      b.box(40, 330, 40, '#c9a45c', 760, -600);
-      b.box(28, 40, 28, '#e6cf95', 760, -600, 330);
-      b.box(3, 60, 3, '#e6cf95', 760, -600, 370);
-      for (let i = 0; i < 7; i++) b.box(7, 2, 2.6, '#14243a', 40 + i * 9, -33); // the waiting cars
+      for (const x of [420, 452]) {
+        // somebody took the helicopter
+        b.add(new T.SphereGeometry(1.5, 10, 6).scale(1.5, 1, 0.9), '#23303c', x, 1.9, -62);
+        b.bar([x - 1, 2.3, -62], [x - 7.5, 2.9, -62], 0.4, '#23303c');
+        b.box(0.3, 1.8, 0.8, '#a58a45', x - 7.4, -62, 2.4);
+        for (const t of [0.5, 2.07]) b.box(11, 0.08, 0.34, '#3a4248', x, -62, 3.6, t);
+        for (const k of [-1, 1]) b.box(3.6, 0.14, 0.14, '#3a4248', x, -62 + k, 0.1);
+      }
+      for (let i = 0; i < 9; i++) sailboat(b, between(-100, 1700), -352 + between(-40, 40), between(12, 26), pick(['#f4f2ea', '#23303c']), rnd() * 6);
+    },
+    paving(b, len) {
+      b.flat(200, 24, '#8d9092', 60, -40);
+      for (const x of [420, 452]) b.flat(1.2, 8, '#e9e9e2', x - 2.4, -62), b.flat(1.2, 8, '#e9e9e2', x + 2.4, -62), b.flat(4, 1.2, '#e9e9e2', x, -62);
     },
   },
   sandbar: {
     ...NORTH,
-    sky: ['#1f8fd6', '#d9f1f2'],
-    fog: '#d3edef',
-    ground: '#35b0bd',
+    kind: 'beach',
+    pictures: true,
+    photo: 'puffy',
+    sky: ['#2f86c8', '#d8ecef'],
+    fog: '#cfe4e8',
+    haze: [700, 4600],
+    ground: '#8a9a50',
+    shoulder: '#8d9d50',
     sea: 4,
     end: 'open',
-    shoulder: '#c9c07c',
-    trees: null,
+    tidy: true,
+    water: { deep: '#0f6f8c', shallow: '#5fd0c4' },
+    // One long bar of sand, with the ocean and its beach on the hotels' side and a lagoon on the other
+    land: {
+      shape(x, z, h, len, fine) {
+        const mid = len / 2,
+          bend = 190 * Math.sin((x - mid) / 1500) * smooth(200, 1500, Math.abs(x - mid) - mid),
+          lumps = rough(x / 230, z / 230, 3 + fine);
+        let d = inBox(x - mid, z + 118 + bend, mid + 1150, 285, 200) + 26 * lumps;
+        for (const [X, Z, a, c] of [[500, 700, 260, 60], [1750, 620, 330, 75], [-700, 640, 200, 70], [3500, 900, 420, 130]]) d = Math.max(d, c * (1 - Math.hypot((x - X) / a, (z - Z) / c)) + 45 * lumps);
+        if (d < 0) return Math.max(-19, -4 + d * 0.036);
+        const dunes = 5 * Math.max(0, lumps + 0.15) * smooth(40, 90, d) * smooth(0, 120, Math.max(z - 60, -x - 200, x - len - 260));
+        return Math.min(0, -4 + d * 0.05) + dunes;
+      },
+    },
+    trees: { sheet: 'palm', cards: [0, 1], many: 0.55, gaps: 0.02, tall: [8, 14], above: -1.4, keep: clearOf([[60, 1620, -262, -150], [-60, 2300, -110, 50]]) },
+    streets: [[12, -900, -132, 60, -140, 1640, -140, 2500, -120, 3300, -160], ...[180, 520, 860, 1200, 1540].map((x) => [8, x, -140, x, -236])],
+    lots: [[850, -212, 770, 26]],
+    aprons: [[150, -66, 150, 22]],
     build(b, len) {
-      island(
-        b,
-        len / 2 - 20,
-        -90,
-        (a) => [(len / 2 + 105) * wobble(a, 0.4), 270 * wobble(a, 1)],
-        4,
-        '#ecd9a4',
-        '#e2cb90',
-      );
-      island(
-        b,
-        len / 2 - 30,
-        -100,
-        (a) => [(len / 2 + 40) * wobble(a, 0.4), 215 * wobble(a, 1)],
-        0.1,
-        '#b8bd74',
-        '#b8bd74',
-      );
-      for (let i = 0; i < 17; i++)
-        tower(
-          b,
-          160 + i * 74 + between(-10, 10),
-          -250 + between(-14, 14),
-          between(34, 54),
-          between(26, 78),
-          22,
-          pick(['#fbfaf6', '#f6cdb8', '#f3e3b5', '#bfe0dc']),
-          '#5aa9b8',
-        );
-      for (let i = 0; i < 60; i++) {
-        const g = new T.ConeGeometry(3.2, 1.6, 8);
-        const x = between(140, 1500),
-          z = -300 - between(5, 24);
-        b.add(g, pick(['#d9352b', '#f2c14e', '#fff', '#22a6c9', '#e5447a']), x, 3.2, z);
-        b.box(0.3, 3, 0.3, '#fff', x, z);
+      // hotels along the beach, no two the same
+      const glass = '#7fb6c4';
+      for (let i = 0; i < 15; i++) {
+        const x = 110 + i * 101 + between(-8, 8),
+          z = -214 + between(-5, 5),
+          floors = Math.round(between(8, 22)),
+          h = floors * 3.2,
+          wide = pick([38.4, 44.8, 51.2]),
+          colour = pick(['#fbf7ee', '#f7cfbc', '#f6e2b4', '#c4e2dd', '#fbf7ee', '#f3d6d6']);
+        b.block(wide, h, 15, colour, x, z, { row: 'stoneWindows', first: 'glass', roof: '#dcd8cc', parapet: 1, start: i });
+        for (let f = 1; f < floors; f++) for (const k of [-1, 1]) b.box(wide - 3, 0.9, 1.8, '#ffffff', x, z + k * 8.3, f * 3.2 - 0.2); // balconies
+        b.block(9, h + 5, 16.6, pick([glass, '#f28a5e', '#4fa9b8', '#fbf7ee']), x + pick([-1, 1]) * (wide / 2 - 8), z, { row: 'plaster', roof: '#dcd8cc' });
+        b.block(wide * 0.8, 5, 17, '#fbf7ee', x, z + 17, { row: 'glass', first: 'glass', roof: '#e9e4d6', parapet: 0.6 });
+        // its pool
+        b.box(20, 0.5, 9, '#f4efe2', x, z - 20);
+        b.box(17, 0.3, 6.4, '#3cc0d6', x, z - 20, 0.35);
       }
-      for (let i = 0; i < 14; i++) {
-        const x = between(-200, len),
-          z = -between(420, 900),
-          g = new T.ConeGeometry(6, 19, 3);
-        g.scale(1, 1, 0.15);
-        b.add(g, pick(['#fff', '#f28a1e', '#d9352b']), x, 9, z);
-        b.box(14, 2, 4, '#fbfaf6', x, z, -4);
+      // the beach: rows of umbrellas, each with towels
+      for (let i = 0; i < 260; i++) {
+        const x = 70 + rnd() * 1540,
+          z = -292 - rnd() * 80,
+          c = pick(['#d9352b', '#f2c14e', '#ffffff', '#22a6c9', '#e5447a', '#2f8f6b']),
+          y = b.height(x, z);
+        b.add(new T.ConeGeometry(1.9, 0.8, 8, 1, true).translate(0, 2.5, 0), c, x, 0, z);
+        b.bar([x, y, z], [x, y + 2.6, z], 0.1, '#ffffff', [x, 0, z]);
+        if (rnd() < 0.7) b.box(1, 0.12, 2.1, pick(['#e5447a', '#22a6c9', '#f2c14e', '#ffffff']), x + 1.5, z, 0.05, rnd());
       }
+      // the pier with its big wheel
+      b.box(13, 1, 190, '#a98a60', 690, -390, 1.6);
+      for (let i = 0; i < 17; i++) for (const k of [-1, 1]) b.bar([690 + k * 5, 2, -300 - i * 11.4], [690 + k * 5, -12, -300 - i * 11.4], 0.8, '#7a6142', [0, 0, 0]);
+      b.block(30, 7, 26, '#fbf7ee', 690, -470, { y: 2.6, row: 'glass', first: 'glass', roof: '#d9574a' });
+      wheel(b, 690, 2.6, -432, 22);
+      // boats: sails on the sea, and a marina in the lagoon
+      for (let i = 0; i < 16; i++) sailboat(b, between(-500, len + 600), between(-1100, -470), between(9, 18), pick(['#f4f2ea', '#d9574a', '#2f8fb0']), rnd() * 6);
+      for (let i = 0; i < 8; i++) boat(b, between(-100, len), between(270, 480), between(7, 11), '#fbf7ee', rnd() * 6, 0.12);
+      b.box(150, 0.7, 4, '#a98a60', 420, 222, -2.6);
+      for (let i = 0; i < 16; i++) sailboat(b, 350 + i * 9.4, 222 + (i % 2 ? 10 : -10), between(8, 12), pick(['#fbf7ee', '#2f8fb0', '#d9574a']), Math.PI / 2, true);
+      terminal(b, 150, -92, 66, '#2f8fb0');
+      parked(b, 226, -62, 40, '#f28a1e', Math.PI / 2 + 0.05);
+      parked(b, 272, -62, 40, '#22a6c9', Math.PI / 2 - 0.05);
+    },
+    paving(b) {
+      b.flat(90, 24, '#a3a59f', 40, -40);
     },
   },
   mesa: {
-    storm: 'dust',
     ...NORTH,
-    sky: ['#2f7fc4', '#f6e3c6'],
-    fog: '#efd9bd',
-    ground: '#cf9560',
-    haze: [500, 4400],
-    shoulder: '#c08a58',
-    end: 'open',
-    land: { rise: 14, hills: [80, 330], sharp: true, seed: 9 },
+    storm: 'dust',
+    kind: 'desert',
+    pictures: true,
+    photo: 'wispy',
+    sky: ['#2f7ab8', '#ecdcc6'],
+    fog: '#e6d2b8',
+    ground: '#bd8a5e',
+    haze: [900, 5600],
+    shoulder: '#c29465',
     rock: '#b8683f',
     tile: 'sand',
-    trees: null,
+    end: 'open',
+    // Tables of red rock standing on the plain, and the pit the copper comes out of
+    land: {
+      rise: 9,
+      hills: [40, 150],
+      seed: 9,
+      shape(x, z, h, len, fine) {
+        const crag = rough(x / 85, z / 85, 4 + fine),
+          flat = smooth(0, 160, Math.max(Math.abs(x - len / 2) - len / 2 - 60, z - 90, -z - 300));
+        let y = h;
+        for (const [X, Z, a, c, tall] of MESAS) {
+          const q = Math.min(a, c) * (1 - Math.hypot((x - X) / a, (z - Z) / c)) + 42 * crag;
+          if (q < -tall) continue;
+          const skirt = tall * 0.42 * smooth(-tall, 0, q) ** 1.6,
+            wall = tall * 0.4 * smooth(-14, 26, q) + tall * 0.18 * smooth(34, 62, q);
+          y = Math.max(y, skirt + wall + 5 * crag * smooth(0, 30, q));
+        }
+        const p = 1 - Math.hypot((x - PIT[0]) / PIT[2], (z - PIT[1]) / PIT[3]) + 0.05 * crag;
+        if (p > 0) {
+          const step = p * 8;
+          y = -Math.min(6, Math.floor(step) + smooth(0.55, 1, step % 1)) * 13;
+        }
+        return y * flat;
+      },
+    },
+    trees: { sheet: 'desert', cards: [0, 1, 1, 1, 1], tint: '#ffe9b8', many: 0.55, gaps: -0.3, tall: [2, 6.5], above: -1, below: 30, keep: (x, z) => Math.hypot((x - PIT[0]) / PIT[2], (z - PIT[1]) / PIT[3]) > 1.12 },
+    streets: [[9, -2600, 180, -500, 130, 60, -96, 480, -100, 900, -190, 1700, -170, 4200, -40], [7, 90, -150, 440, -150], [7, 90, -98, 90, -200, 440, -200]],
+    paths: [[14, 480, -100, 560, -250, 640, -390], [10, 900, -190, 960, -300, 860, -400]],
+    yards: [[560, -280, 120, 50]],
+    lots: [[268, -150, 190, 24]],
+    aprons: [[110, -62, 90, 16]],
     build(b, len) {
-      for (const [x, z, r, h] of [
-        [420, -620, 130, 170],
-        [760, -760, 90, 210],
-        [1150, -640, 150, 130],
-        [180, 760, 120, 150],
-        [len + 900, -200, 160, 120],
-        [1500, 700, 130, 190],
-      ])
-        butte(b, x, z, r, h);
-      // the open pit's trucks and the smelter stack
-      b.box(70, 18, 26, '#8f9aa0', 300, -180);
-      b.box(9, 74, 9, '#d9cdb8', 350, -186);
-      b.box(9.4, 8, 9.4, '#d9352b', 350, -186, 60);
-      for (let i = 0; i < 6; i++) {
-        b.box(9, 5, 5, '#f2c14e', 190 + i * 17, -120, 1);
-        b.box(10, 0.8, 5.4, '#23272e', 190 + i * 17, -120);
-      }
-      for (let i = 0; i < 14; i++)
-        b.box(11, 6, 9, pick(['#e6c39a', '#dcb487', '#f0d6b2']), 110 + (i % 7) * 18, -95 - Math.floor(i / 7) * 16);
+      // the smelter: one tall stack you steer by
+      for (let i = 0; i < 6; i++) b.add(new T.CylinderGeometry(6.4 - i * 0.65, 7 - i * 0.65, 18, 14, 1, true).translate(0, 9 + i * 18, 0), i === 5 || i === 3 ? '#d9352b' : '#e4dac8', 600, 0, -300);
+      b.gabled(92, 20, 30, '#9aa1a0', '#8a5a40', 545, -296, { row: 'metal', first: 'metal', gable: 'metal', roofRow: 'metalRoof', pitch: 0.5 });
+      b.gabled(50, 13, 22, '#b3a894', '#7b5644', 500, -262, { row: 'metalWindows', first: 'metal', gable: 'metal', roofRow: 'metalRoof', pitch: 0.5 });
+      b.bar([590, 3, -345], [560, 23, -305], 3, '#a87a3a', [0, 0, 0]);
+      for (let i = 0; i < 4; i++) tank(b, 640 + (i % 2) * 24, -262 - Math.floor(i / 2) * 24, 9, 9, i % 2 ? '#c98a5e' : '#ddd5c4');
+      // heaps of what's left over
+      for (const [x, z, r, h] of [[1080, -420, 80, 34], [1150, -520, 70, 28], [520, -420, 46, 19]]) b.add(new T.CylinderGeometry(r * 0.55, r, h, 14, 1).translate(0, h / 2 - 1, 0), pick(['#c79a72', '#b98a66', '#a9b09a']), x, 0, z);
+      // trucks as big as houses, on the way up from the pit
+      for (const [x, z, t] of [[560, -236, 1.0], [604, -330, 1.05], [636, -384, 1.05], [900, -350, 2], [520, -190, 1.1]]) haul(b, x, z, t);
+      // a town of mud brick, flat roofs and shade
+      const mud = ['#d3a273', '#c98f63', '#e0b98d', '#d9ab80', '#efd8b4'];
+      for (const z of [-124, -176, -222])
+        for (let i = 0; i < 17; i++) {
+          if (rnd() < 0.12) continue;
+          const x = 108 + i * 20 + between(-2, 2),
+            c = pick(mud),
+            w = pick([9.6, 12.8]);
+          b.block(w, 3.3, 9, c, x, z, { row: 'sidingWindows', first: 'doors', roof: '#cdb08a', parapet: 0.7, start: i });
+          if (rnd() < 0.5) b.block(6.4, 6.3, 6, c, x + 1.6, z, { row: 'plaster', roof: '#cdb08a', parapet: 0.6 });
+          if (rnd() < 0.4) b.box(w * 0.7, 0.25, 3, '#7a5a3c', x, z + 6, 2.6);
+        }
+      church(b, 474, -170, '#f0e2c8', '#a5532f', 0);
+      waterTower(b, 60, -190, '#c9ccc4', '#a5532f');
+      // a motel by the road, with the sign that brings people in
+      b.block(60, 3.4, 9, '#e9c9a4', 520, -140, { row: 'doors', first: 'doors', roof: '#a5532f', parapet: 0.5 });
+      for (const k of [-3, 3]) b.box(0.6, 13, 0.6, '#5b4636', 566 + k, -128);
+      b.box(13, 5, 1, '#1f8f9a', 566, -128, 10);
+      b.box(9, 1.4, 1.2, '#f7ead0', 566, -128, 12.4);
+      b.box(16, 1.6, 1, '#d9352b', 566, -128, 15.2);
+      // a dry pump: there's no fuel here
+      b.add(new T.CylinderGeometry(2.4, 2.4, 9, 12).rotateZ(Math.PI / 2).translate(0, 3.4, 0), '#9c5a3a', 52, 0, -64);
+      for (let i = 0; i < 26; i++) boulder(b, between(-500, len + 500), pick([-1, 1]) * between(95, 420), between(1.5, 5), pick(['#a9552f', '#c07a4e', '#8f4629']));
+    },
+    paving(b) {
+      b.flat(60, 24, '#a08d78', 40, -40);
     },
   },
   shore: {
     ...NORTH,
-    sky: ['#5c93b8', '#e6e8e2'],
-    fog: '#d8e0df',
-    ground: '#7f9d5f',
-    shoulder: '#8aa766',
+    kind: 'coast',
+    pictures: true,
+    photo: 'fair',
+    sky: ['#4a8abc', '#dfe7e6'],
+    fog: '#d0dcde',
+    haze: [600, 4400],
+    ground: '#778549',
+    shoulder: '#7f8d4c',
     end: 'open',
-    land: { rise: 12, hills: [60, 210], seed: 10 },
-    trees: { many: 0.25, gaps: 0.05 },
-    build(b, len, w) {
-      w.flat(5200, 1100, '#4a86a0', 1000, -1250, 0);
-      const stone = ['#d8cdb8', '#c9bda6', '#e6dfd0', '#b9ada0'];
-      for (let i = 0; i < 110; i++)
-        house(
-          b,
-          between(260, 1300),
-          between(-640, -260),
-          between(11, 17),
-          pick(stone),
-          pick(['#8a4b32', '#5d6670', '#9a5a3c']),
-          rnd() * 0.6,
-        );
-      b.box(26, 40, 26, '#cfc3ac', 700, -420);
-      const s = new T.ConeGeometry(19, 62, 4);
-      s.rotateY(Math.PI / 4);
-      b.add(s, '#5d6670', 700, 71, -420);
-      b.box(70, 26, 24, '#cfc3ac', 744, -420);
-      b.box(60, 34, 60, '#a8a093', 1080, -330, 24);
-      peak(b, 1080, -330, 120, 40, ['#7f9d5f', '#75925a']);
-      for (const [dx, dz] of [
-        [-30, -30],
-        [30, -30],
-        [-30, 30],
-        [30, 30],
-      ])
-        b.box(16, 50, 16, '#b3ab9c', 1080 + dx, -330 + dz, 22);
-      for (let i = 0; i < 3; i++)
-        parked(b, 190 + i * 62, -78, 52, pick(['#2b8a5b', '#6a2c91', '#1c5fb8']), Math.PI / 2 + 0.2);
+    tidy: true,
+    hangar: false,
+    sea: 5,
+    water: { deep: '#14506a', shallow: '#4fa3a0' },
+    // Another country: an old stone city between the airfield and the ocean, under a castle on its rock
+    land: {
+      rise: 8,
+      hills: [70, 240],
+      seed: 10,
+      shape(x, z, h, len, fine) {
+        const crag = rough(x / 90, z / 90, 4 + fine),
+          d = z + 905 + 260 * rough(x / 1500 + 3, 0.5, 2) + 45 * crag - 230 * Math.exp(-(((x - 1330) / 300) ** 2));
+        let y = d < 0 ? Math.max(-22, -5 + d * 0.07) : Math.min(0, -5 + d * 0.16) + h * smooth(0, 300, d);
+        const rock = 120 - Math.hypot((x - 1330) * 0.85, z + 620) + 34 * crag;
+        if (rock > -40) y = Math.max(y, 13 * smooth(-40, 0, rock) + 39 * smooth(-4, 34, rock));
+        return y;
+      },
+    },
+    trees: { sheet: 'leafy', cards: [0, 1], many: 0.7, gaps: 0.1, tall: [7, 14], keep: clearOf([[80, 1220, -760, -150], [1190, 1470, -760, -480], [-80, 3200, -330, 60]]) },
+    streets: [...OLD_TOWN, [16, -1500, -330, 60, -262, 1500, -262, 3000, -330, 5200, -500], [23, 30, 128, 2900, 128], ...[60, 1000, 2000, 2860].map((x) => [23, x, 0, x, 128])],
+    lots: [[640, -510, 560, 180], [430, -238, 380, 18]],
+    aprons: [[430, -92, 470, 62]],
+    build(b, len) {
+      const town = { walls: ['#d9c7a2', '#cdb890', '#e6d8ba', '#c9ab86', '#dcc0a0', '#efe4cc', '#c4a184'], roofs: ['#a5573c', '#96492f', '#b0654a', '#6d6a68'], floors: [3, 5] };
+      for (const s of OLD_TOWN) for (let i = 1; i + 3 < s.length; i += 2) terrace(b, s[i], s[i + 1], s[i + 2], s[i + 3], town);
+      cathedral(b, 660, -546, 96);
+      clockTower(b, 1010, -462);
+      castle(b, 1330, -620);
+      lighthouse(b, 250, -850);
+      // the airport: flags of every country, and jets that crossed an ocean
+      b.block(330, 12.8, 30, '#e3e0d6', 420, -190, { row: 'office', first: 'glass', roof: '#9aa0a2', parapet: 0.8 });
+      for (let i = 0; i < 11; i++) b.arch(15, 34, 270 + i * 30, -188, Math.PI / 2, i % 2 ? '#dfe4e4' : '#cfd6d8', 'metalRoof', 0.55);
+      for (let i = 0; i < 24; i++) {
+        const x = 262 + i * 13.8;
+        b.bar([x, 0, -160], [x, 12, -160], 0.18, '#e9e9e2', [x, 0, -160]);
+        for (let k = 0; k < 3; k++) b.box(3.4, 0.72, 0.1, pick(['#c23a2c', '#1c5fb8', '#f2c14e', '#2b7a55', '#ffffff', '#23303c']), x + 1.8, -160, 9.7 + k * 0.72);
+      }
+      const airlines = ['#2b8a5b', '#6a2c91', '#1c5fb8', '#c23a2c', '#d98a2b', '#23303c'];
+      airlines.forEach((c, i) => parked(b, 190 + i * 84, -106, 62, c, Math.PI / 2 + between(-0.03, 0.03)));
+      b.add(new T.CylinderGeometry(3.4, 5, 44, 14, 1, true).translate(0, 22, 0), '#e6dfcd', 110, 0, -190);
+      tower8(b, 110, 44, -190, 5, 7.6, 5, '#26343c');
+      tower8(b, 110, 49, -190, 8.2, 7.4, 1, '#a5573c', 'metalRoof');
+      cars(b, 560, -236, 80, 1, { every: 3 });
+      b.block(74, 17, 52, '#c3c9cb', 10, -96, { row: 'metal', first: 'metal', roof: '#8d9698', roofRow: 'metalRoof', parapet: 0.8 });
+      b.box(74.6, 2.6, 0.6, '#1c5fb8', 10, -69.8, 14.6);
+      b.box(56, 12.6, 0.4, '#141a1e', 10, -69.9);
+      for (let i = 0; i < 14; i++) sailboat(b, between(100, 2000), between(-1500, -1090), between(10, 20), pick(['#f4f2ea', '#2f5f86', '#a8382c']), rnd() * 6);
+      freighter(b, 1700, -1700, 0.2, 150, { hull: '#23465f', boxes: 6 });
+      freighter(b, 200, -2100, -0.1, 170, { hull: '#7a2f28', boxes: 6 });
+      for (const [x, z, t] of [[700, 520, 0.4], [1500, 640, 1], [2300, 480, 0.2], [2500, -620, 1.3]]) farm(b, x, z, t);
+    },
+    paving(b, len) {
+      for (let x = 60; x < len - 60; x += 60) b.flat(30, 1, '#dfe0d8', x, 128);
+      b.flat(900, 1, '#c9a93a', 420, -36);
     },
   },
 };
@@ -816,14 +1060,61 @@ export function railwayHotel(b, x, z) {
     b.add(new T.ConeGeometry(r * 1.25, r * 3.2, 10).translate(0, h + r * 1.6, 0), copper, x + a, 0, z + c);
   }
 }
+// A rounded heap: ploughed snow, sand
+function lump(b, x, z, r, h, colour) {
+  b.add(new T.SphereGeometry(r, 7, 3, 0, TAU, 0, Math.PI / 2).scale(1, h / r, 0.55), colour, x, -0.1, z, between(-0.2, 0.2));
+}
+function boulder(b, x, z, r, colour) {
+  const g = new T.IcosahedronGeometry(r, 0);
+  g.rotateX(rnd() * 3).scale(between(0.8, 1.2), between(0.6, 0.9), between(0.8, 1.2));
+  b.add(g, colour, x, r * 0.35, z, rnd() * 3);
+}
 function mast(b, x, z, h) {
   for (let i = 0; i < 6; i++) b.box(2.4 - i * 0.3, h / 6, 2.4 - i * 0.3, i % 2 ? '#fff' : '#d9352b', x, z, (i * h) / 6);
 }
-function butte(b, x, z, r, h) {
-  const bands = ['#b8683f', '#d08a58', '#a95d3a', '#dba06c', '#b8683f'];
-  for (let i = 0; i < 5; i++) {
-    const k = 1.5 - i * 0.14,
-      g = new T.CylinderGeometry(r * (k - 0.1), r * k, h / 5, 9, 1, i < 4);
-    b.add(g, bands[i], x, ((i + 0.5) * h) / 5, z, i * 0.2);
+// A mine's own truck, 14 m long
+function haul(b, x, z, turn) {
+  const at = b.spot(x, z, turn),
+    put = (w, h, d, c, a, y, k = 0) => {
+      const p = at(a, k);
+      b.box(w, h, d, c, p[0], p[2], y, turn);
+    };
+  for (const [a, k] of [[4.4, -3], [4.4, 3], [-3.6, -3], [-3.6, 3]]) put(3.6, 3.6, 1.7, '#23272e', a, 0, k);
+  put(13, 1.4, 5, '#d9a52a', 0, 2.4);
+  put(8.6, 3.2, 6.6, '#e0ad2f', -2, 3.8);
+  put(3, 3, 3, '#e0ad2f', 4.6, 3.8, 1.3);
+  put(5.4, 0.5, 6.6, '#e0ad2f', 4, 7);
+  put(7, 1.5, 5, '#9c6a48', -2, 6.4);
+}
+// A big wheel on a pier, `r` to its rim
+function wheel(b, x, y, z, r) {
+  const f = [0, 0, 0],
+    Y = y + r + 4,
+    n = 20;
+  for (let i = 0; i < n; i++) {
+    const [p, q] = [i, i + 1].map((k) => (k / n) * Math.PI * 2);
+    for (const k of [-1.4, 1.4]) b.bar([x + Math.cos(p) * r, Y + Math.sin(p) * r, z + k], [x + Math.cos(q) * r, Y + Math.sin(q) * r, z + k], 0.4, '#ffffff', f);
+    b.bar([x, Y, z], [x + Math.cos(p) * r, Y + Math.sin(p) * r, z], 0.2, '#ffffff', f);
+    b.box(2.6, 2.6, 2.4, ['#d9352b', '#f2c14e', '#22a6c9', '#e5447a'][i % 4], x + Math.cos(p) * r, z, Y + Math.sin(p) * r - 3 - b.height(x, z));
   }
+  for (const k of [-1, 1]) for (const s of [-1, 1]) b.bar([x + s * 12, y, z + k * 4], [x, Y, z + k * 2], 0.9, '#d9574a', f);
+}
+// Walls, corner towers and a keep, on whatever rock is under it
+function castle(b, x, z) {
+  const stone = '#c4b497',
+    y = b.height(x, z) - 6,
+    side = { row: 'brick', roof: '#a99b82', parapet: 1.4 };
+  for (const [w, d, dx, dz] of [[88, 5, 0, -36], [88, 5, 0, 36], [5, 72, -44, 0], [5, 72, 44, 0]]) b.block(w, 19, d, stone, x + dx, z + dz, { ...side, y: y - b.height(x + dx, z + dz) });
+  for (const [dx, dz, r, h] of [[-44, -36, 7, 28], [44, -36, 7, 28], [-44, 36, 7, 28], [44, 36, 7, 28], [-12, 36, 5, 25], [12, 36, 5, 25]]) {
+    const f = y - b.height(x + dx, z + dz);
+    b.add(new T.CylinderGeometry(r, r * 1.08, h, 12, 1, true).translate(0, h / 2 + f, 0), stone, x + dx, 0, z + dz);
+    b.add(new T.CylinderGeometry(r * 1.12, r * 1.12, 3, 12).translate(0, h + 1 + f, 0), '#d2c4a8', x + dx, 0, z + dz);
+    b.add(new T.ConeGeometry(r * 1.16, r * 1.7, 12).translate(0, h + 2.5 + r * 0.85 + f, 0), '#6b6a70', x + dx, 0, z + dz);
+  }
+  const f = y - b.height(x, z);
+  b.block(34, 40, 26, stone, x - 4, z - 8, { ...side, row: 'stoneWindows', first: 'brick', y: f, parapet: 2 });
+  b.block(12, 54, 12, '#cfc0a2', x - 14, z - 14, { ...side, y: f, parapet: 2 });
+  b.gabled(40, 15, 14, '#cbbd9f', '#a5573c', x + 12, z + 18, { y: f, row: 'stoneWindows', first: 'stoneWindows', gable: 'brick', roofRow: 'tiles', pitch: 0.9 });
+  b.bar([x - 14, y + 54, z - 14], [x - 14, y + 68, z - 14], 0.4, '#e9e9e2', [0, 0, 0]);
+  b.box(8, 4, 0.3, '#c23a2c', x - 9.8, z - 14, y + 63.5 - b.height(x, z));
 }

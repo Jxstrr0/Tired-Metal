@@ -33,7 +33,7 @@ for (const id of ids ? ids.split(',') : Object.keys(LOOKS).filter((k) => LOOKS[k
   save('walls', l.b.pos);
   save('trees', l.trees);
   writeFileSync(`${out}/mark`, mark(l));
-  const { build, paving, trees, ...plain } = look;
+  const { build, paving, trees, ...plain } = look; // and land.shape: functions stay behind
   writeFileSync(`${out}/look.json`, JSON.stringify({ ...plain, id, len, N }));
   console.log(id, 'walls', l.b.pos.length / 9, 'trees', l.trees.length / 6);
 }

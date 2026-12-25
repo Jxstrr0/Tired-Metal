@@ -34,8 +34,9 @@ test("the map's picture was painted for the country as it is now", () => {
 
 test('the ground is dead flat where planes roll and crash', () => {
   for (const p of PLACES) {
-    const { height, len } = layOut(p);
-    for (let x = -150; x <= len + 150; x += 25) for (const z of [-60, -20, 0, 20, 60]) assert.equal(height(x, z) + 0, 0, `${p.id} at ${x}, ${z}`);
+    const { height, len, look } = layOut(p),
+      last = len + (look.end === 'sea' ? look.edge : 150); // past the edge is the bank, and play/endings.js knows about that
+    for (let x = -150; x <= last; x += 25) for (const z of [-60, -20, 0, 20, 60]) assert.equal(height(x, z) + 0, 0, `${p.id} at ${x}, ${z}`);
   }
 });
 

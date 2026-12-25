@@ -147,7 +147,7 @@ const TOWNS = {
   },
   capital(b) {
     terminal(b, -40, -34, 90, '#2f5f86', { floors: 3 });
-    b.block(6, 34, 6, '#eef0ee', 40, -38, { row: 'concrete' });
+    b.block(6, 34, 6, '#eef0ee', 40, -38, { row: 'plaster' });
     b.add(new T.CylinderGeometry(7, 5, 7, 8).translate(0, 37, 0), '#294b66', 40, 0, -38);
     downtown(b, { x: -62, z: -78, cols: 4, rows: 2, lot: [38, 36], street: 8 }, (x) => 6 + 24 * Math.exp(-(((x + 4) / 40) ** 2)));
   },

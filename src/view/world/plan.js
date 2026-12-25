@@ -1,7 +1,7 @@
 // Works out everything about a place that never moves, from its look and its rules: land, buildings, trees.
 // No pictures and nothing drawn, so tools/world/ can ask for it too, to bake the light and the ground.
 import * as T from 'three';
-import { TAU, between, peak, pick, reseed, rnd } from '../kit.js';
+import { between, pick, reseed, rnd } from '../kit.js';
 import { Builder } from './buildings.js';
 import { LAKE, bumps, chart, offLine, shapeOf, smooth } from './land.js';
 import { LOOKS, airfield } from './places.js';
@@ -18,27 +18,19 @@ function work(r) {
   const look = LOOKS[r.id] || LOOKS.gravel,
     len = r.strip,
     land = { ...look.land },
-    height = look.sea ? () => 0 : shapeOf(land, len);
+    height = shapeOf(land, len),
+    water = waterAt(look);
   reseed(11 + ([...r.id].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 9973));
-  const b = new Builder(land.lakes || land.rivers ? (x, z) => Math.max(LAKE, height(x, z)) : height), // ships float
-    w = new Builder();
+  const b = new Builder(water ? (x, z) => Math.max(water, height(x, z)) : height); // ships float
   if (look.hangar !== false) airfield(b, look, r);
-  if (look.ring) ring(b, look.ring, len);
   for (let x = 100; x < len; x += 100)
     for (const k of [-1, 1]) b.add(new T.ConeGeometry(0.55, 1.5, 8).translate(0, 0.75, 0), '#e8641c', x, 0, k * 17.6);
-  look.build?.(b, len, w);
-  return { look, len, height, map: chart(len), b, w, trees: plant(look, len, height) };
+  look.build?.(b, len);
+  return { look, len, height, map: chart(len), b, trees: plant(look, len, height) };
 }
 
-// Hills as separate shapes, for places whose land doesn't have its own yet
-function ring(b, h, len) {
-  const n = h.n || 26,
-    d = 1900 + len * 0.5;
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * TAU;
-    peak(b, len / 2 + Math.cos(a) * d, Math.sin(a) * d, between(...(h.r || [420, 740])), between(...h.h), h.colours, h.snow);
-  }
-}
+// How high the water stands at a place, or 0 if there isn't any
+export const waterAt = ({ sea, land }) => (sea ? -sea : land?.lakes || land?.rivers ? LAKE : 0);
 
 // A short number that changes when anything that throws a shadow does. ground.py keeps it, to know what's out of date.
 export function mark({ b, trees, height, len }) {
@@ -69,7 +61,8 @@ function offRoads(look, x, z) {
 // picture does the rest.
 function plant(look, len, height) {
   const k = look.trees,
-    out = [];
+    out = [],
+    water = waterAt(look) || -1.4;
   if (!k) return out;
   const [low, high] = k.tall || [8, 17],
     kinds = k.cards || [0, 0, 1, 1, 2, 3, 4],
@@ -78,7 +71,7 @@ function plant(look, len, height) {
     const luck = rnd() / chance / many;
     if (luck > 1 || luck > woods(look, len, x, z)) return;
     const y = height(x, z);
-    if (y < (k.above ?? -0.4) || y > (k.below ?? 1e9)) return;
+    if (y < (k.above ?? water + 1) || y > (k.below ?? 1e9)) return;
     out.push(x, y - 0.25, z, between(low, high) * (0.75 + 0.35 * rnd()), pick(kinds), between(0.78, 1.15));
   };
   const step = 7.5,

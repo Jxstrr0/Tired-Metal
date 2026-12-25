@@ -16,7 +16,7 @@ export const ROWS = [
   'plaster',
   'office',
   'glass',
-  'concrete',
+  'mirror',
   'shingles',
   'metalRoof',
   'tiles',

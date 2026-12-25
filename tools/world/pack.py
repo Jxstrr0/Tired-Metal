@@ -47,7 +47,7 @@ def skies(work, only=None):
         blur = cv2.GaussianBlur(lum[: H // 2], (0, 0), 6)
         sx = np.unravel_index(blur.argmax(), blur.shape)[1] / W
         want = np.arctan2(SUN[2], SUN[0]) / (2 * np.pi)  # u = angle from +x toward +z
-        w, h = (2048, 512) if name == 'storm' else (4096, 1024)  # always in memory, and nothing in it is sharp
+        w, h = (2048, 512) if name == 'storm' else (3072, 768)  # storms are always in memory, and nothing in them is sharp
         u = (np.arange(w) + 0.5) / w
         el = 90 * (1 - (np.arange(h) + 0.5) / h) ** 1.5
         mx = ((u - want + sx) % 1) * W - 0.5
@@ -70,13 +70,32 @@ TILES = {
     'gravel': ('rocky_gravel', 0.7, 0.55),
     'asphalt': ('asphalt_02', 1.0, 0.4),
     'rock': ('rock_face_03', 1.0, 0.8),
-    'snow': ('snow_02', 1.0, 0.3),
     'sand': ('sandy_gravel_02', 1.3, 0.8),
     'slabs': ('concrete_pavement', 1.0, 0.5),
 }
 
 
+# Snow the wind has combed into small ridges. Made up, because every photo of snow has footprints in it.
+def snow():
+    n, rng = 512, np.random.default_rng(8)
+    fy, fx = np.meshgrid(np.fft.fftfreq(n) * n, np.fft.fftfreq(n) * n, indexing='ij')
+
+    def field(along, across, steep):  # smooth noise that fits the tile, stretched along x
+        r = np.hypot(fx * along, fy * across)
+        a = np.fft.ifft2(np.fft.fft2(rng.normal(size=(n, n))) / (1 + r) ** steep).real
+        return a / a.std()
+
+    bend = field(1, 1, 2.6) * 9
+    y, x = np.mgrid[0:n, 0:n]
+    ridges = cv2.remap(field(3.2, 0.8, 1.9).astype('f4'), x.astype('f4'), ((y + bend) % n).astype('f4'), cv2.INTER_LINEAR, borderMode=cv2.BORDER_WRAP)
+    slope = np.roll(ridges, 1, 0) - np.roll(ridges, -1, 0) + 0.5 * (np.roll(ridges, 1, 1) - np.roll(ridges, -1, 1))
+    d = 1 + 0.045 * np.tanh(slope / slope.std()) + 0.03 * field(1, 1, 1.8) + 0.018 * rng.normal(size=(n, n))
+    save(np.repeat(np.clip(d / d.mean() * 0.5, 0, 1)[..., None], 3, 2) ** (1 / 2.2), 'tile-snow', 70)
+
+
 def tiles(work, only=None):
+    if not only or 'snow' in only:
+        snow()
     for name, (src, strong, bumps) in TILES.items():
         if only and name not in only:
             continue
@@ -111,14 +130,16 @@ def waves(work):
 
 
 # ---- tree cards ----
-SHEETS = {'north': ['spruce-a', 'spruce-b', 'spruce-c', 'fir-a', 'spruce-d']}
+SHEETS = {'north': ['spruce-a', 'spruce-b', 'spruce-c', 'fir-a', 'spruce-d'], 'leafy': ['round-a', 'round-b'], 'palm': ['palm-a', 'palm-b'], 'desert': ['saguaro', 'brush']}
 
 
-def trees(work):
+def trees(work, only=None):
     import OpenEXR
 
     table = {}
     for sheet, cards in SHEETS.items():
+        if only and sheet not in only:
+            continue
         W, H = 1024, 512
         col = np.zeros((H, W, 4), 'f4')
         nor = np.zeros((H, W, 3), 'f4') + 0.5

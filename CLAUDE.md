@@ -184,12 +184,19 @@ people should be able to copy goes in `TEXT` and needs `user-select: text`.
 1. A line in `PLACES` (`sim/places.js`) with one or two demands. The list of demands is at the top of that file.
    `opens` is its first year, and `setup` is what it costs to start there. Paid ones join `game.open`.
 2. A look in `LOOKS` (`view/world/places.js`), and a small town in `TOWNS` (`view/world/country.js`). `build(b)` puts up the buildings with a
-   `Builder` (`view/world/buildings.js`), so they stay one mesh. Everything within about 230 m of the strip stands on flat ground.
+   `Builder` (`view/world/buildings.js`), so they stay one mesh. Everything within about 230 m of the strip stands on flat ground. Whole
+   towns, bridges, ships, lighthouses and castles are ready-made in `town.js` and `places.js`. The fields of a look are explained at the top.
+   Land of its own (an island, a ridge, tables of rock) is `land.shape`; `land.frozen` is flat ice. A place may cost 25 draw calls and
+   120,000 triangles.
 3. Bake its ground and shadows (below).
 4. No plane that's best at one place should be best at another.
 
 Screens list `openPlaces(game)`, never all of `PLACES`. On the map, `show(ids, served)` frames places, `pick(x, y, ...)`
 turns a tap into a place's id, and `drag` moves the view.
+
+**Storms** (`view/world/storm.js`) are rain, snow or dust, by the look's `storm`. **Trees** are photographs on flat cards, one sheet of them a
+place: `north`, `leafy`, `palm` or `desert`. All but the firs are grown by `tools/world/trees.py`. **A shader that shows a picture** should
+multiply by `HERE` (`load.js`), which is 0 until the picture has really come, or the wrong colour shows after the phone drops its graphics.
 
 ## Baking a place
 

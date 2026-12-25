@@ -88,5 +88,5 @@ lit = lit * (1 - wet) + (0.45 + 0.55 * lit) * wet
 linear = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4) * lit[..., None]
 c = np.where(linear <= 0.0031308, linear * 12.92, 1.055 * np.clip(linear, 0, 1) ** (1 / 2.4) - 0.055)
 f = os.path.join(OUT, 'map.webp')
-Image.fromarray(np.clip(c * 255 + 0.5, 0, 255).astype('uint8')).save(f, quality=78, method=5)
+Image.fromarray(np.clip(c * 255 + 0.5, 0, 255).astype('uint8')).resize((1792, 1792), Image.LANCZOS).save(f, quality=80, method=5)  # 17 MB on the phone's graphics chip, not 22
 print('map', os.path.getsize(f) // 1024, 'KB')
