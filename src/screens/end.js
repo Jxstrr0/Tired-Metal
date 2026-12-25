@@ -18,7 +18,7 @@ export function showEnd(broke) {
   );
   onTap('#again', () => {
     app.game = sim.newGame();
-    app.game.seed = 1 + Math.floor(Math.random() * 1e6);
+    app.game.seed = app.game.era = 1 + Math.floor(Math.random() * 1e6);
     app.design = { ...sim.FIRST_DESIGN };
     app.route = sim.ROUTES[0].id;
     app.tested = null;

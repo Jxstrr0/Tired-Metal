@@ -10,6 +10,7 @@ import { money, plural } from '../util.js';
 
 export function showBuild() {
   const s = sim.stats(app.design),
+    each = (n) => sim.unitPrice(app.game, app.design, n),
     can = sim.ROUTES.filter((r) => sim.fit(app.design, r).ok),
     old = app.game.planes,
     gain = app.trade ? old.reduce((a, p) => a + sim.resale(p, app.game.year), 0) : 0,
@@ -30,7 +31,7 @@ export function showBuild() {
         .map((r) => r.name)
         .join(', ')
         .replace(/, ([^,]*)$/, ' and $1')}.${app.tested ? '' : ' You never tested the wings.'}`
-    }</p>${old.length ? `<button class="opt" id="tr">${app.trade ? '✓ Trading in' : 'Trade in'} the old ${old.length === 1 ? 'plane' : 'planes'}<small>Worth ${money(old.reduce((a, p) => a + sim.resale(p, app.game.year), 0))} toward the new ones.</small></button>` : ''}${why ? '' : Array.from({ length: Math.min(max, 4) }, (_, i) => `<button class="opt" data-n="${i + 1}">${plural(i + 1, 'plane')}<small>${money(s.price * (i + 1))}, leaves ${money(app.game.cash + gain - s.price * (i + 1))}</small></button>`).join('')}<div class="row"><button class="alt" id="no">Back to the plane</button></div>`,
+    }</p>${old.length ? `<button class="opt" id="tr">${app.trade ? '✓ Trading in' : 'Trade in'} the old ${old.length === 1 ? 'plane' : 'planes'}<small>Worth ${money(old.reduce((a, p) => a + sim.resale(p, app.game.year), 0))} toward the new ones.</small></button>` : ''}${why ? '' : Array.from({ length: Math.min(max, 4) }, (_, i) => `<button class="opt" data-n="${i + 1}">${plural(i + 1, 'plane')}<small>${money(each(i + 1) * (i + 1))}, leaves ${money(app.game.cash + gain - each(i + 1) * (i + 1))}</small></button>`).join('')}<div class="row"><button class="alt" id="no">Back to the plane</button></div>`,
   );
   onTap('#tr', () => {
     app.trade = !app.trade;

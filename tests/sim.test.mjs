@@ -25,7 +25,7 @@ test('each choice pulls two ways', () => {
 
 test('every place can be reached by some plane at the end of the game', () => {
   const [lo, hi] = [0, 1].map((i) => Object.fromEntries(Object.entries(sim.limits(sim.newGame())).map(([k, r]) => [k, r[i]])));
-  const engine = sim.newestEngine(sim.END_YEAR);
+  const { engine } = sim.newest({ tech: ['q90'] }, sim.completeDesign({}));
   for (const r of sim.ROUTES) {
     let ok = false;
     for (let i = 0; i < 20000 && !ok; i++) {

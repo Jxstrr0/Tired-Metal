@@ -5,6 +5,7 @@ import { save } from '../save.js';
 import { lastDesign, redesign, routeStatus } from './bench.js';
 import { showNextCard } from './cards.js';
 import { showEnd } from './end.js';
+import { canBuyTech, showTech } from './tech.js';
 import { startYear } from './year.js';
 import { app } from '../state.js';
 import { onTap, show } from '../ui/sheet.js';
@@ -27,7 +28,7 @@ export function showAirline() {
         return `<div class="rt"><h2>${x.r.name}</h2><div class="step"><button data-m="${x.r.id}" aria-label="One less at ${x.r.name}" ${n ? '' : 'disabled'}>−</button><span class="num">${n}</span><button data-a="${x.r.id}" aria-label="One more at ${x.r.name}" ${fits && free.some((p) => sim.fit(p.d, x.r).ok) ? '' : 'disabled'}>+</button></div><small>${n ? `${whole(x.carried)} of ${whole(x.want)} people a day${left > 12 ? `, <span class="bad">${whole(left)} left behind</span>` : ''}. ${x.profit < 0 ? 'Loses' : 'Makes'} about ${money(Math.abs(x.profit))} a year` : fits ? `${whole(x.want)} people a day are waiting` : `Your plane: ${routeStatus(app.game.planes[0]?.d || app.design, x.r)}`}${n ? wearBar(app.game.planes.filter((p) => p.route === x.r.id)) : ''}</small></div>`;
       })
       .join('')}
-  ${free.length ? `<p style="margin:8px 0 0"><b style="color:var(--red)">${plural(free.length, 'plane')} parked.</b> Tap + to send one out.</p>` : ''}<div class="row"><button class="alt" id="des">Design a plane</button><button class="go" id="yr">Fly ${app.game.year}</button></div>${app.game.planes.length && app.game.planes.length < sim.fleetRoom(app.game) && app.game.cash >= sim.stats(lastDesign()).price ? `<button class="alt" style="width:100%;margin-top:8px" id="more">Buy another like the last, ${money(sim.stats(lastDesign()).price)}</button>` : ''}`,
+  ${free.length ? `<p style="margin:8px 0 0"><b style="color:var(--red)">${plural(free.length, 'plane')} parked.</b> Tap + to send one out.</p>` : ''}<div class="row"><button class="alt" id="des">Design a plane</button><button class="alt" id="shop">Workshop${canBuyTech(app.game) ? ' •' : ''}</button></div><div class="row"><button class="go" id="yr">Fly ${app.game.year}</button></div>${app.game.planes.length && app.game.planes.length < sim.fleetRoom(app.game) && app.game.cash >= sim.stats(lastDesign()).price ? `<button class="alt" style="width:100%;margin-top:8px" id="more">Buy another like the last, ${money(sim.stats(lastDesign()).price)}</button>` : ''}`,
   );
   onTap('[data-m]', (b) => {
     app.game.planes.find((p) => p.route === b.dataset.m).route = null;
@@ -39,6 +40,7 @@ export function showAirline() {
     showAirline();
   });
   onTap('#des', () => redesign());
+  onTap('#shop', () => showTech());
   onTap('#more', () => {
     const l = app.game.planes.at(-1);
     sim.buy(app.game, lastDesign(), 1, l.mk);

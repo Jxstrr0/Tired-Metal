@@ -7,55 +7,195 @@ export const END_YEAR = 2025; // the last year you fly
 export const START_CASH = 10; // all money in the game is in millions of dollars
 
 // The price of fuel in each year named; the years between are filled in.
-const FUEL = [[1975, .6], [1978, .7], [1980, 1.1], [1981, 1.15], [1983, .95], [1985, .85], [1986, .5], [1989, .55], [1990, .85], [1991, 1], [1993, .7], [1996, .7], [1998, .45], [2000, .8], [2002, .7], [2004, .9], [2007, 1.25], [2008, 1.65], [2009, .95], [2011, 1.4], [2014, 1.35], [2016, .7], [2018, 1], [2020, .55], [2022, 1.55], [2025, 1.05]];
+const FUEL = [
+  [1975, 0.6],
+  [1978, 0.7],
+  [1980, 1.1],
+  [1981, 1.15],
+  [1983, 0.95],
+  [1985, 0.85],
+  [1986, 0.5],
+  [1989, 0.55],
+  [1990, 0.85],
+  [1991, 1],
+  [1993, 0.7],
+  [1996, 0.7],
+  [1998, 0.45],
+  [2000, 0.8],
+  [2002, 0.7],
+  [2004, 0.9],
+  [2007, 1.25],
+  [2008, 1.65],
+  [2009, 0.95],
+  [2011, 1.4],
+  [2014, 1.35],
+  [2016, 0.7],
+  [2018, 1],
+  [2020, 0.55],
+  [2022, 1.55],
+  [2025, 1.05],
+];
 // Bad stretches: how much of the crowd still flies each year, from the first year on.
 const SLUMPS = [
-  { id: 'slump82', year: 1982, people: [.86, .92], title: 'Money is tight', text: 'Interest rates are sky high and people are staying home.' },
-  { id: 'slump91', year: 1991, people: [.88, .93], title: 'A lean year', text: 'Companies have cut their travel.' },
-  { id: 'slump01', year: 2001, people: [.82, .86, .94], title: 'People stop flying', text: 'Every airline is hurting, and it could take years to come back.' },
-  { id: 'slump09', year: 2009, people: [.86, .93], title: 'The banks fell over', text: 'Business travel dried up almost overnight.' },
-  { id: 'slump20', year: 2020, people: [.38, .55, .82], title: 'The borders close', text: "Almost nobody can fly. It won't last, but nobody knows how long." },
+  {
+    id: 'slump82',
+    year: 1982,
+    people: [0.86, 0.92],
+    title: 'Money is tight',
+    text: 'Interest rates are sky high and people are staying home.',
+  },
+  { id: 'slump91', year: 1991, people: [0.88, 0.93], title: 'A lean year', text: 'Companies have cut their travel.' },
+  {
+    id: 'slump01',
+    year: 2001,
+    people: [0.82, 0.86, 0.94],
+    title: 'People stop flying',
+    text: 'Every airline is hurting, and it could take years to come back.',
+  },
+  {
+    id: 'slump09',
+    year: 2009,
+    people: [0.86, 0.93],
+    title: 'The banks fell over',
+    text: 'Business travel dried up almost overnight.',
+  },
+  {
+    id: 'slump20',
+    year: 2020,
+    people: [0.38, 0.55, 0.82],
+    title: 'The borders close',
+    text: "Almost nobody can fly. It won't last, but nobody knows how long.",
+  },
 ];
 // Fare wars: a new crowd of cheap rivals pushes every ticket down for good.
 const WARS = [
-  { id: 'war88', year: 1988, fare: .95, title: 'Anyone can fly anywhere now', text: 'The rules on who flies where are gone. Rivals cut their fares, and you have to follow.' },
-  { id: 'war03', year: 2003, fare: .94, title: 'Bargain airlines', text: 'New rivals sell seats for the price of lunch. Yours have to come down too.' },
+  {
+    id: 'war88',
+    year: 1988,
+    fare: 0.95,
+    title: 'Anyone can fly anywhere now',
+    text: 'The rules on who flies where are gone. Rivals cut their fares, and you have to follow.',
+  },
+  {
+    id: 'war03',
+    year: 2003,
+    fare: 0.94,
+    title: 'Bargain airlines',
+    text: 'New rivals sell seats for the price of lunch. Yours have to come down too.',
+  },
 ];
-const GROWTH = .038, FARE = .995, LATER = [7, 11];   // people a year, fares a year, years between slumps once history runs out
+const GROWTH = 0.038,
+  FARE = 0.995,
+  LATER = [7, 11]; // people a year, fares a year, years between slumps once history runs out
 
 // A steady random number from the game's own seed, so asking twice gives the same answer.
-function dice(seed, n) { let x = Math.imul((seed || 0) ^ Math.imul(n + 1, 0x9e3779b1), 0x85ebca6b); x ^= x >>> 13; x = Math.imul(x, 0xc2b2ae35); return ((x ^ x >>> 16) >>> 0) / 4294967296; }
-const line = (list, year) => { const i = list.findIndex(([y]) => y >= year); if (i < 0) return list.at(-1)[1]; if (!i) return list[0][1]; const [a, p] = list[i - 1], [b, q] = list[i]; return p + (q - p) * (year - a) / (b - a); };
+function dice(seed, n) {
+  let x = Math.imul((seed || 0) ^ Math.imul(n + 1, 0x9e3779b1), 0x85ebca6b);
+  x ^= x >>> 13;
+  x = Math.imul(x, 0xc2b2ae35);
+  return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
+}
+const line = (list, year) => {
+  const i = list.findIndex(([y]) => y >= year);
+  if (i < 0) return list.at(-1)[1];
+  if (!i) return list[0][1];
+  const [a, p] = list[i - 1],
+    [b, q] = list[i];
+  return p + ((q - p) * (year - a)) / (b - a);
+};
 // Each game shifts the bad years a little, so knowing the history isn't knowing the date.
-const shift = (game, e) => game?.era ? Math.floor(dice(game.era, e.year) * 3) - 1 : 0;
-const deep = (game, e) => game?.era ? .8 + dice(game.era, e.year + 5000) * .4 : 1;
+const shift = (game, e) => (game?.era ? Math.floor(dice(game.era, e.year) * 3) - 1 : 0);
+const deep = (game, e) => (game?.era ? 0.8 + dice(game.era, e.year + 5000) * 0.4 : 1);
 function slumps(game, year) {
-  const list = [...SLUMPS]; let y = SLUMPS.at(-1).year, i = 0;
-  while (y < year + 2) { y += LATER[0] + Math.floor(dice(game?.era || 7, 9000 + i++) * (LATER[1] - LATER[0] + 1)); list.push({ id: 'slump' + y, year: y, people: [.84, .92], title: 'A lean year', text: 'People are holding on to their money.' }); }
+  const list = [...SLUMPS];
+  let y = SLUMPS.at(-1).year,
+    i = 0;
+  while (y < year + 2) {
+    y += LATER[0] + Math.floor(dice(game?.era || 7, 9000 + i++) * (LATER[1] - LATER[0] + 1));
+    list.push({
+      id: 'slump' + y,
+      year: y,
+      people: [0.84, 0.92],
+      title: 'A lean year',
+      text: 'People are holding on to their money.',
+    });
+  }
   return list;
 }
 export const fuelPrice = (year, game) => {
   const past = FUEL.at(-1)[0],
-    base = year <= past ? line(FUEL, year) : 1.1 + .4 * Math.sin((year - past) * 1.1);
-  return game?.era ? base * (.9 + dice(game.era, year + 7000) * .2) : base;
+    base = year <= past ? line(FUEL, year) : 1.1 + 0.4 * Math.sin((year - past) * 1.1);
+  return game?.era ? base * (0.9 + dice(game.era, year + 7000) * 0.2) : base;
 };
 // People and fares against the opening year. grow is for places filling up faster (above 1) or slower.
 export function market(game, year = game.year, grow = 1) {
-  let people = (1 + GROWTH * grow) ** (year - START_YEAR), fare = FARE ** (year - START_YEAR); const news = [];
-  for (const e of slumps(game, year)) { const i = year - e.year - shift(game, e); if (i >= 0 && i < e.people.length) people *= 1 - (1 - e.people[i]) * deep(game, e); if (!i) news.push({ kind: 'slump', ...e }); }
-  for (const e of WARS) { const i = year - e.year - shift(game, e); if (i >= 0) fare *= e.fare; if (!i) news.push({ kind: 'war', ...e }); }
-  const now = fuelPrice(year, game), was = fuelPrice(year - 1, game), jump = now / was;
-  if (jump > 1.25) news.push({ kind: 'fuel', id: 'fuel' + year, year, up: true, title: 'Fuel jumps', text: `It costs ${Math.round((jump - 1) * 100)}% more than last year.` });
-  if (jump < .72) news.push({ kind: 'fuel', id: 'fuel' + year, year, up: false, title: 'Fuel is cheap again', text: `Down ${Math.round((1 - jump) * 100)}% on last year.` });
-  return { fuel: game?.lock && year < game.lock.until ? game.lock.price : now, people, fare, news, loan: loanRate(year) };
+  let people = (1 + GROWTH * grow) ** (year - START_YEAR),
+    fare = FARE ** (year - START_YEAR);
+  const news = [];
+  for (const e of slumps(game, year)) {
+    const i = year - e.year - shift(game, e);
+    if (i >= 0 && i < e.people.length) people *= 1 - (1 - e.people[i]) * deep(game, e);
+    if (!i) news.push({ kind: 'slump', ...e });
+  }
+  for (const e of WARS) {
+    const i = year - e.year - shift(game, e);
+    if (i >= 0) fare *= e.fare;
+    if (!i) news.push({ kind: 'war', ...e });
+  }
+  const now = fuelPrice(year, game),
+    was = fuelPrice(year - 1, game),
+    jump = now / was;
+  if (jump > 1.25)
+    news.push({
+      kind: 'fuel',
+      id: 'fuel' + year,
+      year,
+      up: true,
+      title: 'Fuel jumps',
+      text: `It costs ${Math.round((jump - 1) * 100)}% more than last year.`,
+    });
+  if (jump < 0.72)
+    news.push({
+      kind: 'fuel',
+      id: 'fuel' + year,
+      year,
+      up: false,
+      title: 'Fuel is cheap again',
+      text: `Down ${Math.round((1 - jump) * 100)}% on last year.`,
+    });
+  return {
+    fuel: game?.lock && year < game.lock.until ? game.lock.price : now,
+    people,
+    fare,
+    news,
+    loan: loanRate(year),
+  };
 }
 // What the bank charges a year: steep in the early 80s, almost free in the 2010s
-const LOAN = [[1980, .15], [1982, .17], [1986, .11], [1990, .13], [1994, .09], [2001, .07], [2009, .04], [2020, .03], [2023, .07], [2025, .06]];
-export const loanRate = year => line(LOAN, year);
+const LOAN = [
+  [1980, 0.15],
+  [1982, 0.17],
+  [1986, 0.11],
+  [1990, 0.13],
+  [1994, 0.09],
+  [2001, 0.07],
+  [2009, 0.04],
+  [2020, 0.03],
+  [2023, 0.07],
+  [2025, 0.06],
+];
+export const loanRate = (year) => line(LOAN, year);
 // A hint a year ahead. It's right about the direction, never the size.
 export function outlook(game, year = game.year) {
-  const up = fuelPrice(year + 1, game) / fuelPrice(year, game), next = market({ ...game, lock: null }, year + 1).news.find(n => n.kind === 'slump');
-  return next ? 'Bookings for next year look thin.' : up > 1.2 ? 'Oil traders are getting nervous.' : up < .8 ? 'There is more oil around than anyone needs.' : '';
+  const up = fuelPrice(year + 1, game) / fuelPrice(year, game),
+    next = market({ ...game, lock: null }, year + 1).news.find((n) => n.kind === 'slump');
+  return next
+    ? 'Bookings for next year look thin.'
+    : up > 1.2
+      ? 'Oil traders are getting nervous.'
+      : up < 0.8
+        ? 'There is more oil around than anyone needs.'
+        : '';
 }
 // Buy fuel ahead: three years at a bit over today's price, whatever happens.
 export const lockOffer = (game, year = game.year) => ({ price: fuelPrice(year, game) * 1.12, until: year + 3 });

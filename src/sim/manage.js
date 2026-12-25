@@ -1,7 +1,7 @@
 // Running the fleet: who flies where, and what the year should bring.
 // Owned by the airline management work.
 import { planeYear } from './economy.js';
-import { demand } from './eras.js';
+import { demand, market } from './eras.js';
 import { fit } from './fit.js';
 import { place, ROUTES } from './places.js';
 
@@ -14,11 +14,12 @@ export const routeOf = (p) => place(p.route);
 // What each route would do this year with the planes on it now:
 // { r, want, carried, profit, planes: [[plane, its year]] }
 export function forecast(game, year = game.year) {
+  const m = market(game, year);
   return ROUTES.map((r) => {
-    let left = demand(r, year, game.name);
+    let left = demand(r, year, game);
     const t = { r, want: left, carried: 0, profit: 0, planes: [] };
     for (const p of game.planes.filter((p) => p.route === r.id && fit(p.d, r).ok)) {
-      const y = planeYear(p, r, year, left);
+      const y = planeYear(p, r, year, left, m);
       left -= y.carried;
       t.carried += y.carried;
       t.profit += y.profit;

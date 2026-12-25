@@ -505,3 +505,12 @@ input[type='range']::-moz-range-thumb {
 .tag.home {
   background: var(--red);
 }
+.tech.owned {
+  opacity: 1;
+  background: none;
+  border: 2px solid var(--line);
+}
+.tech.later,
+.tech.needs {
+  opacity: 0.7;
+}
