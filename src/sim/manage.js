@@ -4,8 +4,8 @@ import { planeYear, resale } from './economy.js';
 import { demand, market } from './eras.js';
 import { stats } from './design.js';
 import { fit } from './fit.js';
-import { place, ROUTES } from './places.js';
-import { fatigueYear, fixCost } from './wear.js';
+import { openPlaces, place, PLACES, trips, turnout } from './places.js';
+import { fatigueYear, fixCost, saltYear } from './wear.js';
 
 // ---- how hard you fly a place ----
 // Flat out carries more people, but it means overtime for the crews and no time to look after
@@ -22,10 +22,11 @@ export function setPace(game, id, key) {
   if (key === 'steady') delete game.pace[id];
 }
 export const wearPace = (game, p) => (p.route == null ? 0 : paceAt(game, p.route).wear);
+// The share of the metal's life a year at this place uses up
+const wearAt = (game, p, r) => fatigueYear(stats(p.d), r) * paceAt(game, r.id).wear + saltYear(p.d, r);
 // Years until this plane's wings are due to crack at a place, from how worn it is today
 export function yearsLeft(game, p, r = place(p.route)) {
-  const a = fatigueYear(stats(p.d), r) * paceAt(game, r.id).wear;
-  return Math.max(0, 1 - (p.tired || 0)) / a;
+  return Math.max(0, 1 - (p.tired || 0)) / wearAt(game, p, r);
 }
 
 // ---- the fleet ----
@@ -86,17 +87,24 @@ export function typeCosts(game) {
 //   { r, want, carried, room (seats a day), income, profit, missed (people a day), planes: [[plane, its year]], cover }
 // Planes in the shop miss part of the year, and a parked plane that can fly the same trip steps
 // in for them. Each time it does is a line in `cover`: { p, for, share (of the year), won (money) }.
-export function forecast(game, year = game.year, places = ROUTES) {
+export function forecast(game, year = game.year, places = PLACES) {
   const spare = game.planes.filter((p) => p.route == null).map((p) => ({ p, time: 1 - (p.out || 0) }));
   const m = market(game, year);
   return places.map((r) => {
     const pace = paceAt(game, r.id),
-      want = demand(r, year, game) * pace.people;
+      flying = game.planes.filter((p) => p.route === r.id && fit(p.d, r).ok),
+      daily = trips(
+        r,
+        flying.map((p) => stats(p.d)),
+        pace.flights,
+      ),
+      often = daily.reduce((a, n) => a + n, 0),
+      // an empty place is judged by the crowd it would draw with plenty of flights
+      want = demand(r, year, game) * pace.people * (often ? turnout(r, often) : 1);
     const t = { r, want, carried: 0, room: 0, income: 0, profit: 0, missed: 0, planes: [], cover: [] };
     let left = want;
-    for (const p of game.planes) {
-      if (p.route !== r.id || !fit(p.d, r).ok) continue;
-      const y = planeYear(p, r, year, left, pace.flights, m),
+    for (const [i, p] of flying.entries()) {
+      const y = planeYear(p, r, year, left, daily[i], m),
         extra = (y.cost - y.fuel) * (pace.crew - 1);
       y.cost += extra;
       y.profit -= extra;
@@ -110,7 +118,7 @@ export function forecast(game, year = game.year, places = ROUTES) {
       for (const s of spare) {
         const share = Math.min(gap, s.time);
         if (share < 0.02 || !fit(s.p.d, r).ok) continue;
-        const c = planeYear({ ...s.p, out: 0 }, r, year, y.carried, pace.flights, m),
+        const c = planeYear({ ...s.p, out: 0 }, r, year, y.carried, daily[i], m),
           won = (c.income - c.fuel) * share;
         if (won <= 0) continue;
         gap -= share * Math.min(1, c.room / y.carried);
@@ -153,13 +161,12 @@ export function placeValue(game, p, id) {
   return {
     adds,
     years: yearsLeft(game, p, r),
-    worth: adds - Math.min(3, fatigueYear(stats(p.d), r) * paceAt(game, id).wear) * fixCost(p),
+    worth: adds - Math.min(3, wearAt(game, p, r)) * fixCost(p),
   };
 }
 export function bestPlace(game, p) {
   let best = null;
-  for (const r of ROUTES) {
-    if (!isOpen(game, r)) continue;
+  for (const r of openPlaces(game)) {
     const v = placeValue(game, p, r.id);
     if (v && (!best || v.worth > best.worth)) best = { id: r.id, ...v };
   }
@@ -194,9 +201,17 @@ export const assign = (game, all) =>
 
 // ---- opening places ----
 // The first plane you send somewhere pays to set the place up. After that it stays open.
-export const canOpen = (game, r) => (r.opens || 0) <= game.year;
-export const isOpen = (game, r) => canOpen(game, r) && (!r.setup || !!game.open?.includes(r.id));
+export const canOpen = (game, r) => r.opens <= game.year;
+// Up to three places you don't fly to that are worth a look: the biggest money first, and
+// the ones a plane of yours could fly to today count for more
+export function prospects(game, lines = forecast(game)) {
+  const score = (t) => t.want * t.r.fare * (game.planes.some((p) => fit(p.d, t.r).ok) ? 3 : 1);
+  return lines
+    .filter((t) => !t.planes.length && canOpen(game, t.r))
+    .sort((a, b) => score(b) - score(a))
+    .slice(0, 3);
+}
 export function openPlace(game, r) {
-  game.cash -= r.setup || 0;
-  game.open = [...(game.open || []), r.id];
+  game.cash -= r.setup;
+  game.open.push(r.id);
 }

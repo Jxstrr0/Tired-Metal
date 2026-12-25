@@ -84,7 +84,9 @@ const months = (share) => {
 function couldGo(p, here) {
   const game = app.game,
     now = here ? here.adds : -sim.PARKED;
-  return sim.ROUTES.filter((r) => r.id !== p.route && sim.isOpen(game, r) && sim.fit(p.d, r).ok)
+  return sim
+    .openPlaces(game)
+    .filter((r) => r.id !== p.route && sim.fit(p.d, r).ok)
     .map((r) => {
       const v = sim.placeValue(game, p, r.id);
       return { r, years: v.years, gain: v.adds - now };

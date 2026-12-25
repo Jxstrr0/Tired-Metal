@@ -4,11 +4,10 @@ import { roll } from './airline.js';
 import { credit } from './bank.js';
 import { completeDesign, stats } from './design.js';
 import { limits } from './tech.js';
-import { flights } from './economy.js';
 import { demand } from './eras.js';
 import { fit } from './fit.js';
-import { canOpen, forecast, isOpen } from './manage.js';
-import { place, ROUTES } from './places.js';
+import { forecast } from './manage.js';
+import { openPlaces, place, trips } from './places.js';
 import { storm } from './wear.js';
 
 const nice = (v, step) => Math.round(v / step) * step;
@@ -106,12 +105,11 @@ function possible(game, r, n = 260) {
 export function makeOffer(game) {
   const taken = new Set([...(game.deals || []), ...(game.offers || [])].map((o) => o.place + o.kind));
   const spots = [];
-  for (const r of ROUTES)
-    if (isOpen(game, r) || canOpen(game, r))
-      for (const k in KINDS) {
-        if (r.people && !r.people.includes(KINDS[k].tag)) continue;
-        if (!taken.has(r.id + k)) spots.push([r, k]);
-      }
+  for (const r of openPlaces(game))
+    for (const k in KINDS) {
+      if (r.people && !r.people.includes(KINDS[k].tag)) continue;
+      if (!taken.has(r.id + k)) spots.push([r, k]);
+    }
   if (!spots.length) return null;
   const [r, kind] = spots[Math.floor(roll(game) * spots.length)],
     K = KINDS[kind],
@@ -119,7 +117,7 @@ export function makeOffer(game) {
   const worth = (r.want * 2 * 330 * r.fare) / 1e6;
   let need;
   if (K.key === 'daily') need = nice(demand(r, game.year, { ...game, name: 1 }) * (0.4 + 0.4 * hard), K.step);
-  else if (K.key === 'trips') need = Math.max(2, Math.round(flights({ kmh: 440 }, r) * (0.9 + 1.3 * hard)));
+  else if (K.key === 'trips') need = Math.max(2, Math.round(trips(r, [{ kmh: 440 }])[0] * (0.9 + 1.3 * hard)));
   else {
     const all = possible(game, r)
       .map((x) => SCORE[K.key](x.d, x.s, r))

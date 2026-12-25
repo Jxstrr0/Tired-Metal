@@ -1,7 +1,7 @@
 // The airline at the start of a year: what needs you, your routes, and Fly.
 // Nothing here has to be touched. The airline carries on as you left it, so a quiet year is one tap.
 import * as sim from '../sim/index.js';
-import { goToMap } from '../play/fleet.js';
+import { goToMap, showPlaces } from '../play/fleet.js';
 import { save } from '../save.js';
 import { redesign } from './bench.js';
 import { showBank } from './bank.js';
@@ -25,12 +25,13 @@ export function showAirline() {
   if (sim.broke(game)) return showEnd(true);
   if (game.year > sim.END_YEAR) return showEnd();
   if (app.mode !== 'map') goToMap();
+  else showPlaces();
   if (showNextCard()) return;
 
   const needs = sim.desk(game);
   const lines = sim.forecast(game);
   const flown = lines.filter((t) => t.planes.length);
-  const others = lines.filter((t) => !t.planes.length && sim.canOpen(game, t.r)).sort((a, b) => crowd(b) - crowd(a));
+  const others = sim.prospects(game, lines);
   const next = sim.expected(game);
   const first = game.mk && !game.log.length;
   show(
@@ -38,7 +39,7 @@ export function showAirline() {
     `${first ? '<p class="lead">Your planes are on the routes that suit them. Tap a route to change it.</p>' : ''}
     ${needs.map((n, i) => `<button class="need ${n.rank >= 60 ? 'now' : ''}" data-need="${i}">${n.title}<small>${n.words}</small></button>`).join('')}
     ${flown.map(flownRow).join('')}
-    ${others.slice(0, 3).map(emptyRow).join('')}
+    ${others.map(emptyRow).join('')}
     <div class="bar"><button class="alt" id="fleet">Planes</button><button class="alt" id="bank">Money</button><button class="alt" id="des">Design</button><button class="alt ${canBuyTech(game) ? 'new' : ''}" id="tech">Tech</button><button class="go" id="yr">${sim.short(game) ? 'Pay the bills' : `Fly ${game.year}<small>about ${signed(next)}</small>`}</button></div>`,
   );
   onTap('[data-need]', (b) => {
@@ -55,7 +56,6 @@ export function showAirline() {
 }
 
 export const signed = (v) => (v < 0 ? '' : '+') + money(v);
-const crowd = (t) => t.want * t.r.fare;
 
 function flownRow(t) {
   const pace = sim.paceAt(app.game, t.r.id),

@@ -68,6 +68,9 @@ function tiles() {
     .join('');
 }
 
+// The places you can fly to, and the one you're designing for even if it isn't open yet
+const places = () => sim.PLACES.filter((r) => sim.isOpen(app.game, r) || r.id === app.route);
+
 export function showBench(msg) {
   if (app.mode !== 'bench' || !app.plane) {
     app.mode = 'bench';
@@ -76,7 +79,9 @@ export function showBench(msg) {
   const lim = sim.limits(app.game, app.design)[app.part];
   show(
     'bench',
-    `${msg ? `<p style="color:var(--ink);font-weight:600">${msg}</p>` : ''}<div class="tabs">${sim.ROUTES.map((r) => `<button data-r="${r.id}" class="${r.id === app.route ? 'on' : ''}">${r.name}<i></i></button>`).join('')}</div><div class="checks"></div>
+    `${msg ? `<p style="color:var(--ink);font-weight:600">${msg}</p>` : ''}<div class="tabs">${places()
+      .map((r) => `<button data-r="${r.id}" class="${r.id === app.route ? 'on' : ''}">${r.name}<i></i></button>`)
+      .join('')}</div><div class="checks"></div>
   <div class="parts">${Object.entries(PARTS)
     .map(([k, v]) => `<button data-p="${k}" class="${k === app.part ? 'on' : ''}">${v[0]}</button>`)
     .join('')}</div>
@@ -88,10 +93,11 @@ export function showBench(msg) {
   const repaint = () => {
     $('.checks').innerHTML = tiles();
     $('#val').textContent = PARTS[app.part][1](app.design);
-    sheet.querySelectorAll('[data-r] i').forEach((i, j) => (i.textContent = routeStatus(app.design, sim.ROUTES[j])));
+    sheet.querySelectorAll('[data-r] i').forEach((i, j) => (i.textContent = routeStatus(app.design, places()[j])));
     $('#build').textContent = `Build, ${money(sim.stats(app.design).price)}`;
   };
   repaint();
+  $('.tabs .on')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   let last = app.design[app.part];
   const change = (v) => {
     app.design[app.part] = v;

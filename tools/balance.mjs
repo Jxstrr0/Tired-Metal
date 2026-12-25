@@ -49,7 +49,9 @@ export function bestPlane(game, r, left, style, budget = Infinity, tries = 220) 
     if (sim.blocked(game, d)) continue;
     const s = sim.stats(d);
     if (s.price > budget || !sim.fit(d, r, s).ok || sim.storm(s, r, 1.12) > s.limit) continue;
-    const years = [1, 6, 11].map((k) => sim.planeYear({ d, built: game.year }, r, game.year + k, left, 1, m).profit);
+    const years = [1, 6, 11].map(
+      (k) => sim.planeYear({ d, built: game.year }, r, game.year + k, left, undefined, m).profit,
+    );
     const wear = Math.min(1, sim.fatigueYear(s, r)),
       earns = sum(years) / 3 - wear * sim.fixCost({ d }),
       score = earns - style.thrift * s.price;
@@ -105,11 +107,11 @@ function refitFleet(game, spare) {
   for (const p of game.planes) {
     const r = sim.routeOf(p);
     if (!r) continue;
-    const now = sim.planeYear(p, r, game.year, 1e4, 1, m).profit;
+    const now = sim.planeYear(p, r, game.year, 1e4, undefined, m).profit;
     let best = null;
     for (const f of sim.refits(game, p.d)) {
       if (!sim.fit(f.d, r).ok || sim.storm(sim.stats(f.d), r, 1.12) > sim.stats(f.d).limit) continue;
-      const gain = sim.planeYear({ ...p, d: f.d }, r, game.year, 1e4, 1, m).profit - now,
+      const gain = sim.planeYear({ ...p, d: f.d }, r, game.year, 1e4, undefined, m).profit - now,
         value = gain * Math.min(8, sim.END_YEAR - game.year) - f.cost - f.out * Math.max(0, now);
       if (value > (best?.value ?? f.cost)) best = { ...f, value };
     }
@@ -125,11 +127,17 @@ function retire(game, style) {
   for (const p of [...game.planes]) {
     const age = game.year - p.built,
       r = sim.routeOf(p),
-      loses = !r || sim.planeYear(p, r, game.year, demandAt(game, r), 1, m).profit < 0;
+      loses = !r || sim.planeYear(p, r, game.year, demandAt(game, r), undefined, m).profit < 0;
     if ((style.sell && age > style.sell) || (age > 4 && loses && m.people > 1)) sim.sell(game, p);
   }
 }
 const demandAt = (game, r) => sim.demand(r, game.year, game);
+// Landings a crowded airport still has free for this airline
+const slotsFree = (game, r) => {
+  if (!r.slots) return Infinity;
+  const there = game.planes.filter((p) => p.route === r.id).map((p) => sim.stats(p.d));
+  return r.slots - sum(sim.trips(r, there));
+};
 
 // Buy what pays back best. With no room left, a better plane takes the place of the worst one.
 function expand(game, style, spare) {
@@ -137,7 +145,9 @@ function expand(game, style, spare) {
     sim.buyHangar(game);
   const max = Math.min(style.fleet, sim.fleetRoom(game)),
     first = !game.planes.length,
-    left = sim.ROUTES.map((r, i) => (reach(game, r) ? demandAt(game, r) - sim.forecast(game)[i].carried : 0)),
+    left = sim.ROUTES.map((r, i) =>
+      reach(game, r) && slotsFree(game, r) > 1 ? demandAt(game, r) - sim.forecast(game)[i].carried : 0,
+    ),
     yearsLeft = sim.END_YEAR - game.year + 1,
     m = sim.market(game);
   const plans = sim.ROUTES.map((r, i) =>
@@ -148,7 +158,14 @@ function expand(game, style, spare) {
     let best = null;
     plans.forEach((b, i) => {
       if (!b || left[i] < b.d.seats * 0.5) return;
-      const earns = sim.planeYear({ d: b.d, built: game.year - 5 }, sim.ROUTES[i], game.year, left[i], 1, m).profit;
+      const earns = sim.planeYear(
+        { d: b.d, built: game.year - 5 },
+        sim.ROUTES[i],
+        game.year,
+        left[i],
+        undefined,
+        m,
+      ).profit;
       if (b.s.price > (first ? style.first : spare()) || earns * Math.min(12, yearsLeft) < b.s.price * 1.2) return;
       if (!best || earns - b.s.price * style.thrift > best.score)
         best = { ...b, i, earns, score: earns - b.s.price * style.thrift };
@@ -159,7 +176,7 @@ function expand(game, style, spare) {
         .map((p) => ({
           p,
           earns: p.route
-            ? sim.planeYear(p, sim.routeOf(p), game.year, demandAt(game, sim.routeOf(p)), 1, m).profit
+            ? sim.planeYear(p, sim.routeOf(p), game.year, demandAt(game, sim.routeOf(p)), undefined, m).profit
             : -1,
         }))
         .sort((a, b) => a.earns - b.earns)[0];
@@ -169,7 +186,14 @@ function expand(game, style, spare) {
     sim.buy(game, { ...best.d }, 1, ++game.mk);
     if (!sim.isOpen(game, sim.ROUTES[best.i])) sim.openPlace(game, sim.ROUTES[best.i]);
     game.planes.at(-1).route = sim.ROUTES[best.i].id;
-    left[best.i] -= sim.planeYear(game.planes.at(-1), sim.ROUTES[best.i], game.year, left[best.i], 1, m).carried;
+    left[best.i] -= sim.planeYear(
+      game.planes.at(-1),
+      sim.ROUTES[best.i],
+      game.year,
+      left[best.i],
+      undefined,
+      m,
+    ).carried;
     built++;
   }
   sim.assign(game, true);

@@ -61,6 +61,17 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 - Planned work on a plane: `sendToShop()` (`sim/manage.js`) takes the money and the time, and knows if the hangar is full.
 - A new kind of moment in the air: a step in `STEPS` (`play/flight.js`).
 
+## Adding a place
+
+1. A line in `PLACES` (`sim/places.js`) with one or two demands. The list of demands is at the top of that file.
+   `opens` is its first year, and `setup` is what it costs to start there. Paid ones join `game.open`.
+2. A look in `LOOKS` (`view/strip.js`) and a few shapes in `MARKS` (`view/map.js`). Use `Baker` (`view/kit.js`), so the
+   whole scene stays a handful of meshes and smooth on a phone.
+3. No plane that's best at one place should be best at another.
+
+Screens list `openPlaces(game)`, never all of `PLACES`. On the map, `show(ids, served)` frames places, `pick(x, y, ...)`
+turns a tap into a place's id, and `drag` moves the view.
+
 ## Checking
 
 - `node --test tests/*.test.mjs` for the rules.
