@@ -1,7 +1,7 @@
 // How it all turned out: what the airline is worth, what each year brought, and every plane you designed.
 import * as sim from '../sim/index.js';
 import { goToStrip } from '../play/stage.js';
-import { bestWorth, save } from '../save.js';
+import { bestWorth, startOver } from '../save.js';
 import { track } from '../site/analytics.js';
 import { showBench } from './bench.js';
 import { bindEndRow, endRow } from './menu.js';
@@ -42,7 +42,10 @@ export function showEnd(broke) {
       story,
     ),
   );
-  onTap('#again', startOver);
+  onTap('#again', () => {
+    startOver();
+    showBench('A fresh $10M. This is the plane that hit the trees.');
+  });
   bindEndRow();
   track('airline_ended', { broke: !!broke, year: game.year, worth: Math.round(story.worth), designs: story.designs.length });
 }
@@ -81,16 +84,3 @@ function yearBars({ years, best, worst }) {
 
 // People, in numbers you can say out loud
 const crowd = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} million` : whole(Math.round(n / 1000) * 1000));
-
-function startOver() {
-  app.game = sim.newGame();
-  app.game.seed = app.game.era = 1 + Math.floor(Math.random() * 1e6);
-  app.design = { ...sim.FIRST_DESIGN };
-  app.route = sim.ROUTES[0].id;
-  app.stormSeen = false;
-  app.mode = '';
-  app.tries = 1;
-  app.part = 'span';
-  save();
-  showBench('A fresh $10M. This is the plane that hit the trees.');
-}
