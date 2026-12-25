@@ -96,6 +96,8 @@ const run = (seconds, until) =>
   );
 let n = 0;
 const picture = async (name) => {
+  // skip to the end of anything that fades or slides
+  await page.evaluate(() => document.getAnimations().forEach((a) => Number.isFinite(a.effect.getComputedTiming().endTime) && a.finish()));
   await page.screenshot({ path: `${out}/${String(n++).padStart(2, '0')}-${name}.jpg`, type: 'jpeg', quality: 85 });
 };
 // What the phone has to draw for one frame. Lots of separate pieces (calls) slow a phone more than lots of triangles.
@@ -130,7 +132,7 @@ function downloads() {
     fs.readdirSync(path.join(root, folder), { recursive: true, withFileTypes: true })
       .filter((f) => f.isFile())
       .map((f) => path.join(f.parentPath, f.name));
-  const whole = ['src', 'css', 'fonts', 'vendor', 'models', 'textures'].filter((f) => fs.existsSync(path.join(root, f))).flatMap(files),
+  const whole = ['src', 'css', 'fonts', 'vendor', 'models', 'textures', 'look'].filter((f) => fs.existsSync(path.join(root, f))).flatMap(files),
     total = (list) => Math.round(list.reduce((sum, f) => sum + sent(f), 0));
   const kb = { first: total([...asked].filter((f) => !PICTURE.test(f))), whole: total(whole) };
   console.log(`to download: ${kb.first} KB before the first plane, ${kb.whole} KB for the whole game`);

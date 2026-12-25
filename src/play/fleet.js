@@ -1,6 +1,7 @@
 // The little planes on the route map.
 import * as sim from '../sim/index.js';
 import * as sound from '../sound.js';
+import { cut } from './cut.js';
 import { camera } from './stage.js';
 import { app, stage } from '../state.js';
 import * as THREE from 'three';
@@ -12,6 +13,7 @@ import { buildLittlePlane } from '../view/plane/little.js';
 export let fleet = [];
 
 export function goToMap() {
+  cut();
   stage.map ??= makeMap();
   fleet.forEach((f) => f.P.dispose());
   say('');

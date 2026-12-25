@@ -347,10 +347,49 @@ const CHECKS = {
         const { setQuality } = await import('/src/play/pace.js'), { drawRate } = await import('/src/play/wake.js'),
           { renderer, strip } = await import('/src/play/stage.js');
         setQuality(q);
-        return [renderer.getPixelRatio(), drawRate(), strip.sun.shadow.mapSize.x];
+        return [renderer.getPixelRatio(), drawRate(), strip.light.sun.shadow.mapSize.x];
       }, q);
       assert.deepEqual(await set('saver'), [1.5, 30, 512]);
       assert.deepEqual(await set('auto'), [2, 60, 1024]);
+    },
+  ],
+  'going to the map fades over instead of jumping, then leaves nothing behind': [
+    {},
+    async (p) => {
+      const fading = () => p.evaluate(() => document.getAnimations().filter((a) => a.effect.target.tagName === 'CANVAS').length);
+      await p.waitForTimeout(400);
+      assert.equal(await fading(), 0);
+      await p.evaluate(() => TM.home());
+      assert.equal(await fading(), 1);
+      await p.waitForFunction(() => !document.getAnimations().length);
+    },
+  ],
+  'a flick keeps the view gliding, a slow drag stops where you let go, and a pinch brings the plane closer': [
+    {},
+    async (p) => {
+      const at = () => p.evaluate(async () => { const { lens } = await import('/src/state.js'); return [lens.orbit, lens.zoom]; });
+      const thumb = (type, id, x, y = 250) =>
+        p.evaluate(([type, pointerId, clientX, clientY]) =>
+          document.querySelector('#c').dispatchEvent(new PointerEvent(type, { pointerId, clientX, clientY, bubbles: true })), [type, id, x, y]);
+      await thumb('pointerdown', 1, 100);
+      for (let x = 110; x <= 200; x += 10) await thumb('pointermove', 1, x);
+      await thumb('pointerup', 1, 200);
+      const [thrown] = await at();
+      await p.waitForTimeout(500);
+      const [glided] = await at();
+      assert.ok(glided > thrown + 0.02, `it didn't glide: ${thrown} to ${glided}`);
+      await thumb('pointerdown', 1, 100);
+      await thumb('pointermove', 1, 130);
+      await p.waitForTimeout(150);
+      await thumb('pointerup', 1, 130);
+      const [held] = await at();
+      await p.waitForTimeout(300);
+      assert.equal((await at())[0], held);
+      await thumb('pointerdown', 1, 150);
+      await thumb('pointerdown', 2, 250);
+      await thumb('pointermove', 2, 290);
+      const [, zoom] = await at();
+      assert.ok(zoom < 0.75 && zoom > 0.5, `zoom is ${zoom}`);
     },
   ],
 };

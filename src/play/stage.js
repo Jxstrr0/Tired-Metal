@@ -1,6 +1,7 @@
 // The 3D stage: the renderer, the camera, the airstrip and the plane standing on it.
 import * as sim from '../sim/index.js';
 import * as sound from '../sound.js';
+import { cut } from './cut.js';
 import { clearBits } from './effects.js';
 import { wakeView } from './wake.js';
 import { app, lens } from '../state.js';
@@ -26,7 +27,7 @@ setUpRenderer(renderer);
 export const strip = makeStrip();
 
 export function setShadowSize(n) {
-  const { shadow } = strip.sun;
+  const { shadow } = strip.light.sun;
   if (shadow.mapSize.x === n) return;
   shadow.mapSize.set(n, n);
   shadow.map?.dispose();
@@ -66,7 +67,9 @@ function fitShadow() {
 
 // Back to the airstrip, in good weather, at the place you're designing for.
 export function goToStrip(d = app.design, mk, tired) {
+  cut();
   tags.innerHTML = '';
+  lens.zoom = 1;
   strip.weather(false);
   clearBits();
   strip.set(sim.place(app.route));

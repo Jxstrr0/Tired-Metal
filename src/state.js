@@ -25,8 +25,8 @@ export const app = {
   report: null, // the year just flown
 };
 
-// The camera around the plane, and how much it shakes.
-export const lens = { orbit: 2.35, tilt: 0.2, spinIdle: 0, shake: 0, snap: true };
+// The camera around the plane, how close a pinch has brought it (1 is normal), and how much it shakes.
+export const lens = { orbit: 2.35, tilt: 0.2, zoom: 1, spinIdle: 0, shake: 0, snap: true };
 
 // 3D places that are only built once they're needed.
 export const stage = { map: null };
