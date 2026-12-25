@@ -1,8 +1,10 @@
 // Fly one year, one step at a time. Changes the airline and returns what happened. The screens show it.
 // To add something that happens every year, write a step and call it from flyYear.
 import { roll } from './airline.js';
+import { interest, settle } from './bank.js';
+import { newOffers, settleDeals, standing } from './contracts.js';
 import { stats } from './design.js';
-import { forecast, OFFICE, PARKED, routeOf } from './manage.js';
+import { forecast, overheads, routeOf, wearPace } from './manage.js';
 import { fatigueYear, storm } from './wear.js';
 
 export function flyYear(game) {
@@ -12,6 +14,23 @@ export function flyYear(game) {
   age(game, ev);
   nextYear(game, report);
   return report;
+}
+
+// What the coming year should bring, if no storm breaks anything
+export function expected(game) {
+  const routes = forecast(game),
+    costs = overheads(game, routes);
+  const deals = (game.deals || [])
+    .filter((o) => game.year >= o.from)
+    .map((o) => (standing(game, o, routes).ok ? o.pay : -o.fine));
+  return (
+    routes.reduce((a, t) => a + t.profit, 0) +
+    deals.reduce((a, x) => a + x, 0) -
+    costs.office -
+    costs.parked -
+    costs.types -
+    interest(game)
+  );
 }
 
 // The worst storm of the year for each plane. Returns the ones that broke something:
@@ -38,23 +57,27 @@ function weather(game) {
 
 // Money in and out. Each line is { what, amount }, and the year's result is their sum.
 function pay(game, routes, ev) {
-  const parked = game.planes.filter((p) => p.route == null).length;
+  const costs = overheads(game, routes);
+  const deals = settleDeals(game, routes); // contracts: who paid, and who you let down
   const bills = ev.reduce((a, e) => a + e.bill, 0);
   const lines = [
     { what: 'Routes', amount: routes.reduce((a, t) => a + t.profit, 0) },
-    { what: 'Office', amount: -OFFICE },
-    { what: 'Parked planes', amount: -parked * PARKED },
+    { what: 'Contracts', amount: deals.reduce((a, x) => a + x.money, 0) },
+    { what: 'Office', amount: -costs.office },
+    { what: 'Parked planes', amount: -costs.parked },
+    { what: 'Extra designs', amount: -costs.types },
+    { what: 'Interest', amount: -interest(game) },
     { what: 'Storm repairs', amount: -bills },
   ];
   const net = lines.reduce((a, l) => a + l.amount, 0);
   game.cash += net;
-  return { year: game.year, routes, ev, bills, lines, profit: net + bills, net };
+  return { year: game.year, routes, ev, deals, bills, lines, profit: net + bills, net };
 }
 
 // A year of flying tires the metal. A storm repair put in new metal and braces.
 function age(game, ev) {
   for (const p of game.planes) {
-    if (p.route != null) p.tired = (p.tired || 0) + fatigueYear(stats(p.d), routeOf(p));
+    if (p.route != null) p.tired = (p.tired || 0) + fatigueYear(stats(p.d), routeOf(p)) * wearPace(game, p);
     p.out = 0;
     if (!ev.some((e) => e.p === p)) continue;
     p.tired = 0;
@@ -67,4 +90,6 @@ function nextYear(game, report) {
   game.name = Math.min(1, game.name + 0.04); // people slowly forgive
   game.year++;
   game.log.push({ year: report.year, net: report.net });
+  report.called = settle(game); // the bank may want some of its money back
+  newOffers(game);
 }

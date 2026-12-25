@@ -19,7 +19,7 @@ export function startYear() {
   app.clock = 0;
   app.report = null;
   app.flight.cash = app.game.cash;
-  app.flight.run = sim.routeProfit(app.game) - sim.OFFICE; // what the cash counter climbs by
+  app.flight.run = sim.expected(app.game); // what the cash counter climbs by
   fleet.forEach((f) => (f.tr = null));
   paintHud();
   hud.querySelector('.pill').textContent = app.game.year;
@@ -135,6 +135,12 @@ export function showReport() {
       .filter((p) => p.route != null)
       .map((p) => ({ p, m: p.worst / sim.stats(p.d).limit }))
       .sort((a, b) => b.m - a.m)[0];
+  if (r.called) tips.push(`The bank took back ${money(r.called)}. Your planes are worth less than they were.`);
+  for (const x of r.deals)
+    if (!x.ok)
+      tips.push(
+        `${sim.KINDS[x.o.kind].who} at ${sim.place(x.o.place).name} ${x.lost ? 'gave up on you' : "isn't happy"}. ${x.why}.`,
+      );
   if (r.ev.length) tips.push('A stronger frame or shorter wings would have ridden that storm out.');
   else if (closest && closest.m > 0.88)
     tips.push(
@@ -151,7 +157,10 @@ export function showReport() {
     `<h1>${y}: ${r.net >= 0 ? 'you made' : 'you lost'} ${money(Math.abs(r.net))}</h1><ul class="lines">${r.routes
       .filter((x) => x.planes.length)
       .map((x) => `<li><span>${x.r.name}</span><b class="${x.profit < 0 ? 'neg' : ''}">${money(x.profit)}</b></li>`)
-      .join('')}${r.bills ? `<li><span>Storm repairs</span><b class="neg">${money(-r.bills)}</b></li>` : ''}</ul>${tips
+      .join('')}${r.lines
+      .filter((l) => l.what !== 'Routes' && Math.abs(l.amount) >= 0.05)
+      .map((l) => `<li><span>${l.what}</span><b class="${l.amount < 0 ? 'neg' : ''}">${money(l.amount)}</b></li>`)
+      .join('')}</ul>${tips
       .slice(0, 2)
       .map((x) => `<p>${x}</p>`)
       .join(
