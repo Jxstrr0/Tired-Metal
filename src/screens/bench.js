@@ -134,7 +134,7 @@ const GAUGES = {
   range: {
     say: whole,
     big: (c, v) => `${v} km`,
-    small: (c, r) => `range, needs ${whole(c.limit)}${r.noFuel ? ' both ways' : ''}`,
+    small: (c, r) => (r.noFuel ? `range, ${whole(c.limit)} both ways` : `range, needs ${whole(c.limit)}`),
   },
   climb: { say: g1, big: (c, v) => `${v}°`, small: (c) => `climb, ridge needs ${c.limit}°` },
   ice: { say: g1, big: (c, v) => `${v} t`, small: (c) => `the ice holds ${c.limit}` },

@@ -5,7 +5,7 @@ import { cut } from './cut.js';
 import { camera } from './stage.js';
 import { app, stage } from '../state.js';
 import * as THREE from 'three';
-import { covers, say, tags } from '../ui/sheet.js';
+import { climbs, covers, say, tags } from '../ui/sheet.js';
 import { clamp, lerp } from '../util.js';
 import { makeMap } from '../view/map.js';
 import { buildLittlePlane } from '../view/plane/little.js';
@@ -122,7 +122,7 @@ function placeTags() {
     e.half ??= e.offsetWidth / 2;
     const x = clamp(((v.x + 1) / 2) * innerWidth, e.half + 6, innerWidth - e.half - 6),
       y = Math.max(((1 - v.y) / 2) * innerHeight, 90),
-      hidden = Math.abs(v.x) > 1 || ((1 - v.y) / 2) * innerHeight < 58 || y > floor - 6,
+      hidden = Math.abs(v.x) > 1 || ((1 - v.y) / 2) * innerHeight < 58 || y > floor - climbs(x - e.half) - 6,
       clear = (dy) =>
         y + dy >= 90 && !taken.some((t) => Math.abs(t.x - x) < t.half + e.half + 4 && Math.abs(t.y - y - dy) < 26);
     e.style.visibility = hidden ? 'hidden' : '';

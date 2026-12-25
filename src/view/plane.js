@@ -23,6 +23,7 @@ const LIVERIES = [
   ['#6a2c91', '#e5447a', '#2b1746'],
   ['#e0483e', '#8fb7cf', '#1d2738'],
 ];
+export const liveryOf = (mk) => LIVERIES[(Math.max(1, mk) - 1) % LIVERIES.length];
 const STRIPES = { dials: 0, glass: 1, wire: 2 }; // the paint scheme goes with the cockpit's era
 const SKIN = { alu: 0, bonded: 1, lithium: 2, carbon: 3 };
 const NAME = 'LONGLIGHT';
@@ -140,7 +141,7 @@ function workshop(d, mk, tired, opts) {
     own = [],
     borrowed = [],
     style = opts.style ?? STRIPES[m.deck];
-  m.colors = opts.colors || LIVERIES[(Math.max(1, mk) - 1) % LIVERIES.length];
+  m.colors = opts.colors || liveryOf(mk);
   const [main, second, dark] = m.colors.map((c) => new T.Color(c));
   const common = {
     uTired: tired,

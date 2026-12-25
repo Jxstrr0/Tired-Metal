@@ -61,7 +61,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `view/cracks.js`, `play/hangar.js` | cracks and patches on the plane, and walking around it in the hangar | metal fatigue |
 | `play/` | the stage, camera, effects, flights, how a place can end one (`endings.js`), the fleet on the map | flights: plane engineering; endings: routes and airfields |
 | `screens/` | one file per screen | whoever owns the subject |
-| `css/style.css`, `css/airline.css`, `ui/icons.js`, `ui/dials.js`, `look/` | the look: colours, type, buttons, icons, dials, the panel's paint and wear (made by `tools/look.py`) | the interface thread |
+| `css/style.css`, `css/airline.css`, `ui/icons.js`, `ui/stripes.js`, `play/portrait.js` | the look: colours, type, buttons, icons, stripes and bars, side-on pictures of planes | the interface thread |
 | `ui/sheet.js`, `state.js`, `main.js` | the page, what's going on now, the start | the build thread |
 | `screens/menu.js`, `screens/saves.js`, `css/menu.css` | the start page, Settings, Help, and the Saves screen | start page and settings |
 | `play/start.js` | the start page's view: your newest plane parked in the hangar, with its own camera. Call `leaveStart()` before going anywhere else | start page and settings |
@@ -181,18 +181,25 @@ people should be able to copy goes in `TEXT` and needs `user-select: text`.
 
 ## The look of the page
 
-Kelbo picked "Flight deck" (25 Dec 2026): the page is a dark instrument panel, and the world outside the window stays bright.
+Kelbo picked "Cheatline" (25 Dec 2026): the page is painted like the airline's own planes. A cheatline is the band of stripes along an
+airliner's side. The same three stripes, amber, red and maroon, are the edge of every panel, the big buttons, the bars and the charts.
 
-- Use the variables at the top of `css/style.css`, never a new colour. The one typeface is B612, drawn for Airbus cockpits. It's wide,
-  so check new words at 360 px.
-- One red button (`go`) on a screen: the thing you most likely want next. Anything else is a plain `button` or an `opt`. Add `guard`, the
-  striped surround, only when it sets off something you can't take back: a take-off, a year, a new plane, a new airline.
-- A lit cream button (`on`) is the one that's picked. Amber means soon or not sure, red means bad news. Warning lights (`need`) are only
-  for things that need the player this year.
-- How close something is to a limit goes on a dial (`ui/dials.js`), always with the number or words beside it.
-- `turnTo(id, words)` (`ui/sheet.js`) rolls the year and money drums. Never set their text yourself.
-- `data-age` on `<html>` goes from 0 to 3 with the years: the paint wears off the panels.
-- A new icon is one path in `ui/icons.js`, and always has words beside it or an `aria-label`.
+- **Stripes start at the left edge of the screen and end round.** They do a job: a button, a bar, or a plane's way along a line. Never
+  just decoration. A list, a card or a box with a border isn't part of this look.
+- Use the variables at the top of `css/style.css`, never a new colour. `--title` (Righteous) is for titles, money, big numbers and the main
+  button. `--text` (Outfit) is for everything else.
+- One red stripe (`go`) on a screen: the thing you most likely want next. A choice with a line under it is a pale stripe (`opt`). Any other
+  button is an outline with round ends and needs no class. The one that's picked (`on`) is solid maroon.
+- Words are dark maroon on white. Red words (`bad`) are bad news and amber ones (`maybe`) mean not sure. The stripes on the airline screen
+  (`need`) are only for things that need the player this year, and only the first shows its small line.
+- Bars are in `ui/stripes.js`: `checkBar` (how close to a limit), `trail` (a plane trailing its own three colours along a line), `wearBar`,
+  `pullBar` (in the air) and `slider`, where the plane is the handle: call `follow(input)` as it moves. Always put the number or words beside one.
+- `side(p)` is a side-on picture of a plane. `play/portrait.js` takes it with the game's own renderer when nobody is touching the phone,
+  so it appears a moment later. Leave room for it.
+- `show()` puts the three stripes along the top of the panel: up to the right over a plane, up to the left over the map. A screen that fills
+  the page goes in `PAGES` (`ui/sheet.js`). `covers()` is how much of the view the panel takes, stripes included.
+- `turnTo(id, words)` (`ui/sheet.js`) rolls the year and the money. Never set their text yourself.
+- Check new words at 360 px wide. A new icon is one path in `ui/icons.js`, and always has words beside it or an `aria-label`.
 
 ## Adding a place
 

@@ -41,6 +41,9 @@ const PAGES = ['start', 'report']; // these fill the screen, so there's no edge 
 const STRIPES = 28;
 export const covers = () => (sheet.offsetHeight ? sheet.offsetHeight + (panel.dataset.edge === 'none' ? 0 : STRIPES) : 0);
 
+// How high up the screen they come at `x`, where they climb to the left over the map
+export const climbs = (x) => (panel.dataset.edge === 'left' ? $('#swoop').clientHeight * Math.max(0, 1 - x / (innerWidth * 0.6)) ** 1.4 : 0);
+
 // A new screen: a taller panel slides up from where the last one ended, and what's on it fades in. It's quick, and
 // buttons work from the start.
 function arrive(was) {

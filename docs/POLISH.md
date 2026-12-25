@@ -41,10 +41,10 @@ Need something changed in a part that isn't yours? Ask its thread, so it's only 
 
 - **What Kelbo has said yes to (25 December 2026):** Gravel Lake, "it looks pretty good tbh". The first Blender plane, "the plane looks good
   too". Every other place and plane should match those two.
-- **The interface is Flight deck**, Kelbo's pick: dark cockpit panels, black dials, warning lights, number drums, and a striped guard around
-  the one big red button. The start page, the icon and loading follow it.
-- **Bright world, dark cockpit.** Outside it's daylight in the North. The panels and the hangar are the dark parts. Kelbo asked for the
-  hangar behind the start page and on loading screens.
+- **The interface is Cheatline**, Kelbo's second pick, after seeing "Flight deck" in the game: the airline's own three stripes as the edge
+  of every panel, the big buttons, the bars and the charts. The start page and loading follow it. The rules are in `CLAUDE.md`.
+- **Bright world, bright page.** Outside it's daylight in the North. Only the hangar is dark. Kelbo asked for it behind the start page and on
+  loading screens.
 - **One light for all of it.** `play/stage.js` holds the tone mapping and exposure, and the light in `view/strip.js`, `view/map.js` and
   `view/hangar.js` comes from one shared place. Planes and ground never carry their own lamps or fake glow. This lands first, because
   every colour and texture is judged under it.
