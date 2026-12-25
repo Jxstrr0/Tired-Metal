@@ -12,10 +12,10 @@ const BARE = new T.Color('#9aa0a8'), // metal
 
 const shelf = new Map(); // shapes in use now, by design. users: how many planes have them
 
-export function buildLittlePlane(d, mk = 1, tired = 0) {
+export function buildLittlePlane(d, mk = 1, tired = 0, paint) {
   const worn = Math.round(Math.min(1, tired) * 3) / 3, // four steps of wear are enough at this size
-    key = JSON.stringify([d, mk, worn]);
-  if (!shelf.has(key)) shelf.set(key, { ...melt(d, mk, worn), users: 0 });
+    key = JSON.stringify([d, mk, worn, paint]);
+  if (!shelf.has(key)) shelf.set(key, { ...melt(d, mk, worn, paint), users: 0 });
   const shapes = shelf.get(key),
     root = new T.Group(),
     plane = new T.Mesh(shapes.plane, parts()),
@@ -43,8 +43,8 @@ export function buildLittlePlane(d, mk = 1, tired = 0) {
 }
 
 // Builds the plane, pours its pieces into two or three shapes, and throws the original away.
-function melt(d, mk, worn) {
-  const big = buildPlane(d, mk, worn, { far: true }),
+function melt(d, mk, worn, paint) {
+  const big = buildPlane(d, mk, worn, { far: true, ...paint }),
     plane = pot(),
     ground = pot(),
     blur = pot();

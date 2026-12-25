@@ -5,6 +5,7 @@ import { demand, market } from './eras.js';
 import { ageing, metalUsed, saleShare, yearsToCrack } from './fatigue.js';
 import { stats } from './design.js';
 import { fit } from './fit.js';
+import { rivalAt, service, taken } from './rivals.js';
 import { openPlaces, place, PLACES, trips, turnout } from './places.js';
 
 // ---- how hard you fly a place ----
@@ -76,7 +77,7 @@ export function typeCosts(game) {
 
 // ---- what a year should bring ----
 // One line for each place:
-//   { r, want, carried, room (seats a day), income, profit, missed (people a day), planes: [[plane, its year]], cover }
+//   { r, want, rival (share of the crowd another airline takes, already out of want), carried, room (seats a day), income, profit, missed (people a day), planes: [[plane, its year]], cover }
 // Planes in the shop miss part of the year, and a parked plane that can fly the same trip steps
 // in for them. Each time it does is a line in `cover`: { p, for, share (of the year), won (money) }.
 export function forecast(game, year = game.year, places = PLACES) {
@@ -85,15 +86,13 @@ export function forecast(game, year = game.year, places = PLACES) {
   return places.map((r) => {
     const pace = paceAt(game, r.id),
       flying = game.planes.filter((p) => p.route === r.id && fit(p.d, r).ok),
-      daily = trips(
-        r,
-        flying.map((p) => stats(p.d)),
-        pace.flights,
-      ),
+      specs = flying.map((p) => stats(p.d)),
+      daily = trips(r, specs, pace.flights),
+      rival = taken(game, r, rivalAt(game, r.id), service(specs, daily), m.usual), // the share another airline takes
       often = daily.reduce((a, n) => a + n, 0),
       // an empty place is judged by the crowd it would draw with plenty of flights
-      want = demand(r, year, game) * pace.people * (often ? turnout(r, often) : 1);
-    const t = { r, want, carried: 0, room: 0, income: 0, profit: 0, missed: 0, planes: [], cover: [] };
+      want = demand(r, year, game) * pace.people * (often ? turnout(r, often) : 1) * (1 - rival);
+    const t = { r, want, rival, carried: 0, room: 0, income: 0, profit: 0, missed: 0, planes: [], cover: [] };
     let left = want;
     for (const [i, p] of flying.entries()) {
       const y = planeYear(p, r, year, left, daily[i], m),

@@ -16,8 +16,8 @@ export function goToMap() {
   fleet.forEach((f) => f.P.dispose());
   say('');
   sound.engine(0);
-  fleet = app.game.planes.map((p, i) => {
-    const q = buildLittlePlane(p.d, p.mk, p.tired);
+  fleet = [...app.game.planes, ...rivalPlanes()].map((p, i) => {
+    const q = buildLittlePlane(p.d, p.mk, p.tired, p.paint);
     q.root.scale.setScalar(0.15);
     q.root.traverse((o) => (o.frustumCulled = false));
     stage.map.scene.add(q.root);
@@ -29,6 +29,19 @@ export function goToMap() {
   showPlaces();
 }
 
+// One plane for each rival at a place you fly to, or one that bought your design, in its own colours
+function rivalPlanes() {
+  const { game } = app;
+  return game.rivals
+    .filter((s) => s.from <= game.year && (s.sold || game.planes.some((p) => p.route === s.place)))
+    .map((s) => ({
+      d: game.sold.find((x) => x.id === s.sold)?.d || sim.completeDesign(s.kmh > 560 ? JET : PROP),
+      ...{ mk: 1, tired: 0.3, route: s.place, paint: sim.paintOf(s.who), rival: true },
+    }));
+}
+const PROP = { seats: 40, span: 25, hp: 1600 },
+  JET = { seats: 80, span: 26, hp: 6000, engine: 'fan2', mount: 'tail', wing: 'swept', fat: false, deck: 'glass' };
+
 // Put the places you fly to on the map, and the few worth a look. `look` is the id of one to bring into view.
 // Does nothing if they haven't changed.
 export function showPlaces(look) {
@@ -37,7 +50,7 @@ export function showPlaces(look) {
     others = sim.prospects(game).map((t) => t.r);
   if (look && ![...flown, ...others].some((r) => r.id === look)) others.push(sim.place(look));
   const all = [...flown, ...others].map((r) => r.id).join(),
-    key = `${all}/${flown.length}/${look || ''}`;
+    key = `${all}/${flown.length}/${look || ''}/${game.rivals.map((s) => s.place + (s.from <= game.year)).join()}`;
   if (tags.innerHTML && tags.dataset.key === key) return;
   tags.dataset.key = key;
   stage.map.show(
@@ -46,8 +59,14 @@ export function showPlaces(look) {
     look && [look],
   );
   tags.innerHTML = [...flown, ...others, sim.HOME]
-    .map((r) => `<div class="tag ${r.id === 'home' ? 'home' : ''}" data-place="${r.id}">${r.name}</div>`)
+    .map((r) => `<div class="tag ${r.id === 'home' ? 'home' : ''}" data-place="${r.id}">${dot(r)}${r.name}</div>`)
     .join('');
+}
+
+// A spot of a rival's colour on the name of a place it flies to
+function dot(r) {
+  const s = sim.rivalAt(app.game, r.id);
+  return s ? `<i style="background:${sim.rivalOf(s).colors[0]}"></i>` : '';
 }
 
 export function placeFleet(dt, going) {
@@ -67,12 +86,12 @@ export function placeFleet(dt, going) {
       const e = k * k * (3 - 2 * k),
         h = Math.sin(e * Math.PI) * len * 0.14,
         ang = Math.atan2(-(b[1] - a[1]), b[0] - a[0]) + (back ? Math.PI : 0);
-      o.position.set(lerp(a[0], b[0], e), 0.4 + h + 0.05, lerp(a[1], b[1], e));
+      o.position.set(lerp(a[0], b[0], e), 0.45 + h, lerp(a[1], b[1], e) + (f.p.rival ? 1.4 : 0)); // rivals fly beside your line
       o.rotation.set(0, ang, Math.cos(e * Math.PI) * 0.3 * (back ? -1 : 1) * (h > 0.05 ? 1 : 0));
       f.P.flying(h >= 0.4);
       const tr = Math.floor(f.ph);
       if (tr !== f.tr) {
-        if (f.tr != null) sound.coin();
+        if (f.tr != null && !f.p.rival) sound.coin();
         f.tr = tr;
       }
     } else {

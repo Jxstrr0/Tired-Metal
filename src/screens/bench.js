@@ -147,8 +147,14 @@ const GAUGES = {
 };
 // What a customer asked for reads differently for each thing they can ask
 const ASKS = {
-  kmh: { say: whole, big: (c, v) => `${v} km/h`, small: (c) => `they asked for ${whole(c.limit)}` },
+  kmh: {
+    say: whole,
+    big: (c, v) => `${v} km/h`,
+    small: (c) => (app.brief?.beat ? `${whole(c.limit)} beats ${app.brief.beat}` : `they asked for ${whole(c.limit)}`),
+  },
   seats: { say: whole, big: (c, v) => `${v} seats`, small: (c) => `they asked for ${c.limit}` },
+  lasts: { say: whole, big: (c, v) => `${v} years`, small: (c) => `of metal, they want ${c.limit}` },
+  price: { say: g1, big: (c, v) => `$${v}M`, small: (c) => `each, they'll pay ${money(c.limit)}` },
   limit: {
     say: (v) => v.toFixed(2),
     big: (c, v) => `${v} times`,
@@ -194,9 +200,10 @@ function aboutCheck() {
   const r = sim.place(app.route),
     c = outlook(r).find((c) => c.id === app.asked);
   if (!c) return '';
-  if (c.id === 'ask') {
-    if (c.state === 'yes') return "That's what they asked for.";
-    const [f] = findFixes(app.design, r, 'ask');
+  if (c.key) {
+    if (c.state === 'yes')
+      return app.brief.beat ? `Fast enough to beat ${app.brief.beat}.` : "That's what they asked for.";
+    const [f] = findFixes(app.design, r, c.id);
     return f ? `${f.title} would do it, ${catchOf(f)}.` : 'No single change gets there. Try a few at once.';
   }
   if (c.state === 'no') return sim.why(app.design, c.id, r);

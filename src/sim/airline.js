@@ -18,6 +18,8 @@
 //   hangars, open     how many hangars, and the ids of places you paid to open
 //   loan              what you owe the bank
 //   offers, deals     contracts you could sign, and ones you did (see contracts.js)
+//   rivals, quiet     which other airline flies where (rivals.js)
+//   orders, sold, cross, asked   planes other airlines want from you, and ones you sold them (sales.js)
 //   projects          families of planes and what you know about each, home: the one you're redesigning,
 //   sheet             a clean sheet you haven't built yet. See project.js.
 //   log               { year, net, people } for each year flown       seed   for the dice
@@ -46,6 +48,12 @@ export const newGame = () => ({
   loan: 0,
   offers: [],
   deals: [],
+  rivals: [],
+  quiet: {},
+  orders: [],
+  sold: [],
+  cross: {},
+  asked: 0,
   projects: [],
   home: null,
   sheet: null,

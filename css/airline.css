@@ -157,3 +157,18 @@
 .tabs button {
   flex: 1 0 104px;
 }
+
+/* A rival's colour, on the map and beside its name */
+.tag i,
+.need i.who {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 5px;
+  border: 1.5px solid #fff;
+  border-radius: 50%;
+}
+.need.rival {
+  background: #eef2f6;
+  border-color: var(--soft);
+}

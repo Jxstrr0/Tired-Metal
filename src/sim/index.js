@@ -17,6 +17,8 @@ export * from './manage.js';
 export * from './parts.js';
 export * from './places.js';
 export * from './project.js';
+export * from './rivals.js';
+export * from './sales.js';
 export * from './repairs.js';
 export * from './tech.js';
 export * from './wear.js';

@@ -27,10 +27,11 @@ renderer.toneMapping = THREE.NoToneMapping;
 export const strip = makeStrip();
 
 // Swap the plane on the strip for one built from this design.
-export function setPlane(d = app.design, mk = app.game.mk + 1, tired = 0) {
+// `paint` is for another airline's plane: { colors, name }.
+export function setPlane(d = app.design, mk = app.game.mk + 1, tired = 0, paint) {
   wakeView();
   app.plane?.dispose();
-  app.plane = buildPlane(d, mk, tired);
+  app.plane = buildPlane(d, mk, tired, paint);
   sound.setEngines(app.plane.sounds);
   strip.scene.add(app.plane.root);
   app.plane.root.position.set(0, 0, 0);
