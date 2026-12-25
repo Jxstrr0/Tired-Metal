@@ -75,7 +75,8 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
   `worry(game, p)` and `hasKnownCrack(p)` are safe. `p.tired` is just the worst of it, for the paint and the wear bar.
 - **Blender's parts** (`view/plane/models.js`): `part('cowl_t80')` hands you points, triangles, what each point is made of and
   how open it is to the sky, or nothing until the file has loaded, so always keep a simple shape to fall back on. The game puts parts
-  together and stretches them to the design. Wings, tail and the tube of the body are still made in code. To change a part, edit its
+  together and stretches them to the design. Wings, tail and the tube of the body are made in code, with small Blender parts set into
+  their skin by `hang()` (`view/plane/bits.js`), so they bend with the wing and cost no extra draw call. To change a part, edit its
   script in `tools/planes/` and run `python tools/planes/make.py` (`wear.py` for the dirt, chips and dents). Never edit the files they make.
 - **The plane model** (`buildPlane(d, mk, tired, opts)`): `bend`, `stress`, `flaps`, `gearUp` and `spin` move it; `breakWing(i)` and
   `breakBody()` hand you loose pieces to throw; `spots` are the places metal cracks. The map uses
