@@ -96,6 +96,8 @@ const run = (seconds, until) =>
   );
 let n = 0;
 const picture = async (name) => {
+  // skip to the end of anything that fades or slides
+  await page.evaluate(() => document.getAnimations().forEach((a) => Number.isFinite(a.effect.getComputedTiming().endTime) && a.finish()));
   await page.screenshot({ path: `${out}/${String(n++).padStart(2, '0')}-${name}.jpg`, type: 'jpeg', quality: 85 });
 };
 // What the phone has to draw for one frame. Lots of separate pieces (calls) slow a phone more than lots of triangles.
@@ -130,7 +132,7 @@ function downloads() {
     fs.readdirSync(path.join(root, folder), { recursive: true, withFileTypes: true })
       .filter((f) => f.isFile())
       .map((f) => path.join(f.parentPath, f.name));
-  const whole = ['src', 'css', 'fonts', 'vendor', 'models', 'textures'].filter((f) => fs.existsSync(path.join(root, f))).flatMap(files),
+  const whole = ['src', 'css', 'fonts', 'vendor', 'models', 'textures', 'look'].filter((f) => fs.existsSync(path.join(root, f))).flatMap(files),
     total = (list) => Math.round(list.reduce((sum, f) => sum + sent(f), 0));
   const kb = { first: total([...asked].filter((f) => !PICTURE.test(f))), whole: total(whole) };
   console.log(`to download: ${kb.first} KB before the first plane, ${kb.whole} KB for the whole game`);
@@ -481,12 +483,18 @@ async function rivals(see, cash) {
   await see('#bank', 'bank');
 }
 
+// Where something is on the screen, once the panel it's on has finished sliding up.
+async function placeOf(sel) {
+  await page.waitForFunction(() => !document.querySelector('#sheet').getAnimations({ subtree: true }).length);
+  return page.locator(sel).boundingBox();
+}
+
 // Real clock, real thumb: the slider follows a drag, holding the button pulls harder, and a reload keeps the airline.
 async function touch() {
   await openGame();
   const span = () => page.evaluate(() => TM.app.design.span);
   await page.evaluate(() => TM.set({}));
-  const slider = await page.locator('#sl').boundingBox(),
+  const slider = await placeOf('#sl'),
     y = slider.y + slider.height / 2,
     first = await span();
   await page.mouse.move(slider.x + slider.width * 0.24, y);
@@ -497,7 +505,7 @@ async function touch() {
 
   await page.click('#test');
   await page.waitForFunction(() => TM.app.view === 'pull', null, { polling: 100 });
-  const hold = await page.locator('#hold').boundingBox();
+  const hold = await placeOf('#hold');
   await page.mouse.move(hold.x + 50, hold.y + 30);
   await page.mouse.down();
   await page.waitForFunction(() => TM.app.flight.max > 1.2, null, { polling: 50 });

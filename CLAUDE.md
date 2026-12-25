@@ -61,7 +61,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `screens/menu.js`, `screens/saves.js`, `css/menu.css` | the start screen, Settings, Help, and the Saves screen | the launch thread |
 | `site/` | everything that ties it to longlight.games (below) | the launch thread |
 | `version.js`, `boot.js`, `sw.js`, `manifest.webmanifest`, `icons/` | the version, what to say if it won't start, playing offline | the launch thread |
-| `save.js`, `cloud.js`, `audio.js`, `phone.js`, `play/stage.js`, `play/camera.js`, `play/wake.js`, `play/pace.js`, `play/ready.js`, `load.js` | saves, starting and stopping sound, speed | saves, speed and sound |
+| `save.js`, `cloud.js`, `audio.js`, `phone.js`, `play/stage.js`, `play/camera.js`, `play/wake.js`, `play/pace.js`, `play/ready.js`, `play/cut.js`, `play/thumb.js`, `load.js` | saves, starting and stopping sound, speed | saves, speed and sound |
 
 ## The shared shapes
 
@@ -140,6 +140,14 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 - `tools/play.mjs` fails over 250 draw calls or 400,000 triangles in a view, 1.5 MB before the first plane (pictures aside), 12 MB for the
   whole game, or 90 MB of pictures on the graphics chip. A 1024 picture is about 5.6 MB there, whatever its file weighs.
 - A slider calls `setPlaneSoon()`, not `setPlane()`, so building planes never holds up the thumb.
+
+## How it moves
+
+- **From one view to another:** `draw(scene)` (`play/cut.js`) fades between the strip, the map and the hangar by itself. Call `cut()` first
+  if you're about to move or swap the plane, or throw a scene away, and it fades from what was there.
+- `show()` slides a taller panel up and fades its words in, only when the screen really changes. `room(dt)` (`play/camera.js`) is the
+  part of the screen the panel covers, eased. Aim cameras with it, so the view slides when a panel changes size.
+- Thumbs are in `play/thumb.js`: drag, flick, and pinch on the design screen (`lens.zoom`). With less motion on, nothing slides or glides.
 
 ## Keeping the phone cool
 
