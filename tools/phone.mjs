@@ -293,6 +293,66 @@ const CHECKS = {
       assert.equal(fresh, 'running');
     },
   ],
+  'a picture from a file is a plain colour first, comes in between flights, and gives its memory back': [
+    {},
+    async (p) => {
+      const file = Buffer.from(await p.evaluate(() => {
+        const c = document.createElement('canvas');
+        c.width = c.height = 64;
+        c.getContext('2d').fillStyle = '#f00';
+        c.getContext('2d').fillRect(0, 0, 64, 64);
+        return c.toDataURL().split(',')[1];
+      }), 'base64');
+      await p.route('**/red.png*', (r) => r.fulfill({ contentType: 'image/png', body: file }));
+      const seen = await p.evaluate(async () => {
+        const { allLoaded, drop, host, picture, pictureMemory } = await import('/src/load.js'),
+          T = await import('three'),
+          { renderer } = await import('/src/play/stage.js');
+        const target = new T.WebGLRenderTarget(1, 1), scene = new T.Scene(), eye = new T.OrthographicCamera(-1, 1, 1, -1, 0, 2);
+        eye.position.z = 1;
+        const look = (map) => {
+          scene.clear();
+          scene.add(new T.Mesh(new T.PlaneGeometry(2, 2), new T.MeshBasicMaterial({ map })));
+          renderer.setRenderTarget(target);
+          renderer.render(scene, eye);
+          const px = new Uint8Array(4);
+          renderer.readRenderTargetPixels(target, 0, 0, 1, 1, px);
+          renderer.setRenderTarget(null);
+          return px[0] ? 'red' : 'plain';
+        };
+        const really = host.busy, map = picture('red.png', { color: '#00ff00' }), all = [look(map)];
+        host.busy = () => true;
+        await new Promise((go) => setTimeout(go, 600));
+        all.push(look(map));
+        host.busy = really;
+        await allLoaded();
+        all.push(look(map), pictureMemory() > 16000);
+        drop(map);
+        return [...all, pictureMemory()];
+      });
+      assert.deepEqual(seen, ['plain', 'plain', 'red', true, 0]);
+    },
+  ],
+  'the map is built ahead of time, while nobody is touching anything': [
+    {},
+    async (p) => {
+      await p.waitForFunction(async () => (await import('/src/state.js')).stage.map, null, { polling: 300 });
+      assert.notEqual(await p.evaluate(() => TM.app.mode), 'map');
+    },
+  ],
+  'Battery saver draws fewer pixels half as often, and Auto goes back': [
+    { pixels: 3 },
+    async (p) => {
+      const set = (q) => p.evaluate(async (q) => {
+        const { setQuality } = await import('/src/play/pace.js'), { drawRate } = await import('/src/play/wake.js'),
+          { renderer, strip } = await import('/src/play/stage.js');
+        setQuality(q);
+        return [renderer.getPixelRatio(), drawRate(), strip.sun.shadow.mapSize.x];
+      }, q);
+      assert.deepEqual(await set('saver'), [1.5, 30, 512]);
+      assert.deepEqual(await set('auto'), [2, 60, 1024]);
+    },
+  ],
 };
 
 const only = process.argv.slice(2).join(' ');

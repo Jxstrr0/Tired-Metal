@@ -1,7 +1,8 @@
 // Small helpers for numbers and words.
 export const money = (v) => (v < 0 ? '−' : '') + '$' + Math.abs(v).toFixed(1) + 'M';
 
-export const whole = (v) => Math.round(v).toLocaleString('en-CA');
+const commas = new Intl.NumberFormat('en-CA'); // made once: making one is slow, and sliders ask for a lot of numbers
+export const whole = (v) => commas.format(Math.round(v));
 
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -9,7 +10,14 @@ export const lerp = (a, b, t) => a + (b - a) * t;
 
 export const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
-// True if the person asked their phone for less motion.
-export const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// True if the person asked for less motion, on their phone or in Settings. It can change while you play.
+const lessMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let chosen = null; // true or false from Settings, or null to do as the phone says
+export let calm = lessMotion.matches;
+export function setCalm(v) {
+  chosen = v;
+  calm = v ?? lessMotion.matches;
+}
+lessMotion.addEventListener('change', () => setCalm(chosen));
 
 export const yearsText = (y) => (y > 20 ? '20+ years' : y < 1.5 ? 'about a year' : `about ${Math.round(y)} years`);
