@@ -63,7 +63,8 @@ async function takeNext() {
   if (taken.size > MOST) forget(taken.keys().next().value);
   for (const box of document.querySelectorAll('[data-plane-picture]'))
     if (box.dataset.planePicture === name) put(box, url);
-  waiting ||= setTimeout(takeNext, 60);
+  if (allTaken()) putAway();
+  else waiting ||= setTimeout(takeNext, 60);
 }
 function forget(name) {
   URL.revokeObjectURL(taken.get(name));
@@ -78,7 +79,7 @@ function setUp() {
   // three.js only finishes colours for the screen, or for a headset's screen. Calling it one gets the same colours as the
   // 3D view, and the same paint that's already been made ready for it.
   film.isXRRenderTarget = true;
-  return { scene, camera, film, light: daylight(scene) };
+  return { scene, camera, film, light: daylight(scene, { shadows: 512 }) };
 }
 
 // This never touches the picture on the screen, so don't wake the view for it: with a big fleet it would never sleep.
@@ -115,6 +116,12 @@ function frame(camera, plane) {
   camera.position.set(middle, 12, 150);
   camera.lookAt(middle, 0, 0);
   camera.updateProjectionMatrix();
+}
+
+// Give back the memory it draws in. three.js makes it again for the next picture.
+function putAway() {
+  studio.film.dispose();
+  studio.light.sun.shadow.dispose();
 }
 
 // Shrink it, turn it the right way up, and make it something the page can show
