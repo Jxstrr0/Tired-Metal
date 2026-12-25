@@ -10,8 +10,6 @@ import { save } from '../save.js';
 import { showBuild } from './build.js';
 import { catchOf, findFixes, knownChecks } from './lesson.js';
 import { app } from '../state.js';
-import { checkDial, pictureDial } from '../ui/dials.js';
-import { icon } from '../ui/icons.js';
 import { $, onTap, sheet, show } from '../ui/sheet.js';
 import { clamp, money, whole, yearsText } from '../util.js';
 
@@ -123,7 +121,7 @@ export const routeStatus = (d, r) => {
   return bad.find((c) => c.state === 'no')?.short || (bad.length ? 'might make it' : 'can fly it');
 };
 
-// ---- the dials ----
+// ---- the gauges ----
 // How to read each check out. `big` gets the check and its number or range as text; `small` says what the place asks.
 const g1 = (v) => v.toFixed(1);
 const GAUGES = {
@@ -143,7 +141,7 @@ const GAUGES = {
   engine: {
     big: (c) => ({ yes: 'Climbs', maybe: 'Might sink', no: 'Sinks' })[c.state],
     small: () => 'with an engine out',
-    // this one is in degrees either side of level, so its dial runs from -3 to 3
+    // this one is in degrees either side of level, so its bar runs from -3 to 3
     at: (v) => (v + 3) / 6,
   },
 };
@@ -170,12 +168,13 @@ function gauge(c, r, before) {
   if (!g || (c.id === 'tires' && c.ok)) return '';
   const lo = g.say?.(c.lo),
     hi = g.say?.(c.hi),
-    at = (v) => clamp(g.at ? g.at(v) : v / (c.limit * 1.8), 0, 1);
-  const face =
+    at = (v) => clamp((g.at ? g.at(v) : v / (c.limit * 1.8)) * 100, 0, 100);
+  // solid as far as it's sure to go, striped as far as it might
+  const bar =
     c.id === 'tires'
-      ? pictureDial('fat')
-      : checkDial({ from: at(c.lo), to: at(c.hi), limit: at(c.limit), less: c.less, was: before && at((before.lo + before.hi) / 2) });
-  return `<button class="ck ${TONE[c.state]}" data-c="${c.id}">${face}<span><b>${g.big(c, lo === hi ? lo : `${lo} to ${hi}`)}</b>${g.small(c, r)}</span></button>`;
+      ? ''
+      : `<u style="width:${Math.max(3, at(c.lo))}%"></u><u class="far" style="left:${at(c.lo)}%;width:${at(c.hi) - at(c.lo)}%"></u>${before ? `<s style="left:${at((before.lo + before.hi) / 2)}%"></s>` : ''}<em style="left:${at(c.limit)}%"></em>`;
+  return `<button class="ck ${TONE[c.state]}" data-c="${c.id}"><i>${bar}</i><b>${g.big(c, lo === hi ? lo : `${lo} to ${hi}`)}</b>${g.small(c, r)}</button>`;
 }
 
 function gauges() {
@@ -196,7 +195,7 @@ function gauges() {
 // The places you can fly to, and the one you're designing for even if it isn't open yet
 const places = () => sim.PLACES.filter((r) => sim.isOpen(app.game, r) || r.id === app.route);
 
-// The line under the dials: more about the one you tapped.
+// The line under the gauges: more about the one you tapped.
 function aboutCheck() {
   const r = sim.place(app.route),
     c = outlook(r).find((c) => c.id === app.asked);
@@ -258,7 +257,7 @@ export function showBench(msg) {
       .join('')}</div>
   <div class="checks"></div><p id="about"></p>
   <div class="parts">${Object.entries(PARTS)
-    .map(([k, v]) => `<button data-p="${k}" class="${k === app.part ? 'on' : ''}">${icon(k)}${v[0]}</button>`)
+    .map(([k, v]) => `<button data-p="${k}" class="${k === app.part ? 'on' : ''}">${v[0]}</button>`)
     .join('')}</div>
   <div class="dial"><b class="num" id="val"></b><span>${aboutChoice(choices) || about}</span></div>
   ${lim ? `<input type="range" id="sl" aria-label="${name}" min="${lim[0]}" max="${lim[1]}" step="${lim[2]}" value="${app.design[app.part]}">` : ''}${choices.map(pickRow).join('')}
@@ -312,9 +311,7 @@ export function showBench(msg) {
 
 // Everything on the sheet that changes while a slider moves.
 function repaint() {
-  const checks = $('.checks');
-  checks.innerHTML = gauges();
-  checks.classList.toggle('many', checks.children.length > 4);
+  $('.checks').innerHTML = gauges();
   onTap('[data-c]', (b) => {
     app.asked = app.asked === b.dataset.c ? null : b.dataset.c;
     repaint();
@@ -325,8 +322,8 @@ function repaint() {
   $('#version').innerHTML = versionLine();
   $('#build').textContent = `Build, ${money(sim.drawnPrice(app.design))}`;
   const proven = isProven();
-  $('#test').className = proven ? 'alt' : 'go guard';
-  $('#build').className = proven ? 'go guard' : 'alt';
+  $('#test').className = proven ? 'alt' : 'go';
+  $('#build').className = proven ? 'go' : 'alt';
 }
 
 // True once testing it again wouldn't tell you much.

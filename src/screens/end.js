@@ -31,7 +31,7 @@ export function showEnd(broke) {
     ${story.years.length > 1 ? yearBars(story) : ''}
     ${story.designs.length ? `<h2>The planes you designed</h2><div class="hall">${story.designs.map((h) => `<button data-mk="${h.mk}">Mk ${h.mk}<small>${h.from}</small></button>`).join('')}</div><p id="about"></p>` : ''}
     <p><b>Next time:</b> ${story.advice}</p>
-    <div class="row"><button class="go guard wide" id="again">Play again</button></div>${endRow()}`,
+    <div class="row"><button class="go wide" id="again">Play again</button></div>${endRow()}`,
     'bench', // so you can turn the plane around with a thumb
   );
   if (story.star) parade(story.star, story);

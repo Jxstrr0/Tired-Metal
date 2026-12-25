@@ -9,15 +9,15 @@ import { showBench } from './bench.js';
 import { bindFixes, findFixes, fixButtons } from './lesson.js';
 import { track } from '../site/analytics.js';
 import { app } from '../state.js';
-import { gMeter, readMeter } from '../ui/dials.js';
 import { $, onTap, say, show } from '../ui/sheet.js';
-import { money, whole, yearsText } from '../util.js';
+import { clamp, money, whole, yearsText } from '../util.js';
 
-// The hold button and the g-meter. The red part is where the wings might let go, as far as you know.
+// The hold button and the strength gauge. The shaded part is where the wings might let go, as far as you know.
 export function showPull() {
   const f = app.flight,
     [lo, hi] = sim.guess(app.game, f.d, (s) => s.limit),
-    top = (f.top = Math.max(5, hi * 1.1));
+    top = (f.top = Math.max(5, hi * 1.1)),
+    at = (v) => clamp((v / top) * 100, 0, 100);
   f.limit = f.s.limit;
   f.hold = false;
   f.st = sim.storm(f.s, f.r);
@@ -29,7 +29,7 @@ export function showPull() {
       : "It can't stay up on one engine. Now the wings";
   show(
     'pull',
-    `<h2>${title}</h2><div class="meter" id="gauge"><span class="soon">Storms here,<br>${f.st.toFixed(1)} g</span>${gMeter({ top, red: [lo, hi], storm: f.st })}<span class="bad">Might break<br>in the red</span></div><button class="go guard" id="hold">Hold to pull harder</button><div class="row">${f.cut ? '' : '<button class="alt" id="cut">Cut an engine</button>'}<button class="alt" id="land">Land it</button></div>`,
+    `<h2>${title}</h2><div id="gauge"><u style="left:${at(lo)}%;width:${Math.max(1, at(hi) - at(lo))}%"></u><i></i><em style="left:${at(f.st)}%"><span>Storms at ${f.r.name}, ${f.st.toFixed(1)} g</span></em><em class="lo" style="left:${at((lo + hi) / 2)}%"><span>Might break in here</span></em></div><button class="go" id="hold">Hold to pull harder</button><div class="row">${f.cut ? '' : '<button class="alt" id="cut">Cut an engine</button>'}<button class="alt" id="land">Land it</button></div>`,
     'pull',
   );
   onTap('#cut', cutEngine);
@@ -62,9 +62,14 @@ export function showPull() {
 
 export function gauge() {
   const f = app.flight;
-  readMeter($('#gauge'), f.g, f.top);
+  const i = $('#gauge i');
+  if (i) {
+    i.style.width = clamp((f.g / f.top) * 100, 2, 100) + '%';
+    const s = f.g / f.limit;
+    i.style.background = s > 0.85 ? 'var(--red)' : s > 0.65 ? '#f28a1e' : '';
+  }
   say(
-    '',
+    f.g.toFixed(1) + ' g',
     f.max > f.st ? 'Stronger than the storms here' : f.hold ? '' : 'Bend it until you trust it, or until it breaks',
   );
 }

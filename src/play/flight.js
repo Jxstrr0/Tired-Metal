@@ -8,8 +8,7 @@ import { renderer, setPlane, strip } from './stage.js';
 import { gauge, showPull } from '../screens/test-flight.js';
 import { app, lens } from '../state.js';
 import * as THREE from 'three';
-import { readMeter } from '../ui/dials.js';
-import { $, paintHud, say, sheet } from '../ui/sheet.js';
+import { paintHud, say, sheet } from '../ui/sheet.js';
 import { calm, clamp, lerp, whole } from '../util.js';
 
 const ROLL = 5.6; // seconds on the runway, however long it is
@@ -174,7 +173,7 @@ function gees(dt, f) {
       snapWing();
     }
   } else {
-    readMeter($('#gauge'), g, f.top);
+    say(g.toFixed(1) + ' g', f.limit < f.peak ? '' : `Wings good for ${f.limit.toFixed(1)} g`);
     if (f.fail && g >= Math.min(f.limit, f.peak * 0.97)) {
       tearTip();
       f.fail = false;

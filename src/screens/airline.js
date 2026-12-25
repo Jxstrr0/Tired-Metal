@@ -16,10 +16,8 @@ import { showPlane } from './plane.js';
 import { showRival } from './rival.js';
 import { startYear } from './year.js';
 import { app } from '../state.js';
-import { wearDial, wearWords } from '../ui/dials.js';
-import { icon } from '../ui/icons.js';
 import { onTap, show } from '../ui/sheet.js';
-import { money, plural, whole } from '../util.js';
+import { clamp, money, plural, whole } from '../util.js';
 
 // Where each line of the "needs you" list goes when it's tapped
 const GO = {
@@ -49,10 +47,10 @@ export function showAirline() {
   show(
     'air',
     `${first ? '<p class="lead">Your planes are on the routes that suit them. Tap a route to change it.</p>' : ''}
-    ${needs.length ? `<div class="lights">${needs.map((n, i) => `<button class="need ${n.rank >= 60 ? 'now' : ''} ${!i && needs.length % 2 ? 'whole' : ''}" data-need="${i}">${n.title}<small>${n.words}</small></button>`).join('')}</div>` : ''}
+    ${needs.map((n, i) => `<button class="need ${n.rank >= 60 ? 'now' : ''}" data-need="${i}">${n.title}<small>${n.words}</small></button>`).join('')}
     ${flown.map(flownRow).join('')}
     ${others.map(emptyRow).join('')}
-    <div class="bar"><button id="fleet">${icon('plane')}Planes</button><button id="bank">${icon('money')}Money</button><button id="des">${icon('design')}Design</button><button class="${canBuyTech(game) ? 'new' : ''}" id="tech">${icon('wrench')}Workshop</button><button class="go guard" id="yr">${sim.short(game) ? 'Pay the bills' : `Fly ${game.year}<small>about ${signed(next)}</small>`}</button></div>`,
+    <div class="bar"><button class="alt" id="fleet">Planes</button><button class="alt" id="bank">Money</button><button class="alt" id="des">Design</button><button class="alt ${canBuyTech(game) ? 'new' : ''}" id="tech">Tech</button><button class="go" id="yr">${sim.short(game) ? 'Pay the bills' : `Fly ${game.year}<small>about ${signed(next)}</small>`}</button></div>`,
   );
   onTap('[data-need]', (b) => {
     const [screen, what] = needs[+b.dataset.need].go;
@@ -72,23 +70,25 @@ export const signed = (v) => (v < 0 ? '' : '+') + money(v);
 function flownRow(t) {
   const pace = sim.paceAt(app.game, t.r.id),
     deal = (app.game.deals || []).find((o) => o.place === t.r.id),
-    left = t.want - t.carried,
-    planes = t.planes.map(([p]) => p),
-    words = wearWords(planes);
+    left = t.want - t.carried;
   const facts = [
-    words === 'Fresh metal' ? '' : words, // the dial says it already
     plural(t.planes.length, 'plane'),
     left > 12 ? `${whole(t.carried)} of ${whole(t.want)} people a day` : `all ${whole(t.want)} people a day`,
     pace === sim.PACES.steady ? '' : pace.name.toLowerCase(),
     deal ? 'contract' : '',
     t.rival ? `against ${sim.rivalOf(sim.rivalAt(app.game, t.r.id)).name}` : '',
   ];
-  return `<button class="place" data-place="${t.r.id}">${wearDial(planes)}<b>${t.r.name}</b><b class="${t.profit < 0 ? 'bad' : ''}">${signed(t.profit)}</b><small>${facts.filter(Boolean).join(', ')}</small>${icon('go', 16)}</button>`;
+  return `<button class="place" data-place="${t.r.id}"><b>${t.r.name}</b><b class="${t.profit < 0 ? 'bad' : ''}">${signed(t.profit)}</b><small>${facts.filter(Boolean).join(', ')}</small>${wearBar(t.planes.map(([p]) => p))}</button>`;
 }
 
-function emptyRow(t) {
-  const open = sim.isOpen(app.game, t.r),
-    people = `${whole(t.want)} people a day`,
-    rival = t.rival && sim.rivalOf(sim.rivalAt(app.game, t.r.id)).name;
-  return `<button class="place empty" data-place="${t.r.id}">${icon('place', 28)}<b>${t.r.name}</b><b>${open ? '' : money(t.r.setup)}</b><small>${open ? '' : 'To open. '}${people} ${rival ? `want to go, after ${rival}` : open ? 'have no flight' : 'want to go'}</small>${icon('go', 16)}</button>`;
-}
+const emptyRow = (t) =>
+  `<button class="place empty" data-place="${t.r.id}"><b>${t.r.name}</b><span></span><small>${sim.isOpen(app.game, t.r) ? 'Nobody flies there.' : `Costs ${money(t.r.setup)} to open.`} ${whole(t.want)} people a day want to go${t.rival ? `, after ${sim.rivalOf(sim.rivalAt(app.game, t.r.id)).name}` : ''}</small></button>`;
+
+// How worn the most tired of these planes is. A crack only shows here once somebody has found it.
+export const wearBar = (ps, words) => {
+  const w = Math.max(...ps.map((p) => p.tired || 0)),
+    state = ps.some(sim.hasKnownCrack)
+      ? '<span class="bad">Cracked, still flying</span>'
+      : words || (w < 0.05 ? 'Fresh metal' : `Metal ${Math.round(Math.min(1, w) * 100)}% worn`);
+  return `<span class="wear"><u><i style="width:${clamp(w * 100, 3, 100)}%"></i></u>${state}</span>`;
+};
