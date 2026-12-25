@@ -1,7 +1,7 @@
 // One place: how hard you fly it, and which planes go.
 import * as sim from '../sim/index.js';
 import * as sound from '../sound.js';
-import { goToMap } from '../play/fleet.js';
+import { goToMap, showPlaces } from '../play/fleet.js';
 import { save } from '../save.js';
 import { showAirline, signed, wearBar } from './airline.js';
 import { redesign, routeStatus } from './bench.js';
@@ -19,6 +19,7 @@ export function showPlace(id) {
     deals = game.deals.filter((o) => o.place === id),
     sends = open ? couldSend(id) : [];
 
+  showPlaces(id);
   const people = here.length
     ? `You carry ${whole(t.carried)} of the ${whole(t.want)} people who want to go each day.`
     : `${whole(t.want)} people a day want to go.`;

@@ -2,6 +2,7 @@
 // Owned by the plane engineering work.
 import * as sim from '../sim/index.js';
 import * as sound from '../sound.js';
+import { overshoots } from '../play/endings.js';
 import { save } from '../save.js';
 import { showBench } from './bench.js';
 import { app } from '../state.js';
@@ -40,6 +41,7 @@ export function showPull() {
   h.onkeyup = () => (f.hold = false);
   onTap('#land', () => {
     app.tested = app.tested?.exact ? app.tested : { safe: f.max };
+    if (overshoots(f)) return;
     sound.good();
     app.mode = 'over';
     f.result = 'landed';
