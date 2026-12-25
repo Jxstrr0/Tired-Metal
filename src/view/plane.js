@@ -214,13 +214,15 @@ function addTail(p) {
   return { tail, stab, skins: [upright, ...sides] };
 }
 
-// Engines that don't sit on the wing: a pair at the back, and the third one in the fin.
+// Engines that don't sit on the wing: one or two pairs at the back, and the third one in the fin.
 function addOtherEngines(p, engine, tail) {
   const { m } = p,
     { er, el } = m;
   if (m.mount === 'tail')
-    for (const side of [1, -1])
-      engine(p.body, side, 'body').position.set(-m.L / 2 + m.tl * 0.82, m.r * 0.34, side * (m.r + er * 1.32));
+    for (const out of m.count === 4 ? [1.32, 3.7] : [1.32])
+      // four sit side by side in pairs
+      for (const side of [1, -1])
+        engine(p.body, side, 'body').position.set(-m.L / 2 + m.tl * 0.82, m.r * 0.34, side * (m.r + er * out));
   if (m.count === 3) {
     const e = engine(tail, 1, null);
     if (m.jet) e.position.set(m.finX - m.finRoot * 0.72 - er * 0.4, m.finY + er * 1.12, 0);
