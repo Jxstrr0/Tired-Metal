@@ -56,7 +56,7 @@ function showItem(t, back = showTech) {
     short = cost > game.cash;
   show(
     'item',
-    `<h1>${t.name}</h1><p>${t.what}</p><p><b>The catch:</b> ${t.catch}</p><button class="go" style="width:100%" id="buy" ${short ? 'disabled' : ''}>${short ? `It costs ${money(cost)}` : `Buy it, ${money(cost)}`}</button><button class="alt" style="width:100%;margin-top:8px" id="a">Not now${later < cost ? `. About ${money(later)} in five years` : ''}</button>`,
+    `<h1>${t.name}</h1><p>${t.what}</p><p><b>The catch:</b> ${t.catch}</p><button class="go wide" id="buy" ${short ? 'disabled' : ''}>${short ? `It costs ${money(cost)}` : `Buy it, ${money(cost)}`}</button><button class="alt wide" id="a">Not now${later < cost ? `. About ${money(later)} in five years` : ''}</button>`,
   );
   onTap('#buy', () => {
     if (!sim.buyTech(game, t.id)) return;

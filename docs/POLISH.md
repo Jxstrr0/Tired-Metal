@@ -18,10 +18,8 @@ keeps the pieces looking like one game. It goes away when the pass is done.
 
 ## Releases
 
-The build thread merges the shared branch into `main` when what's in it looks finished on every screen, in this order:
-
-1. **The 3D:** planes, places, map and hangar, with the start page, in the white look.
-2. **The new interface** on every screen, once Kelbo has picked it.
+The build thread merges the shared branch into `main` when what's in it looks finished on every screen. Kelbo's order is planes and places
+first, then the interface with the start page and icon. They share one branch, so whatever has landed goes out together.
 
 Before each release: every place a player can reach has its new look, the whole game played at 360 x 640 and 390 x 760, every picture looked
 at, the rules tests, `tools/phone.mjs`, and a look at speed by the speed thread.
@@ -43,11 +41,10 @@ Need something changed in a part that isn't yours? Ask its thread, so it's only 
 
 - **What Kelbo has said yes to (25 December 2026):** Gravel Lake, "it looks pretty good tbh". The first Blender plane, "the plane looks good
   too". Every other place and plane should match those two.
-- **The interface is open again.** Kelbo picked Flight deck, saw it, and on 25 December asked for a few more to choose from: "going full
-  reskin here". So the shared branch wears the white look that's live now, and the planes and places can go out without waiting. The new
-  look comes in as one pull request once Kelbo has picked it. Flight deck is kept in the history: commit 1668f57, pull request 30.
-- **Until then**, anything new on the page uses the colours and buttons that are already in `css/style.css`.
-- **A bright world.** Outside it's daylight in the North. Kelbo asked for the hangar behind the start page and on loading screens.
+- **The interface is Flight deck**, Kelbo's pick: dark cockpit panels, black dials, warning lights, number drums, and a striped guard around
+  the one big red button. The start page, the icon and loading follow it.
+- **Bright world, dark cockpit.** Outside it's daylight in the North. The panels and the hangar are the dark parts. Kelbo asked for the
+  hangar behind the start page and on loading screens.
 - **One light for all of it.** `play/stage.js` holds the tone mapping and exposure, and the light in `view/strip.js`, `view/map.js` and
   `view/hangar.js` comes from one shared place. Planes and ground never carry their own lamps or fake glow. This lands first, because
   every colour and texture is judged under it.

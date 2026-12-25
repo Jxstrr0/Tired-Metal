@@ -13,7 +13,8 @@ import { cutEngine } from '../play/flight.js';
 import { track } from '../site/analytics.js';
 import { app, lens } from '../state.js';
 import * as THREE from 'three';
-import { $, hud, onTap, paintHud, say, sheet, show, tags } from '../ui/sheet.js';
+import { gMeter } from '../ui/dials.js';
+import { $, hud, onTap, paintHud, say, sheet, show, tags, turnTo } from '../ui/sheet.js';
 import { clamp, money, whole } from '../util.js';
 
 export function startYear() {
@@ -26,21 +27,16 @@ export function startYear() {
   app.flight.run = sim.expected(app.game); // what the cash counter climbs by
   fleet.forEach((f) => (f.tr = null));
   paintHud();
-  hud.querySelector('.pill').textContent = app.game.year;
 }
 
 export function yearTick(dt) {
   app.clock += dt;
   placeFleet(dt, true);
   const k = clamp(app.clock / 6.5, 0, 1),
-    c = $('#cash');
-  if (c) c.textContent = money(app.flight.cash + app.flight.run * k);
-  const pill = hud.querySelector('.pill');
-  if (pill)
-    pill.textContent =
-      ['Winter', 'Spring', 'Summer', 'Fall'][Math.min(3, Math.floor(k * 4))] +
-      ' ' +
-      (app.game.year - (app.report ? 1 : 0));
+    season = $('#season');
+  turnTo('cash', money(app.flight.cash + app.flight.run * k));
+  turnTo('when', `${app.game.year - (app.report ? 1 : 0)}`);
+  if (season) season.textContent = ['Winter', 'Spring', 'Summer', 'Fall'][Math.min(3, Math.floor(k * 4))];
   if (k > 0.55 && !app.report) {
     app.report = sim.flyYear(app.game);
     const bad = app.report.ev[0],
@@ -155,7 +151,8 @@ export function startStorm(e) {
   lens.snap = true;
   sound.thunder();
   hud.innerHTML = '';
-  sheet.innerHTML = `<h2>Storm over ${e.r.name}</h2>`;
+  const top = (app.flight.top = Math.max(5, e.hit * 1.1, e.limit * 1.1));
+  sheet.innerHTML = `<h2>Storm over ${e.r.name}</h2><div class="meter" id="gauge"><span></span>${gMeter({ top, red: e.type === 'held' && [e.limit, top] })}<span class="bad">${e.type === 'held' ? 'Wings break<br>in the red' : ''}</span></div>`;
 }
 
 export function showStormResult() {

@@ -112,13 +112,8 @@ function showSettings() {
       <p>${thanks() || link(SIGN_IN_URL, 'Longlight Supporter? Sign in')}</p>
       <p>${SUPPORT} · ${link('https://longlight.games/privacy.html', 'Privacy')}</p>
       <p>${link('https://longlight.games/', '<img src="icons/longlight.svg" alt="Longlight Interactive" width="150" height="48">')}</p>
-<<<<<<< HEAD
       <p>Tired Metal ${VERSION}<br>© 2026 Kelbo / Longlight Interactive<br>Made with three.js and the B612 typeface</p>
     </div></div>
-=======
-      <p>Tired Metal ${VERSION}<br>© 2026 Kelbo / Longlight Interactive<br>Made with three.js and the Barlow typeface</p>
-    </div>
->>>>>>> try-revert
     <div class="row done"><button class="go" id="back">Done</button></div>`,
   );
   onTap('[data-set]', (b) => {
@@ -135,8 +130,8 @@ function showSettings() {
 
 // ---- Help ----
 const TOPICS = [
-  ['Design a plane for a place', "Each place asks for something different: a short runway, a long trip, thin ice. The bars on the design screen show what your plane can do, and the dark mark is what the place needs."],
-  ['Test it before you build it', "A striped bar means you're not sure yet. Test flights turn guesses into numbers, and only cost you a test plane if you break one."],
+  ['Design a plane for a place', "Each place asks for something different: a short runway, a long trip, thin ice. The dials on the design screen show what your plane can do, and the green part is what the place needs."],
+  ['Test it before you build it', "A pale wedge on a dial means you're not sure yet. Test flights turn guesses into numbers, and only cost you a test plane if you break one."],
   ['Fly a year at a time', 'Tap a place on the map to send planes there and set how hard they work.'],
   ['Watch the metal', 'Every storm wears a plane out, and cracks grow until somebody finds them. Look your planes over, then drill, patch or rebuild. If the same joint keeps cracking, change the design.'],
   ['Beat the calendar', `You have until ${sim.END_YEAR} to build the best airline you can.`],
