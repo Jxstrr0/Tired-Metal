@@ -35,7 +35,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `sim/year.js` | flies one year, in named steps | shared: add a step, keep it short |
 | `sim/airline.js` | the saved airline, buying, the dice | shared: add a field with a default |
 | `view/plane.js`, `view/plane/` | the 3D plane, one file per kind of part; `paint.js` draws livery, windows, rivets, dirt | planes for every era |
-| `sound.js` | all sound, made in code | planes for every era |
+| `sound.js`, `sound/engines.js` | all sound, made in code; one voice per engine id | planes for every era |
 | `view/strip.js`, `view/map.js`, `view/kit.js` | airstrip, route map, shared 3D pieces | routes and airfields |
 | `play/` | the stage, camera, effects, flights, how a place can end one (`endings.js`), the fleet on the map | flights: plane engineering; endings: routes and airfields |
 | `screens/` | one file per screen | whoever owns the subject |
@@ -48,8 +48,8 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 - **The airline** (`sim/airline.js`): a new field needs a default in `newGame()`. A plane has `id`, `d`, `mk`, `built`,
   `route` (a place's id, or null when parked), `out`. Old saves must load, and there's a test for it.
 - **The plane model** (`buildPlane(d, mk, tired, opts)`): `bend`, `stress`, `flaps`, `gearUp` and `spin` move it; `breakWing(i)` and
-  `breakBody()` hand you loose pieces to throw; `spots` are the places metal cracks. Use `{ far: true }` for small planes on the
-  map. Everything built needs a `dispose()`.
+  `breakBody()` hand you loose pieces to throw; `spots` are the places metal cracks. The map uses
+  `buildLittlePlane` (`view/plane/little.js`), one shape per design. Everything built needs a `dispose()`.
 - **Ids are for ever.** Saves point at places, engines and tech by id.
 - Random things in the rules use `roll(game)`, never `Math.random()`, so a reload doesn't change your luck.
 

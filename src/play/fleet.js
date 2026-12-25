@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { say, sheet, tags } from '../ui/sheet.js';
 import { clamp, lerp } from '../util.js';
 import { makeMap } from '../view/map.js';
-import { buildPlane } from '../view/plane.js';
+import { buildLittlePlane } from '../view/plane/little.js';
 
 export let fleet = [];
 
@@ -17,7 +17,7 @@ export function goToMap() {
   say('');
   sound.engine(0);
   fleet = app.game.planes.map((p, i) => {
-    const q = buildPlane(p.d, p.mk, p.tired, { far: true });
+    const q = buildLittlePlane(p.d, p.mk, p.tired);
     q.root.scale.setScalar(0.15);
     q.root.traverse((o) => (o.frustumCulled = false));
     stage.map.scene.add(q.root);
@@ -69,8 +69,7 @@ export function placeFleet(dt, going) {
         ang = Math.atan2(-(b[1] - a[1]), b[0] - a[0]) + (back ? Math.PI : 0);
       o.position.set(lerp(a[0], b[0], e), 0.4 + h + 0.05, lerp(a[1], b[1], e));
       o.rotation.set(0, ang, Math.cos(e * Math.PI) * 0.3 * (back ? -1 : 1) * (h > 0.05 ? 1 : 0));
-      f.P.spin(20, dt);
-      f.P.gearUp(h < 0.4 ? 1 : 0);
+      f.P.flying(h >= 0.4);
       const tr = Math.floor(f.ph);
       if (tr !== f.tr) {
         if (f.tr != null) sound.coin();
@@ -83,7 +82,7 @@ export function placeFleet(dt, going) {
       parked[at.id] = n + 1;
       o.position.set(c[0] - 1.6 + n * 2.3, 0.4, c[1] + 1.5);
       o.rotation.set(0, 0.5, 0);
-      f.P.gearUp(1);
+      f.P.flying(false);
     }
   }
   placeTags();
