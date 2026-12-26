@@ -4,7 +4,7 @@ import * as sound from '../sound.js';
 import { clearBits } from '../play/effects.js';
 import { fleet, goToMap, placeFleet } from '../play/fleet.js';
 import { setPlane, strip } from '../play/stage.js';
-import { save } from '../save.js';
+import { bestWorth, save } from '../save.js';
 import { showAirline } from './airline.js';
 import { redesign } from './bench.js';
 import { betterVersions, bindVersions } from './cracks.js';
@@ -14,9 +14,12 @@ import { airborne } from '../play/physics/air.js';
 import { track } from '../site/analytics.js';
 import { app, lens } from '../state.js';
 import * as THREE from 'three';
-import { pullBar, side } from '../ui/stripes.js';
+import { pullBar, shareBar, side } from '../ui/stripes.js';
+import { icon } from '../ui/icons.js';
 import { $, hud, onTap, paintHud, say, sheet, show, tags, turnTo } from '../ui/sheet.js';
 import { clamp, money, tiny, whole } from '../util.js';
+
+const FAST = 3; // how much quicker a year goes with the button at the top on
 
 export function startYear() {
   sheet.innerHTML = '';
@@ -31,6 +34,7 @@ export function startYear() {
 }
 
 export function yearTick(dt) {
+  if (app.fast) dt *= FAST;
   app.clock += dt;
   placeFleet(dt, true);
   const k = clamp(app.clock / 6.5, 0, 1),
@@ -112,7 +116,10 @@ export function showQuitResult() {
     showReport();
   };
   onTap('#ok', done);
-  bindFixes(list, () => (app.game.home = d.fam ?? null));
+  bindFixes(list, () => {
+    app.game.home = d.fam ?? null;
+    app.route = e.r.id;
+  });
 }
 
 export function startStorm(e) {
@@ -220,18 +227,44 @@ export function showReport() {
   if (un && tips.length < 2) tips.push(`Nobody flies ${un.r.name} yet.`);
   show(
     'report',
-    `<p class="made">In ${y} you ${r.net >= 0 ? 'made' : 'lost'}</p><h1 class="sum${r.net < 0 ? ' bad' : ''}">${money(Math.abs(r.net))}</h1>
+    `<p class="made">In ${y} you ${r.net >= 0 ? 'made' : 'lost'}</p><h1 class="sum${r.net < 0 ? ' bad' : ''}">${money(Math.abs(r.net))}</h1>${against(r)}
+    ${reached(r)}
     ${best(r) ? side(best(r)) : ''}${earned(r)}${costs(r)}${tips
       .slice(0, 2)
       .map((x) => `<p>${x}</p>`)
       .join('')}
+    ${worthLine()}
     <div class="row"><button class="go" id="nx">${app.game.year > sim.END_YEAR ? 'See how you did' : 'On to ' + app.game.year}</button><button id="re">Redesign</button></div>`,
   );
   if (app.game.year > sim.END_YEAR) $('#re').remove();
   track('year_flown', { year: y, planes: app.game.planes.length, places: r.routes.filter((x) => x.planes.length).length, made_money: r.net >= 0 });
+  if (r.goals.length) sound.fanfare();
+  else sound.tally(r.net >= 0);
   onTap('#nx', showAirline);
   onTap('#re', () => redesign());
   save();
+}
+
+// This year beside the ones before it
+function against(r) {
+  const before = app.game.log.slice(0, -1);
+  if (!before.length) return '';
+  const change = r.net - before.at(-1).net,
+    record = r.net > 0 && before.every((y) => r.net > y.net);
+  const words = record ? 'Your best year yet' : tiny(change) ? `The same as ${r.year - 1}` : `${money(Math.abs(change))} ${change > 0 ? 'more' : 'less'} than ${r.year - 1}`;
+  return `<p class="against">${words}</p>`;
+}
+
+// What you got to this year, for the first time
+const reached = (r) => r.goals.map((g) => `<p class="won">${icon('flag')}${g.won}</p>`).join('');
+
+// What the airline is worth, and how far it is to the next thing people would call it. Past the last one, your best to beat.
+function worthLine() {
+  const worth = sim.worth(app.game),
+    next = sim.nextRank(worth),
+    top = bestWorth(-Infinity),
+    aim = next ? [next.least, `${money(next.least).replace('.0', '')} makes it ${next.next}`] : top > worth && [top, `Your best airline ended at ${money(top)}`];
+  return `<div class="worth"><b>Your airline is worth ${money(worth)}</b>${aim ? `${shareBar(worth / aim[0])}<small>${aim[1]}</small>` : ''}</div>`;
 }
 
 // The plane that flies your best route

@@ -23,6 +23,7 @@ export const app = {
   plane: null, // the 3D plane on the strip
   flight: {}, // the flight being shown
   report: null, // the year just flown
+  fast: false, // years go by quicker
 };
 
 // The camera around the plane, how close a pinch has brought it (1 is normal), and how much it shakes.

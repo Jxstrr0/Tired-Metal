@@ -12,6 +12,7 @@ export * from './eras.js';
 export * from './fatigue.js';
 export * from './finding.js';
 export * from './fit.js';
+export * from './goals.js';
 export * from './lessons.js';
 export * from './manage.js';
 export * from './parts.js';

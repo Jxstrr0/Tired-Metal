@@ -168,14 +168,28 @@ export function thunder() {
     });
 }
 
+let paid = 0; // when the last one rang, so a big fleet doesn't make a racket
 export function coin() {
-  if (!ok()) return;
+  if (!ok() || Math.abs(ac.currentTime - paid) < 0.16) return;
+  paid = ac.currentTime;
   tone({ type: 'triangle', f: 880, v: 0.1, dur: 0.1 });
   tone({ type: 'triangle', f: 1320, v: 0.1, dur: 0.22, when: 0.06 });
 }
 
 export function good() {
   if (ok()) [523, 659, 784, 1047].forEach((f, i) => tone({ type: 'triangle', f, v: 0.16, dur: 0.4, when: i * 0.1 }));
+}
+
+// The year is over: up two notes if you made money, down two if you didn't.
+export function tally(ahead) {
+  if (ok()) (ahead ? [523, 784] : [330, 247]).forEach((f, i) => tone({ type: 'triangle', f, v: 0.15, dur: 0.35, when: i * 0.13 }));
+}
+
+// You reached a goal: a run up to a chord that's held.
+export function fanfare() {
+  if (!ok()) return;
+  [523, 659, 784].forEach((f, i) => tone({ type: 'triangle', f, v: 0.15, dur: 0.25, when: i * 0.09 }));
+  [523, 659, 784, 1047].forEach((f) => tone({ type: 'triangle', f, v: 0.1, dur: 1.1, when: 0.3 }));
 }
 
 // Knuckles on metal: good skin rings, a crack goes thud.

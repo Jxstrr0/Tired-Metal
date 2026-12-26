@@ -69,6 +69,29 @@ i.who {
   height: 20px;
 }
 
+/* The next goal: what it is, how far along, and a bar */
+button.goal {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 0 12px;
+  width: 100%;
+  min-height: 52px;
+  margin-bottom: 6px;
+  padding: 2px 0 8px;
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--ink);
+  text-align: left;
+}
+.goal small {
+  color: var(--soft);
+}
+.goal .gauge {
+  grid-column: 1 / 3;
+  margin: 6px 0 0 calc(-1 * var(--side));
+}
+
 /* A route: what it makes, and one of its planes as far along the line as the share of people it carries */
 button.place {
   display: grid;
@@ -252,6 +275,37 @@ p + .wear .gauge {
   display: block;
   margin-left: -3px;
   font: 400 min(21vw, 80px) / 1.02 var(--title);
+}
+/* How that compares with the year before */
+.against {
+  margin: 0;
+  font-weight: 600;
+}
+/* A goal you reached: an amber stripe */
+.won {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  margin: 8px 0 0 calc(-1 * var(--side));
+  padding: 9px 26px 10px var(--side);
+  border-radius: 0 28px 28px 0;
+  background: var(--amber);
+  font: 400 19px/1.15 var(--title);
+}
+#panel[data-view='report'] .won ~ .side {
+  margin-top: 6px;
+}
+/* What the airline is worth, and how far to what's next */
+.worth {
+  margin-bottom: 12px;
+}
+.worth .gauge {
+  margin: 6px 0 5px calc(-1 * var(--side));
+}
+.worth small {
+  color: var(--soft);
+  font-size: 13.5px;
 }
 #panel[data-view='report'] .side {
   width: 200px;

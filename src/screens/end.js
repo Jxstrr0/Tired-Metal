@@ -9,25 +9,18 @@ import { app } from '../state.js';
 import { $, onTap, sheet, show } from '../ui/sheet.js';
 import { clamp, money, whole } from '../util.js';
 
-const GRADES = [
-  [200, 'One of the great airlines.'],
-  [80, "That's a serious airline."],
-  [25, 'A solid little airline.'],
-  [10, 'It made it, and not every airline does.'],
-  [-Infinity, 'It survived, just.'],
-];
-
 export function showEnd(broke) {
   const { game } = app,
     story = sim.lookBack(game),
     best = bestWorth(story.worth);
   const title = broke ? 'The bank took the keys' : `${sim.END_YEAR}: your airline is worth ${money(story.worth)}`,
-    verdict = broke ? `You ran out of money in ${game.year}.` : GRADES.find(([least]) => story.worth >= least)[1],
+    verdict = broke ? `You ran out of money in ${game.year}.` : sim.rankOf(story.worth).name,
     carried = story.people ? ` You carried ${crowd(story.people)} people.` : '',
+    reached = ` You reached ${Object.keys(game.goals).length} of ${sim.GOALS.length} goals.`,
     record = !broke && best > story.worth ? ` Your best is ${money(best)}.` : '';
   show(
     'end',
-    `<h1>${title}</h1><p>${verdict}${carried}${record}</p>
+    `<h1>${title}</h1><p>${verdict}${carried}${reached}${record}</p>
     ${story.years.length > 1 ? yearBars(story) : ''}
     ${story.designs.length ? `<h2>The planes you designed</h2><div class="hall">${story.designs.map((h) => `<button data-mk="${h.mk}">Mk ${h.mk}<small>${h.from}</small></button>`).join('')}</div><p id="about"></p>` : ''}
     <p><b>Next time:</b> ${story.advice}</p>

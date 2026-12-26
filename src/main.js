@@ -29,7 +29,7 @@ import { joinSite } from './site/index.js';
 import * as sound from './sound.js';
 import { app, stage } from './state.js';
 import './ui/gestures.js';
-import { $, home, menu } from './ui/sheet.js';
+import { $, home, hurry, menu } from './ui/sheet.js';
 import { calm } from './util.js';
 import { loadJets, loadModels } from './view/plane/models.js';
 import { ENGINE_LOOK } from './view/plane/shape.js';
@@ -84,6 +84,7 @@ watchThumbs((x, y) => (app.mode === 'hangar' ? tapHangar(x, y) : tapMap(x, y)));
 
 // Tap a place on the map to open it, on any screen about running the airline.
 function tapMap(x, y) {
+  if (app.mode === 'year' && !app.fast) return hurry(true); // tapping the view hurries the year along
   if (app.mode !== 'map' || !['air', 'place', 'plane', 'fleet', 'bank', 'deal', 'rival', 'order'].includes(app.view)) return;
   const id = stage.map.pick(x, y, camera, innerWidth, innerHeight);
   if (sim.place(id)) showPlace(id);

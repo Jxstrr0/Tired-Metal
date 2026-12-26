@@ -5,8 +5,8 @@ import { cut } from './cut.js';
 import { camera } from './stage.js';
 import { app, stage } from '../state.js';
 import * as THREE from 'three';
-import { climbs, covers, say, tags } from '../ui/sheet.js';
-import { clamp, lerp } from '../util.js';
+import { climbs, covers, coversSide, say, tags } from '../ui/sheet.js';
+import { beside, clamp, lerp } from '../util.js';
 import { makeMap } from '../view/map.js';
 import { buildLittlePlane } from '../view/plane/little.js';
 
@@ -115,12 +115,13 @@ const ASIDE = [0, -26, 52, 78, -52];
 const v = new THREE.Vector3();
 function placeTags() {
   const taken = [],
-    floor = innerWidth < 900 ? innerHeight - covers() : innerHeight;
+    side = coversSide(),
+    floor = beside() ? innerHeight : innerHeight - covers();
   for (const e of tags.children) {
     const c = (sim.place(e.dataset.place) || sim.HOME).map;
     v.set(c[0], 2.6, c[1] - 1.2).project(camera);
     e.half ??= e.offsetWidth / 2;
-    const x = clamp(((v.x + 1) / 2) * innerWidth, e.half + 6, innerWidth - e.half - 6),
+    const x = clamp(((v.x + 1) / 2) * innerWidth, side + e.half + 6, innerWidth - e.half - 6),
       y = Math.max(((1 - v.y) / 2) * innerHeight, 90),
       hidden = Math.abs(v.x) > 1 || ((1 - v.y) / 2) * innerHeight < 58 || y > floor - climbs(x - e.half) - 6,
       clear = (dy) =>

@@ -7,6 +7,10 @@ export const whole = (v) => commas.format(Math.round(v));
 
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
+// True when the panel stands beside the 3D view instead of under it. css/style.css has the same rule.
+const onItsSide = matchMedia('(min-width: 900px), (orientation: landscape) and (max-height: 500px)');
+export const beside = () => onItsSide.matches;
+
 export const lerp = (a, b, t) => a + (b - a) * t;
 
 export const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;

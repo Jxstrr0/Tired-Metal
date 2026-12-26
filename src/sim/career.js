@@ -28,13 +28,16 @@ export function designs(game) {
   return [...seen.values()].sort((a, b) => a.mk - b.mk);
 }
 
+// Everyone the airline has ever flown
+export const carried = (game) => game.log.reduce((a, y) => a + (y.people || 0), 0);
+
 export function lookBack(game) {
   const most = (list, of) => list.reduce((a, x) => (!a || of(x) > of(a) ? x : a), null);
   const flown = designs(game);
   return {
     years: game.log,
     worth: worth(game),
-    people: game.log.reduce((a, y) => a + (y.people || 0), 0),
+    people: carried(game),
     best: most(game.log, (y) => y.net),
     worst: most(game.log, (y) => -y.net),
     designs: flown,

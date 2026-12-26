@@ -42,6 +42,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `sim/bank.js`, `sim/contracts.js` | the loan; jobs people pay for, each one a design brief | airline management |
 | `sim/rivals.js`, `screens/rival.js` | the other airlines: who comes where, and the share of the crowd each takes | rivals |
 | `sim/sales.js`, `screens/order.js` | rivals asking for planes, selling them your designs, and what happens if those crack | rivals |
+| `sim/goals.js`, `screens/goals.js` | what to aim for next, what's been reached, and what an airline is called by its worth | the build thread; any subject can add a goal |
 | `sim/desk.js` | the three things that most need the player this year | airline management; any subject can add a line |
 | `sim/wear.js`, `sim/fatigue.js` | storms; the six joints that crack, why, and how fast | metal fatigue |
 | `sim/finding.js`, `sim/repairs.js` | who knows about which crack; drill, patch, rebuild | metal fatigue |
@@ -117,6 +118,8 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 - Another airline: a row in `RIVALS` (`sim/rivals.js`). At most one flies to any place. What it wants in a plane (`wants`) is a
   way of scoring a design in `SCORE` (`sim/contracts.js`), with words in `ASK_WORDS` (`sim/sales.js`) and `ASKS` (`screens/bench.js`).
 - Something that happens every year: a step in `sim/year.js`.
+- Something to aim for: a row in `GOALS` (`sim/goals.js`), in the order they usually come. The airline screen shows the closest of the next few and
+  the year's report makes a fuss of one that's reached. Goals are only for pride: they never change the money or the rules.
 - Something the player should deal with this year: a line in `desk()` (`sim/desk.js`), with a rank and a screen to open. It shows the top three.
 - Planned work on a plane: `sendToShop()` (`sim/manage.js`) takes the money and the time, and knows if the hangar is full.
 - A setting: a default in `prefs` and what it does in `APPLY` (`src/prefs.js`), then a `setting()` row in `showSettings()` (`screens/menu.js`).
@@ -181,6 +184,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 - **Loose pieces** are `Body`s. `drop(part, shape, v, w)` (`play/wreck.js`) lets go of one, and `effectsTick` moves it until it lies still.
   Pieces only ever hit the ground, never each other. Scraps come from `chips()` and cost one draw call however many there are.
 - `slowly(0.25, 0.8)` (`play/flight.js`) is slow motion. Save it for something breaking.
+- The button at the top while a year goes by (`#hurry`, or a tap on the view) runs it three times as fast (`app.fast`, `FAST` in `screens/year.js`).
 - A take-off runs in quick time, 4 to 8 seconds however long the strip is.
 - `node tools/film.mjs films.json /tmp/films` films any design taking off, landing, snapping, losing an engine or in a storm, with the
   numbers for each picture. The film list is explained at the top of the file. Judge motion from these, not from stills.
@@ -225,6 +229,9 @@ airliner's side. The same three stripes, amber, red and maroon, are the edge of 
 - `turnTo(id, words)` (`ui/sheet.js`) rolls the year and the money. Never set their text yourself.
 - The start page draws its own three stripes (`.band` in `css/menu.css`), which widen into its buttons. The loading screen uses the same ones,
   lying low, and `rise()` (`screens/menu.js`) lifts them into place. The crack in the title is cut to fit Righteous's letters.
+- On a wide screen, or a phone on its side, the panel is a column beside the view. Ask `beside()` (`util.js`), never the width of the window,
+  and `coversSide()` (`ui/sheet.js`) for how much of the view it takes. Check a new screen at 844 by 390 too.
+- The page reaches under an iPhone's home bar (`viewport-fit=cover`), so what touches the bottom edge adds `var(--under)`.
 - Check new words at 360 px wide. A new icon is one path in `ui/icons.js`, and always has words beside it or an `aria-label`.
 
 ## Adding a place

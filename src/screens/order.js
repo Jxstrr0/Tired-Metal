@@ -37,7 +37,6 @@ export function showOrder(id) {
     ),
   );
   onTap('#des', () => {
-    app.route = o.place;
     redesign(`${who.name} wants: ${sim.askWords(o)}.`, sim.orderBrief(o));
   });
   onTap('#no', () => {

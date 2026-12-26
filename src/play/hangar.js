@@ -9,7 +9,7 @@ import { wakeView } from './wake.js';
 import { app, lens } from '../state.js';
 import * as THREE from 'three';
 import { covers, say, tags } from '../ui/sheet.js';
-import { clamp } from '../util.js';
+import { beside, clamp } from '../util.js';
 import { axes, dress, skins } from '../view/cracks.js';
 import { makeHangar } from '../view/hangar.js';
 
@@ -178,7 +178,7 @@ export function dragHangar(x, y, dx, dy) {
 export function hangarTick(dt) {
   const W = innerWidth,
     H = innerHeight,
-    wide = W >= 900,
+    wide = beside(),
     py = wide ? 0 : covers(),
     seen = wide ? 1 : (H - py) / H, // how much of the screen the sheet leaves
     size = Math.max(app.plane.span, app.plane.L),
@@ -206,7 +206,8 @@ export function hangarTick(dt) {
   camera.aspect = W / H;
   camera.fov = W < H ? 50 : 40;
   camera.near = clamp(eye.distanceTo(look) * 0.02, 0.1, 0.6); // close enough to lean right in
-  camera.setViewOffset(W, H, wide ? -230 : 0, room(dt).bottom / 2, W, H);
+  const { left, bottom } = room(dt);
+  camera.setViewOffset(W, H, -left / 2, bottom / 2, W, H);
   camera.position.copy(eye);
   camera.lookAt(look);
   camera.updateProjectionMatrix();
