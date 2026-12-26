@@ -13,7 +13,7 @@ import { camera, fitScreen, setPlane, strip } from './play/stage.js';
 import { leaveStart, start, startTick } from './play/start.js';
 import { glide, watchThumbs } from './play/thumb.js';
 import { watchPhone } from './phone.js';
-import { load, savedText } from './save.js';
+import { load, save, savedText } from './save.js';
 import { showAirline } from './screens/airline.js';
 import { showBench } from './screens/bench.js';
 import { showDeal } from './screens/deal.js';
@@ -131,7 +131,10 @@ function open(screen) {
 }
 
 home.show = showAirline;
-menu.show = showStart;
+menu.show = (from) => {
+  if (from === 'bench') save(); // what's drawn is kept, even if the game is closed from the menu
+  showStart(from);
+};
 resume.go = goTo;
 fitScreen();
 joinSite();

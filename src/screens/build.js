@@ -32,7 +32,7 @@ export function showBuild() {
       : !app.trade && sim.roomLeft(game) < 1
         ? 'Your hangar is full. Sell a plane, trade in the old ones, or build another hangar.'
         : max < 1
-          ? `One costs ${money(price + work)}${work ? ' with the engineering' : ''} and you have ${money(game.cash + gain)}. Make it cheaper, or fly another year first.`
+          ? `One costs ${money(price + work)}${work ? ' with the engineering' : ''} and you have ${money(game.cash + gain)}. Make it cheaper${old.length ? ', or fly another year first' : ''}.`
           : '';
   const where = [
     sure.length && `It can fly to ${names(sure)}.`,

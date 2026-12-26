@@ -39,7 +39,7 @@ function write(key, text) {
 // ---- packing and unpacking ----
 function pack() {
   const { game, design, tries, stormSeen, route, brief, trade, view } = app;
-  const screen = !game.planes.length || DESIGNING.includes(view) ? 'bench' : 'air';
+  const screen = (!game.mk && !game.planes.length) || DESIGNING.includes(view) ? 'bench' : 'air'; // mk: it has built something
   return { game, design, tries, stormSeen, route, brief, trade, screen, best: +read(KEY + '-best') || 0 };
 }
 
@@ -62,7 +62,7 @@ export function unpack(text) {
     const numbers = [game.cash, game.year, stats(design).price, ...forecast(game).map((t) => t.profit)];
     if (!numbers.every(Number.isFinite)) return null;
     const screen = old.screen || (game.planes.length ? 'air' : old.tries ? 'bench' : '');
-    return { ...old, game, design, screen: screen === 'air' && !game.planes.length ? 'bench' : screen };
+    return { ...old, game, design, screen: screen === 'air' && !game.planes.length && !game.mk ? 'bench' : screen };
   } catch {
     return null;
   }
