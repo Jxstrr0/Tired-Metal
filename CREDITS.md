@@ -9,9 +9,9 @@ in `tools/world/`.
 
 - Skies: Kloofendal 48d Partly Cloudy, Kloofendal 38d Partly Cloudy, Qwantani Noon, Sunflowers, Overcast Soil (all "pure sky").
 - Ground: Leafy Grass, Rocky Gravel, Asphalt 02, Rock Face 03, Sandy Gravel 02, Concrete Pavement.
-- Buildings: Weathered Plank Siding, Corrugated Iron, Corrugated Iron 02, Red Brick 03, Plastered Wall, Concrete Wall 006, Grey Roof 01,
-  Clay Roof Tiles 02, Wood Planks Grey.
-- Hangar: Hangar Concrete Floor, Box Profile Metal Sheet, Metal Plate.
+- Buildings: Weathered Plank Siding, Corrugated Iron 02, Red Brick 03, Plastered Wall, Concrete Wall 006, Grey Roof 01,
+  Clay Roof Tiles 02, Wood Planks Grey, Stone Wall 04.
+- Hangar: Corrugated Iron, Hangar Concrete Floor, Box Profile Metal Sheet, Metal Plate.
 - Trees: Fir Tree 01 (its twigs and bark; the trees themselves are grown by our own script).
 
 ## Code

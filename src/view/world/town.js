@@ -2,6 +2,7 @@
 // They all take the Builder first, so a whole town is one mesh.
 import * as T from 'three';
 import { between, pick, rnd } from '../kit.js';
+import { skyscraper } from './towers.js';
 
 const BAY = 3.2; // windows are this far apart, and storeys this tall
 
@@ -32,7 +33,9 @@ const STYLES = [
   { row: 'glass', first: 'glass', walls: ['#7da3b8', '#8fb0ac', '#5f86a0', '#b09a6c'], most: 60, least: 7 },
 ];
 // tall(x, z): about how many storeys buildings have there. empty: the share of lots left as car parks. skip: blocks to leave out, 'c,r'.
-export function downtown(b, g, tall, { empty = 0.08, styles = STYLES, skip = [] } = {}) {
+// towers: buildings this many storeys or taller are office towers.   glass: the colours of theirs.
+export function downtown(b, g, tall, { empty = 0.08, styles = STYLES, skip = [], towers = 99, glass } = {}) {
+  b.deep = 45;
   const { cols, rows, lot = [88, 60] } = g;
   for (let c = 0; c < cols; c++)
     for (let r = 0; r < rows; r++) {
@@ -45,6 +48,11 @@ export function downtown(b, g, tall, { empty = 0.08, styles = STYLES, skip = [] 
             floors = Math.max(1, Math.round(tall(x, Z) * between(0.55, 1.3)));
           at += wide + (rnd() < 0.3 ? 3 : 0.4);
           if (rnd() < empty) continue;
+          if (floors >= towers) {
+            const deep = Math.min(lot[1] / 2 - 3, 27);
+            skyscraper(b, x, Z + side * (lot[1] / 2 - 1 - deep / 2), Math.max(wide - 1.5, 16), deep, floors, glass);
+            continue;
+          }
           const s = pick(styles.filter((s) => floors <= s.most && floors >= (s.least || 0))),
             deep = Math.min(lot[1] / 2 - 3, floors > 9 ? 26 : between(15, 24)),
             z = Z + side * (lot[1] / 2 - 1 - deep / 2),
@@ -57,6 +65,7 @@ export function downtown(b, g, tall, { empty = 0.08, styles = STYLES, skip = [] 
           if (floors > 13 && rnd() < 0.5) b.bar([x, h + 3, z], [x, h + 3 + floors * 0.9, z], 0.5, '#c9ccc9', [x, 0, z]);
         }
     }
+  b.deep = 0;
 }
 
 // ---- homes ----

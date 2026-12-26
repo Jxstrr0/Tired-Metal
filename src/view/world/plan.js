@@ -28,7 +28,7 @@ function work(r) {
   for (let x = 100; x < len; x += 100)
     for (const k of [-1, 1]) b.add(new T.ConeGeometry(0.55, 1.5, 8).translate(0, 0.75, 0), '#e8641c', x, 0, k * 17.6);
   look.build?.(b, len);
-  return { look, len, height, map: chart(len), b, trees: plant(look, len, height) };
+  return { look, len, height, map: chart(len), b, trees: plant(look, len, height).concat(b.planted) };
 }
 
 // How high the water stands at a place, or 0 if there isn't any

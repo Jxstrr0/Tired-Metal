@@ -18,12 +18,12 @@ scene = bpy.context.scene
 mats = {}  # name: (material, how much paint shows)
 
 
-# A wall texture turned nearly grey, so the game can paint it any colour
-def neutral(name, colour, bright, contrast):
+# A wall texture turned nearly grey, so the game can paint it any colour. even: how small a blotch has to be to stay
+def neutral(name, colour, bright, contrast, even):
     f = f'{work}/tex/{name}_diff.jpg'
     a = (cv2.imread(f)[..., ::-1].astype('f4') / 255) ** 2.2
     small = cv2.resize(a, (48, 48), interpolation=cv2.INTER_AREA)
-    low = cv2.GaussianBlur(np.tile(small, (3, 3, 1)), (0, 0), 12)
+    low = cv2.GaussianBlur(np.tile(small, (3, 3, 1)), (0, 0), even)
     low = cv2.resize(low, (a.shape[1] * 3, a.shape[0] * 3))[a.shape[0] : a.shape[0] * 2, a.shape[1] : a.shape[1] * 2]
     d = a / np.maximum(low, 1e-3)
     g = d.mean(2, keepdims=True)
@@ -33,7 +33,7 @@ def neutral(name, colour, bright, contrast):
     return out
 
 
-def material(name, colour=None, tex=None, size=3.2, paint=1.0, grey=0.4, bright=0.7, contrast=1.0, rough=0.8, turn=False):
+def material(name, colour=None, tex=None, size=3.2, paint=1.0, grey=0.4, bright=0.7, contrast=1.0, rough=0.8, turn=False, even=12):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     t = m.node_tree
@@ -46,7 +46,7 @@ def material(name, colour=None, tex=None, size=3.2, paint=1.0, grey=0.4, bright=
         mp.inputs['Rotation'].default_value = (np.pi / 2, np.pi / 2 if turn else 0, 0)
         mp.inputs['Scale'].default_value = (1 / size,) * 3
         im = t.nodes.new('ShaderNodeTexImage')
-        im.image = bpy.data.images.load(neutral(tex, grey, bright, contrast))
+        im.image = bpy.data.images.load(neutral(tex, grey, bright, contrast, even))
         nm, bump = t.nodes.new('ShaderNodeTexImage'), t.nodes.new('ShaderNodeBump')
         dp = f'{work}/tex/{tex}_disp.jpg'
         if not os.path.exists(dp):
@@ -134,10 +134,10 @@ def door(row, x, w=0.95, h=2.15, mat='door', light=True, frame='white'):
 
 for i, c in enumerate([(0.02, 0.03, 0.04), (0.035, 0.05, 0.06), (0.015, 0.02, 0.03), (0.06, 0.075, 0.08)]):
     material('glass%d' % i, c, paint=0.2, rough=0.3)
-for i, c in enumerate([0.36, 0.45, 0.55, 0.41]):
-    material('mirror%d' % i, (c * 0.93, c, c * 1.06), paint=0.88, rough=0.4)
-material('mirrorLow', (0.24, 0.25, 0.26), paint=0.9)
-material('mirrorFrame', (0.72, 0.72, 0.72), paint=0.8)
+for i, c in enumerate([0.5, 0.54, 0.58, 0.52]):
+    material('mirror%d' % i, (c, c, c), paint=0.2, rough=0.4)
+material('mirrorLow', (0.36, 0.36, 0.36), paint=0.34)
+material('mirrorFrame', (0.5, 0.5, 0.5), paint=0.8)
 material('blind', (0.42, 0.4, 0.35), paint=0.3)
 material('white', (0.78, 0.77, 0.73), paint=0.55)
 material('dark', (0.06, 0.065, 0.07), paint=0.55)
@@ -152,8 +152,8 @@ material('metal', tex='corrugated_iron_02', size=3.2, grey=0.3, contrast=0.7, br
 material('brick', tex='red_brick_03', size=3.2, grey=0.5, contrast=0.9, bright=0.72)
 material('plaster', tex='plastered_wall', size=6.4, grey=0.3, contrast=0.8, bright=0.75)
 material('render', tex='concrete_wall_006', size=6.4, grey=0.3, contrast=0.8, bright=0.72)
-material('shingles', tex='grey_roof_01', size=3.2, grey=0.6, contrast=0.8, bright=0.65)
-material('metalRoof', tex='corrugated_iron', size=3.2, grey=0.3, contrast=0.8, bright=0.7, rough=0.5)
+material('shingles', tex='grey_roof_01', size=3.2, grey=0.6, contrast=0.8, bright=0.65, even=2.5)
+material('castle', tex='stone_wall_04', size=3.2, grey=0.5, contrast=0.85, bright=0.62, even=6)
 material('tiles', tex='clay_roof_tiles_02', size=3.2, grey=0.15, contrast=0.9, bright=0.65)
 material('planks', tex='wood_planks_grey', size=3.2, grey=0.5, contrast=0.9, bright=0.7)
 
@@ -201,12 +201,12 @@ for i, (x, z, w, h) in enumerate(holes):
 block(6, 0, 3.05, WIDE, 0.15, 0.1, 'stone')
 # 7: a plain wall
 wall(7, 'plaster')
-# 10: the mirror glass of a tall tower, which takes nearly all of its colour from the paint
+# 10: the mirror glass of a tall tower. The game puts the sky in it, tinted by the paint
 for i in range(16):
-    block(10, i * 1.6, 0.55, 1.6, 2.65, -0.03, 'mirror%d' % rng.integers(4), -0.4)
-    block(10, i * 1.6 - 0.05, 0, 0.1, STOREY, 0.05, 'mirrorFrame')
-block(10, 0, 0, WIDE, 0.55, 0, 'mirrorLow')
-block(10, 0, 0.53, WIDE, 0.06, 0.04, 'mirrorFrame')
+    block(10, i * 1.6, 0.75, 1.6, 2.45, -0.03, 'mirror%d' % rng.integers(4), -0.4)
+    block(10, i * 1.6 - 0.04, 0, 0.08, STOREY, 0.05, 'mirrorFrame')
+block(10, 0, 0, WIDE, 0.75, 0, 'mirrorLow')
+block(10, 0, 0.73, WIDE, 0.07, 0.04, 'mirrorFrame')
 # 8: offices with a long band of windows
 wall(8, 'render', [(0, 1.0, WIDE, 1.6)])
 for i in range(16):
@@ -221,9 +221,9 @@ for i in range(16):
 block(9, 0, 0, WIDE, 0.7, 0, 'render')
 block(9, 0, 0.7, WIDE, 0.07, 0.04, 'steel')
 block(9, 0, 3.14, WIDE, 0.06, 0.04, 'steel')
-# 11, 12, 13, 15: roofs and planks
+# 11, 13, 15: roofs and planks. 12: big old blocks of stone
 wall(11, 'shingles')
-wall(12, 'metalRoof')
+wall(12, 'castle')
 wall(13, 'tiles')
 wall(15, 'planks')
 # 14: the ground floor of shops, workshops and houses
