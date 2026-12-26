@@ -1,11 +1,11 @@
 // The shop: everything you can buy but never have to. The tech tree, hangars, and new parts for old planes. Owned by the tech tree and eras work.
 import * as sim from '../sim/index.js';
 import * as sound from '../sound.js';
-import { goToMap } from '../play/fleet.js';
 import { save } from '../save.js';
 import { showAirline } from './airline.js';
 import { redesign } from './bench.js';
 import { mkNames } from './fleet.js';
+import { showOverhaul } from './overhaul.js';
 import { app } from '../state.js';
 import { $, onTap, show } from '../ui/sheet.js';
 import { priceTag } from '../ui/stripes.js';
@@ -51,7 +51,7 @@ export function showTech(msg) {
       })
       .join(
         '',
-      )}${branch === 'hangar' ? hangarForSale(game) : ''}${game.planes.some((p) => sim.refits(game, p.d).length) ? '<h2 class="sub">For planes you own</h2><button class="opt" id="old">Put new parts on old planes<small>Cheaper than a new plane, if the frame has room.</small></button>' : ''}<div class="row"><button class="go" id="a">Back to the airline</button></div>`,
+      )}${branch === 'hangar' ? hangarForSale(game) : ''}${game.planes.some((p) => sim.refits(game, p.d).length) ? '<h2 class="sub">For planes you own</h2><button class="opt" id="old">Overhaul a plane you own<small>New parts go on it, if the frame has room. Cheaper than a new plane.</small></button>' : ''}<div class="row"><button class="go" id="a">Back to the airline</button></div>`,
   );
   $('.tabs .on').scrollIntoView({ block: 'nearest', inline: 'center' });
   onTap('[data-b]', (b) => {
@@ -103,61 +103,31 @@ function bought(t) {
 }
 
 // ---- new parts on old planes ----
-// Planes of one design are refitted together.
+// Your planes by design. `p` is the one to start with: the first that a newer part would fit, since some may have had theirs.
 function fleetGroups() {
   const { game } = app;
   return [...new Set(game.planes.map((p) => p.mk))].map((mk) => {
     const planes = game.planes.filter((p) => p.mk === mk),
-      { d } = planes[0];
-    return { mk, planes, d, refits: sim.refits(game, d) };
+      p = planes.find((p) => sim.refits(game, p.d).length) ?? planes[0];
+    return { mk, planes, p, refits: sim.refits(game, p.d) };
   });
 }
-const ROOM = [
-  'This frame is full, so new parts cost more to fit',
-  'A little room left in this frame',
-  'Plenty of room left in this frame',
-];
-const HOW = ['A tight squeeze', 'Fits with some bracing', 'Bolts right on'];
 // Which planes these are, and where they fly
 function title(g) {
   const at = [...new Set(g.planes.map((p) => (p.route ? sim.routeOf(p).name : p.standby ? 'standby' : 'parked')))];
   return `${mkNames(g.planes)}, ${at.length > 2 ? `${at.length} places` : at.join(' and ')}`;
 }
 
+// Pick which planes to overhaul. `mk` goes straight to one design.
 export function showRefits(mk) {
   const groups = fleetGroups(),
     group = groups.length === 1 ? groups[0] : groups.find((g) => g.mk === mk);
-  if (!group) {
-    show(
-      'refits',
-      `<h1>Which plane?</h1>${groups.map((g) => `<button class="opt" data-g="${g.mk}" ${g.refits.length ? '' : 'disabled'}>${title(g)}<small>${g.d.seats} seats, built ${g.planes[0].built}. ${sim.engineOf(g.d).name}. ${g.refits.length ? ROOM[sim.roomLevel(g.d)] : 'Nothing new fits it'}.</small></button>`).join('')}<div class="row"><button id="a">Back to the shop</button></div>`,
-    );
-    onTap('[data-g]', (b) => showRefits(+b.dataset.g));
-    onTap('#a', () => showTech());
-    return;
-  }
-  // planned work past what your hangar has room for goes to another company, which charges more
-  const { free } = sim.shop(app.game),
-    n = group.planes.length,
-    bill = (f) => f.cost * (Math.min(n, free) + 1.5 * Math.max(0, n - free));
+  if (group) return showOverhaul(group.p, showTech, { all: true });
   show(
     'refits',
-    `<h1>${title(group)}</h1><p>${ROOM[sim.roomLevel(group.d)]}.${sim.roomLevel(group.d) ? ' Every new part uses some up.' : ''}${n > free ? ' Your hangar is full this year, so another company does some of it for half as much again.' : ''}</p>${group.refits
-      .map((f, i) => {
-        const cost = bill(f),
-          power = f.d.hp < group.d.hp ? ` Turned down to ${Math.round((f.d.hp / group.d.hp) * 100)}% power.` : '';
-        return `<button class="opt" data-f="${i}" ${cost > app.game.cash ? 'disabled' : ''}>${priceTag(cost)}${f.name}<small>${HOW[f.level]}, about ${plural(Math.max(1, Math.round(f.out * 52)), 'week')} in the hangar.${power}</small></button>`;
-      })
-      .join('')}<div class="row"><button id="a">Back to the shop</button></div>`,
+    `<h1>Which plane?</h1>${groups.map((g) => `<button class="opt" data-g="${g.mk}" ${g.refits.length ? '' : 'disabled'}>${title(g)}<small>${g.p.d.seats} seats, built ${g.p.built}. ${sim.engineOf(g.p.d).name}. ${g.refits.length ? `${plural(g.refits.length, 'newer part')} would fit` : 'Nothing new fits it'}.</small></button>`).join('')}<div class="row"><button id="a">Back to the shop</button></div>`,
   );
-  onTap('[data-f]', (b) => {
-    const f = group.refits[+b.dataset.f];
-    sim.doRefit(app.game, group.planes, f.slot, f.to);
-    sound.good();
-    save();
-    goToMap();
-    showRefits(group.mk);
-  });
+  onTap('[data-g]', (b) => showRefits(+b.dataset.g));
   onTap('#a', () => showTech());
 }
 

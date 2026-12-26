@@ -195,6 +195,7 @@ async function play() {
   await run(0.5);
   await tap('#build');
   await picture('build');
+  must(!(await page.locator('#tr').count()), 'with no planes there is nothing to trade in');
   await page.evaluate(() => [...document.querySelectorAll('[data-n]')].at(-1).click());
   await run(0.5);
   await picture('airline');
@@ -249,10 +250,13 @@ async function years(tag = '') {
     }
     else if (v === 'item') await tapFirst('#buy', '#a');
     else if (v === 'bought') await tapFirst('#fit', '#a');
-    else if (v === 'refits' && refitted !== (await year())) {
+    else if (v === 'haul' && refitted !== (await year())) {
       refitted = await year(); // one refit a year is plenty
-      await tapFirst('[data-f], [data-g]', '#a');
-    } else if (v === 'tech' || v === 'refits') await tap('#a');
+      await tapFirst('[data-part]', '#back');
+      if (v === (await view())) await tapFirst('#do', '#back');
+    } else if (v === 'haul') await tap('#back');
+    else if (v === 'refits') await tapFirst('[data-g]', '#a');
+    else if (v === 'tech') await tap('#a');
     else await tap('#a, #sheet button'); // any other card: take the first choice
     await run(0.2);
   }
@@ -372,12 +376,14 @@ async function manage() {
   await see('[data-t="glass"]', 'item');
   await see('#buy', 'bought');
   await see('#fit', 'refits');
-  await tap('[data-g]:enabled');
+  await see('[data-g]:enabled', 'haul');
   const cash = () => page.evaluate(() => TM.app.game.cash);
   const had = await cash();
-  await tap('[data-f]');
-  must((await cash()) < had, 'the refit was free');
-  await see('#a', 'tech');
+  await tap('[data-part]');
+  await picture('overhaul');
+  must((await cash()) === had, 'picking a part should cost nothing yet');
+  await see('#do', 'tech');
+  must((await cash()) < had, 'the overhaul was free');
   await picture('shop');
   await see('#a', 'air');
   await see('#bank', 'bank');
@@ -479,6 +485,22 @@ async function manage() {
   await picture('bench-many');
 }
 
+// Trading in only the planes you pick. Backing out forgets the pick, so a later "1 plane" can't sell the fleet.
+async function tradeIn(see) {
+  const planes = () => page.evaluate(() => TM.app.game.planes.map((p) => p.id)),
+    had = await planes();
+  await see('#build', 'build');
+  await see('#tr', 'trade');
+  await see(`[data-pick="${had[0]}"]`, 'trade');
+  await picture('trade');
+  await see('#ok', 'build');
+  must((await text()).includes('Trading in'), 'the picked plane should be going in');
+  await see('#no', 'bench');
+  await see('#build', 'build');
+  must(!(await text()).includes('Trading in'), 'backing out should forget the trade-in');
+  must((await planes()).join() === had.join(), 'nothing should be sold before you build');
+}
+
 // Another airline turns up, buys one of our designs, and its metal gives out too soon.
 async function rivals(see, cash) {
   await see('#back', 'air');
@@ -515,6 +537,7 @@ async function rivals(see, cash) {
   if (await page.locator('#flat').count()) await see('#flat', 'rival');
   await see('#fast', 'bench');
   await picture('beat-them');
+  await tradeIn(see);
   await page.evaluate(() => TM.home());
   await run(0.1);
   await page.evaluate(() => TM.order('o'));

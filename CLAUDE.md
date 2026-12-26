@@ -42,6 +42,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `sim/books.js`, `sim/spent.js` | what each plane and the whole airline earn and cost in a year; what you spent on top of flying, this year and last | airline management |
 | `screens/fleet.js`, `screens/bank.js` | every plane on one list, lined up by route, earnings, costs or wear; where the money goes | airline management |
 | `sim/bank.js`, `sim/contracts.js` | the loan; jobs people pay for, each one a design brief | airline management |
+| `sim/overhaul.js`, `screens/overhaul.js` | one visit to the hangar for a plane you own: new metal, new parts, or both | airline management |
 | `sim/rivals.js`, `screens/rival.js` | the other airlines: who comes where, and the share of the crowd each takes | rivals |
 | `sim/sales.js`, `screens/order.js` | rivals asking for planes, selling them your designs, and what happens if those crack | rivals |
 | `sim/goals.js`, `screens/goals.js` | what to aim for next, what's been reached, and what an airline is called by its worth | the build thread; any subject can add a goal |
@@ -132,6 +133,10 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
   $8M a year, paying about 15% of that. It asks for two things in one plane (`key` and `also`), more than any plane the airline owns can do.
 - Two or more planes that need work share one line in `desk()`, so upkeep never hides rivals and jobs. New metal for worn planes costs far more
   than patching cracks as they come (in simulations it halves what an airline ends up worth), so it's never the red button.
+- **You never trade a plane in to overhaul it** (Kelbo, 26 Dec 2026). Every plane has one Overhaul button that's always there: when there's
+  nothing to do, it says why. Metal is upkeep and parts are extras, so they have a heading each. `overhaulBill()` is the price and time for what's picked,
+  and `overhaul()` does just that. A new reason metal can't be done goes in `whyNoMetal()`.
+- Trading in is only for planes the player picked, one by one, for one order (`picked` in `screens/build.js`). It's never saved.
 - Planned work on a plane: `sendToShop()` (`sim/manage.js`) takes the money and the time, and knows if the hangar is full.
 - A setting: a default in `prefs` and what it does in `APPLY` (`src/prefs.js`), then a `setting()` row in `showSettings()` (`screens/menu.js`).
 - The app icon: change `icons/icon.svg`, then run `node tools/icons.mjs`. Keep the picture inside `<g id="art">`.

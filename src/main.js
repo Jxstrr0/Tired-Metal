@@ -85,7 +85,7 @@ watchThumbs((x, y) => (app.mode === 'hangar' ? tapHangar(x, y) : tapMap(x, y)));
 // Tap a place on the map to open it, on any screen about running the airline.
 function tapMap(x, y) {
   if (app.mode === 'year' && !app.fast) return hurry(true); // tapping the view hurries the year along
-  if (app.mode !== 'map' || !['air', 'place', 'plane', 'fleet', 'bank', 'deal', 'rival', 'order'].includes(app.view)) return;
+  if (app.mode !== 'map' || !['air', 'place', 'plane', 'haul', 'fleet', 'bank', 'deal', 'rival', 'order'].includes(app.view)) return;
   const id = stage.map.pick(x, y, camera, innerWidth, innerHeight);
   if (sim.place(id)) showPlace(id);
 }

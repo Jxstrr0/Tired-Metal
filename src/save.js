@@ -9,7 +9,7 @@ import { app } from './state.js';
 import { offer } from './ui/notice.js';
 
 const KEY = 'tired-metal-1';
-const DESIGNING = ['bench', 'build', 'result'];
+const DESIGNING = ['bench', 'build', 'trade', 'result'];
 const UNTOUCHED = ['start', 'intro', 'air', 'bench', 'news', 'crack']; // the screens a game can open on
 
 let last = ''; // the last thing saved, without its time
@@ -38,9 +38,9 @@ function write(key, text) {
 
 // ---- packing and unpacking ----
 function pack() {
-  const { game, design, tries, stormSeen, route, brief, trade, view } = app;
+  const { game, design, tries, stormSeen, route, brief, view } = app;
   const screen = !game.planes.length || DESIGNING.includes(view) ? 'bench' : 'air';
-  return { game, design, tries, stormSeen, route, brief, trade, screen, best: +read(KEY + '-best') || 0 };
+  return { game, design, tries, stormSeen, route, brief, screen, best: +read(KEY + '-best') || 0 };
 }
 
 // Is every field the kind of thing a new game has there: a list, a number, or a table? A bent backup code can say otherwise,
@@ -74,7 +74,6 @@ function open(save) {
   app.tries = save.tries || 0;
   app.stormSeen = !!save.stormSeen;
   app.brief = save.brief || null;
-  app.trade = !!save.trade;
   if (place(save.route)) app.route = save.route;
   if (save.best > (+read(KEY + '-best') || 0)) write(KEY + '-best', save.best);
   openedAt = save.at || 0;
@@ -124,7 +123,7 @@ export function startOver() {
   app.design = { ...FIRST_DESIGN };
   app.route = ROUTES[0].id;
   app.brief = null;
-  app.trade = app.stormSeen = false;
+  app.stormSeen = false;
   app.tries = 1; // they've seen the first plane hit the trees
   app.part = 'span';
   app.mode = '';
