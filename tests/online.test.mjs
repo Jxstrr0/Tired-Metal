@@ -210,3 +210,19 @@ test("a copy this version can't open is never replaced without asking", async ()
   await old.keepMine(1991);
   assert.equal(await onlineNow(code), 1991);
 });
+
+test('timed copies are 25 s apart or more, and leaving the page still sends at once', async () => {
+  const phone = await open();
+  await phone.turnOn(1990);
+  const fake = globalThis.setTimeout;
+  let pause;
+  globalThis.setTimeout = (fn, ms) => ((pause = ms), 0);
+  await phone.O.copy(airline(1991));
+  globalThis.setTimeout = fake;
+  assert.ok(pause > 24000 && pause <= 25000, `waits ${pause} ms`);
+  await phone.hide();
+  assert.equal(await onlineNow(phone.O.online.code), 1991);
+  globalThis.document.hidden = true; // a save that's still being squeezed as the page goes
+  await phone.O.copy(airline(1992));
+  assert.equal(await onlineNow(phone.O.online.code), 1992);
+});

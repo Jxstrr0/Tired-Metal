@@ -9,6 +9,7 @@ const SERVICE = 'https://saves.longlight.games/v1/tiredmetal/';
 const KEY = 'tired-metal-cloud';
 const LETTERS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; // no 0, 1, I, L or O to misread
 const PAUSE = 4000; // ms after a save before the copy goes
+const BETWEEN = 25000; // ms at least from one timed send to the next: the service only answers 30 looks in ten minutes
 const AGAIN = 30000; // ms before trying again
 const MOST_LEAVING = 60000; // letters a browser will still send once the page is gone
 
@@ -29,7 +30,10 @@ export const paused = { ask() {} };
 let waiting = null, // the copy that hasn't gone yet
   timer = 0,
   newest = 0, // counts the copies being made, so a slow one can't take a later one's place
-  busy = false;
+  busy = false,
+  looked = 0; // when the last send looked
+
+const due = (pause) => Math.max(pause, looked + BETWEEN - Date.now());
 
 function keep() {
   try {
@@ -84,8 +88,8 @@ export async function copy(text, pause = PAUSE) {
   if (mine !== newest) return;
   waiting = { savedAt: Date.now(), code };
   clearTimeout(timer);
-  if (!pause) return send();
-  timer = setTimeout(send, pause);
+  if (!pause || document.hidden) return send(); // the player asked, or the page is going away
+  timer = setTimeout(send, due(pause));
 }
 
 // The game has just opened: a copy that never arrived last time goes now.
@@ -115,6 +119,7 @@ async function send() {
   clearTimeout(timer);
   const address = SERVICE + online.code;
   busy = true;
+  looked = Date.now();
   try {
     if ((await look(address)) && waiting && online.on && address === SERVICE + online.code) {
       setOther(null);
@@ -140,7 +145,8 @@ async function send() {
     online.failed = true;
   }
   busy = false;
-  if (waiting && !online.other) timer = setTimeout(send, online.failed ? AGAIN : PAUSE);
+  clearTimeout(timer); // or a timer set while this one was busy would go too soon
+  if (waiting && !online.other) timer = setTimeout(send, online.failed ? AGAIN : due(PAUSE));
 }
 
 // The player chose this device's airline over the other one. If that one has changed since, the look asks again.
