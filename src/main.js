@@ -13,7 +13,7 @@ import { camera, fitScreen, setPlane, strip } from './play/stage.js';
 import { leaveStart, start, startTick } from './play/start.js';
 import { glide, watchThumbs } from './play/thumb.js';
 import { watchPhone } from './phone.js';
-import { load } from './save.js';
+import { load, savedText } from './save.js';
 import { showAirline } from './screens/airline.js';
 import { showBench } from './screens/bench.js';
 import { showDeal } from './screens/deal.js';
@@ -26,6 +26,7 @@ import { showQuitResult, showStormResult, yearTick } from './screens/year.js';
 import * as sim from './sim/index.js';
 import { track } from './site/analytics.js';
 import { joinSite } from './site/index.js';
+import { catchUp } from './site/online.js';
 import * as sound from './sound.js';
 import { app, stage } from './state.js';
 import './ui/gestures.js';
@@ -138,6 +139,7 @@ const [screen] = await Promise.all([load(open), loadModels()]);
 // Jet engines can wait (see getReady), unless somebody has one already.
 if ([app.design, ...app.game.planes.map((p) => p.d)].some((d) => ENGINE_LOOK[d.engine]?.kind === 'jet')) await loadJets();
 open(screen);
+catchUp(savedText);
 await firstPicture();
 frame(0.016);
 $('#boot').classList.add('gone'); // fades out over the start page

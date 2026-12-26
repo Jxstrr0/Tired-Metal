@@ -14,4 +14,5 @@ export function offer(text, button, fn = () => {}) {
   };
   box.append(words, b);
   document.body.append(box);
+  return box;
 }

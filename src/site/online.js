@@ -1,5 +1,6 @@
 // Cloud backup: a copy of the airline on Longlight's own save service, under a private code. Off until you switch it on.
 // The code is the only key to the copy, so it stays on this phone: it's never in a save, a backup code or a request's body.
+// Two devices can share a code, so it looks before it sends. If another device's airline is there, it stops and asks.
 // The service is .github/worker/saves.js in Kelbo.Website. Not to be confused with cloud.js, the private claude.ai page's copy.
 import { LIVE_HOST } from '../version.js';
 import { fromCode, toCode } from './backup.js';
@@ -9,25 +10,42 @@ const KEY = 'tired-metal-cloud';
 const LETTERS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; // no 0, 1, I, L or O to misread
 const PAUSE = 4000; // ms after a save before the copy goes
 const AGAIN = 30000; // ms before trying again
+const MOST_LEAVING = 60000; // letters a browser will still send once the page is gone
 
 export const canGoOnline = globalThis.location?.hostname === LIVE_HOST; // the service only answers the live address
 
-// { code, on, last (when a copy last arrived), failed }
-export const online = { code: null, on: false, last: 0, failed: false };
+// ours: the check letters of the last few copies this device sent or restored, so it knows its own when it looks
+// owed: there's a copy that hasn't arrived. other: another device's copy is online, { savedAt, letters, text (if it opens) }
+export const online = { code: null, on: false, last: 0, failed: false, ours: [], owed: false, other: null };
 try {
   const old = JSON.parse(localStorage.getItem(KEY));
-  if (cleanCode(old.code)) Object.assign(online, { code: old.code, on: old.on === true, last: +old.last || 0 });
+  if (cleanCode(old.code))
+    Object.assign(online, { code: old.code, on: old.on === true, last: +old.last || 0, ours: Array.isArray(old.ours) ? old.ours : [], owed: old.owed === true });
 } catch {}
+
+// screens/saves.js fills this in: it's called when `online.other` turns up, changes or goes away.
+export const paused = { ask() {} };
 
 let waiting = null, // the copy that hasn't gone yet
   timer = 0,
+  newest = 0, // counts the copies being made, so a slow one can't take a later one's place
   busy = false;
 
 function keep() {
   try {
-    const { code, on, last } = online;
-    localStorage.setItem(KEY, JSON.stringify({ code, on, last }));
+    const { code, on, last, ours, owed } = online;
+    localStorage.setItem(KEY, JSON.stringify({ code, on, last, ours, owed }));
   } catch {}
+}
+
+// The save holds the time it was made, so the check letters at the end of a code name one exact copy.
+const lettersOf = (code) => String(code).split('.').pop();
+const know = (letters) => (online.ours = [...online.ours.filter((l) => l !== letters), letters].slice(-6));
+
+function setOther(other) {
+  const changed = online.other?.letters !== other?.letters;
+  online.other = other;
+  if (changed) paused.ask();
 }
 
 function newCode() {
@@ -47,42 +65,89 @@ export function cleanCode(typed) {
 export function setOnline(on, text) {
   online.on = on;
   online.code ||= newCode();
+  if (!on) {
+    waiting = null;
+    online.owed = false;
+    setOther(null);
+  }
   keep();
   if (on) return copy(text, 0);
-  waiting = null;
 }
 
 // Every save comes through here. It's squeezed at once, so it's ready to go if the page is closed.
 export async function copy(text, pause = PAUSE) {
   if (!canGoOnline || !online.on) return;
-  waiting = { savedAt: Date.now(), code: await toCode(text) };
+  online.owed = true;
+  keep();
+  const mine = ++newest,
+    code = await toCode(text);
+  if (mine !== newest) return;
+  waiting = { savedAt: Date.now(), code };
   clearTimeout(timer);
   if (!pause) return send();
   timer = setTimeout(send, pause);
 }
 
-async function send(leaving = false) {
-  if (!waiting || !online.on || (busy && !leaving)) return;
+// The game has just opened: a copy that never arrived last time goes now.
+export const catchUp = (savedText) => online.owed && copy(savedText());
+
+// Is the copy online ours to replace? Throws if there's no telling.
+async function look(address) {
+  const answer = await fetch(address, { cache: 'no-store' });
+  if (answer.status === 404) return true; // nothing there yet
+  if (!answer.ok) throw Error(answer.status);
+  const there = await answer.json(),
+    letters = lettersOf(there.code);
+  // before 0.7.0.1 only the time of the last copy was kept
+  if (online.ours.includes(letters) || (!online.ours.length && online.last && there.savedAt === online.last)) {
+    know(letters);
+    return true;
+  }
+  const { text } = await fromCode(there.code);
+  // the player may have turned it off or restored something meanwhile
+  if (online.on && address === SERVICE + online.code && !online.ours.includes(letters)) setOther({ savedAt: +there.savedAt || 0, letters, text });
+  return false;
+}
+
+// Only ever one at a time. While paused, each new save looks again, so the pause ends by itself if the copy online is ours.
+async function send() {
+  if (!waiting || !online.on || busy) return;
   clearTimeout(timer);
-  const going = waiting;
+  const address = SERVICE + online.code;
   busy = true;
   try {
-    const answer = await fetch(SERVICE + online.code, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(going),
-      keepalive: leaving, // finishes even though the page is going away
-      cache: 'no-store',
-    });
-    if (!answer.ok) throw Error(answer.status);
-    if (waiting === going) waiting = null;
-    Object.assign(online, { last: going.savedAt, failed: false });
-    keep();
+    if ((await look(address)) && waiting && online.on && address === SERVICE + online.code) {
+      setOther(null);
+      const going = waiting;
+      know(lettersOf(going.code)); // before it goes: the answer can get lost when the copy didn't
+      keep();
+      const answer = await fetch(address, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(going),
+        keepalive: document.hidden && going.code.length < MOST_LEAVING, // finishes even though the page is going away
+        cache: 'no-store',
+      });
+      if (!answer.ok) throw Error(answer.status);
+      if (waiting === going) waiting = null;
+      if (address === SERVICE + online.code) {
+        Object.assign(online, { last: going.savedAt, owed: !!waiting });
+        keep();
+      }
+    }
+    online.failed = false;
   } catch {
     online.failed = true;
   }
   busy = false;
-  if (waiting) timer = setTimeout(send, online.failed ? AGAIN : PAUSE);
+  if (waiting && !online.other) timer = setTimeout(send, online.failed ? AGAIN : PAUSE);
+}
+
+// The player chose this device's airline over the other one. If that one has changed since, the look asks again.
+export function keepMine(text) {
+  know(online.other.letters);
+  online.other = null;
+  return copy(text, 0);
 }
 
 // Looks up someone's cloud code. Returns { text, savedAt }, or { problem } in words for the player.
@@ -95,20 +160,21 @@ export async function findOnline(typed) {
     if (!answer.ok) throw Error(answer.status);
     const found = await answer.json(),
       read = await fromCode(found?.code);
-    return read.text ? { text: read.text, savedAt: +found.savedAt || 0, code } : read;
+    return read.text ? { text: read.text, savedAt: +found.savedAt || 0, code, letters: lettersOf(found.code) } : read;
   } catch {
     return { problem: "Couldn't reach the cloud. Check your connection and try again." };
   }
 }
 
 // This phone carries on under the code it just restored from.
-export function carryOn(code, savedAt) {
+export function carryOn(code, savedAt, letters) {
   waiting = null;
-  Object.assign(online, { code, on: true, last: savedAt, failed: false });
+  Object.assign(online, { code, on: true, last: savedAt, failed: false, ours: letters ? [letters] : [] });
+  setOther(null);
   keep();
 }
 
 if (canGoOnline) {
-  document.addEventListener('visibilitychange', () => document.hidden && send(true));
+  document.addEventListener('visibilitychange', () => document.hidden && send()); // if there's no time, it's owed
   addEventListener('online', () => send());
 }
