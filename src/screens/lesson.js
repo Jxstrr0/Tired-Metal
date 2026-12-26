@@ -4,6 +4,7 @@ import * as sim from '../sim/index.js';
 import { showBench } from './bench.js';
 import { app } from '../state.js';
 import { onTap } from '../ui/sheet.js';
+import { money } from '../util.js';
 
 const join = (list) => list.join(', ').replace(/, ([^,]*)$/, ' and $1');
 const sentence = (t) => (t ? t[0].toUpperCase() + t.slice(1) + '.' : '');
@@ -23,11 +24,17 @@ function unlocked(d, part, to) {
 //   id   a check from sim/fit.js      solved   your own test instead, given a design
 export function findFixes(d, r, id, solved) {
   const judge = (x) => knownChecks(x, r);
-  return sim.fixes(d, r, solved || ((x) => judge(x).find((c) => c.id === id)?.ok !== false), {
+  const list = sim.fixes(d, r, solved || ((x) => judge(x).find((c) => c.id === id)?.ok !== false), {
     limits: sim.limits(app.game, d),
     can: (part, to) => unlocked(d, part, to),
     judge,
   });
+  for (const f of list) {
+    const cost = sim.newSheetCost(app.game, d, f.d);
+    if (cost)
+      f.warn = [`it's a clean sheet, ${money(cost)} to engineer, so test it again`, f.warn].filter(Boolean).join(', and ');
+  }
+  return list;
 }
 
 // What a fix does to everything else. `gain` goes first, if you have something good to say about it.

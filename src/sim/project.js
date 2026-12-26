@@ -142,6 +142,13 @@ export function engineering(S, d) {
     (!!d.fat === !!a.fat ? 0 : 0.02);
   return work ? 0.05 + price * Math.min(0.2, work) : 0;
 }
+// What changing `from` into `to` would cost to engineer if that's a clean sheet, or 0 if it's still the same plane.
+// Tried on a copy, so asking changes nothing.
+export function newSheetCost(S, from, to) {
+  const copy = structuredClone({ ...S, projects: S.projects || [] }),
+    next = joinFamily(copy, to, familyOf(copy, from));
+  return next.fam === from.fam ? 0 : engineering(copy, next);
+}
 // Call when planes of this design are actually built
 export function built(S, d) {
   const f = familyOf(S, d);

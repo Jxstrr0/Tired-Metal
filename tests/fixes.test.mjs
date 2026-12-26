@@ -101,3 +101,13 @@ test('reading about another part keeps what the tests taught', () => {
   assert.equal(back.fam, d.fam);
   assert.deepEqual(sim.known(game, back).strong, sim.known(game, d).strong);
 });
+
+test('a change that starts a clean sheet says what that costs, without starting one', () => {
+  const game = airline([], { mk: 0 }),
+    d = sim.joinFamily(game, { ...GOOD });
+  sim.built(game, d);
+  const was = JSON.stringify(game);
+  assert.equal(sim.newSheetCost(game, d, { ...d, seats: d.seats + 1 }), 0);
+  assert.ok(sim.newSheetCost(game, d, { ...d, skin: 'bonded' }) > 0);
+  assert.equal(JSON.stringify(game), was);
+});
