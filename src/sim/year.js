@@ -7,6 +7,7 @@ import { newOffers, settleDeals, standing } from './contracts.js';
 import { stats } from './design.js';
 import { engineTrouble } from './engine-out.js';
 import { ageing, JOINTS, rebuildJoint, wearYear, wornMost } from './fatigue.js';
+import { reachGoals } from './goals.js';
 import { forecast, overheads, routeOf, wearPace } from './manage.js';
 import { learnService } from './project.js';
 import { rivalsYear } from './rivals.js';
@@ -22,6 +23,7 @@ export function flyYear(game) {
   age(game, ev);
   report.rivals = [...rivalsYear(game, routes), ...salesYear(game)];
   nextYear(game, report);
+  report.goals = reachGoals(game, report, report.year);
   return report;
 }
 

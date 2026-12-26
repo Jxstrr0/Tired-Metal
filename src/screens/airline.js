@@ -10,6 +10,7 @@ import { showDeal } from './deal.js';
 import { showEnd } from './end.js';
 import { canBuyTech, showTech } from './tech.js';
 import { showFleet } from './fleet.js';
+import { goalLine, showGoals } from './goals.js';
 import { showPlace } from './place.js';
 import { showOrder } from './order.js';
 import { showPlane } from './plane.js';
@@ -48,8 +49,9 @@ export function showAirline() {
   const first = game.mk && !game.log.length;
   show(
     'air',
-    `${first ? '<p class="lead">Your planes are on the routes that suit them. Tap a route to change it.</p>' : ''}
+    `${first ? `<p class="lead">Your planes are on the routes that suit them. Tap a route to change it. You have until ${sim.END_YEAR} to build the best airline you can.</p>` : ''}
     ${needs.length ? `<div class="needs">${needs.map((n, i) => `<button class="need ${n.rank >= 60 ? 'now' : ''}" data-need="${i}">${n.title}${i ? '' : `<small>${n.words}</small>`}</button>`).join('')}</div>` : ''}
+    ${goalLine()}
     ${flown.map(flownRow).join('')}
     ${others.map(emptyRow).join('')}
     <div class="bar"><button id="fleet">${icon('plane')}Planes</button><button id="bank">${icon('money')}Money</button><button id="des">${icon('design')}Design</button><button class="${canBuyTech(game) ? 'new' : ''}" id="tech">${icon('wrench')}Workshop</button><button class="go" id="yr">${sim.short(game) ? 'Pay the bills' : `Fly ${game.year}<small>about ${signed(next)}</small>`}</button></div>`,
@@ -58,6 +60,7 @@ export function showAirline() {
     const [screen, what] = needs[+b.dataset.need].go;
     GO[screen](what);
   });
+  onTap('#goal', showGoals);
   onTap('[data-place]', (b) => showPlace(b.dataset.place));
   onTap('#fleet', () => showFleet());
   onTap('#bank', () => showBank());
@@ -92,5 +95,5 @@ function emptyRow(t) {
   const open = sim.isOpen(app.game, t.r),
     people = `${whole(t.want)} people a day`,
     rival = t.rival && sim.rivalOf(sim.rivalAt(app.game, t.r.id)).name;
-  return `<button class="place empty" data-place="${t.r.id}"><b>${t.r.name}</b><b>${open ? '' : money(t.r.setup)}</b><small>${open ? '' : 'Not open. '}${people} ${rival ? `want to go, after ${rival}` : open ? 'have no flight' : 'want to go'}</small></button>`;
+  return `<button class="place empty" data-place="${t.r.id}"><b>${t.r.name}</b><b>${open ? '' : `${money(t.r.setup)} to open`}</b><small>${people} ${rival ? `want to go, after ${rival}` : open ? 'have no flight' : 'want to go'}</small></button>`;
 }

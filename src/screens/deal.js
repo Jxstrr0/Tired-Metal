@@ -35,7 +35,6 @@ export function showDeal(id) {
     showAirline();
   });
   onTap('#des', () => {
-    app.route = o.place;
     redesign(`${kind.who} wants: ${kind.say(o.need)}.`, sim.brief(o));
   });
   onTap('#no', () => {

@@ -23,10 +23,12 @@
 //   projects          families of planes and what you know about each, home: the one you're redesigning,
 //   sheet             a clean sheet you haven't built yet. See project.js.
 //   log               { year, net, people } for each year flown       seed   for the dice
+//   goals             what you've reached: { a goal's id: the year }. See goals.js.
 //   hall              every design you've flown, for the ending. See career.js.
 import { completeDesign, stats } from './design.js';
 import { metal } from './fatigue.js';
 import { START_CASH, START_YEAR } from './eras.js';
+import { reachGoals } from './goals.js';
 import { place } from './places.js';
 import { has } from './tech.js';
 
@@ -59,6 +61,7 @@ export const newGame = () => ({
   sheet: null,
   log: [],
   hall: [],
+  goals: {},
   seed: 7,
 });
 
@@ -72,6 +75,7 @@ export function completeGame(old) {
     route: place(p.route) ? p.route : null, // a place that's gone: park the plane
   }));
   game.planes.forEach(metal); // so a game that was only looked at still matches its save
+  if (!old.goals && game.log.length) reachGoals(game, null, 1); // from before goals: already done, but nobody wrote down when
   return game;
 }
 

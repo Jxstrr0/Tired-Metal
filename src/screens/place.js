@@ -62,10 +62,7 @@ export function showPlace(id) {
     showPlace(id);
   });
   onTap('#back', showAirline);
-  onTap('#des', () => {
-    app.route = id;
-    redesign();
-  });
+  onTap('#des', () => redesign('', null, id));
   save();
 }
 

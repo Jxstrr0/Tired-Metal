@@ -45,6 +45,7 @@ export function betterVersions(p, id, r = sim.routeOf(p)) {
 export const bindVersions = (p, list, before) =>
   bindFixes(list, () => {
     before?.();
+    if (p.route) app.route = p.route; // the place that broke it is the one to design for
     app.game.home = p.d.fam ?? null;
   });
 
@@ -86,7 +87,7 @@ function choose(id, planes, all) {
   show(
     'crack',
     `<h1>${crackLength(g.crack)} crack at the ${sim.placeName(g.spot)}</h1>
-    <p>${timeLeft(p, id)} ${blame(p, id)}</p>
+    <p><b>${sim.planeName(p)}${p.route ? ` at ${sim.routeOf(p).name}` : ''}.</b> ${timeLeft(p, id)} ${blame(p, id)}</p>
     ${others ? `<p><b class="bad">${sisters}</b> ${full}</p><div class="tabs"><button data-all="1" class="${all ? 'on' : ''}">Fix all ${planes.length}</button><button data-all="" class="${all ? '' : 'on'}">Just this one</button></div>` : full && `<p>${full}</p>`}
     ${jobs.map((j) => `<button class="opt" data-how="${j.how}">${j.name}, ${cheap(j.cost)}<small>${shopTime(j.out)}. ${note[j.how]}</small></button>`).join('')}
     <p style="margin:10px 0 0">${moral(p, id)}</p>
@@ -117,7 +118,7 @@ function showVersions(id, planes, all) {
   bindVersions(p, list, leaveHangar);
   onTap('#self', () => {
     leaveHangar();
-    redesign(why);
+    redesign(why, null, p.route);
   });
   onTap('#back', () => choose(id, planes, all));
 }

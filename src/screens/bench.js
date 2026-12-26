@@ -19,8 +19,8 @@ import { clamp, money, whole, yearsText } from '../util.js';
 
 // Each part: its name, how to read it out, and what changing it does.
 export const PARTS = {
-  seats: ['Body', (d) => `${d.seats} seats`, 'More seats earn more, but every one adds weight.'],
-  span: ['Wings', (d) => `${d.span} m wide`, 'Bigger wings lift off sooner. They bend more and fly slower.'],
+  seats: ['Body', (d) => `${Math.round(d.seats)} seats`, 'More seats earn more, but every one adds weight.'],
+  span: ['Wings', (d) => `${+d.span.toFixed(1)} m wide`, 'Bigger wings lift off sooner. They bend more and fly slower.'],
   hp: ['Engines', (d) => `${d.count} × ${whole(d.hp)} hp`, 'More power, shorter take-off. Costs more and drinks fuel.'],
   fuel: ['Fuel', (d) => `${whole(d.fuel)} kg`, 'Goes farther, weighs more.'],
   frame: [
@@ -353,8 +353,8 @@ export function isProven() {
 export const lastDesign = () => app.game.planes.at(-1)?.d || app.design;
 
 // Back to the drawing board with a plane you fly, or one you've started changing.
-// `brief` is what a customer wants from it, if one does.
-export function redesign(msg, brief = null) {
+// `brief` is what a customer wants from it, if one does. `at` is the place to design for, or else where that plane flies.
+export function redesign(msg, brief = null, at = brief?.place ?? app.game.planes.at(-1)?.route) {
   const from = lastDesign(),
     d = { ...sim.newest(app.game, from), brace: 0 };
   // an overhaul can leave odd numbers, so bring them back inside the sliders
@@ -362,6 +362,7 @@ export function redesign(msg, brief = null) {
   app.game.home = sim.familyOf(app.game, from)?.id ?? null;
   app.asked = null;
   app.brief = brief;
+  if (at) app.route = at;
   app.design = d;
   app.mode = '';
   showBench(msg);

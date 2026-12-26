@@ -36,6 +36,9 @@
   /* the margin at each side. Stripes reach back over it to the edge of the screen */
   --side: 20px;
   --under: env(safe-area-inset-bottom, 0px);
+  --notch: env(safe-area-inset-left, 0px); /* an iPhone on its side has its camera there */
+  /* how wide the panel is when it stands beside the view: util.js says when */
+  --column: calc(min(440px, 48vw) + var(--notch));
 }
 * {
   box-sizing: border-box;
@@ -297,13 +300,15 @@ button.go.wide {
 #panel[data-view='start'] :is(button, a) {
   pointer-events: auto;
 }
-/* On a wide screen the panel is a column, and the stripes run down its side */
-@media (min-width: 900px) {
+/* On a wide screen, or a phone on its side, the panel is a column, and the stripes run down its side. `beside()` in util.js
+   has to say the same. */
+@media (min-width: 900px), (orientation: landscape) and (max-height: 500px) {
   #panel:not([data-edge='none']),
   #panel[data-view='report'] {
     top: 0;
     right: auto;
-    width: 440px;
+    width: var(--column);
+    padding-left: var(--notch);
     background: var(--white);
     box-shadow:
       9px 0 var(--maroon),
@@ -327,8 +332,8 @@ button.go.wide {
 #hud {
   position: fixed;
   top: env(safe-area-inset-top, 0px);
-  left: 0;
-  right: 0;
+  left: var(--notch);
+  right: env(safe-area-inset-right, 0px);
   display: flex;
   gap: 8px;
   padding: 12px 12px 0 0;
@@ -380,14 +385,18 @@ button.go.wide {
   background: var(--white);
   box-shadow: none;
 }
+#hud #hurry[aria-pressed='true'] {
+  background: var(--maroon);
+  color: #fff;
+}
 #hud #back {
   padding: 0 15px;
   font-size: 15px;
 }
-@media (min-width: 900px) {
+@media (min-width: 900px), (orientation: landscape) and (max-height: 500px) {
   #panel:not([data-edge='none']):has(#sheet:not(:empty)) ~ #hud,
   #panel[data-view='report'] ~ #hud {
-    left: 467px;
+    left: calc(var(--column) + 27px);
   }
 }
 
@@ -690,6 +699,16 @@ input[type='range']::-moz-range-thumb {
   margin: 6px calc(-1 * var(--side)) calc(-16px - var(--under));
   padding: 6px var(--side) calc(16px + var(--under));
   background: var(--white);
+}
+/* On its side there's no room to spare for that */
+@media (orientation: landscape) and (max-height: 500px) {
+  #version + .row {
+    position: static;
+  }
+  #panel #sheet,
+  #panel[data-view='report'] #sheet {
+    padding-top: 18px;
+  }
 }
 
 /* ---- lists of words and numbers ---- */
