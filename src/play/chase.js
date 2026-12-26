@@ -1,7 +1,7 @@
 // The camera while a plane is flying, landing or coming apart. It hangs on behind like somebody in another plane: it swings
 // round late, so a turn has weight, and it never gets pulled along by a bump. camera.js calls it, and does every other view.
 import { camera, strip } from './stage.js';
-import { wakeView } from './wake.js';
+import { cameraMoves } from './wake.js';
 import { app } from '../state.js';
 import * as THREE from 'three';
 import { clamp, lerp } from '../util.js';
@@ -105,7 +105,7 @@ function after(dt, p, size, eye, look, snap, free) {
     want = Math.max(clamp(far, 32 * size, 48 * size), fits);
   away.multiplyScalar(want / far).add(p);
   away.y = Math.max(p.y + want * 0.36, strip.heightAt(away.x, away.z) + 5);
-  if (eye.distanceTo(away) > 0.2) wakeView(0.5); // the wreck may lie still, but we're not there yet
+  if (eye.distanceTo(away) > 0.2) cameraMoves(true); // the wreck may lie still, but we're not there yet
   eye.lerp(away, k);
   look.lerp(vec(p.x, p.y + 0.5, p.z), k);
   eye.y = Math.max(strip.heightAt(eye.x, eye.z) + 1.6, eye.y);

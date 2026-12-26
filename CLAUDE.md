@@ -198,7 +198,7 @@ people should be able to copy goes in `TEXT` and needs `user-select: text`.
   `setCalm(true | false | null)` (`util.js`). `calm` can change while you play, so read it when you need it and don't keep a copy.
 
 - **The 3D view sleeps** on the design screen and the map about 3 seconds after the last touch. If something there moves or
-  loads by itself, call `wakeView()` (`play/wake.js`). A new mode is drawn all the time unless `standingStill()` knows it.
+  loads by itself, call `wakeView()` (`play/wake.js`). A camera still on its way says `cameraMoves(true)` each frame. A new mode is drawn all the time unless `standingStill()` knows it.
 - So detail on a plane you're looking at is cheap. What costs is many separate pieces on screen at once: share geometry and
   materials, use `InstancedMesh`, merge what never moves. `tools/play.mjs` prints the cost and fails past its `BUDGET`.
 - Free what you replace: `dispose()` geometry, materials, pictures and `InstancedMesh`es, and set a canvas's width to 0.
