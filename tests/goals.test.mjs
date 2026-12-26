@@ -54,6 +54,13 @@ test('every goal can say how far along it is', () => {
   }
 });
 
+test('there is still something to aim for in the second half', () => {
+  const game = started();
+  game.year = 2010;
+  for (const goal of sim.GOALS.slice(0, sim.GOALS.findIndex((g) => g.id === 'ocean'))) game.goals[goal.id] = 1999;
+  assert.ok(sim.nextGoal(game));
+});
+
 test('goals change nothing about how the airline does', () => {
   const a = started(),
     b = structuredClone(a);

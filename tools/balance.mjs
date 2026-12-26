@@ -18,6 +18,7 @@ export const STYLES = {
 };
 const SLOTS = ['engine', 'wing', 'skin', 'tip', 'deck', 'flaps', 'radar', 'sensors'];
 
+const SERVICE = process.env.SERVICE === 'on'; // new metal for every plane that's wearing out, before it cracks
 const noRivals = process.env.RIVALS === 'off'; // to see what rivals do to the money
 let dice = 1;
 const rand = () => (dice = (dice * 16807) % 2147483647) / 2147483647;
@@ -29,7 +30,8 @@ const open = (r, year) => (r.opens || 0) <= year;
 const reach = (game, r) => sim.isOpen(game, r) || (open(r, game.year) && game.cash > 4 * r.setup);
 
 // The best plane this airline could draw for one place: guess for a while, then nudge the best guess.
-export function bestPlane(game, r, left, style, budget = Infinity, tries = style.tries || 220) {
+// With a `job` (a contract), only planes that can do it count.
+export function bestPlane(game, r, left, style, budget = Infinity, tries = style.tries || 220, job = null) {
   const m = sim.market(game);
   let best = null;
   for (let i = 0; i < tries; i++) {
@@ -52,6 +54,7 @@ export function bestPlane(game, r, left, style, budget = Infinity, tries = style
     if (sim.blocked(game, d)) continue;
     const s = sim.stats(d);
     if (s.price > budget || !sim.fit(d, r, s).ok || sim.storm(s, r, 1.12) > s.limit) continue;
+    if (job && !sim.suits(job, d, s).ok) continue;
     const years = [1, 6, 11].map(
       (k) => sim.planeYear({ d, built: game.year }, r, game.year + k, left, undefined, m).profit,
     );
@@ -87,6 +90,7 @@ export function play(style, seed, log, until = sim.END_YEAR + 1) {
       built: 0,
       tech: 0,
       called: 0,
+      jobs: 0,
       worth: {},
       places: {},
       fleet: {},
@@ -105,15 +109,17 @@ export function play(style, seed, log, until = sim.END_YEAR + 1) {
     fixCracks(game, out);
     if (!noRivals) out.fees += trade(game);
     else Object.assign(game, { rivals: [], orders: [] });
-    sim.assign(game, true);
+    assign(game);
+    if (SERVICE) sim.newMetalForAll(game, sim.wearingOut(game).map((x) => x.p));
     if (style.loan) lend(game, style, spare);
     if (style.refit) out.refits += refitFleet(game, spare);
     retire(game, style);
+    if (JOBS) out.jobs += bigJobs(game, style, spare);
     if (!((year - sim.START_YEAR) % (style.every || 1))) out.built += expand(game, style, spare);
 
     out.broke += sim.fly(game).ev.length;
     fixCracks(game, out); // halfway: mend what cracked. It saves up and buys once a year, because buying twice means smaller planes
-    sim.assign(game, true);
+    assign(game);
     const report = sim.fly(game);
     out.broke += report.ev.length;
     if (LOOK.includes(year)) out.places[year] = shares(report.routes);
@@ -140,6 +146,31 @@ export function play(style, seed, log, until = sim.END_YEAR + 1) {
     }
   }
   return out;
+}
+
+// Send every plane where it does best, but keep one that can do each big job where the job is.
+function assign(game) {
+  sim.assign(game, true);
+  for (const o of game.deals.filter((o) => sim.KINDS[o.kind].big)) {
+    const able = game.planes.filter((p) => sim.suits(o, p.d).ok);
+    if (able.length && !able.some((p) => p.route === o.place)) able[0].route = o.place;
+  }
+}
+// Design and build a plane for a big job, when the pay and the tickets cover it, then sign. JOBS=off turns them all down.
+const JOBS = process.env.JOBS !== 'off';
+function bigJobs(game, style, spare) {
+  const o = game.offers.find((o) => sim.KINDS[o.kind].big),
+    r = o && sim.place(o.place);
+  if (!o || game.deals.length >= sim.MAX_DEALS || sim.roomLeft(game) < 1) return 0;
+  const b = bestPlane(game, r, demandAt(game, r), style, spare(), 600, o);
+  if (!b || (b.earns + o.pay) * o.years < b.s.price * 0.5) return 0;
+  const d = engineer(game, b.d, r, o);
+  if (!d) return 0;
+  sim.buy(game, d, 1, ++game.mk);
+  if (game.planes.at(-1).d.fam !== d.fam) return 0; // the engineering used up the money
+  game.planes.at(-1).route = r.id;
+  sim.sign(game, o);
+  return 1;
 }
 
 // Look a plane over by hand when its crew complains, which is free, and fix what's there: a patch if it takes one, or else a rebuild.
@@ -228,8 +259,8 @@ const slotsFree = (game, r) => {
 };
 
 // Turn a drawing into a plane: pay for the engineering, and test and adjust it until the real one can do the job.
-function engineer(game, drawn, r) {
-  const fits = (d) => sim.fit(d, r).ok && sim.stats(d).limit > sim.storm(sim.stats(d), r, 1.12);
+function engineer(game, drawn, r, job = null) {
+  const fits = (d) => (!job || sim.suits(job, d).ok) && sim.fit(d, r).ok && sim.stats(d).limit > sim.storm(sim.stats(d), r, 1.12);
   const from = game.projects.filter((f) => f.first).find((f) => !sim.whyNew(f, drawn));
   let d = sim.joinFamily(game, drawn, from);
   for (let i = 0; i < 12 && !fits(d); i++) {
@@ -315,7 +346,7 @@ function expand(game, style, spare) {
     ).carried;
     built++;
   }
-  sim.assign(game, true);
+  assign(game);
   return built;
 }
 
@@ -327,7 +358,7 @@ function showStyle(name, count) {
   const worth = [...new Set(years)].map(
       (y) => `${y} $${mid(runs, 'worth', y)}M (${mid(runs, 'fleet', y)} planes, $${mid(runs, 'cash', y)}M idle)`,
     ),
-    count2 = ['cracks', 'broke', 'refits', 'built', 'tech', 'called', 'left', 'fees', 'comebacks'].map(
+    count2 = ['cracks', 'broke', 'refits', 'built', 'tech', 'called', 'jobs', 'left', 'fees', 'comebacks'].map(
       (k) => `${k} ${middle(runs.map((r) => r[k])).toFixed(0)}`,
     );
   console.log(

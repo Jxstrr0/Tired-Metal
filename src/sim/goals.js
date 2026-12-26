@@ -1,9 +1,12 @@
 // Things to aim for. The airline screen shows the next one, and the yearly report makes a fuss when you get there.
 // They're only for pride: reaching one changes nothing about how the airline does.
-import { placesFlown, rivalAt } from './rivals.js';
 import { carried } from './career.js';
+import { KINDS } from './contracts.js';
 import { worth } from './economy.js';
+import { market } from './eras.js';
 import { engineOf } from './parts.js';
+import { PLACES } from './places.js';
+import { placesFlown, rivalAt } from './rivals.js';
 
 const last = (game) => game.log.at(-1) || { net: 0, people: 0 };
 const flying = (game) => game.planes.filter((p) => p.route != null);
@@ -11,6 +14,11 @@ const oldest = (game) => Math.max(0, ...game.planes.map((p) => game.year - p.bui
 const biggest = (game) => Math.max(0, ...flying(game).map((p) => p.d.seats));
 // Weak spots you know about, leaving out ones you only heard of from an airline that bought the design
 const foundOne = (game) => Object.keys(game.weak || {}).some((mk) => !game.sold.some((x) => x.mk === +mk));
+const bigJob = (o) => !!KINDS[o.kind].big;
+// Places a rival has given up on (rivals.js keeps the list)
+const sentHome = (game) => Object.keys(game.quiet || {}).length;
+// The borders close once, and it's far worse than any other bad year
+const closed = (game, year) => market({ ...game, lock: null }, year).slump < 0.65;
 const short = (v) => v.toFixed(1).replace('.0', ''); // 25, 17.4
 const M = (v) => `$${short(Math.max(0, v))}M`,
   people = (v) => (v < 1e6 ? `${Math.floor(v / 1000)}k` : `${short(v / 1e6)}M`);
@@ -46,7 +54,17 @@ export const GOALS = [
   { id: 'hundred', ask: 'Fly a plane with 100 seats', won: 'A hundred seats in one plane', now: biggest, need: 100 },
   { id: 'ten', ask: 'Fly to ten places', won: 'Ten places on the map', now: placesFlown, need: 10 },
   { id: 'crowds', ask: 'Carry ten million people in all', won: 'Ten million people carried', now: carried, need: 1e7, say: people },
+  // For the second half of the game, once most of the ones above are done
+  { id: 'ocean', ask: 'Fly across the ocean', won: 'You crossed the ocean', when: (g) => g.year >= 2001, done: (g) => flying(g).some((p) => p.route === 'shore') },
+  { id: 'bigjob', ask: 'See a big job through to the end', won: 'A big job, done to the last day', when: (g) => [...g.offers, ...g.deals].some(bigJob), done: (g, report) => !!report?.deals.some((x) => x.ok && bigJob(x.o) && x.o.until <= report.year) },
+  { id: 'home5', ask: 'See rivals off at five places', won: 'Rivals have given up on five places', now: sentHome, need: 5, when: (g) => sentHome(g) >= 2 },
+  { id: 'old30', ask: 'Keep a plane flying for 30 years', won: 'Thirty years on the same metal', now: oldest, need: 30, when: (g) => oldest(g) >= 20 },
+  { id: 'net50', ask: 'Make $50M in a year', won: '$50M in one year', now: (g) => last(g).net, need: 50, say: M },
   { id: 'worth200', ask: 'Be worth $200M', won: 'Worth $200M', now: (g) => worth(g), need: 200, say: M },
+  { id: 'closed', ask: 'Make money while the borders are closed', won: 'You made money while the borders were closed', when: (g) => closed(g, g.year), done: (g, report) => !!report && report.net > 0 && closed(g, report.year) },
+  { id: 'crowd30', ask: 'Carry 30 million people in all', won: '30 million people carried', now: carried, need: 3e7, say: people },
+  { id: 'worth350', ask: 'Be worth $350M', won: 'Worth $350M', now: (g) => worth(g), need: 350, say: M },
+  { id: 'all', ask: 'Fly to every place at once', won: 'Every place on the map', now: placesFlown, need: PLACES.length },
 ];
 
 const reached = (goal, game, report) => (goal.done ? goal.done(game, report) : goal.now(game) >= goal.need);
@@ -80,6 +98,7 @@ export const RANKS = [
   { least: 25, name: 'A solid little airline.', next: 'a solid little airline' },
   { least: 80, name: "That's a serious airline.", next: 'a serious airline' },
   { least: 200, name: 'One of the great airlines.', next: 'one of the great airlines' },
+  { least: 350, name: 'One for the history books.', next: 'one for the history books' },
 ];
 export const rankOf = (value) => RANKS.findLast((r) => value >= r.least);
 export const nextRank = (value) => RANKS.find((r) => r.next && value < r.least) || null;
