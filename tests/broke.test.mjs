@@ -56,6 +56,23 @@ test('a plane you already know can be cheaper than a new one, and that counts', 
   assert.equal(sim.broke(at(game, 1.5), small), true);
 });
 
+test('an older design on the factory shelf can be ordered again, or a version drawn from it', () => {
+  const small = { ...LEAST, seats: 11 },
+    game = grounded(small);
+  sim.shelve(game, small, 1);
+  const again = sim.drawnPrice(small),
+    big = sim.joinFamily(game, { ...GOOD, seats: 40 }, null);
+  game.mk = 2;
+  sim.built(game, big);
+  sim.shelve(game, big, 2);
+  game.home = big.fam;
+  assert.notEqual(big.fam, 1);
+  assert.equal(sim.broke(at(game, again + 0.01), big), false);
+  const smaller = { ...game, hall: game.hall.slice(1) }; // even if only its family is left
+  assert.equal(sim.broke(at(smaller, again + 0.01), big), false);
+  assert.equal(sim.broke(at(game, 1.5), big), true);
+});
+
 test('selling your last plane says so when it would end the airline', () => {
   const planes = [{ id: 1, d: GOOD, mk: 1, built: 1970, route: 'river', tired: 0.8, out: 0 }],
     game = grounded(GOOD, { cash: 0.5, planes });

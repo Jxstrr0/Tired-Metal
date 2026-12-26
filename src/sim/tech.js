@@ -428,11 +428,19 @@ export function doRefit(game, planes, slot, to) {
   for (const p of planes) {
     const f = refit(game, p.d, slot, to, stats(p.d).price);
     if (!f.ok || game.cash < f.cost * shop(game).k) continue;
-    sendToShop(game, p, f.cost, f.out, PARTS);
-    p.young = (p.young || 0) + (slot === 'engine' ? 0.5 : 0.1) * age(p, game.year);
-    p.d = trueTo(game, f.d);
-    if (p.route && !fit(p.d, place(p.route)).ok) p.route = null; // it can't fly there any more, so "Needs you" says so
+    fitPart(game, p, { slot, ...f });
+    parkIfStuck(p);
   }
+}
+// New parts can leave it unable to fly its route any more. Then it's parked, so "Needs you" says so.
+export function parkIfStuck(p) {
+  if (p.route && !fit(p.d, place(p.route)).ok) p.route = null;
+}
+// One part on one plane. `f` is what refit() said about it, with its slot.
+export function fitPart(game, p, f, k) {
+  sendToShop(game, p, f.cost, f.out, PARTS, k);
+  p.young = (p.young || 0) + (f.slot === 'engine' ? 0.5 : 0.1) * age(p, game.year);
+  p.d = trueTo(game, f.d);
 }
 // A starting point for the next plane: the old design with the newest engine of its kind you own, and screens.
 export function newest(game, d) {

@@ -3,16 +3,14 @@
 import * as sim from '../sim/index.js';
 import { goToMap, showPlaces } from '../play/fleet.js';
 import { save } from '../save.js';
-import { redesign } from './bench.js';
 import { showBank } from './bank.js';
 import { showNextCard } from './cards.js';
 import { showDeal } from './deal.js';
 import { showEnd } from './end.js';
-import { showShop } from './tech.js';
+import { bindSides, sides } from './factory.js';
 import { mkNames, showFleet } from './fleet.js';
 import { goalLine, showGoals } from './goals.js';
 import { showPlace } from './place.js';
-import { showOrder } from './order.js';
 import { showPlane } from './plane.js';
 import { showRival } from './rival.js';
 import { showUpkeep } from './upkeep.js';
@@ -28,7 +26,6 @@ const GO = {
   bank: showBank,
   deal: showDeal,
   fleet: showFleet,
-  order: showOrder,
   place: showPlace,
   plane: showPlane,
   rival: showRival,
@@ -39,7 +36,7 @@ export function showAirline() {
   const game = app.game;
   if (sim.broke(game, app.design)) return showEnd(true);
   if (game.year > sim.END_YEAR) return showEnd();
-  if (app.mode !== 'map') goToMap();
+  if (app.mode !== 'map') goToMap(); // out of the factory, if that's where you were
   else showPlaces();
   save(); // before any card: the flight that landed is kept, even if the game is closed on the card
   if (showNextCard()) return;
@@ -53,24 +50,23 @@ export function showAirline() {
   const first = game.mk && !game.log.length && !sim.isFall(game);
   show(
     'air',
-    `${first ? `<p class="lead">Your planes are on the routes that suit them. Tap a route to change it. You have until ${sim.END_YEAR} to build the best airline you can.</p>` : halfway()}
+    `${sides('air')}${first ? `<p class="lead">Your planes are on the routes that suit them. Tap a route to change it. You have until ${sim.END_YEAR} to build the best airline you can.</p>` : halfway()}
     ${needs.length ? `<div class="needs">${needs.map((n, i) => `<button class="need ${n.offer ? 'offer' : n.rank >= 60 ? 'now' : ''}" data-need="${i}">${n.title}${i ? '' : `<small>${n.words}</small>`}</button>`).join('')}</div>` : ''}
     ${goalLine()}
     ${flown.map(flownRow).join('')}
     ${grounded.length ? groundRow(grounded) : ''}
     ${others.map(emptyRow).join('')}
-    <div class="bar"><button id="fleet">${icon('plane')}Planes</button><button id="bank">${icon('money')}Money</button><button id="des">${icon('design')}Design</button><button class="${sim.newInShop(game).length ? 'new' : ''}" id="tech">${icon('bag')}Shop</button><button class="go" id="yr">${sim.short(game) ? 'Pay the bills' : `Fly ${sim.flightName(game)}<small>${signed(next)} a year</small>`}</button></div>`,
+    <div class="bar"><button id="fleet">${icon('plane')}Planes</button><button id="bank">${icon('money')}Money</button><button class="go" id="yr">${sim.short(game) ? 'Pay the bills' : `Fly ${sim.flightName(game)}<small>${signed(next)} a year</small>`}</button></div>`,
   );
   onTap('[data-need]', (b) => {
     const [screen, what] = needs[+b.dataset.need].go;
     GO[screen](what);
   });
+  bindSides();
   onTap('#goal', showGoals);
   onTap('[data-place]', (b) => showPlace(b.dataset.place));
   onTap('#fleet, #ground', () => showFleet());
   onTap('#bank', () => showBank());
-  onTap('#des', () => redesign());
-  onTap('#tech', () => showShop());
   onTap('#yr', () => (sim.short(game) ? showBank() : startFlight()));
   save();
 }

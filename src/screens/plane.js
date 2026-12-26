@@ -1,14 +1,15 @@
-// One plane: move it, rest it, bring it in for work, buy another, or let it go.
+// One plane: look after it, overhaul it, move it, rest it, buy another, or let it go.
 import * as sim from '../sim/index.js';
 import * as sound from '../sound.js';
 import { goToMap } from '../play/fleet.js';
 import { save } from '../save.js';
 import { showAirline, signed } from './airline.js';
-import { showCracks } from './cracks.js';
+import { showBuild } from './build.js';
+import { showKnownCrack } from './cracks.js';
 import { showFleet } from './fleet.js';
 import { showInspect } from './inspect.js';
+import { overhaulWords, showOverhaul } from './overhaul.js';
 import { sendTo } from './place.js';
-import { showRefits } from './tech.js';
 import { app } from '../state.js';
 import { priceTag, wearBar } from '../ui/stripes.js';
 import { onTap, show } from '../ui/sheet.js';
@@ -20,12 +21,8 @@ export function showPlane(id, list = () => showFleet()) {
     p = game.planes.find((p) => p.id === id);
   if (!p) return list();
   const r = sim.routeOf(p),
-    s = sim.stats(p.d),
     book = sim.planeBooks(game).find((b) => b.p === p),
-    price = s.price,
-    shop = sim.shop(game),
-    t = sim.ageing(game, p.d),
-    work = sim.newMetalCost(p, t) * shop.k,
+    design = sim.shelf(game).find((s) => s.mk === p.mk),
     urgent = sim.worry(game, p).id, // the one the words are about
     cracks = sim.IDS.filter((id) => sim.metal(p)[id].crack && sim.metal(p)[id].found).sort((a, b) => (b === urgent) - (a === urgent)),
     crack = cracks[0],
@@ -46,19 +43,7 @@ export function showPlane(id, list = () => showFleet()) {
         `<button class="opt" ${i ? '' : 'id="crack"'} data-crack="${id}">Look at the ${i ? 'other crack' : 'crack'}<small>${i ? `At the ${sim.JOINTS[id].name}.` : sim.worry(game, p).words}</small></button>`,
     ),
     p.looked !== sim.when(game) && `<button class="opt" id="look">Look it over yourself<small>${lookWords(p)}</small></button>`,
-    !crack &&
-      (p.tired || 0) > 0.2 &&
-      p.shop !== game.year &&
-      `<button class="opt" id="work" ${game.cash < work ? 'disabled' : ''}>Bring it in for new metal<small>${money(work)}, and it misses 3 months. It goes where the metal is most worn. ${shop.free ? '' : 'Your hangar is full this year, so another company does it for half as much again.'}</small></button>`,
-  ]
-    .filter(Boolean)
-    .join('');
-  const extras = [
-    sim.roomLeft(game) > 0 &&
-      game.cash >= price &&
-      `<button class="opt" id="more">${priceTag(price)}Buy another one<small>It shares parts and training with this one.</small></button>`,
-    sim.refits(game, p.d).length &&
-      '<button class="opt" id="refit">Put new parts on it<small>Every plane of this design gets them.</small></button>',
+    `<button class="opt" id="haul">Overhaul it<small>${overhaulWords(p)}</small></button>`,
   ]
     .filter(Boolean)
     .join('');
@@ -66,12 +51,13 @@ export function showPlane(id, list = () => showFleet()) {
     'plane',
     `<h1>${sim.planeName(p)}, ${p.d.seats} seats</h1><p>Built in ${p.built}. ${doing}${p.out ? ` It's in the hangar for ${months(p.out)}.` : ''}</p>${wearBar([p])}
     ${book.income ? yearOf(book) : ''}
-    ${care ? `<h2 class="sub">Look after it</h2>${care}` : ''}
+    <h2 class="sub">Look after it</h2>${care}
     <h2 class="sub">Move it or let it go</h2>
     ${moves.map((m) => `<button class="opt" data-to="${m.r.id}">Send it to ${m.r.name}<small>${signed(m.gain)} a year in all.${crack ? '' : ` Cracks in ${yearsText(m.years)} there.`}${breaksWords(m.lost)}</small></button>`).join('')}
     ${p.standby ? '' : `<button class="opt" id="rest">Keep it on standby<small>${p.route ? `${signed(sim.moveGain(game, p, null))} a year in all. ` : ''}It covers for planes being fixed, and its metal rests.</small></button>`}
     <button class="opt" id="sell">Sell it<small>${money(value)}.${breaksWords(sim.breaks(game, p, null))}${lastWords(p) || (game.loan > sim.loanLimit({ ...game, planes: game.planes.filter((q) => q !== p) }) ? ' The bank may want some of its loan back.' : ' New planes always cost more.')}</small></button>
-    ${extras ? `<h2 class="sub">In the shop, if you like</h2>${extras}` : ''}
+    <h2 class="sub">From the factory, if you like</h2>
+    <button class="opt" id="more">${priceTag(sim.drawnPrice(design.d))}Order another like it<small>It shares parts and training with this one.</small></button>
     <div class="row"><button id="back">Airline</button><button id="all">All planes</button></div>`,
   );
   onTap('[data-to]', (b) => {
@@ -85,25 +71,9 @@ export function showPlane(id, list = () => showFleet()) {
     showPlane(id, list);
   });
   onTap('#look', () => showInspect(p));
-  onTap('[data-crack]', (b) => {
-    const crack = b.dataset.crack;
-    const known = (q) => q.mk === p.mk && sim.metal(q)[crack].crack && sim.metal(q)[crack].found;
-    showCracks(crack, [p, ...game.planes.filter((q) => q !== p && known(q))]);
-  });
-  onTap('#work', () => {
-    sim.newMetal(game, p, t);
-    sound.good();
-    showPlane(id, list);
-  });
-  onTap('#more', () => {
-    sim.buy(game, p.d, 1, p.mk);
-    const q = game.planes.at(-1);
-    sim.dispatch(game, [q]);
-    sound.good();
-    goToMap();
-    showPlane(q.id);
-  });
-  onTap('#refit', () => showRefits(p.mk));
+  onTap('[data-crack]', (b) => showKnownCrack(p, b.dataset.crack));
+  onTap('#haul', () => showOverhaul(p, () => showPlane(id, list)));
+  onTap('#more', () => showBuild({ again: design }));
   onTap('#sell', () => {
     sim.sell(game, p);
     sound.coin();

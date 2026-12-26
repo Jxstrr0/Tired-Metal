@@ -62,9 +62,10 @@ export function mend(game, ps, id, how, t = PLAIN) {
 }
 
 // New metal in the joint that needs it most, before it cracks
+export const METAL_OUT = FIXES.rebuild.out;
 export const newMetalCost = (p, t = PLAIN) => rebuildCost(p, worstJoint(p), t);
-export function newMetal(game, p, t = PLAIN) {
-  sendToShop(game, p, newMetalCost(p, t), FIXES.rebuild.out);
+export function newMetal(game, p, t = PLAIN, k) {
+  sendToShop(game, p, newMetalCost(p, t), METAL_OUT, FIXING, k);
   rebuildJoint(p, worstJoint(p));
 }
 // The same for several planes, in the order given. The first ones get your own hangar, and `away` is how many won't fit.

@@ -4,7 +4,7 @@ import * as sim from '../sim/index.js';
 import * as sound from '../sound.js';
 import { showAirline, signed } from './airline.js';
 import { showBank } from './bank.js';
-import { redesign } from './bench.js';
+import { showFactory } from './factory.js';
 import { months, showPlane } from './plane.js';
 import { hangarForSale } from './tech.js';
 import { app } from '../state.js';
@@ -68,7 +68,7 @@ export function showFleet({ cost, at = 0 } = {}) {
     <p class="aside">${kind ? 'A year of it, and what each one costs in all.' : LINE_UP[by].about}</p>
     ${books.map(row).join('')}
     ${kind ? '' : `<h2 class="sub">In the shop, if you like</h2>${hangarForSale(game)}`}
-    <div class="row"><button id="back">${kind ? 'Money' : 'Airline'}</button>${kind ? '' : '<button id="des">Design a plane</button>'}</div>`,
+    <div class="row"><button id="back">${kind ? 'Money' : 'Airline'}</button>${kind ? '' : '<button id="des">Factory</button>'}</div>`,
   );
   sheet.scrollTop = at;
   onTap('[data-by]', (b) => {
@@ -85,6 +85,6 @@ export function showFleet({ cost, at = 0 } = {}) {
     showFleet();
   });
   onTap('#back', kind ? () => showBank() : showAirline);
-  onTap('#des', () => redesign());
+  onTap('#des', showFactory);
 }
 const lower = (s) => (s[0] === '<' ? s.replace('>C', '>c') : s[0].toLowerCase() + s.slice(1));

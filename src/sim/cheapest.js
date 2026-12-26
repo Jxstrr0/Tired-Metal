@@ -1,11 +1,13 @@
 // The cheapest plane you could still build: what decides whether an airline with no planes can go on.
 // It tries the design screen's own sliders and choices, and asks what the Build button asks: does the plane fly to a
-// place that's open, as far as you know, and what does it cost with the engineering?
+// place that's open, as far as you know, and what does it cost with the engineering? Every design on the factory's shelf
+// counts too, to order again as it is or to start a new version from.
 import { completeDesign, FIRST_DESIGN, stats } from './design.js';
-import { SLOTS } from './parts.js';
+import { BASIC, SLOTS } from './parts.js';
 import { canOpen } from './manage.js';
 import { isOpen, PLACES } from './places.js';
 import { engineering, joinFamily, newSheet, reach, whyNew } from './project.js';
+import { shelf } from './shelf.js';
 import { blocked, choices, limits, outgrown, techCost, techState, tree } from './tech.js';
 
 const DIALS = ['frame', 'seats', 'span', 'hp', 'fuel'];
@@ -16,26 +18,28 @@ const helps = (part) => part.lift > 1 || part.weight < 1 || part.drag < 1; // th
 export function cheapestPlane(game, from = FIRST_DESIGN, enough = 0, most = Infinity) {
   from = completeDesign({ ...from, brace: 0, grown: 0 });
   const kept = structuredClone(game.projects || []), // looking changes nothing
-    home = kept.find((f) => f.id === game.home),
-    last = home?.last,
+    flown = kept.filter((f) => f.last), // families you've built, each with a design to start a version from
     started = kept.some((f) => f.first);
   let best = most;
 
   // Is it cheaper than the best so far, and would the Build screen build it?
-  const weigh = (d) => {
+  const weigh = (d, home = kept.find((f) => f.id === game.home)) => {
     const S = { ...game, projects: kept },
-      x = joinFamily(S, d, home),
-      cost = stats(x).price + engineering(S, x);
+      x = joinFamily(S, d, home);
+    ask(x, stats(x).price + engineering(S, x));
+  };
+  const ask = (x, cost) => {
     for (const r of PLACES) {
       const all = cost + (isOpen(game, r) ? 0 : r.setup); // somewhere it could fly, paying to open it if that has to come first
       if (!canOpen(game, r) || all >= best) continue;
-      const { sure, maybe } = reach(S, x, [r]);
+      const { sure, maybe } = reach({ ...game, projects: kept }, x, [r]);
       if (sure.length || maybe.length) best = all;
     }
   };
   // Every setting of the sliders, cheapest first. More on any of them costs more, so it stops at the first that's too dear.
-  const slide = (d, lists, old, i = 0) => {
-    if (i === DIALS.length) return weigh(d);
+  const slide = (d, lists, home, i = 0) => {
+    const old = home?.last;
+    if (i === DIALS.length) return weigh(d, home);
     const key = DIALS[i],
       later = old && Object.fromEntries(DIALS.slice(i + 1).map((k) => [k, old[k]]));
     for (const v of lists[key]) {
@@ -47,34 +51,56 @@ export function cheapestPlane(game, from = FIRST_DESIGN, enough = 0, most = Infi
         const near = { ...x, ...later, fam: home.id };
         if (whyNew(home, near) || price * (1 + engineering(game, near) / stats({ ...near, off: undefined }).price) >= best) continue;
       }
-      slide(x, lists, old, i + 1);
+      slide(x, lists, home, i + 1);
     }
   };
-  const search = (old) => {
+  // Every mix of parts, from a clean sheet or as a version of `home`. The basic part comes first, and all the others cost more.
+  const search = (home) => {
+    const old = home?.last;
     const options = (slot) =>
       choices(game, slot).filter((to) =>
-        slot === 'engine' ? !outgrown(game, to, from.engine) : !to || to === (old || from)[slot] || helps(SLOTS[slot][to]) || SLOTS[slot][to] === Object.values(SLOTS[slot])[0],
+        slot === 'engine' ? !outgrown(game, to, from.engine) : to === BASIC[slot] || to === (old || from)[slot] || helps(SLOTS[slot][to]),
       );
-    let designs = [{ ...from, count: old?.count || 2 }];
-    for (const slot in SLOTS) designs = designs.flatMap((d) => options(slot).map((to) => ({ ...d, [slot]: to })));
-    const builds = [...new Set(['simple', old?.build || 'simple'])];
-    designs = designs.filter((d) => !blocked(game, d)).flatMap((d) => builds.flatMap((build) => [false, true].map((fat) => ({ ...d, build, fat }))));
-    for (const d of designs) {
-      const lists = {};
-      for (const [key, [lo, hi, step]] of Object.entries(limits(game, d))) {
-        lists[key] = [from[key], old?.[key]].filter((v) => v >= lo && v <= hi);
-        for (let v = lo; v <= hi + 1e-9; v += step) lists[key].push(+v.toFixed(4));
-        lists[key].sort((a, b) => a - b);
-        // seats and frame only add weight, so more than the least never helps, except to stay close to the last one
-        if (key === 'seats' || key === 'frame') lists[key] = old ? lists[key].filter((v) => v <= old[key]) : [lo];
-        d[key] = lists[key][0];
+    const parts = Object.keys(SLOTS).map((slot) => [slot, options(slot)]);
+    const mix = (d, lists, i = 0) => {
+      if (i === parts.length) {
+        if (blocked(game, d) || (old && whyNew(home, d))) return; // too new to be a version is a clean sheet, which has its own turn
+        for (const build of new Set(['simple', old?.build || 'simple']))
+          for (const fat of [false, true]) slide({ ...d, build, fat }, lists, home);
+        return;
       }
-      slide(d, lists, old);
-    }
+      const [slot, list] = parts[i];
+      for (const to of list) {
+        const x = { ...d, [slot]: to };
+        if (slot === 'engine') {
+          lists = dials(x, old && home);
+          for (const key of DIALS) x[key] = lists[key][0];
+        }
+        const price = stats({ ...x, build: 'simple', fat: false }).price;
+        if ((old || !started ? price : newSheet(price)) < best) mix(x, lists, i + 1);
+      }
+    };
+    mix({ ...from, ...BASIC, count: old?.count || 2, mount: (old || from).mount }, null);
   };
-  if (last) weigh(completeDesign(last)); // the same one again needs no engineering
+  // What each slider could be set to, least first. A slider left on an odd number can stay there.
+  const dials = (d, home) => {
+    const old = home?.last,
+      lists = {};
+    for (const [key, [lo, hi, step]] of Object.entries(limits(game, d))) {
+      let list = [from[key], old?.[key]].filter((v) => v >= lo && v <= hi);
+      for (let v = lo; v <= hi + 1e-9; v += step) list.push(+v.toFixed(4));
+      list.sort((a, b) => a - b);
+      // seats and frame only add weight, so more than the least never helps, except to stay close to the last one
+      if (key === 'seats' || key === 'frame') list = old ? list.filter((v) => v <= old[key]) : [lo];
+      if (old) list = list.filter((v) => !whyNew(home, { ...old, [key]: v }));
+      lists[key] = list.length ? list : [lo];
+    }
+    return lists;
+  };
+  for (const s of shelf(game)) if (!blocked(game, s.d)) ask(s.d, stats(s.d).price); // the drawings are paid for
+  for (const f of flown) weigh(completeDesign(f.last), f);
   search();
-  if (last) search(last);
+  flown.forEach(search);
   // an engine you could buy first might be cheaper. No other invention makes a plane cheaper.
   for (const t of tree('engines').filter((t) => techState(game, t) === 'ready')) {
     const cost = techCost(t, game.year);

@@ -5,7 +5,7 @@ import { effectsTick, puff, worldPos } from './play/effects.js';
 import { placeFleet } from './play/fleet.js';
 import { drift, flightTick, inFlight, isFlying } from './play/flight.js';
 import { draw } from './play/cut.js';
-import { hangar, hangarTick, tapHangar } from './play/hangar.js';
+import { hangar, hangarTick, leaveHangar, tapHangar } from './play/hangar.js';
 import { run } from './play/pace.js';
 import { firstPicture, getReady } from './play/ready.js';
 import { smokeTick } from './play/smoke.js';
@@ -17,6 +17,7 @@ import { load, save, savedText } from './save.js';
 import { showAirline } from './screens/airline.js';
 import { showBench } from './screens/bench.js';
 import { showDeal } from './screens/deal.js';
+import { showFactory } from './screens/factory.js';
 import { showIntro } from './screens/intro.js';
 import { resume, showStart } from './screens/menu.js';
 import { showOrder } from './screens/order.js';
@@ -86,7 +87,7 @@ watchThumbs((x, y) => (app.mode === 'hangar' ? tapHangar(x, y) : tapMap(x, y)));
 // Tap a place on the map to open it, on any screen about running the airline.
 function tapMap(x, y) {
   if (app.mode === 'year' && !app.fast) return hurry(true); // tapping the view hurries the year along
-  if (app.mode !== 'map' || !['air', 'place', 'plane', 'fleet', 'bank', 'deal', 'rival', 'order'].includes(app.view)) return;
+  if (app.mode !== 'map' || !['air', 'place', 'plane', 'haul', 'fleet', 'bank', 'deal', 'rival', 'order'].includes(app.view)) return;
   const id = stage.map.pick(x, y, camera, innerWidth, innerHeight);
   if (sim.place(id)) showPlace(id);
 }
@@ -109,12 +110,14 @@ const TM = (window.TM = {
 // Go to the screen a saved game was on.
 function goTo(screen) {
   leaveStart();
+  leaveHangar();
   app.mode = '';
   if (screen === 'air') {
     strip.set(sim.place(app.route));
     setPlane();
     showAirline();
-  } else if (screen === 'bench') showBench();
+  } else if (screen === 'factory') showFactory();
+  else if (screen === 'bench') showBench();
   else showIntro();
 }
 
@@ -130,9 +133,10 @@ function open(screen) {
   else goTo(screen);
 }
 
-home.show = showAirline;
+home.show = showFactory;
 menu.show = (from) => {
   if (from === 'bench') save(); // what's drawn is kept, even if the game is closed from the menu
+  leaveHangar();
   showStart(from);
 };
 resume.go = goTo;

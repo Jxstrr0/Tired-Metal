@@ -8,7 +8,7 @@ import { offer } from '../ui/notice.js';
 import { VERSION } from '../version.js';
 
 const EVERY = 4 * 3600 * 1000;
-const CALM = ['start', 'intro', 'air', 'bench', 'fleet', 'bank', 'tech', 'settings', 'help'];
+const CALM = ['start', 'intro', 'air', 'factory', 'bench', 'fleet', 'bank', 'tech', 'settings', 'help'];
 let told = false;
 
 async function check() {
