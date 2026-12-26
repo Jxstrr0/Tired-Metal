@@ -3,8 +3,10 @@
 import * as T from 'three';
 import { drop, first, picture } from '../load.js';
 import { daylight } from './light.js';
+import { rain } from './plane/paint.js';
 import { gulls } from './world/birds.js';
 import { buildingMaterial } from './world/buildings.js';
+import { makeGrass } from './world/grass.js';
 import { bumps, groundMaterial, landMesh } from './world/land.js';
 import { LOOKS } from './world/places.js';
 import { KEPT, addTrees, begin, layOut, planned, waterAt } from './world/plan.js';
@@ -29,8 +31,8 @@ export function makeStrip() {
     sky = makeSky(),
     dyn = new T.Group(),
     held = new Set(), // the pictures only this place uses
-    light = daylight(scene),
-    storm = makeStorm();
+    light = daylight(scene, { own: true }),
+    storm = makeStorm(light);
   scene.add(sky.dome, dyn, storm.group);
   const stormSky = () => picture('textures/world/sky-storm.webp', SKY); // held, so storms don't wait
   stormSky();
@@ -39,6 +41,7 @@ export function makeStrip() {
     bad = false,
     water = null,
     birds = null,
+    grass = null,
     shown = '', // the sky's picture
     day = null, // { name, texture }: the sky this place has when there's no storm
     flashed = null; // which way the last lightning was
@@ -63,7 +66,9 @@ export function makeStrip() {
       fog = s ? s.fog : look.fog;
     sky.set(top, fog, s ? 0.1 : look.hazy || 0.1, s?.tint);
     storm.set(kind);
+    rain.uWet.value = kind === 'rain' ? 1 : 0;
     light.set(s ? 'storm' : 'day', s ? s.light : { fog, ...look.light });
+    light.around.set({ top, low: fog, ground: look.ground, strip: look.mirror, far: look.trees ? '#26331f' : look.ground }, s ? 0.45 : 1.2);
     if (flashed) sky.flash(flashed, 0);
     [scene.fog.near, scene.fog.far] = s ? s.far : look.haze;
     if (water) {
@@ -75,8 +80,9 @@ export function makeStrip() {
       if (day) drop(day.texture); // the last place's sky: it's 9 MB
       day = { name };
     }
-    sky.photo(null);
-    const photo = file(name, { ...SKY, then: (t) => shown === name && sky.photo(t) });
+    const show = (t) => (sky.photo(t), light.around.photo(t));
+    show(null);
+    const photo = file(name, { ...SKY, then: (t) => shown === name && show(t) });
     if (!bad) day.texture = photo;
   }
 
@@ -84,6 +90,7 @@ export function makeStrip() {
     scene,
     light,
     len: 800,
+    surface: 'gravel', // or ice, or paved
     end: 'trees',
     newAt: 0, // when this place went up
     heightAt: () => 0, // the ground's height at (x, z)
@@ -112,6 +119,8 @@ export function makeStrip() {
         mine = (what, options) => hold(file(`${r.id}-${what}`, options)),
         lit = look.pictures ? mine('light', { color: '#ff0', data: true, sharp: 1 }) : PLAIN;
 
+      this.surface = kind;
+
       // the land
       let above = PLAIN, // its colours. By the sea they also hold how deep the water is
         painted = () => {}; // once the ground's own picture is here
@@ -125,11 +134,15 @@ export function makeStrip() {
           });
         add(wear(l.land, m), 4);
       }
+      const grassy = look.pictures && ['grass', undefined].includes(look.tile);
+      grass = grassy ? makeGrass({ colour: above, light: lit, ground: look.ground, len }) : null;
+      if (grass) add(grass.mesh, 0);
+
       // the strip
       const side = flat(lit, look.tile || 'grass', 1),
         top = flat(lit, kind, 3),
         lines = flat(lit, kind, 4),
-        main = look.strip || (kind === 'gravel' ? '#b39a78' : '#505458');
+        main = look.strip || (kind === 'gravel' ? '#b39a78' : '#74767a');
       const wide = [[-34, 0], [-29, 0.8], [-15, 1], [15, 1], [29, 0.8], [34, 0]];
       const mown = sheet(-75, len + 40, wide, () => look.shoulder, side, map, 60);
       painted = () => (mown.visible = false); // it's in the picture
@@ -141,7 +154,7 @@ export function makeStrip() {
             : kind === 'ice'
               ? (x, z) => blend(main, '#e4f1f6', 0.5 + 0.8 * bumps(x / 30, z / 7))
               : asphaltColour(main, len);
-      if (look.tidy) cols.forEach((c) => c[1] === 1 && (c[1] = 1.4)); // no grass in the cracks
+      if (kind === 'paved') cols.forEach((c) => c[1] === 1 && (c[1] = 1.4)); // no grass in the cracks
       add(sheet(-60, len, [...cols, ...cols.slice(0, -1).reverse().map(([z, a]) => [-z, a])], colour, top, map, 9), 2);
       const marks = linesFor(kind, len);
       add(paintMesh(marks, lines, map), 1);
@@ -179,14 +192,23 @@ export function makeStrip() {
       dress();
       first(this.pictures(r)); // before the grain you only see up close
     },
-    // In the hangar there's no sky to see, so give back the storm's 4 MB until you're out again
+    // The propellers' wind lays the grass down behind a plane at p (null when there's none), half as wide as its wings
+    wash(p, half) {
+      if (!grass) return;
+      if (p) grass.wash.set(p.x, p.z, 1, half);
+      else grass.wash.z = 0;
+    },
+    // In the hangar there's no sky to see, so give back the storm's 4 MB until you're out again. The page behind goes dark
+    // too, because Safari colours the strip behind the clock to match it.
     indoors(yes) {
+      document.documentElement.classList.toggle('indoors', yes);
       yes ? drop(stormSky()) : stormSky();
     },
     weather(stormy) {
       bad = stormy;
       dress();
     },
+    raining: () => rain.uWet.value > 0,
     // Lightning, in a storm, where `camera` can see it
     strike(camera) {
       if (bad) flashed = storm.strike(camera);
@@ -204,15 +226,17 @@ export function makeStrip() {
       if (r) step(r);
       return !!r;
     },
-    tick(dt, eye) {
+    tick(dt, camera) {
+      const eye = camera.position;
+      grass?.tick(dt, camera);
       if (water) water.uniforms.uTime.value += dt;
       if (birds) {
         birds.material.uniforms.uTime.value += dt;
         birds.visible = !bad; // they sit storms out
       }
-      if (!bad) return;
       storm.tick(dt, eye);
-      if (!flashed) return;
+      rain.uTime.value = (rain.uTime.value + dt) % 600;
+      if (!bad || !flashed) return;
       light.flash(storm.glow());
       sky.flash(flashed, storm.glow());
       if (!storm.glow()) flashed = null;

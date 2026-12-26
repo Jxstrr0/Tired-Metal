@@ -1,12 +1,11 @@
-// Smoke, dust, flying pieces and parachutes.
+// Flying pieces and parachutes. Smoke and dust are in smoke.js.
+import { clearSmoke, makeCloud } from './smoke.js';
 import { ground, strip } from './stage.js';
 import { app } from '../state.js';
 import * as THREE from 'three';
 import { clamp, lerp } from '../util.js';
 
 export let bits = []; // pieces flying off: each a Body (physics/body.js), or anything else with `object` and `still`
-
-let puffs = []; // smoke and dust
 
 export let chutes = []; // the pilots
 
@@ -35,29 +34,6 @@ const makeHeap = () => {
 };
 let heap = null;
 
-// One soft puff, drawn once: a heap of round blobs, lit from the top left
-const puffPicture = (() => {
-  const c = document.createElement('canvas'),
-    g = c.getContext('2d');
-  c.width = c.height = 128;
-  for (let i = 0; i < 46; i++) {
-    const a = i * 2.4,
-      far = Math.sqrt(i / 46) * 34,
-      x = 64 + Math.cos(a) * far,
-      y = 64 + Math.sin(a) * far,
-      r = 26 - far * 0.32,
-      light = Math.round(222 - (x + y - 128) * 0.55),
-      blob = g.createRadialGradient(x, y, 0, x, y, r);
-    blob.addColorStop(0, `rgba(${light},${light},${light},.34)`);
-    blob.addColorStop(1, `rgba(${light},${light},${light},0)`);
-    g.fillStyle = blob;
-    g.fillRect(0, 0, 128, 128);
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-})();
-
 // One of each, never shown, so their paint is ready before the first crash (see ready.js). They're kept, because
 // three.js forgets paint nobody uses.
 let kept;
@@ -65,7 +41,7 @@ export function warmEffects() {
   if (kept) return kept;
   kept = new THREE.Group();
   kept.add(
-    new THREE.Sprite(new THREE.SpriteMaterial({ map: puffPicture, transparent: true, depthWrite: false })),
+    makeCloud(),
     new THREE.Mesh(cube, new THREE.MeshStandardMaterial()),
     Object.assign(makeHeap(), { count: 1 }),
     new THREE.Mesh(cube, new THREE.MeshStandardMaterial({ side: 2 })), // a parachute
@@ -76,30 +52,13 @@ export function warmEffects() {
 export function clearBits() {
   scraps.length = 0;
   if (heap) heap.count = 0;
-  [...bits.map((b) => b.object), ...puffs.map((b) => b.o), ...chutes.map((c) => c.o)].forEach((o) => o.removeFromParent());
+  [...bits.map((b) => b.object), ...chutes.map((c) => c.o)].forEach((o) => o.removeFromParent());
   bits = [];
-  puffs = [];
+  clearSmoke();
   chutes = [];
 }
 
-export function puff(x, y, z, s = 1.5, c = '#d8cbb4', n = 1) {
-  for (let i = 0; i < n; i++) {
-    if (puffs.length > 70) {
-      puffs.shift().o.removeFromParent();
-    }
-    const o = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: puffPicture, color: c, transparent: true, depthWrite: false, rotation: Math.random() * 6.3 }),
-    );
-    o.position.set(x + (Math.random() - 0.5) * s * 2, y + Math.random() * s, z + (Math.random() - 0.5) * s * 2);
-    strip.scene.add(o);
-    puffs.push({
-      o,
-      s: s * (0.6 + Math.random() * 0.8),
-      a: 0,
-      v: new THREE.Vector3((Math.random() - 0.5) * 4, 2 + Math.random() * 3, (Math.random() - 0.5) * 4),
-    });
-  }
-}
+export { puff } from './smoke.js';
 
 // A spray of small scraps from point p.
 export function chips(p, v, n = 14, cols = ['#f5f4ef', '#d9352b', '#aeb6bf']) {
@@ -207,16 +166,4 @@ export function effectsTick(dt) {
   for (const b of bits) if (!b.still) b.move(dt, ground);
   moveScraps(dt);
   moveChutes(dt);
-  for (let i = puffs.length; i--;) {
-    const p = puffs[i];
-    p.a += dt;
-    p.o.position.addScaledVector(p.v, dt);
-    p.o.scale.setScalar(p.s * (1.2 + p.a * 4));
-    p.o.material.opacity = 0.85 * (1 - p.a / 1.7) ** 1.5;
-    if (p.a > 1.7) {
-      p.o.removeFromParent();
-      p.o.material.dispose();
-      puffs.splice(i, 1);
-    }
-  }
 }

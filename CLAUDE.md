@@ -55,6 +55,9 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `view/strip.js` | dresses one scene for each airfield, and its weather | the world thread |
 | `view/world/` | what airfields are made of: `places.js` how each one looks, `plan.js` where everything stands, `land.js` hills and ground, `buildings.js`, `trees.js`, `runway.js`, `water.js`, `sky.js` | the world thread |
 | `tools/world/`, `textures/world/` | the scripts that make the ground, shadows, skies, trees and walls in Blender, and the pictures they make | the world thread |
+| `view/world/grass.js` | tufts of grass that follow the camera; `wash` blows them flat behind a propeller | the visual pass |
+| `play/smoke.js`, `play/wash.js`, `view/billows.js` | every puff of smoke, dust and cloud (one draw call for the lot); what a plane does to the air and ground: dust, tire smoke, vapour, spray, lights | the visual pass |
+| `view/trail.js`, `view/glints.js`, `view/world/airliner.js` | thin white trails, points of light, parked airliners at the big airports | the visual pass |
 | `view/map.js`, `view/world/country.js`, `view/kit.js` | the route map, the country on it with a town for each place, shared 3D pieces | the world thread |
 | `view/world/town.js` | downtowns, rows of homes, bridges, terminals, for places and for the map | the world thread |
 | `view/world/towers.js`, `castle.js`, `suburb.js`, `crofts.js`, `birds.js` | office towers and hotels; Far Shore's castle; streets that bend and their homes; small island farms; gulls | the world thread |
@@ -164,6 +167,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
   if you're about to move or swap the plane, or throw a scene away, and it fades from what was there.
 - `show()` slides a taller panel up and fades its words in, only when the screen really changes. `room(dt)` (`play/camera.js`) is the
   part of the screen the panel covers, eased. Aim cameras with it, so the view slides when a panel changes size.
+- On the design screen `showPart(part)` (`play/camera.js`) glides to the best view of the part you picked. A thumb stops it.
 - Thumbs are in `play/thumb.js`: drag, flick, and pinch on the design screen (`lens.zoom`). With less motion on, nothing slides or glides.
 
 ## How planes fly and break
@@ -257,6 +261,12 @@ Each place has two pictures of its own, `<id>-colour` (the ground from above) an
 The sun is always in the same place, `SUN_FROM` in `view/light.js`, because the shadows are baked for it. Anything taken from outside
 the studio needs a line in `CREDITS.md`, and has to be free for any use.
 
+## What shiny things mirror
+
+`light.around` (`view/light.js`) is a small picture of the place all round the plane: its sky photo, the tree line, the ground and the strip.
+`strip.js` fills it in with `set()` when a place is dressed, and paint, metal and glass mirror it. Fresh paint is glossier than worn paint: `SHINE` in
+`view/plane/paint.js`. A cut-out edge (grass, trees) is smoothed by the graphics chip, which only works because the canvas is black behind (`css/style.css`).
+
 ## The route map
 
 Everything on it is in `country.js`: `inland` and `height` make the shape, `RIVERS`, `farms` and `woods` cover it, and `TOWNS` puts a
@@ -264,6 +274,9 @@ small town at each place, in metres, with the pieces the real airfields use. The
 changing any of it: `node tools/world/map.mjs /tmp/plan && /tmp/bl/bin/python tools/world/map.py /tmp/plan map`, about a minute.
 
 ## The hangar
+
+**Never lay two surfaces at the same height** in here or anywhere else. A computer may draw it fine, and an iPhone shows flickering
+bars. Keep a real gap, cut the hidden one away, or give one of them `layer(n)` (`view/kit.js`). `yard` in `view/hangar.js` is an example.
 
 `tools/world/hangar.py` builds it, lights it and bakes that light into `textures/world/hangar*.webp` (about 3 minutes, or 1 with `quick`).
 Nothing in it is lit while you play except by the torch, so after moving something, run it again, then `node tools/world/still.mjs` for the

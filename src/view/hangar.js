@@ -135,20 +135,26 @@ export function makeHangar(size, { lamps = 1 } = {}) {
     return m;
   };
 
-  // the floor, a good way past the walls so there's always something to stand on
-  const floorPaint = paint(FLOOR_PICTURE, '#4d463b', FLOOR),
-    ground = new T.PlaneGeometry(200, 200, 1, 1).rotateX(-Math.PI / 2),
-    at = ground.attributes.position;
-  for (let i = 0; i < at.count; i++)
-    ground.attributes.uv.setXY(i, (at.getX(i) - HALL.x0) / (HALL.x1 - HALL.x0), (at.getZ(i) + HALL.side) / (2 * HALL.side));
+  // the floor, a good way past the walls so there's always something to stand on. The part behind the doors is a piece of its
+  // own, because the hall's file has the paving out there at the same height, and two things at one height flicker on a phone.
+  const floorPaint = paint(FLOOR_PICTURE, '#4d463b', FLOOR);
+  const slab = (x0, x1) => {
+    const g = new T.PlaneGeometry(x1 - x0, 200).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, 0, 0),
+      at = g.attributes.position;
+    for (let i = 0; i < at.count; i++)
+      g.attributes.uv.setXY(i, (at.getX(i) - HALL.x0) / (HALL.x1 - HALL.x0), (at.getZ(i) + HALL.side) / (2 * HALL.side));
+    const mesh = new T.Mesh(g, floorPaint);
+    mesh.renderOrder = 1;
+    return mesh;
+  };
+  const floor = slab(HALL.x0, 100),
+    yard = slab(-100, HALL.x0);
   floorPaint.uniforms.tGrain = { value: picture('textures/world/tile-asphalt.webp', { color: '#bcbcbc', repeat: true }) };
-  const floor = new T.Mesh(ground, floorPaint);
-  floor.renderOrder = 1;
   // what the plane's shadow falls on
   const shade = new T.Mesh(new T.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), new T.ShadowMaterial({ opacity: 0.55 }));
   shade.position.y = 0.02;
   shade.receiveShadow = true;
-  hall.add(floor, shade);
+  hall.add(floor, yard, shade);
 
   // everything else
   const wallPaint = paint(WALL_PICTURE, '#5b5348', WALLS);
@@ -172,6 +178,7 @@ export function makeHangar(size, { lamps = 1 } = {}) {
       const inside = { back: e.x > HALL.x0, front: e.x < HALL.x1, left: e.z > -HALL.side, right: e.z < HALL.side, roof: e.y < 11 };
       inside.outside = inside.back && inside.roof;
       for (const name in walls) walls[name].visible = inside[name];
+      yard.position.y = inside.outside ? -0.4 : 0; // well under the paving, whenever that's there
       shared.uTorch.value.copy(torch.position).divideScalar(k);
       shared.uAim.value.copy(from.copy(torch.target.position).sub(torch.position).normalize());
       shared.uCone.value.set(Math.cos(torch.angle), torch.intensity * 0.32);

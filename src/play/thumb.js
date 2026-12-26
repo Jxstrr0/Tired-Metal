@@ -17,6 +17,7 @@ let tapped = null, // where the first one came down, until it's too far away or 
 // Turn the view by this many pixels of thumb.
 function look(dx, dy) {
   if (app.mode === 'map') stage.map.drag(dx, dy, innerHeight);
+  lens.to = null;
   lens.orbit += dx * 0.009;
   lens.tilt = clamp(lens.tilt + dy * 0.005, 0.04, 1.2);
 }
@@ -66,7 +67,7 @@ const lately = (old, now, dt) => old + (now - old) * (1 - Math.exp(-dt * 20));
 
 function pinch() {
   const now = apart();
-  if (app.mode === 'bench' && now > 20) lens.zoom = clamp((lens.zoom * gap) / now, CLOSEST, FARTHEST);
+  if (app.mode === 'bench' && now > 20) (lens.to = null), (lens.zoom = clamp((lens.zoom * gap) / now, CLOSEST, FARTHEST));
   gap = now;
 }
 

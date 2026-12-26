@@ -1,6 +1,7 @@
-// What fills the air in a storm: rain, snow or dust streaming past, scraps of low cloud, and lightning.
+// What fills the air: scraps of cloud going past whenever you're up high, and in a storm rain, snow or dust, and lightning.
 // It all moves with the camera, so three draws cover the whole sky.
 import * as T from 'three';
+import { billows } from '../billows.js';
 
 // What a place's storms are like (`storm` in its look; rain if it doesn't say).
 //   fall: how fast it falls and blows, metres a second   long: seconds of movement each streak shows   wide: metres
@@ -33,12 +34,14 @@ export const STORMS = {
   },
 };
 
-const DROPS = 3600,
+const DROPS = 5200,
   BOX = 64, // metres each way that the drops fill
-  CLOUDS = 26,
+  CLOUDS = 34, // in a storm
+  FAIR = 9, // on a good day
   WIDE = 560; // metres each way for the clouds
 
-export function makeStorm() {
+// light: the scene's own (light.js)
+export function makeStorm(light) {
   const group = new T.Group(),
     u = {
       uGone: { value: new T.Vector3() }, // how far the rain has fallen since it started
@@ -48,6 +51,8 @@ export function makeStorm() {
       uWide: { value: 0.01 },
       uThick: { value: 0.5 },
       uFlash: { value: 0 },
+      uHigh: { value: 0 }, // 0 on the ground, 1 up where the clouds are
+      uFull: { value: 1 }, // how solid the clouds are
     };
   let kind = STORMS.rain,
     glow = 0, // how much of the last flash is left
@@ -78,26 +83,32 @@ export function makeStorm() {
   #include <colorspace_fragment>`;
 
   // clouds first, then what falls in front of them
-  add(many(CLOUDS, [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 6, {
-    uniforms: { ...u, tPuff: { value: puffs() } },
-    vertexShader: `attribute vec4 aSeed; varying vec2 vUv; varying float vThere;
-uniform vec3 uGone;
+  const clouds = add(many(CLOUDS, [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 6, {
+    uniforms: { ...u, tBillows: { value: billows() }, uSunFrom: light.uniforms.uSunFrom, uSun: light.uniforms.uSun, uSky: light.uniforms.uSky },
+    vertexShader: `attribute vec4 aSeed; varying vec2 vUv, vTurn; varying float vThere;
+uniform vec3 uGone; uniform float uHigh;
 void main() {
-  vec3 box = vec3(${WIDE}., 130., ${WIDE}.);
+  vec3 box = vec3(${WIDE}., 150., ${WIDE}.);
   vec3 at = mod(aSeed.xyz * box + uGone * vec3(1., 0., 1.) - vec3(cameraPosition.x, 0., cameraPosition.z), box) - box * vec3(.5, 0., .5);
-  at += vec3(cameraPosition.x, 80., cameraPosition.z);
-  float far = distance(at, cameraPosition);
-  // never between you and the plane, and gone before they'd pop
-  vThere = smoothstep(45., 110., far) * (1. - smoothstep(200., 280., far));
+  at += vec3(cameraPosition.x, 70., cameraPosition.z);
+  float far = distance(at, cameraPosition), turn = aSeed.w * 40.;
+  // one that comes between you and the plane is only a wisp, and they're all gone before they'd pop
+  vThere = uHigh * mix(.22, 1., smoothstep(40., 110., far)) * smoothstep(8., 34., far) * (1. - smoothstep(190., 275., far));
+  vTurn = vec2(cos(turn), sin(turn));
   vec4 p = viewMatrix * vec4(at, 1.);
-  p.xy += position.xy * vec2(80., 26.) * (.5 + aSeed.w * .8);
-  vUv = position.xy * vec2(aSeed.w > .5 ? .5 : -.5, -.5) + .5;
+  p.xy += vec2(position.x * vTurn.x - position.y * vTurn.y, position.x * vTurn.y + position.y * vTurn.x) * vec2(74., 34.) * (.5 + aSeed.w * .8);
+  vUv = (position.xy * .5 + .5) * .5 + vec2(step(.5, aSeed.w), step(.5, fract(aSeed.w * 7.))) * .5;
   gl_Position = projectionMatrix * p;
 }`,
-    fragmentShader: `varying vec2 vUv; varying float vThere; uniform sampler2D tPuff; uniform vec3 uCloud; uniform float uFlash;
+    fragmentShader: `varying vec2 vUv, vTurn; varying float vThere;
+uniform sampler2D tBillows; uniform vec3 uCloud, uSun, uSky, uSunFrom; uniform float uFlash, uFull;
 void main() {
-  vec2 c = texture2D(tPuff, vUv).ra;
-  gl_FragColor = vec4(uCloud * (.72 + .5 * c.x) * (1. + uFlash * 1.2), c.y * vThere * .8);${FOOT}
+  vec4 b = texture2D(tBillows, vUv);
+  vec2 lean = b.rg * 2. - 1.;
+  lean = vec2(lean.x * vTurn.x - lean.y * vTurn.y, lean.x * vTurn.y + lean.y * vTurn.x);
+  vec3 n = normalize(vec3(lean, 1.)), sun = normalize((viewMatrix * vec4(uSunFrom, 0.)).xyz);
+  float lit = clamp(dot(n, sun) * .55 + .5, 0., 1.);
+  gl_FragColor = vec4(uCloud * (uSky * .42 + uSun * .3 * lit) * (1. + uFlash * 1.6), smoothstep(.02, 1.05, b.a) * vThere * uFull);${FOOT}
 }`,
   });
   const drops = add(many(DROPS, [0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0]), 7, {
@@ -130,21 +141,23 @@ void main() {
 }`,
   });
   bolt.geometry = forked();
-  bolt.visible = false;
-  group.visible = false;
+  bolt.visible = drops.visible = false;
 
   return {
     group,
     glow: () => glow,
     // One of STORMS, or null when it clears up
     set(name) {
-      group.visible = !!name;
+      drops.visible = !!name;
+      clouds.geometry.instanceCount = name ? CLOUDS : FAIR;
+      u.uFull.value = name ? 0.85 : 0.6;
+      u.uCloud.value.set('#fff');
       if (!name) return void ((glow = 0), (u.uFlash.value = 0), (bolt.visible = false));
       kind = STORMS[name];
       seen = false;
       fall.set(...kind.fall);
       u.uColour.value.set(kind.colour);
-      u.uCloud.value.set(kind.fog).lerp(new T.Color('#fff'), 0.16);
+      if (name !== 'snow') u.uCloud.value.set(kind.fog).lerp(new T.Color('#fff'), 0.3);
       u.uWide.value = kind.wide;
       u.uThick.value = kind.thick;
       drops.geometry.instanceCount = DROPS;
@@ -163,7 +176,9 @@ void main() {
       return way;
     },
     tick(dt, eye) {
-      if (!group.visible || dt <= 0) return;
+      u.uHigh.value = Math.min(1, Math.max(0, (eye.y - 45) / 50));
+      clouds.visible = u.uHigh.value > 0;
+      if (!drops.visible || dt <= 0) return;
       // The rain streaks the way it moves past you, and you may be doing 300 km/h
       now.copy(eye).sub(last).divideScalar(dt);
       if (seen && now.length() < 260) speed.lerp(now, Math.min(1, dt * 6));
@@ -206,26 +221,4 @@ function forked() {
   g.setAttribute('aSide', new T.Float32BufferAttribute(side, 1));
   g.setIndex(index);
   return g;
-}
-
-// A ragged scrap of cloud: how light it is, and how thick
-function puffs() {
-  const W = 128,
-    H = 64,
-    px = new Uint8Array(W * H * 4),
-    wave = (x, y, s) => Math.sin(x * 3.1 * s + 1.7 * Math.sin(y * 4.3 * s + s)) * Math.cos(y * 2.7 * s + 1.3 * Math.sin(x * 3.7 * s + 2 * s));
-  for (let j = 0; j < H; j++)
-    for (let i = 0; i < W; i++) {
-      const x = (i / (W - 1)) * 2 - 1,
-        y = (j / (H - 1)) * 2 - 1,
-        bumpy = 0.5 * wave(x, y, 1.3) + 0.3 * wave(x + 3, y, 2.9) + 0.2 * wave(x, y + 5, 6.1),
-        round = 1 - Math.hypot(x, y),
-        o = (j * W + i) * 4;
-      px[o] = px[o + 1] = px[o + 2] = 255 * Math.min(1, Math.max(0, 0.5 - y * 0.35 + bumpy * 0.4));
-      px[o + 3] = 255 * Math.min(1, Math.max(0, round * 1.5 + bumpy * 0.55 * Math.min(1, round * 4))) ** 1.3;
-    }
-  const t = new T.DataTexture(px, W, H);
-  t.minFilter = t.magFilter = T.LinearFilter;
-  t.needsUpdate = true;
-  return t;
 }

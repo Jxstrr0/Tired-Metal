@@ -234,7 +234,7 @@ const SUN_UP = '.757'; // how squarely the sun hits flat ground, from SUN_FROM i
 // colour, light: this place's pictures. ragged: true lets the edges break up, for gravel and worn paint (it needs a
 // fourth colour number: 1 inside, 0 at the edge).
 export function groundMaterial({ tile, tile2 = tile, size = 5, colour, light, ragged = false, options = {} }) {
-  const m = new T.MeshLambertMaterial({ vertexColors: true, ...options }),
+  const m = new T.MeshLambertMaterial({ vertexColors: true, alphaToCoverage: ragged, ...options }),
     u = (m.userData.u = {
       tTile: { value: tile },
       tTile2: { value: tile2 },
@@ -266,8 +266,9 @@ vec3 wide = texture2D(tTile, p * .137 + .31).rgb, fine = wide;
 if (blend < 1.) fine = texture2D(tTile, p).rgb; // nobody can see blades of grass from up here
 ${colour ? 'float rocky = lit.b; if (rocky > .02) { if (blend < 1.) fine = mix(fine, texture2D(tTile2, p * .22).rgb, rocky); wide = mix(wide, texture2D(tTile2, p * .031).rgb, rocky); }' : ''}
 vec3 detail = 2. * mix(mix(fine, wide, .35), wide, blend);
-${ragged ? 'if (vColor.a + (detail.g - 1.) * .55 + (wide.r - .5) * .9 < .5) discard;' : ''}
-diffuseColor.rgb = ${colour ? 'mix(vColor.rgb, texture2D(tColour, vMap).rgb, here(tColour))' : 'vColor.rgb'} * detail;`,
+${ragged ? 'float worn = vColor.a + (detail.g - 1.) * .55 + (wide.r - .5) * .9 - .5; worn = worn / max(fwidth(worn), .001) + .5; if (worn < .05) discard;' : ''}
+diffuseColor.rgb = ${colour ? 'mix(vColor.rgb, texture2D(tColour, vMap).rgb, here(tColour))' : 'vColor.rgb'} * detail;
+${ragged ? 'diffuseColor.a = min(1., worn);' : ''}`,
       )
       .replace(
         '#include <lights_fragment_end>',

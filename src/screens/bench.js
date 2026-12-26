@@ -4,6 +4,7 @@
 // and a test flight narrows it. See sim/project.js.
 import * as sim from '../sim/index.js';
 import * as sound from '../sound.js';
+import { showPart } from '../play/camera.js';
 import { takeoff } from '../play/flight.js';
 import { changePicture } from '../play/portrait.js';
 import { goToStrip, setPlaneSoon, strip } from '../play/stage.js';
@@ -254,6 +255,7 @@ export function showBench(msg) {
   if (app.mode !== 'bench' || !app.plane) {
     app.mode = 'bench';
     goToStrip();
+    showPart(app.part, true);
   }
   const [name, , about] = PARTS[app.part],
     lim = sim.limits(app.game, app.design)[app.part],
@@ -311,6 +313,7 @@ export function showBench(msg) {
   });
   onTap('[data-p]', (b) => {
     app.part = b.dataset.p;
+    showPart(app.part);
     showBench();
   });
   onTap('[data-r]', (b) => {
