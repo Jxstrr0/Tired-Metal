@@ -56,3 +56,26 @@ test('the plane you just built is in its own family, even after a long way from 
   sim.built(game, built);
   assert.equal(sim.joinFamily(game, built, f).fam, f.id);
 });
+
+test('what a plane adds is measured without it, not with it as a free standby', () => {
+  const game = airline([plane('river', { out: 0.6 }), plane('river')]),
+    p = game.planes[1],
+    profit = () => sim.forecast(game, game.year, [sim.place('river')])[0].profit,
+    withIt = profit();
+  game.planes = [game.planes[0]];
+  const without = profit();
+  game.planes.push(p);
+  assert.ok(Math.abs(sim.placeValue(game, p, 'river').adds - (withIt - without)) < 1e-9);
+});
+
+test('a move or a sale is counted with its contracts', () => {
+  const big = { ...GOOD, seats: 30 },
+    o = { id: 'x', kind: 'team', place: 'river', key: 'seats', need: 30, pay: 3, fine: 3.6, from: 1988, until: 1992, strikes: 0 },
+    game = airline([plane('river', { d: big }), plane('river')], { deals: [o] }),
+    [holder, other] = game.planes;
+  assert.ok(sim.changeBy(game, holder, null) < sim.changeBy(game, other, null) - 5);
+  assert.deepEqual(sim.breaks(game, holder, null), [o]);
+  assert.deepEqual(sim.breaks(game, holder, { route: 'gravel' }), [o]);
+  assert.deepEqual(sim.breaks(game, other, null), []);
+  assert.ok(Math.abs(sim.changeBy(game, holder, { route: 'river' })) < 1e-9);
+});

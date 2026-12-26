@@ -166,11 +166,13 @@ export const routeProfit = (game) => forecast(game).reduce((a, t) => a + t.profi
 // Worth of a plane at a place: what it adds, less the metal it uses up getting it
 export function placeValue(game, p, id) {
   const was = p.route,
+    all = game.planes,
     r = place(id),
     profit = () => forecast(game, game.year, [r])[0].profit;
   if (!fit(p.d, r).ok) return null;
-  p.route = null;
+  game.planes = all.filter((q) => q !== p); // without it altogether: parked, it would still count as a free standby
   const base = profit();
+  game.planes = all;
   p.route = id;
   const adds = profit() - base;
   p.route = was;

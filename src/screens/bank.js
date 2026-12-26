@@ -4,6 +4,7 @@ import * as sound from '../sound.js';
 import { goToMap } from '../play/fleet.js';
 import { save } from '../save.js';
 import { showAirline } from './airline.js';
+import { breaksWords } from './plane.js';
 import { app } from '../state.js';
 import { $, onTap, paintHud, show } from '../ui/sheet.js';
 import { follow, slider as makeSlider } from '../ui/stripes.js';
@@ -13,7 +14,7 @@ export function showBank() {
   const game = app.game,
     need = sim.short(game),
     // the least useful plane goes first when you have to sell
-    sell = need && [...game.planes].sort((a, b) => usefulness(a) - usefulness(b))[0],
+    sell = need && [...game.planes].sort((a, b) => usefulness(b) - usefulness(a))[0],
     most = Math.max(game.loan, sim.loanLimit(game)),
     least = Math.max(0, game.loan - Math.max(0, game.cash)),
     hint = sim.outlook(game),
@@ -21,7 +22,7 @@ export function showBank() {
   show(
     'bank',
     `<h1>${need ? `You're ${tiny(need) ? 'just a little' : money(need)} short` : 'Money'}</h1>
-    ${sell ? `<button class="opt go" id="sell">Sell ${sim.planeName(sell)}${sell.route ? ` at ${sim.routeOf(sell).name}` : ''}<small>${money(sim.saleValue(game, sell))}. Your planes can't take off until the bills are paid.</small></button>` : ''}
+    ${sell ? `<button class="opt go" id="sell">Sell ${sim.planeName(sell)}${sell.route ? ` at ${sim.routeOf(sell).name}` : ''}<small>${money(sim.saleValue(game, sell))}.${breaksWords(sim.breaks(game, sell, null))} Your planes can't take off until the bills are paid.</small></button>` : ''}
     ${hint ? `<p><b>${hint}</b></p>` : ''}
     <p>The bank lends against your planes, and worn metal counts for less. It charges ${Math.round(sim.rate(game) * 100)}% a year${trend(game)}.</p>
     ${most > 0.1 ? `<div class="dial"><b class="num" id="val"></b><span id="cost"></span></div>${makeSlider('loan', 'Loan', [0, most.toFixed(2), 0.1], game.loan, game.planes.at(-1) ?? { d: app.design, mk: 1 })}<p id="lean"></p>` : ''}
@@ -89,4 +90,10 @@ const trend = (game) => {
   const ahead = sim.loanRate(game.year) - sim.loanRate(game.year - 2);
   return Math.abs(ahead) < 0.012 ? '' : ahead > 0 ? ', and rates are climbing' : ', and rates are coming down';
 };
-const usefulness = (p) => (p.route ? (sim.placeValue(app.game, p, p.route)?.adds ?? 0) : -1);
+// What the year gains by selling it (usually a loss). A contract that hasn't started isn't in the year yet, so count it here.
+const usefulness = (p) =>
+  sim.changeBy(app.game, p, null) -
+  sim
+    .breaks(app.game, p, null)
+    .filter((o) => o.from > app.game.year)
+    .reduce((a, o) => a + o.pay + o.fine, 0);

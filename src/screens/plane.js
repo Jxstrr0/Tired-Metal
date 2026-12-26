@@ -27,7 +27,7 @@ export function showPlane(id) {
     work = sim.newMetalCost(p, t) * shop.k,
     crack = sim.IDS.find((id) => sim.metal(p)[id].crack && sim.metal(p)[id].found),
     value = sim.saleValue(game, p),
-    moves = couldGo(p, here);
+    moves = couldGo(p);
 
   const doing = r && !here
     ? `It can't fly to ${r.name} any more. Send it somewhere else, or rest it.`
@@ -61,9 +61,9 @@ export function showPlane(id) {
     `<h1>${sim.planeName(p)}, built ${p.built}</h1><p>${doing}${p.out ? ` It's in the hangar for ${months(p.out)}.` : ''}</p>${wearBar([p])}
     ${care ? `<h2 class="sub">Look after it</h2>${care}` : ''}
     <h2 class="sub">Move it or let it go</h2>
-    ${moves.map((m) => `<button class="opt" data-to="${m.r.id}">Send it to ${m.r.name}<small>${signed(m.gain)} a year in all.${crack ? '' : ` Cracks in ${yearsText(m.years)} there.`}</small></button>`).join('')}
+    ${moves.map((m) => `<button class="opt" data-to="${m.r.id}">Send it to ${m.r.name}<small>${signed(m.gain)} a year in all.${crack ? '' : ` Cracks in ${yearsText(m.years)} there.`}${breaksWords(m.lost)}</small></button>`).join('')}
     ${p.standby ? '' : `<button class="opt" id="rest">Keep it on standby<small>It covers for planes being fixed, and its metal rests. ${money(sim.PARKED)} a year.</small></button>`}
-    <button class="opt" id="sell">Sell it<small>${money(value)}. ${game.loan > sim.loanLimit({ ...game, planes: game.planes.filter((q) => q !== p) }) ? 'The bank may want some of its loan back.' : 'New planes always cost more.'}</small></button>
+    <button class="opt" id="sell">Sell it<small>${money(value)}.${breaksWords(sim.breaks(game, p, null))} ${game.loan > sim.loanLimit({ ...game, planes: game.planes.filter((q) => q !== p) }) ? 'The bank may want some of its loan back.' : 'New planes always cost more.'}</small></button>
     ${extras ? `<h2 class="sub">In the shop, if you like</h2>${extras}` : ''}
     <div class="row"><button id="back">Back</button><button id="all">All planes</button></div>`,
   );
@@ -118,16 +118,19 @@ const months = (share) => {
   return n === 1 ? 'a month' : `${n} months`;
 };
 
+// A warning for a button that would cost you a contract
+export const breaksWords = (deals) =>
+  deals.length ? ` It breaks your contract with ${deals.map((o) => sim.KINDS[o.kind].who.toLowerCase()).join(' and ')}.` : '';
+
 // The two best other places for this plane, by what the whole airline would gain
-function couldGo(p, here) {
-  const game = app.game,
-    now = here ? here.adds : -sim.PARKED;
+function couldGo(p) {
+  const game = app.game;
   return sim
     .openPlaces(game)
     .filter((r) => r.id !== p.route && sim.fit(p.d, r).ok)
     .map((r) => {
       const v = sim.placeValue(game, p, r.id);
-      return { r, years: v.years, gain: v.adds - now };
+      return { r, years: v.years, gain: sim.changeBy(game, p, { route: r.id }), lost: sim.breaks(game, p, { route: r.id }) };
     })
     .sort((a, b) => b.gain - a.gain)
     .slice(0, 2);
