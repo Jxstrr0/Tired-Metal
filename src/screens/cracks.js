@@ -2,6 +2,7 @@
 // Owned by the metal fatigue work.
 import * as sim from '../sim/index.js';
 import * as sound from '../sound.js';
+import { save } from '../save.js';
 import { goToHangar, hangar, leanIn, leaveHangar, showMarks } from '../play/hangar.js';
 import { showAirline } from './airline.js';
 import { redesign } from './bench.js';
@@ -104,6 +105,7 @@ function choose(id, planes, all) {
   onTap('[data-all]', (b) => choose(id, planes, !!b.dataset.all));
   onTap('[data-how]', (b) => {
     sim.mend(app.game, group, id, b.dataset.how, t);
+    save();
     sound.good();
     showMarks();
     mended(b.dataset.how);

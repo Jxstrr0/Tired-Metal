@@ -41,6 +41,7 @@ export function showAirline() {
   if (game.year > sim.END_YEAR) return showEnd();
   if (app.mode !== 'map') goToMap();
   else showPlaces();
+  save(); // before any card: the flight that landed is kept, even if the game is closed on the card
   if (showNextCard()) return;
 
   const needs = sim.desk(game);
