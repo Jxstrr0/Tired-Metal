@@ -313,7 +313,7 @@ p + .wear .gauge {
   background: var(--white);
   box-shadow: 0 -1.5px var(--pale);
   display: grid;
-  grid-template-columns: repeat(4, 1fr) 2.6fr;
+  grid-template-columns: 1fr 1fr 2.6fr; /* two small ones, then the stripe */
   align-items: center;
 }
 .bar button:not(.go) {
@@ -333,6 +333,9 @@ p + .wear .gauge {
   margin-top: 2px;
   font-size: 13px;
   white-space: nowrap;
+}
+.bar.short {
+  grid-template-columns: 1fr 3.4fr;
 }
 /* Something came into the shop since you last looked. Never red: it isn't a warning, and nobody has to buy it */
 .bar .new::after {

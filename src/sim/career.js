@@ -4,7 +4,8 @@ import { age, fashion, worth } from './economy.js';
 import { market, START_YEAR } from './eras.js';
 import { forecast } from './manage.js';
 
-// Call after each flight, with its routes. Returns how many people flew. game.hall keeps one entry for each design that carried any:
+// Call after each flight, with its routes. Returns how many people flew. game.hall keeps one entry for each design
+// (shelve() in shelf.js adds it the day it's built):
 //   { mk, d (how it looked last), from, to (its first and last year), people, route (where it flew last) }
 export function remember(game, routes) {
   let people = 0;
@@ -13,15 +14,18 @@ export function remember(game, routes) {
       people += y.people;
       let h = game.hall.find((h) => h.mk === p.mk);
       if (!h) game.hall.push((h = { mk: p.mk, from: game.year, people: 0 }));
+      if (!h.people) h.from = game.year; // its first flight
       const { off, ...d } = p.d; // how it differed from the drawing doesn't show
-      Object.assign(h, { d, to: game.year, people: h.people + y.people, route: t.r.id });
+      if ((d.grown || 0) >= (h.d?.grown || 0)) h.d = d; // sisters may not all have had the same new parts
+      Object.assign(h, { to: game.year, people: h.people + y.people, route: t.r.id });
     }
   return people;
 }
 
 // Every design you flew, oldest first. An airline saved before the hall was kept shows the planes it still has.
 export function designs(game) {
-  if (game.hall.length) return [...game.hall].sort((a, b) => a.mk - b.mk);
+  const flew = game.hall.filter((h) => h.people);
+  if (flew.length) return flew.sort((a, b) => a.mk - b.mk);
   const seen = new Map();
   for (const p of game.planes)
     seen.set(p.mk, seen.get(p.mk) || { mk: p.mk, d: p.d, from: p.built, to: game.year - 1, people: 0, route: p.route });

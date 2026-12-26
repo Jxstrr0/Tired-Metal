@@ -4,6 +4,7 @@ import * as sound from '../sound.js';
 import { save } from '../save.js';
 import { showAirline } from './airline.js';
 import { showBench } from './bench.js';
+import { showModel } from './factory.js';
 import { mkNames } from './fleet.js';
 import { bindFixes, findFixes, fixButtons } from './lesson.js';
 import { track } from '../site/analytics.js';
@@ -12,39 +13,42 @@ import { onTap, sheet, show } from '../ui/sheet.js';
 import { side, wearWords } from '../ui/stripes.js';
 import { money, plural, whole } from '../util.js';
 
-const names = (rs) =>
+export const names = (rs) =>
   rs
     .map((r) => r.name)
     .join(', ')
     .replace(/, ([^,]*)$/, ' and $1');
 
 // `picked` holds the old planes going in as part payment. Nothing is picked until you pick it, and leaving forgets it.
-export function showBuild(picked = new Set()) {
-  const { game, design } = app,
+// `again` is a design from the shelf (sim/shelf.js), when you're ordering more of it. Without one it's what's on the drawing board.
+export function showBuild({ again, picked = new Set() } = {}) {
+  const { game } = app,
+    design = again?.d ?? app.design,
     price = sim.drawnPrice(design),
     all = (n) => sim.unitPrice(game, design, n) * n,
-    work = sim.engineering(game, design),
+    work = again ? 0 : sim.engineering(game, design),
     { sure, maybe } = sim.reach(game, design, sim.openPlaces(game)),
     gain = worth(picked),
     purse = game.cash + gain - work,
     max = Math.min(sim.roomLeft(game) + picked.size, Math.floor(purse / price + 1e-6));
   const why =
-    !sure.length && !maybe.length
-      ? "It can't fly any of your routes yet. Check the red numbers."
+    (again && sim.blocked(game, design)) ||
+    (!sure.length && !maybe.length
+      ? `It can't fly any of your routes${again ? ', so there would be nothing for it to do' : ' yet. Check the red numbers'}.`
       : sim.roomLeft(game) + picked.size < 1
         ? 'Your hangar is full. Sell a plane, trade one in, or build another hangar.'
         : max < 1
-          ? `One costs ${money(price + work)}${work ? ' with the engineering' : ''} and you have ${money(game.cash + gain)}${picked.size ? ' with the trade-in' : ''}. Make it cheaper, or fly another year first.`
-          : '';
+          ? `One costs ${money(price + work)}${work ? ' with the engineering' : ''} and you have ${money(game.cash + gain)}${picked.size ? ' with the trade-in' : ''}. ${again ? 'Fly' : 'Make it cheaper, or fly'} another year first.`
+          : '');
   const where = [
     sure.length && `It can fly to ${names(sure)}.`,
     maybe.length && `<b>It might not make it to ${names(maybe)}.</b> You'd find out when it's built.`,
   ];
-  const loose = sim.known(game, design).strong;
+  const [low, high] = again ? [0, 0] : sim.known(game, design).strong;
   const about = [
     `Each one costs ${money(price)}${work ? `, plus ${money(work)} once to engineer it` : ''}.`,
     ...where,
-    loose[1] - loose[0] > 0.2 && 'You never tested the wings.',
+    high - low > 0.2 && 'You never tested the wings.',
   ].filter(Boolean);
   // one to four, or as many as you're trading in
   const counts = [1, 2, 3, 4, ...(picked.size > 4 ? [picked.size] : [])].filter((n) => n <= max);
@@ -53,31 +57,34 @@ export function showBuild(picked = new Set()) {
     : 'Trade in old planes<small>Only the ones you pick. The rest keep flying.</small>';
   show(
     'build',
-    `<h1>${why ? 'Not yet' : 'How many?'}</h1><p>${why || about.join(' ')}</p>
+    `<h1>${why ? 'Not yet' : again ? `How many more ${sim.planeName(again)}?` : 'How many?'}</h1><p>${why || about.join(' ')}</p>
     ${why ? '' : counts.map((n) => `<button class="opt" data-n="${n}">${plural(n, 'plane')}<small>${money(all(n) + work)}, leaves ${money(purse - all(n))}</small></button>`).join('')}
     ${game.planes.length ? `<h2 class="sub">Part payment, if you like</h2><button class="opt ${picked.size ? 'on' : ''}" id="tr">${trade}</button>` : ''}
-    <div class="row"><button id="no">Back to the plane</button></div>`,
+    <div class="row"><button id="no">${again ? 'Back' : 'Back to the plane'}</button></div>`,
   );
-  onTap('#tr', () => showTradeIn(picked));
-  onTap('#no', () => showBench());
+  onTap('#tr', () => showTradeIn(picked, again));
+  onTap('#no', () => (again ? showModel(again.mk) : showBench()));
   onTap('[data-n]', (b) => {
     for (const p of picked) sim.sell(game, p);
+    const mk = again?.mk ?? ++game.mk;
     sim.spend(game, sim.DRAWING, work);
-    game.mk++;
-    sim.buy(game, design, +b.dataset.n, game.mk);
-    sim.built(game, design);
-    track('planes_built', { count: +b.dataset.n, design: game.mk, year: game.year, seats: design.seats });
-    game.home = design.fam;
-    app.brief = null;
-    deliver(maybe);
+    sim.buy(game, design, +b.dataset.n, mk);
+    if (!again) {
+      sim.shelve(game, design, mk);
+      sim.built(game, design);
+      game.home = design.fam;
+      app.brief = null;
+    }
+    track('planes_built', { count: +b.dataset.n, design: mk, year: game.year, seats: design.seats });
+    deliver(design, maybe);
   });
 }
 const worth = (planes) => [...planes].reduce((a, p) => a + sim.saleValue(app.game, p), 0);
 
 // Which old planes go in as part payment, one tap each
-function showTradeIn(picked) {
+function showTradeIn(picked, again) {
   const { game } = app,
-    again = app.view === 'trade',
+    was = app.view === 'trade',
     down = sheet.scrollTop;
   const row = (b) => {
     const { p } = b,
@@ -91,18 +98,18 @@ function showTradeIn(picked) {
     ${sim.planeBooks(game).map(row).join('')}
     <div class="row pay"><button class="go" id="ok">${picked.size ? `Trade in ${picked.size}<small>${money(worth(picked))} toward the new ones</small>` : 'Keep them all'}</button></div>`,
   );
-  if (again) sheet.scrollTop = down;
+  if (was) sheet.scrollTop = down;
   onTap('[data-pick]', (b) => {
     const p = game.planes.find((p) => p.id === +b.dataset.pick);
     if (!picked.delete(p)) picked.add(p);
-    showTradeIn(picked);
+    showTradeIn(picked, again);
   });
-  onTap('#ok', () => showBuild(picked));
+  onTap('#ok', () => showBuild({ again, picked }));
 }
 
 // The first one flies home, so you find out what it really weighs and drinks.
-function deliver(maybe) {
-  const { game, design } = app,
+function deliver(design, maybe) {
+  const { game } = app,
     news = [sim.learnWeight(game, design), sim.learnThirst(game, design)].filter(Boolean);
   sim.assign(game);
   sound.good();

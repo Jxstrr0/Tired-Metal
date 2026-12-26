@@ -223,10 +223,14 @@ async function years(tag = '') {
       console.log(`${v}: ${await text()}`);
     }
     if (v === 'end') break;
-    if (v === 'air' && looked !== (await year()) && (await page.locator('#tech.new').count())) {
+    if (v === 'air' && looked !== (await year()) && (await page.evaluate(() => TM.sim.newInShop(TM.app.game).length))) {
       looked = await year(); // something new in the shop: go in and look at one thing
       shopping = true;
-      await tap('#tech');
+      await tap('[data-side="factory"]');
+    } else if (v === 'factory') {
+      if (!seen.has('factory-cost')) await cost('the factory');
+      seen.add('factory-cost');
+      await tap(shopping ? '#tech' : '[data-side="air"]');
     } else if (v === 'tech' && shopping) {
       shopping = false;
       await tapFirst('[data-t]', '#a');
@@ -371,6 +375,9 @@ async function manage() {
   await run(0.1);
   await picture('deal');
   await see('#sign', 'air');
+  await see('[data-side="factory"]', 'factory');
+  await run(1);
+  await picture('factory');
   await see('#tech', 'tech');
   await tap('[data-b="deck"]');
   await see('[data-t="glass"]', 'item');
@@ -385,7 +392,8 @@ async function manage() {
   await see('#do', 'tech');
   must((await cash()) < had, 'the overhaul was free');
   await picture('shop');
-  await see('#a', 'air');
+  await see('#a', 'factory');
+  await shelf(see, cash);
   await see('#bank', 'bank');
   await page.evaluate(() => {
     const s = document.querySelector('#loan');
@@ -485,6 +493,28 @@ async function manage() {
   await picture('bench-many');
 }
 
+// The shelf: every design is still there, and ordering more of one leaves the fleet alone.
+async function shelf(see, cash) {
+  const planes = () => page.evaluate(() => TM.app.game.planes.length),
+    had = await planes(),
+    money = await cash(),
+    mk = await page.evaluate(() => TM.app.game.mk);
+  await see('[data-mk]', 'model');
+  await run(1);
+  await picture('model');
+  await cost('one design in the factory');
+  await see('#next', 'bench');
+  await see('#hud #back', 'factory');
+  await see('[data-mk]', 'model');
+  await see('#again', 'build');
+  await picture('order-more');
+  await see('[data-n="1"]', 'air');
+  must((await planes()) === had + 1, 'one more plane should have been ordered');
+  must((await cash()) < money, 'the new plane was free');
+  must((await page.evaluate(() => TM.app.game.mk)) === mk, 'more of the same is not a new design');
+  await page.evaluate(() => TM.app.game.planes.pop());
+}
+
 // Trading in only the planes you pick. Backing out forgets the pick, so a later "1 plane" can't sell the fleet.
 async function tradeIn(see) {
   const planes = () => page.evaluate(() => TM.app.game.planes.map((p) => p.id)),
@@ -544,8 +574,20 @@ async function rivals(see, cash) {
   await picture('order');
   await see('#des', 'bench');
   await picture('order-bench');
+  // a drawing that isn't built yet waits on the board while you go and look at the airline
+  await page.evaluate(() => {
+    TM.sim.built(TM.app.game, TM.app.design);
+    TM.set({ seats: 30 });
+  });
   await page.evaluate(() => TM.home());
-  await page.evaluate(() => TM.order('o'));
+  await see('[data-side="factory"]', 'factory');
+  await run(1);
+  await picture('factory-order');
+  await see('#des', 'bench');
+  must((await page.evaluate(() => TM.app.design.seats)) === 30, 'the drawing should still be on the board');
+  await page.evaluate(() => TM.home());
+  await see('[data-side="factory"]', 'factory');
+  await see('[data-order]', 'order');
   must(await page.locator('[data-p]').count(), 'none of our planes would do for the order');
   await see('[data-p]', 'promise');
   await picture('promise');

@@ -27,7 +27,7 @@
 //   log               { year, net, people } for each year flown       seed   for the dice
 //   goals             what you've reached: { a goal's id: the year }. See goals.js.
 //   spent             what went on repairs, new planes and the shop this year and last. See spent.js.
-//   hall              every design you've flown, for the ending. See career.js.
+//   hall              every design you've built, for the ending and the factory's shelf. See career.js and shelf.js.
 import { goodSpring, when } from './calendar.js';
 import { completeDesign, stats } from './design.js';
 import { metal } from './fatigue.js';

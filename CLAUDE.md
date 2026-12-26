@@ -43,6 +43,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `screens/fleet.js`, `screens/bank.js` | every plane on one list, lined up by route, earnings, costs or wear; where the money goes | airline management |
 | `sim/bank.js`, `sim/contracts.js` | the loan; jobs people pay for, each one a design brief | airline management |
 | `sim/overhaul.js`, `screens/overhaul.js` | one visit to the hangar for a plane you own: new metal, new parts, or both | airline management |
+| `sim/shelf.js`, `screens/factory.js` | every design you've built; the factory, one design's page, and the switch between the two sides | plane engineering |
 | `sim/rivals.js`, `screens/rival.js` | the other airlines: who comes where, and the share of the crowd each takes | rivals |
 | `sim/sales.js`, `screens/order.js` | rivals asking for planes, selling them your designs, and what happens if those crack | rivals |
 | `sim/goals.js`, `screens/goals.js` | what to aim for next, what's been reached, and what an airline is called by its worth | the build thread; any subject can add a goal |
@@ -167,6 +168,20 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 - `update.js`: the "new version" notice. `sw.js` always tries the network first, so an old copy only shows when you're offline.
 - Kelbo's private play page is the same files without two lines of `index.html`: the page policy and the visit counter at the end.
 
+## Two sides: Airline and Factory
+
+Kelbo (26 Dec 2026) wanted building planes and owning an airline to be easier to tell apart, and picked this.
+
+- **Airline** (over the map) is planes, routes, money and looking after metal. **Factory** (in the hangar, lamps on) is designing, testing, the Shop,
+  the shelf of designs and selling them. `sides()` (`screens/factory.js`) is the switch at the top of both. A new screen belongs to one side: its
+  Back button goes there, and it stands in that side's 3D place.
+- What needs the player on the airline side goes in `desk()`. Other airlines' plane orders are factory work: `orderLines()` (`sim/desk.js`). The small words
+  on the switch say when something is waiting over there.
+- **The shelf** (`shelf(game)`) has every design, with or without planes. `showBuild({ again })` orders more of one: no engineering bill, no new `mk`, and the
+  fleet isn't touched. A new design goes on it with `shelve()`. `redesign(msg, brief, at, from)` starts a new version from any design.
+- A drawing that isn't built waits on the board while you're elsewhere: the factory's red button carries on with it.
+- `goToMap()` and `showBench()` leave the hangar by themselves.
+
 ## Planes, routes and costs
 
 The player should be able to answer these at a glance: what planes do I have, where does each one fly, what does each earn and cost, and where does the
@@ -263,7 +278,7 @@ airliner's side. The same three stripes, amber, red and maroon, are the edge of 
   (`need`) are only for things that need the player this year, and only the first shows its small line. One you can turn down (`offer`) is pale.
 - **Buying is never mixed with upkeep** (Kelbo, 26 Dec 2026). What you can do without is in the Shop, or under a heading "In the shop, if you like",
   and wears its price as a tag (`priceTag`, `ui/stripes.js`). Repairs and bills never do. Nothing for sale pops up by itself: the January card only
-  names what's new, and the Shop button says New until you've been in (`newInShop`). A plane being fixed is "in the hangar", never "in the shop".
+  names what's new, and the Factory switch and its Shop button say New until you've been in (`newInShop`). A plane being fixed is "in the hangar", never "in the shop".
 - Bars are in `ui/stripes.js`: `checkBar` (how close to a limit), `trail` (a plane trailing its own three colours along a line), `wearBar`,
   `pullBar` (in the air) and `slider`, where the plane is the handle: call `follow(input)` as it moves. Always put the number or words beside one.
 - `side(p)` is a side-on picture of a plane. `play/portrait.js` takes it with the game's own renderer when nobody is touching the phone,

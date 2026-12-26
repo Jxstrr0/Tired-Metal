@@ -4,6 +4,7 @@ import * as sound from '../sound.js';
 import { save } from '../save.js';
 import { showAirline } from './airline.js';
 import { redesign } from './bench.js';
+import { showFactory } from './factory.js';
 import { mkNames } from './fleet.js';
 import { showOverhaul } from './overhaul.js';
 import { app } from '../state.js';
@@ -15,7 +16,7 @@ let branch = 'engines';
 
 let fresh = []; // the ids that came in since the last visit
 
-// Walk into the shop: it opens at the newest thing, and that's the last you hear of it on the airline screen.
+// Walk into the shop: it opens at the newest thing, and that's the last you hear of it on the switch between the two sides.
 export function showShop() {
   const { game } = app,
     items = sim.newInShop(game);
@@ -51,7 +52,7 @@ export function showTech(msg) {
       })
       .join(
         '',
-      )}${branch === 'hangar' ? hangarForSale(game) : ''}${game.planes.some((p) => sim.refits(game, p.d).length) ? '<h2 class="sub">For planes you own</h2><button class="opt" id="old">Overhaul a plane you own<small>New parts go on it, if the frame has room. Cheaper than a new plane.</small></button>' : ''}<div class="row"><button class="go" id="a">Back to the airline</button></div>`,
+      )}${branch === 'hangar' ? hangarForSale(game) : ''}${game.planes.some((p) => sim.refits(game, p.d).length) ? '<h2 class="sub">For planes you own</h2><button class="opt" id="old">Overhaul a plane you own<small>New parts go on it, if the frame has room. Cheaper than a new plane.</small></button>' : ''}<div class="row"><button class="go" id="a">Back to the factory</button></div>`,
   );
   $('.tabs .on').scrollIntoView({ block: 'nearest', inline: 'center' });
   onTap('[data-b]', (b) => {
@@ -66,7 +67,7 @@ export function showTech(msg) {
     showTech('Your new hangar is ready.');
   });
   onTap('#old', () => showRefits());
-  onTap('#a', showAirline);
+  onTap('#a', showFactory);
 }
 
 // One item: what it gives, what it costs you, and whether waiting would be cheaper.

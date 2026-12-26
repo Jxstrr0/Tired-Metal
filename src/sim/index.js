@@ -24,6 +24,7 @@ export * from './project.js';
 export * from './rivals.js';
 export * from './sales.js';
 export * from './repairs.js';
+export * from './shelf.js';
 export * from './spent.js';
 export * from './tech.js';
 export * from './wear.js';
