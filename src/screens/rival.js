@@ -7,6 +7,7 @@ import { showAirline, signed } from './airline.js';
 import { redesign } from './bench.js';
 import { showPlace } from './place.js';
 import { app } from '../state.js';
+import { icon } from '../ui/icons.js';
 import { onTap, show } from '../ui/sheet.js';
 import { plural, whole } from '../util.js';
 
@@ -17,7 +18,7 @@ export function rivalButton(line) {
   const c = sim.contest(app.game, line);
   if (!c) return '';
   const { name, colors } = sim.rivalOf(c.s);
-  return `<button class="need rival" id="rival"><i class="who" style="background:${colors[0]}"></i>${name} ${c.coming ? `is coming in ${c.s.from}` : `takes ${sim.inTen(c.share)} people`}<small>${edge(c)}</small></button>`;
+  return `<button class="opt rival" id="rival"><i class="who" style="background:${colors[0]}"></i><span>${name} ${c.coming ? `is coming in ${c.s.from}` : `takes ${sim.inTen(c.share)} people`}<small>${edge(c)}</small></span>${icon('go', 16)}</button>`;
 }
 // The main reason people pick one airline over the other
 const edge = (c) =>
@@ -51,7 +52,7 @@ export function showRival(id) {
     ${mine ? `<button class="opt ${c.slower ? 'go' : ''}" id="fast">Design something faster<small>Opens the bench at ${r.name}, with ${whole(target(c))} km/h to beat.</small></button>` : ''}
     ${harder ? `<button class="opt" id="flat">Fly it flat out<small>${name} would take ${sim.inTen(harder.share)}. ${signed(harder.gain)} a year for you, and the metal tires faster.</small></button>` : ''}
     <button class="opt" id="place">${mine ? `See your planes at ${r.name}` : `See ${r.name}`}<small>${mine ? 'Another plane means more flights, and people like that.' : 'What it asks of a plane, and which of yours could go.'}</small></button>
-    <div class="row"><button class="alt" id="back">Back</button></div>`,
+    <div class="row"><button id="back">Back</button></div>`,
   );
   onTap('#fast', () => {
     app.route = id;

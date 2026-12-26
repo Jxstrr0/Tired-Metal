@@ -13,6 +13,9 @@ export function wakeView(seconds = 3) {
   awakeUntil = Math.max(awakeUntil, performance.now() + seconds * 1000);
 }
 
+// Milliseconds since the last touch
+export const sinceTouch = () => performance.now() - touchedAt;
+
 function touched() {
   touchedAt = performance.now();
   wakeView();

@@ -13,8 +13,9 @@ import { cutEngine } from '../play/flight.js';
 import { track } from '../site/analytics.js';
 import { app, lens } from '../state.js';
 import * as THREE from 'three';
-import { $, hud, onTap, paintHud, say, sheet, show, tags } from '../ui/sheet.js';
-import { clamp, money, whole } from '../util.js';
+import { pullBar, side } from '../ui/stripes.js';
+import { $, hud, onTap, paintHud, say, sheet, show, tags, turnTo } from '../ui/sheet.js';
+import { clamp, money, tiny, whole } from '../util.js';
 
 export function startYear() {
   sheet.innerHTML = '';
@@ -26,21 +27,16 @@ export function startYear() {
   app.flight.run = sim.expected(app.game); // what the cash counter climbs by
   fleet.forEach((f) => (f.tr = null));
   paintHud();
-  hud.querySelector('.pill').textContent = app.game.year;
 }
 
 export function yearTick(dt) {
   app.clock += dt;
   placeFleet(dt, true);
   const k = clamp(app.clock / 6.5, 0, 1),
-    c = $('#cash');
-  if (c) c.textContent = money(app.flight.cash + app.flight.run * k);
-  const pill = hud.querySelector('.pill');
-  if (pill)
-    pill.textContent =
-      ['Winter', 'Spring', 'Summer', 'Fall'][Math.min(3, Math.floor(k * 4))] +
-      ' ' +
-      (app.game.year - (app.report ? 1 : 0));
+    season = $('#season');
+  turnTo('cash', money(app.flight.cash + app.flight.run * k));
+  turnTo('when', `${app.game.year - (app.report ? 1 : 0)}`);
+  if (season) season.textContent = ['Winter', 'Spring', 'Summer', 'Fall'][Math.min(3, Math.floor(k * 4))];
   if (k > 0.55 && !app.report) {
     app.report = sim.flyYear(app.game);
     const bad = app.report.ev[0],
@@ -149,24 +145,28 @@ export function startStorm(e) {
     torn: false,
     last: null,
   };
-  app.mode = 'storm';
-  app.view = 'storm';
   app.clock = 0;
   lens.snap = true;
   sound.thunder();
+  const top = (app.flight.top = Math.max(5, e.hit * 1.1, e.limit * 1.1));
+  const held = e.type === 'held';
+  show(
+    'storm',
+    `<h2>Storm over ${e.r.name}</h2>${pullBar({ top, red: held && e.limit }, held ? '<span></span><span class="bad">Wings break in the red</span>' : '')}`,
+    'storm',
+  );
   hud.innerHTML = '';
-  sheet.innerHTML = `<h2>Storm over ${e.r.name}</h2>`;
 }
 
 export function showStormResult() {
   const e = app.flight.ev,
     H = {
       held: [
-        `It held ${e.hit.toFixed(1)} g`,
+        `It held ${e.hit.toFixed(1)}\u00a0g`,
         `The wings are good for ${e.limit.toFixed(1)}. Everyone clapped when it landed.`,
       ],
       torn: [
-        `The storm hit ${e.hit.toFixed(1)} g`,
+        `The storm hit ${e.hit.toFixed(1)}\u00a0g`,
         `The wings were only good for ${e.limit.toFixed(1)}. The crew got it down and everyone walked away. The repair costs ${money(e.bill || 0)}, with braces added.`,
       ],
       failed: [sim.JOINTS[e.joint || 'wing'].breaks, brokenText(e)],
@@ -227,24 +227,49 @@ export function showReport() {
   if (un && tips.length < 2) tips.push(`Nobody flies ${un.r.name} yet.`);
   show(
     'report',
-    `<h1>${y}: ${r.net >= 0 ? 'you made' : 'you lost'} ${money(Math.abs(r.net))}</h1><ul class="lines">${r.routes
-      .filter((x) => x.planes.length)
-      .map((x) => `<li><span>${x.r.name}</span><b class="${x.profit < 0 ? 'neg' : ''}">${money(x.profit)}</b></li>`)
-      .join('')}${r.lines
-      .filter((l) => l.what !== 'Routes' && Math.abs(l.amount) >= 0.05)
-      .map((l) => `<li><span>${l.what}</span><b class="${l.amount < 0 ? 'neg' : ''}">${money(l.amount)}</b></li>`)
-      .join('')}</ul>${tips
+    `<p class="made">In ${y} you ${r.net >= 0 ? 'made' : 'lost'}</p><h1 class="sum${r.net < 0 ? ' bad' : ''}">${money(Math.abs(r.net))}</h1>
+    ${best(r) ? side(best(r)) : ''}${earned(r)}${costs(r)}${tips
       .slice(0, 2)
       .map((x) => `<p>${x}</p>`)
-      .join(
-        '',
-      )}<div class="row"><button class="alt" id="re">Redesign</button><button class="go" id="nx">${app.game.year > sim.END_YEAR ? 'See how you did' : 'On to ' + app.game.year}</button></div>`,
+      .join('')}
+    <div class="row"><button class="go" id="nx">${app.game.year > sim.END_YEAR ? 'See how you did' : 'On to ' + app.game.year}</button><button id="re">Redesign</button></div>`,
   );
   if (app.game.year > sim.END_YEAR) $('#re').remove();
   track('year_flown', { year: y, planes: app.game.planes.length, places: r.routes.filter((x) => x.planes.length).length, made_money: r.net >= 0 });
   onTap('#nx', showAirline);
   onTap('#re', () => redesign());
   save();
+}
+
+// The plane that flies your best route
+const best = (r) => flownRoutes(r).sort((a, b) => b.profit - a.profit)[0]?.planes[0][0];
+const flownRoutes = (r) => r.routes.filter((x) => x.planes.length);
+
+// Routes that made money, as bars from the edge of the screen. The stripes' own colours run down the list, amber to maroon.
+const PAINT = ['#f6a01a', '#ef7f1a', '#dd5215', '#d93a16', '#bf2f1d', '#a92629', '#8b1c31', '#6d1539'];
+function earned(r) {
+  const list = flownRoutes(r)
+      .filter((x) => x.profit >= 0)
+      .sort((a, b) => b.profit - a.profit),
+    top = Math.max(0.1, list[0]?.profit);
+  const bar = ({ r, profit }, i) => {
+    const v = profit / top,
+      name = v > 0.6 ? [r.name, ''] : ['', `<span>${r.name}</span>`], // a short bar has its name beside it
+      paint = Math.round((i * (PAINT.length - 1)) / Math.max(PAINT.length - 1, list.length - 1));
+    return `<li><u style="--v:${v.toFixed(3)};background:${PAINT[paint]};color:${paint < 2 ? 'var(--ink)' : '#fff'}">${name[0]}</u>${name[1]}<b>${money(profit)}</b></li>`;
+  };
+  return list.length ? `<ul class="earned" style="--tall:${list.length > 9 ? 30 : 36}px">${list.map(bar).join('')}</ul>` : '';
+}
+
+// Where the rest went, and anything else that came in
+function costs(r) {
+  const lost = flownRoutes(r)
+      .filter((x) => x.profit < 0)
+      .map((x) => ({ what: x.r.name, amount: x.profit })),
+    list = [...lost, ...r.lines.filter((l) => l.what !== 'Routes')].filter((l) => !tiny(l.amount));
+  return list.length
+    ? `<ul class="costs">${list.map((l) => `<li><span>${l.what}</span><b class="${l.amount < 0 ? 'neg' : ''}">${money(l.amount)}</b></li>`).join('')}</ul>`
+    : '';
 }
 
 // What the other airlines did this year, only where it touches you

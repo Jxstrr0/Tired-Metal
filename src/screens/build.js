@@ -46,7 +46,7 @@ export function showBuild() {
   ].filter(Boolean);
   show(
     'build',
-    `<h1>${why ? 'Not yet' : 'How many?'}</h1><p>${why || about.join(' ')}</p>${old.length ? `<button class="opt" id="tr">${app.trade ? '✓ Trading in' : 'Trade in'} the old ${old.length === 1 ? 'plane' : 'planes'}<small>Worth ${money(old.reduce((a, p) => a + sim.saleValue(game, p), 0))} toward the new ones.</small></button>` : ''}${why ? '' : Array.from({ length: Math.min(max, 4) }, (_, i) => `<button class="opt" data-n="${i + 1}">${plural(i + 1, 'plane')}<small>${money(all(i + 1) + work)}, leaves ${money(purse - all(i + 1))}</small></button>`).join('')}<div class="row"><button class="alt" id="no">Back to the plane</button></div>`,
+    `<h1>${why ? 'Not yet' : 'How many?'}</h1><p>${why || about.join(' ')}</p>${old.length ? `<button class="opt" id="tr">${app.trade ? '✓ Trading in' : 'Trade in'} the old ${old.length === 1 ? 'plane' : 'planes'}<small>Worth ${money(old.reduce((a, p) => a + sim.saleValue(game, p), 0))} toward the new ones.</small></button>` : ''}${why ? '' : Array.from({ length: Math.min(max, 4) }, (_, i) => `<button class="opt" data-n="${i + 1}">${plural(i + 1, 'plane')}<small>${money(all(i + 1) + work)}, leaves ${money(purse - all(i + 1))}</small></button>`).join('')}<div class="row"><button id="no">Back to the plane</button></div>`,
   );
   onTap('#tr', () => {
     app.trade = !app.trade;

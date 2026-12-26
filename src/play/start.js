@@ -21,7 +21,7 @@ const FADE = 500; // ms, as in css/menu.css
 export const start = { scene: null }; // only there while you're on the page
 let hall,
   still = false, // the camera stays put until the still picture has faded
-  slide = 0; // how far the picture has moved to make room for the words, in pixels: up and down, or across a wide screen
+  slide = [0, 0]; // how far the picture has moved to make room for the words, in pixels: across (on a wide screen) and down
 const from = new THREE.Vector3(),
   look = new THREE.Vector3(),
   spot = new THREE.Spherical();
@@ -41,7 +41,8 @@ export function parkInHangar() {
   say('');
   sound.engine(0);
   app.mode = 'start';
-  app.clock = slide = 0;
+  app.clock = 0;
+  slide = [0, 0];
   Object.assign(lens, { orbit: 0, tilt: 0, zoom: 1 });
   uncover(hall);
 }
@@ -94,15 +95,15 @@ export function startTick(dt) {
   camera.fov = view.fov;
   camera.clearViewOffset();
   camera.updateMatrixWorld();
-  const to = wide ? W * 0.16 : middle() - planeAt(H);
-  if (!still) slide = calm ? to : slide + (to - slide) * (1 - Math.exp(-dt * 2.5));
-  camera.setViewOffset(W, H, wide ? -slide : 0, wide ? 0 : -slide, W, H);
+  const to = [wide ? W * 0.1 : 0, middle(wide) - planeAt(H)];
+  if (!still) slide = slide.map((at, i) => (calm ? to[i] : at + (to[i] - at) * (1 - Math.exp(-dt * 2.5))));
+  camera.setViewOffset(W, H, -slide[0], -slide[1], W, H);
   hall.show(camera);
 }
 
 // The middle of the space between the title and the buttons, wherever they end up on this phone. Settings and Help have
-// neither, so there it's what the panel leaves.
-const middle = () =>
-  (($('#title')?.getBoundingClientRect().bottom ?? 0) + ($('#doors') ?? $('#sheet')).getBoundingClientRect().top) / 2;
+// neither, so there it's what the panel leaves. On a wide screen the title is beside the plane, not above it.
+const middle = (wide) =>
+  (((!wide && $('#sheet .title')?.getBoundingClientRect().bottom) || 0) + ($('#doors') ?? $('#sheet')).getBoundingClientRect().top) / (wide ? 1.7 : 2);
 // and how far down the screen the plane is
 const planeAt = (H) => ((1 - from.set(0, app.plane.H, 0).project(camera).y) / 2) * H;

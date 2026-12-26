@@ -2,7 +2,7 @@
 import { camera, strip } from './stage.js';
 import { app, lens, stage } from '../state.js';
 import * as THREE from 'three';
-import { sheet } from '../ui/sheet.js';
+import { covers } from '../ui/sheet.js';
 import { calm } from '../util.js';
 
 const look = new THREE.Vector3();
@@ -15,10 +15,10 @@ const covered = { left: 0, bottom: 0 };
 let placed = false;
 export function room(dt) {
   const wide = innerWidth >= 900,
-    tall = sheet.offsetHeight,
+    tall = covers(),
     k = !placed || calm ? 1 : 1 - Math.exp(-dt * 11);
   placed = true;
-  covered.left += ((wide && tall ? 460 : 0) - covered.left) * k;
+  covered.left += ((wide && tall ? 467 : 0) - covered.left) * k;
   covered.bottom += ((wide ? 0 : tall) - covered.bottom) * k;
   return covered;
 }
@@ -27,7 +27,7 @@ export function moveCamera(dt) {
   const W = innerWidth,
     H = innerHeight,
     wide = W >= 900,
-    sh = sheet.offsetHeight,
+    sh = covers(),
     onMap = app.mode === 'map' || app.mode === 'year';
   const { left, bottom } = room(dt);
   if (onMap) return stage.map.aim(camera, W, H, { left, bottom }, dt);

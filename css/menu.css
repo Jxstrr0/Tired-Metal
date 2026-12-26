@@ -1,106 +1,165 @@
-/* The start page: the title up in the dark roof, the plane in the middle, and the buttons under your thumb. The sheet covers the
-   whole screen here, but only its buttons catch a touch, so you can still turn the view. */
-#sheet[data-view='start'] {
-  top: 0;
-  max-height: none;
-  max-width: none;
+/* The start page. The three stripes painted on every plane sweep down the right edge and widen into the buttons, with the
+   hangar behind. The sheet covers the whole screen here, but only its buttons catch a touch, so you can still turn the view. */
+#panel[data-view='start'] #sheet,
+#boot {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 12px;
-  border-radius: 0;
-  padding: calc(26px + env(safe-area-inset-top, 0px)) 20px calc(8px + env(safe-area-inset-bottom, 0px));
-  background: linear-gradient(#14243ab3, #14243a66 30%, #14243a00 42%, #14243a00 58%, #14243ab8);
-  pointer-events: none;
+  padding: 0;
+  overflow: hidden;
+  background: linear-gradient(#1b0512d9, #1b051200 44%);
 }
-#sheet[data-view='start'] :is(button, a) {
-  pointer-events: auto;
+.title {
+  padding: calc(34px + env(safe-area-inset-top, 0px)) var(--side) 0;
+  color: #fff;
 }
-#title,
-#boot {
-  text-align: center;
+.title,
+.band {
+  --side: calc(20px + env(safe-area-inset-left, 0px));
 }
-#title h1,
-#boot h1 {
+.title h1 {
+  width: min-content;
   margin: 0;
   color: #fff;
-  font-size: min(25vw, 15vh, 128px);
-  line-height: 0.82;
-  letter-spacing: -0.01em;
-  text-transform: uppercase;
-}
-/* A crack through the letters: the shape that's left is everything except the crack */
-#title h1,
-#boot h1 {
-  --crack: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath fill-rule='evenodd' d='M0 0H100V100H0zM101 72.5L93 78 88 71.5 79 82 73 74.5 62 85.4 61.4 84.6 73 71 79 77.5 88 66.5 93 72.5 101 66z'/%3E%3C/svg%3E");
+  font: 400 min(18.5vw, 11vh, 104px) / 0.92 var(--title);
+  letter-spacing: 0;
+  /* A crack through the letters, stopped by a drilled hole: the shape that's left is everything else */
+  --crack: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 804 574' preserveAspectRatio='none'%3E%3Cpath fill-rule='evenodd' d='M0 0H804V574H0zM817 409L740 464L729 438L652 488L632 452L544 495L518 460L465 464A12 12 0 1 0 465 472L518 468L544 505L632 464L652 502L729 454L740 480L817 427z'/%3E%3C/svg%3E");
   -webkit-mask: var(--crack) 0 0 / 100% 100% no-repeat;
   mask: var(--crack) 0 0 / 100% 100% no-repeat;
 }
-#title h1 {
-  width: min-content;
-  margin: 0 auto;
-}
-#boot h1 {
-  width: min-content;
-}
-#title p {
-  margin: 12px auto 0;
-  max-width: 300px;
+.title p {
+  margin: 8px 0 0 3px;
+  max-width: 250px;
   color: #fff;
-  font-weight: 600;
+  font-size: 16px;
   line-height: 1.3;
-  text-wrap: balance;
-  text-shadow: 0 1px 6px #0b0d0d99;
 }
 @media (max-height: 700px) {
-  #title p {
+  .title p {
     display: none; /* the plane needs the room more */
   }
 }
-#doors {
-  width: 100%;
-  max-width: 520px;
-  margin: 0 auto;
-}
-#doors > button {
-  width: 100%;
-  margin-top: 8px;
-}
-#doors > .need {
-  border-radius: 7px;
-}
-#doors .go {
-  min-height: 62px;
-  font-size: 26px;
-  line-height: 1.1;
-}
-#doors button small {
-  display: block;
-  font:
-    600 15px/1.25 Barlow,
-    Arial,
-    sans-serif;
-}
-#doors .row {
-  margin-top: 8px;
-}
-#doors .foot {
+
+/* One stripe. Its ::before is the part that sweeps up the right edge, over the stripe above it */
+.band {
+  position: relative;
   color: #fff;
+  background: var(--stripe);
+}
+.band::before {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: calc(100% - 1px);
+  width: min(var(--reach) * 1%, var(--reach) * 9px);
+  height: var(--climb);
+  background: var(--stripe);
+  clip-path: polygon(0% 100%, 10.6% 99.8%, 20.2% 99.2%, 28.8% 98.3%, 36.5% 96.9%, 43.4% 95.1%, 49.5% 92.9%, 54.9% 90.2%, 59.7% 87.1%, 63.9% 83.5%, 67.6% 79.4%, 70.9% 74.9%, 73.9% 69.8%, 76.6% 64.2%, 79% 58%, 100% 0%, 100% 100%);
+  pointer-events: none;
+}
+.band.amber {
+  --stripe: var(--amber);
+  --reach: 49;
+  --climb: 190px;
+  color: var(--ink);
+}
+.band.red {
+  --stripe: var(--red);
+  --reach: 41;
+  --climb: 172px;
+}
+.band.maroon {
+  --stripe: var(--maroon);
+  --reach: 33;
+  --climb: 120px;
+  padding: 8px var(--side) calc(12px + env(safe-area-inset-bottom, 0px));
+}
+.band > .big {
+  display: block;
+  width: 100%;
+  min-height: 68px;
+  padding: 10px 40% 12px var(--side);
+  border-radius: 0;
+  color: inherit;
+  box-shadow: none;
+  font: 400 27px/1.1 var(--title);
+  text-align: left;
+}
+.band > .big:active:enabled {
+  transform: translateX(6px);
+}
+.band > .big:focus-visible {
+  outline-offset: -6px;
+}
+.band.amber > .big {
+  min-height: 84px;
+  padding-right: var(--side);
+  font-size: 36px;
+}
+.band .big small {
+  display: block;
+  margin-top: 5px;
+  font: 600 15px/1.1 var(--text);
+}
+.band.amber small {
+  max-width: 74%; /* clear of the red sweeping past */
+}
+.band.thin {
+  height: 30px;
+  margin-bottom: -12px; /* tucked under the next one, so no gap opens when they roll */
+}
+/* A nudge, on a tab that sticks out from the left edge */
+#due {
+  display: block;
+  min-height: 0;
+  margin: 0 0 12px;
+  padding: 9px 24px 10px var(--side, 20px);
+  border-radius: 0 29px 29px 0;
+  color: var(--ink);
+  background: var(--white);
+  box-shadow: none;
+  font: 600 17px/1.2 var(--text);
+  text-align: left;
+}
+#due small {
+  display: block;
+  color: var(--soft);
+  font: 400 14px/1.25 var(--text);
+}
+/* Saves, Settings and Help */
+.trio {
+  display: flex;
+  gap: 6px;
+  margin-left: -12px;
+}
+.trio button:focus-visible {
+  outline-color: #fff;
+}
+.trio button {
+  min-height: 48px;
+  padding: 0 12px;
+  color: #fff;
+  box-shadow: none;
+  font: 600 18px/1 var(--text);
+}
+.band .foot {
+  margin: 2px 0 0;
+  color: #f0d5de;
+  text-align: left;
+  font-size: 13px;
 }
 @media (min-width: 900px) {
-  #sheet[data-view='start'] {
-    left: 0;
-    bottom: 0;
-    width: 520px;
-    padding: 48px;
-    background: linear-gradient(90deg, #14243a80, #14243a00);
+  .title,
+  .band,
+  #doors {
+    --side: 48px;
   }
-  #title h1,
-  #title p {
-    margin-left: 0;
-    text-align: left;
+  .title {
+    padding-top: 40px;
   }
 }
+
 /* A still picture of the hangar, in front of the 3D until that's ready. It shows 1.3 times the height the camera does, so
    the two line up (tools/world/still.mjs). */
 #still {
@@ -113,77 +172,50 @@
 #still.gone {
   opacity: 0;
 }
-/* Loading: the same hangar and the same title in the same place, so nothing jumps when the plane appears */
+/* Loading: the same hangar, title and stripes in the same places. The stripes sit low and roll until the game is ready, then
+   rise into the buttons (rise() in screens/menu.js). Nobody knows how long a download takes, so it doesn't pretend to. */
 #boot {
-  place-content: space-between center;
-  justify-items: center;
-  padding: calc(26px + env(safe-area-inset-top, 0px)) 20px calc(34px + env(safe-area-inset-bottom, 0px));
-  background: linear-gradient(#14243ab3, #14243a66 30%, #14243a00 42%, #14243a00 58%, #14243ab8); /* as on the start page */
   transition: opacity 0.4s;
 }
 #boot.gone {
   opacity: 0;
   pointer-events: none;
 }
-#boot p {
-  margin: 10px auto 0;
-  max-width: 300px;
+#boot .thin {
+  animation: roll 0.9s ease-in-out infinite alternate;
+}
+#boot .red {
+  animation-delay: -0.45s;
+}
+#boot .maroon {
+  padding-top: 16px;
+  padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+}
+#bootmsg {
+  margin: 0;
+  max-width: 420px;
   color: #fff;
-  font-weight: 600;
+  font: 600 17px/1.35 var(--text);
 }
-#boot .dl {
-  margin: 0 auto;
-  fill: none;
-  stroke: #fff;
-  stroke-linecap: round;
-}
-#boot :is(.rim, .face) {
-  fill: #14243a;
-  stroke: none;
-}
-/* a dial whose needle keeps hunting. Nobody knows how long a download takes, so it doesn't pretend to */
-#boot .hand {
-  transform-origin: 50% 50%;
-  animation: hunt 1.6s ease-in-out infinite alternate;
-}
-@keyframes hunt {
-  from {
-    transform: rotate(-70deg);
-  }
-  40% {
-    transform: rotate(10deg);
-  }
-  60% {
-    transform: rotate(-12deg);
-  }
+@keyframes roll {
   to {
-    transform: rotate(75deg);
+    transform: translateY(-9px);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  #boot .hand {
+  #boot .thin {
     animation: none;
-  }
-}
-@media (min-width: 900px) {
-  #boot {
-    place-content: space-between start;
-    justify-items: start;
-    padding: 48px;
   }
 }
 
 /* Settings */
 .set {
   padding: 12px 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--pale);
 }
 .set b {
   display: block;
-  font:
-    700 21px/1.15 'Barlow Condensed',
-    Arial,
-    sans-serif;
+  font: 600 18px/1.2 var(--text);
 }
 .set small {
   display: block;
@@ -210,8 +242,19 @@
   overflow: hidden;
 }
 .long {
-  overflow-y: auto;
+  margin: 0 calc(-1 * var(--side));
+  padding: 0 var(--side); /* so stripes still reach the edge */
+  overflow: hidden auto;
   scrollbar-width: none;
+  touch-action: pan-y;
+  --fade: linear-gradient(#000 calc(100% - 22px), #0000);
+  -webkit-mask: var(--fade);
+  mask: var(--fade);
+}
+.long::after {
+  content: '';
+  display: block;
+  height: 18px; /* room for the last line to clear the fade */
 }
 .done {
   flex: none;
@@ -227,11 +270,6 @@
 }
 #sheet[data-view='help'] h2 {
   margin-top: 12px;
-}
-/* The start page's row of three, Saves, Settings and Help */
-.trio button {
-  padding: 0 6px;
-  font-size: 19px;
 }
 .foot {
   margin: 12px 0 0;
@@ -252,20 +290,17 @@
 textarea {
   width: 100%;
   padding: 10px 12px;
-  border: 2px solid var(--line);
+  border: 2px solid var(--pale);
   border-radius: 8px;
   resize: none;
   color: var(--ink);
-  background: #f5f8fb;
-  font:
-    500 16px/1.35 Barlow,
-    Arial,
-    sans-serif;
+  background: #fff;
+  font: 400 16px/1.35 var(--text);
   overflow-wrap: anywhere;
 }
 textarea:focus-visible,
 a:focus-visible {
-  outline: 3px solid #f28a1e;
+  outline: 3px solid var(--ink);
   outline-offset: 2px;
 }
 textarea,
@@ -276,9 +311,6 @@ textarea,
 }
 #sheet .code {
   color: var(--ink);
-  font:
-    700 26px/1.2 'Barlow Condensed',
-    Arial,
-    sans-serif;
+  font: 600 24px/1.2 var(--text);
   letter-spacing: 0.04em;
 }
