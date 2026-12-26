@@ -61,6 +61,8 @@ function wheel(kit, x, y, z, R, W, fat, low) {
     }
 }
 
+// A leg comes as its strut, and one shape for the wheels on each axle, so they can turn: { strut, axles: [{ shape, x, y, R }] }
+
 // One leg made of Blender's parts: a strut that's stretched to the right length, and its wheels.
 function model(p, { drop, wheels = 2, axles = 1, steer = false, k = 1, brace = 1 }) {
   const { m, ink } = p,
@@ -89,12 +91,13 @@ function model(p, { drop, wheels = 2, axles = 1, steer = false, k = 1, brace = 1
   };
   kit.put(part(`leg_${fork ? 'fork' : 'twin'}_${steer ? 'nose' : 'main'}`), { inks: ink, at: [0, -drop, 0], scale: S, fit });
   const tyre = part(fat ? 'wheel_fat' : 'wheel_thin');
-  for (const x of axles === 1 ? [0] : [R * 1.12, -R * 1.12])
-    for (const z of fork ? [0] : [-gap, gap]) kit.put(tyre, { inks: ink, at: [x, -drop, z], scale: [R, R, W] });
+  const rolling = p.kit();
+  for (const z of fork ? [0] : [-gap, gap]) rolling.put(tyre, { inks: ink, at: [0, 0, z], scale: [R, R, W] });
+  const shape = rolling.geometry();
   if (axles > 1)
     for (const x of [R * 1.12, -R * 1.12]) kit.rod([x, -drop, -gap], [x, -drop, gap], 0.055 * S, STEEL);
   if (axles > 1) kit.rod([R * 1.12, -drop, 0], [-R * 1.12, -drop, 0], 0.085 * S, WHITE);
-  return kit.geometry();
+  return { strut: kit.geometry(), axles: (axles === 1 ? [0] : [R * 1.12, -R * 1.12]).map((x) => ({ shape, x, y: -drop, R })) };
 }
 
 // One leg. axle: height of the wheel centre below the hinge. pairs: how many axles.
@@ -109,7 +112,9 @@ function simpleLeg(m, { drop, wheels = 2, axles = 1, lean = 0, brace = 1, steer 
   const gap = W * 0.5 + t * 1.5,
     zs = wheels === 1 ? [0] : [-gap, gap],
     xs = axles === 1 ? [0] : [R * 1.12, -R * 1.12];
-  for (const x of xs) for (const z of zs) wheel(kit, x, y, z, R, W, fat, low);
+  // far away they don't turn, so they're part of the strut
+  const rolling = low ? kit : new Kit();
+  for (const x of low ? xs : [0]) for (const z of zs) wheel(rolling, x, low ? y : 0, z, R, W, fat, low);
   for (const x of xs) kit.rod([x, y, zs[0] - W * 0.3], [x, y, zs.at(-1) + W * 0.3], t * 0.6, STEEL);
   if (axles > 1) kit.rod([xs[0], y, 0], [xs[1], y, 0], t * 0.95, WHITE);
   const half = wheels === 1 ? W * 0.5 + t : 0; // a single wheel hangs in a fork
@@ -142,7 +147,8 @@ function simpleLeg(m, { drop, wheels = 2, axles = 1, lean = 0, brace = 1, steer 
       c.rotateY(Math.PI / 2);
       kit.add(c, { color: '#fffbe6', rough: 0.05, at: [t * 2.1, mid + t * 3, s * t * 1.5] });
     }
-  return kit.geometry();
+  const shape = low ? null : rolling.geometry();
+  return { strut: kit.geometry(), axles: low ? [] : xs.map((x) => ({ shape, x, y, R })) };
 }
 
 const leg = (p, how) => (p.far || !part('wheel_fat') ? simpleLeg(p.m, { ...how, low: p.far }) : model(p, how));
@@ -174,10 +180,14 @@ export function addGear(p, bodyPaint) {
     { L, r, b, H, root, wx } = m,
     gear = p.group(p.plane),
     wheels = [];
-  const stand = (shape, x, y, z, fold) => {
+  const stand = ({ strut, axles }, x, y, z, fold) => {
     const g = p.group(gear, x, y, z);
-    g.add(p.mesh(shape, parts()));
-    g.userData.fold = fold;
+    g.add(p.mesh(strut, parts()));
+    g.userData = { fold, axles: axles.map((q) => Object.assign(p.mesh(q.shape, parts()), { userData: { R: q.R } })) };
+    g.userData.axles.forEach((o, i) => {
+      o.position.set(axles[i].x, axles[i].y, 0);
+      g.add(o);
+    });
     wheels.push(g);
   };
   const x = m.low ? wx - root * 0.42 : wx - L * 0.055,

@@ -89,7 +89,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
   their skin by `hang()` (`view/plane/bits.js`), so they bend with the wing and cost no extra draw call. To change a part, edit its
   script in `tools/planes/` and run `python tools/planes/make.py` (`wear.py` for the dirt, chips and dents). Never edit the files they make. Jets are in a
   file of their own (`loadJets()`), because nobody can build one in the first years.
-- **The plane model** (`buildPlane(d, mk, tired, opts)`): `bend`, `stress`, `flaps`, `gearUp` and `spin` move it; `breakWing(i)` and
+- **The plane model** (`buildPlane(d, mk, tired, opts)`): `bend`, `stress`, `flaps`, `gearUp`, `spin`, `steer` (the controls) and `roll` (the wheels) move it; `breakWing(i)` and
   `breakBody()` hand you loose pieces to throw; `spots` are the places metal cracks. The map uses
   `buildLittlePlane` (`view/plane/little.js`), one shape per design. Everything built needs a `dispose()`.
 - **Ids are for ever.** Saves point at places, engines and tech by id.
@@ -176,6 +176,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 - In every flight `app.flight` has `pos` (at wheel height), `vel` (metres a second), `g`, `bank` and `head`, and `touch` and `touchAt` once it lands.
 - **Loose pieces** are `Body`s. `drop(part, shape, v, w)` (`play/wreck.js`) lets go of one, and `effectsTick` moves it until it lies still.
   Pieces only ever hit the ground, never each other. Scraps come from `chips()` and cost one draw call however many there are.
+- `f.stick` is where the pilot holds the controls. `fly()` sets it in the air and `hold()` on the ground, and `steer()` shows it on the wings and tail.
 - `slowly(0.25, 0.8)` (`play/flight.js`) is slow motion. Save it for something breaking.
 - A take-off runs in quick time, 4 to 8 seconds however long the strip is.
 - `node tools/film.mjs films.json /tmp/films` films any design taking off, landing, snapping, losing an engine or in a storm, with the

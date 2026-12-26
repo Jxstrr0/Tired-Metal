@@ -247,6 +247,39 @@ const CHECKS = {
       assert.deepEqual([got.storm, got.after], [false, true]);
     },
   ],
+  'the whole wreck shows over the panel before the view sleeps': [
+    {},
+    async (p) => {
+      await p.mouse.move(195, 100); // a mouse where the panel comes up would count as a touch
+      await p.evaluate(async () => {
+        await (await import('/src/load.js')).allLoaded(); // a picture coming in late would wake the view
+        window.allReady = (await import('/src/play/ready.js')).allReady;
+      });
+      await until(p, () => allReady());
+      await p.tap('#go');
+      await p.waitForTimeout(3200); // the thumb has been away long enough for the view to sleep
+      // hurry to just before the panel comes up by itself, then let the page's own clock run
+      await p.evaluate(() => {
+        TM.skip = true;
+        for (let i = 0; i < 1500 && !(TM.app.mode === 'over' && TM.app.clock > 1.4); i++) TM.frame(1 / 60);
+        for (let i = 0; i < 1200; i++) (TM.app.clock = 1.4), TM.frame(1 / 60); // every last piece lies still by now
+        TM.skip = false;
+      });
+      await until(p, () => TM.app.view === 'result');
+      const seen = await p.evaluate(async () => {
+        const { drawRate } = await import('/src/play/wake.js'),
+          { camera } = await import('/src/play/stage.js'),
+          { covers } = await import('/src/ui/sheet.js');
+        while (drawRate()) await new Promise((done) => setTimeout(done, 100));
+        const { root, L } = TM.app.plane;
+        return [L / 2, -L / 2].map((x) => {
+          const v = root.localToWorld(root.position.clone().set(x, 0, 0)).project(camera);
+          return { across: (v.x + 1) / 2, down: ((1 - v.y) / 2) * innerHeight, free: innerHeight - covers() };
+        });
+      });
+      for (const end of seen) assert.ok(end.across > 0 && end.across < 1 && end.down > 60 && end.down < end.free, 'the panel hides the wreck: ' + JSON.stringify(seen));
+    },
+  ],
   'the view sleeps when nothing moves, and wakes to a touch': [
     { local: { [KEY]: airline(1990) } },
     async (p) => {

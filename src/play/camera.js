@@ -2,6 +2,7 @@
 // It leaves room for the sheet at the bottom of the screen.
 import { chase, isChased } from './chase.js';
 import { camera, strip } from './stage.js';
+import { wakeView } from './wake.js';
 import { app, lens, stage } from '../state.js';
 import * as THREE from 'three';
 import { covers } from '../ui/sheet.js';
@@ -20,8 +21,11 @@ export function room(dt) {
     tall = covers(),
     k = !placed || calm ? 1 : 1 - Math.exp(-dt * 11);
   placed = true;
-  covered.left += ((wide && tall ? 467 : 0) - covered.left) * k;
-  covered.bottom += ((wide ? 0 : tall) - covered.bottom) * k;
+  const left = (wide && tall ? 467 : 0) - covered.left,
+    bottom = (wide ? 0 : tall) - covered.bottom;
+  covered.left += left * k;
+  covered.bottom += bottom * k;
+  if (Math.abs(left) + Math.abs(bottom) > 1) wakeView(0.5); // a panel can come up by itself, so see the slide through
   return covered;
 }
 
@@ -44,7 +48,7 @@ export function moveCamera(dt) {
     k = 1 - Math.exp(-dt * 5);
   const p = app.plane.root.position;
   if (isChased(app.mode)) {
-    chase(dt, eye, look, lens.snap);
+    chase(dt, eye, look, lens.snap, { wide: W - left, tall: H - bottom });
     return aimAt(p, dt);
   }
   if (app.mode === 'bench') {
