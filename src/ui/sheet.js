@@ -34,6 +34,8 @@ export function show(v, html, m) {
   sheet.scrollTop = 0;
   if (moved && !calm) arrive(was);
   paintHud();
+  const notice = $('#notice[data-calm]');
+  if (notice) notice.hidden = !notice.dataset.calm.split(' ').includes(v); // never over a flight or a report
 }
 const PAGES = ['start', 'report']; // these fill the screen, so there's no edge for the stripes to run along
 

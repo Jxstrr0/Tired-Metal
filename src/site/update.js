@@ -18,10 +18,11 @@ async function check() {
       newest = text.match(/VERSION = '([\d.]+)'/)?.[1];
     if (!newest || newest === VERSION || told || !CALM.includes(app.view)) return;
     told = true;
-    offer('A new version is ready.', 'Get it', () => {
+    const notice = offer('A new version is ready.', 'Get it', () => {
       save();
       location.reload();
     });
+    notice.dataset.calm = CALM.join(' '); // and it hides on every other screen (ui/sheet.js)
   } catch {} // no signal
 }
 

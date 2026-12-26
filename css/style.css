@@ -846,6 +846,9 @@ p b.bad {
   line-height: 1.25;
   z-index: 4;
 }
+#notice[hidden] {
+  display: none;
+}
 #notice button {
   flex: none;
   min-height: 44px;
