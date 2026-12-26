@@ -111,3 +111,14 @@ test('a change that starts a clean sheet says what that costs, without starting 
   assert.ok(sim.newSheetCost(game, d, { ...d, skin: 'bonded' }) > 0);
   assert.equal(JSON.stringify(game), was);
 });
+
+test('a drilled crack that a storm could still finish stays on the list', () => {
+  const game = airline([plane('gravel', { d: { ...GOOD, frame: 1.4 } })]),
+    p = game.planes[0],
+    g = sim.metal(p).wing;
+  Object.assign(g, { crack: 160, found: true, drilled: true, hold: 2 });
+  assert.ok(sim.yearsFor(game, p, 'wing')[0] < 1);
+  assert.ok(sim.worry(game, p).level > 0);
+  Object.assign(g, { crack: 4 });
+  assert.equal(sim.worry(game, p).level, 0);
+});

@@ -55,8 +55,8 @@ export const bindVersions = (p, list, before, later) =>
 
 const shopTime = (out) =>
   out < 0.02 ? 'Back by morning' : out < 0.12 ? 'A month in the hangar' : 'Three months in the hangar';
-const notes = (t) => ({
-  drill: `Stops it for about ${sim.HOLD_YEARS} years.`,
+const notes = (t, far) => ({
+  drill: `Stops it growing for about ${sim.HOLD_YEARS} years.${far ? ' It is long enough that a bad storm could still finish it.' : ''}`,
   patch: t.glue ? 'As strong as before.' : 'Strong, but it tires sooner.',
   rebuild: 'Stronger than new.',
 });
@@ -83,7 +83,9 @@ function choose(id, planes, all) {
     t = sim.ageing(app.game, p.d),
     group = all ? planes : [p],
     jobs = sim.repairs(app.game, group, id, t),
-    note = notes(t),
+    // would it break even without growing?
+    far = p.route && sim.drilledYears(app.game, p, id) < sim.HOLD_YEARS,
+    note = notes(t, far),
     others = planes.length - 1,
     sisters =
       others === 1 ? 'Another plane of this design has one too.' : `${others} more of this design have one too.`,

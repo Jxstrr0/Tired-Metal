@@ -4,6 +4,7 @@ import { when } from './calendar.js';
 import { ageing, COMPLAINTS, crackShows, crackYears, IDS, JOINTS, metal } from './fatigue.js';
 import { stats } from './design.js';
 import { wearPace } from './manage.js';
+import { HOLD_YEARS } from './repairs.js';
 import { place } from './places.js';
 
 // Mark a crack as found. Your mechanics then know where to look on every plane of that design, so you hunt for each weak spot once.
@@ -79,6 +80,13 @@ export function nextComplaint(game) {
 export const yearsFor = (game, p, id) =>
   p.route == null ? [30, 30] : crackYears(p, place(p.route), id, ageing(game, p.d), wearPace(game, p));
 
+// Years a crack would last in bad weather with its ends drilled today
+export function drilledYears(game, p, id) {
+  const m = metal(p),
+    copy = { ...p, metal: { ...m, [id]: { ...m[id], hold: HOLD_YEARS } } };
+  return yearsFor(game, copy, id)[0];
+}
+
 // How worried to be about a plane, going only by what the player knows, never by the hidden truth. 2 is urgent.
 export function worry(game, p) {
   const m = metal(p),
@@ -92,6 +100,9 @@ export function worry(game, p) {
       words: `Cracked at the ${JOINTS[bad].name}. ${soon ? 'It could give out any time now.' : 'It will only grow.'}`,
     };
   }
+  // drilling stops a crack growing, not breaking: a long one can still give out in a bad storm
+  const risky = known.find((id) => yearsFor(game, p, id)[0] < 1);
+  if (risky) return { level: 1, id: risky, words: `Drilled crack at the ${JOINTS[risky].name}. A bad storm could still finish it.` };
   const [felt] = complaints(game, p);
   if (felt) return { level: 2, words: COMPLAINTS[felt] };
   if (p.tired >= 1 && !known.length) return { level: 1, words: 'Worn right through somewhere. Time to look it over.' };
