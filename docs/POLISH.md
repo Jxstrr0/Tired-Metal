@@ -43,11 +43,9 @@ Need something changed in a part that isn't yours? Ask its thread, so it's only 
 
 - **What Kelbo has said yes to (25 December 2026):** Gravel Lake, "it looks pretty good tbh". The first Blender plane, "the plane looks good
   too". Every other place and plane should match those two.
-- **The interface will be Cheatline** (Kelbo's pick, 25 December, over Flight deck and three others): the stripes painted on the
-  planes run through every screen and become the buttons, sliders and charts. Until its one pull request is in, the shared branch
-  wears the white look that's live now. That pull request merges after the first release, unless both are ready together. Flight
-  deck is kept in the history: commit 1668f57, pull request 30.
-- **Until then**, anything new on the page uses the colours and buttons that are already in `css/style.css`.
+- **The interface is Cheatline**, Kelbo's second pick, after seeing "Flight deck" in the game: the airline's own three stripes as the edge
+  of every panel, the big buttons, the bars and the charts. The start page and loading follow it. The rules are in `CLAUDE.md`. Flight deck
+  is kept in the history: commit 1668f57, pull request 30.
 - **A bright world.** Outside it's daylight in the North. Kelbo asked for the hangar behind the start page and on loading screens.
 - **One light for all of it.** `play/stage.js` holds the tone mapping and exposure, and the light in `view/strip.js`, `view/map.js` and
   `view/hangar.js` comes from one shared place. Planes and ground never carry their own lamps or fake glow. This lands first, because

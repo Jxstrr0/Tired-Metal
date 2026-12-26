@@ -56,7 +56,7 @@ function showItem(t, back = showTech) {
     short = cost > game.cash;
   show(
     'item',
-    `<h1>${t.name}</h1><p>${t.what}</p><p><b>The catch:</b> ${t.catch}</p><button class="go" style="width:100%" id="buy" ${short ? 'disabled' : ''}>${short ? `It costs ${money(cost)}` : `Buy it, ${money(cost)}`}</button><button class="alt" style="width:100%;margin-top:8px" id="a">Not now${later < cost ? `. About ${money(later)} in five years` : ''}</button>`,
+    `<h1>${t.name}</h1><p>${t.what}</p><p><b>The catch:</b> ${t.catch}</p><button class="go wide" id="buy" ${short ? 'disabled' : ''}>${short ? `It costs ${money(cost)}` : `Buy it, ${money(cost)}`}</button><button class="wide" id="a">Not now${later < cost ? `. About ${money(later)} in five years` : ''}</button>`,
   );
   onTap('#buy', () => {
     if (!sim.buyTech(game, t.id)) return;
@@ -105,7 +105,7 @@ export function showRefits(mk) {
   if (!group) {
     show(
       'refits',
-      `<h1>Which plane?</h1>${groups.map((g) => `<button class="opt" data-g="${g.mk}" ${g.refits.length ? '' : 'disabled'}>${title(g)}<small>${sim.engineOf(g.d).name}. ${g.refits.length ? ROOM[sim.roomLevel(g.d)] : 'Nothing new fits it'}.</small></button>`).join('')}<div class="row"><button class="alt" id="a">Back to the workshop</button></div>`,
+      `<h1>Which plane?</h1>${groups.map((g) => `<button class="opt" data-g="${g.mk}" ${g.refits.length ? '' : 'disabled'}>${title(g)}<small>${sim.engineOf(g.d).name}. ${g.refits.length ? ROOM[sim.roomLevel(g.d)] : 'Nothing new fits it'}.</small></button>`).join('')}<div class="row"><button id="a">Back to the workshop</button></div>`,
     );
     onTap('[data-g]', (b) => showRefits(+b.dataset.g));
     onTap('#a', () => showTech());
@@ -123,7 +123,7 @@ export function showRefits(mk) {
           power = f.d.hp < group.d.hp ? ` Turned down to ${Math.round((f.d.hp / group.d.hp) * 100)}% power.` : '';
         return `<button class="opt" data-f="${i}" ${cost > app.game.cash ? 'disabled' : ''}>${f.name}<small>${money(cost)}. ${HOW[f.level]}, about ${plural(Math.max(1, Math.round(f.out * 52)), 'week')} in the shop.${power}</small></button>`;
       })
-      .join('')}<div class="row"><button class="alt" id="a">Back to the workshop</button></div>`,
+      .join('')}<div class="row"><button id="a">Back to the workshop</button></div>`,
   );
   onTap('[data-f]', (b) => {
     const f = group.refits[+b.dataset.f];

@@ -14,6 +14,11 @@ in `tools/world/`.
 - Hangar: Corrugated Iron, Hangar Concrete Floor, Box Profile Metal Sheet, Metal Plate.
 - Trees: Fir Tree 01 (its twigs and bark; the trees themselves are grown by our own script).
 
+## Typefaces
+
+- [Righteous](https://fonts.google.com/specimen/Righteous) by Astigmatic, and [Outfit](https://github.com/Outfitio/Outfit-Fonts) by The
+  Outfit Project Authors. Both are under the Open Font License, in `fonts/OFL.txt`.
+
 ## Code
 
 - [three.js](https://threejs.org), MIT licence, in `vendor/`.

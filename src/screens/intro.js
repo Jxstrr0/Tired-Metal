@@ -15,7 +15,7 @@ export function showIntro() {
   goToStrip();
   show(
     'intro',
-    `<h1>This plane has 800 m of gravel to get off the ground</h1><p>Past that, it's trees. Think it'll make it?</p><button class="go" style="width:100%" id="go">Take off</button>`,
+    `<h1>This plane has 800\u00a0m of gravel to get off the ground</h1><p>Past that, it's trees. Think it'll make it?</p><button class="go wide" id="go">Take off</button>`,
   );
   onTap('#go', () => {
     track('game_started', { how: 'new' });
