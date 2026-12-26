@@ -56,7 +56,7 @@ export function buildPlane(d, mk = 1, tired = 0, opts = {}) {
     gear,
     wheels,
     spots, // where metal cracks
-    pickables: [body.skin, body.hump, ...tail.skins, ...wings.map((w) => w.mesh), ...wheels.map((g) => g.children[0])],
+    pickables: [body.skin, body.hump, ...tail.skins, ...wings.map((w) => w.mesh), ...wheels.flatMap((g) => g.children)],
     H: m.H,
     L: m.L,
     r: m.r,
@@ -74,6 +74,15 @@ export function buildPlane(d, mk = 1, tired = 0, opts = {}) {
     gearUp(k) {
       foldGear(gear, wheels, 1 - clamp(k, 0, 1));
       plane.flaps(clamp(k, 0, 1) * 0.55);
+    },
+    // The pilot's hands and feet, each -1 to 1: nose up, roll right, nose right
+    steer({ pitch = 0, roll = 0, yaw = 0 }) {
+      wings.forEach((w) => (dial(w).uAileron.value = roll * w.side * 0.36));
+      tail.skins.forEach((o, i) => (dial(o).uSwing.value = i ? pitch * 0.38 : yaw * 0.4));
+    },
+    // Turn the wheels for a plane going v metres a second. Past a point they only blur, so they stop speeding up.
+    roll(v, dt) {
+      for (const g of wheels) if (g.parent === gear) for (const o of g.userData.axles) o.rotation.z -= Math.min(v / o.userData.R, 34) * dt;
     },
     // off: numbers of the engines that have stopped
     spin(v, dt, off = []) {
@@ -100,7 +109,7 @@ export function buildPlane(d, mk = 1, tired = 0, opts = {}) {
   return plane;
 }
 
-const dial = (wing) => wing.mesh.material.userData.u;
+const dial = (o) => (o.mesh || o).material.userData.u;
 
 // Soft shade on the ground: one long patch under the body and a small dark one under each leg's wheels.
 function contact(p, wheels) {
@@ -268,8 +277,8 @@ function addTail(p) {
     flat = tailplane(m, far),
     stab = group(tail, flat.x, flat.y, 0),
     look = { uInk: inksFor(p), uReal: far ? 0 : 1, uBoot: m.jet ? 0 : 1 };
-  const upright = mesh(fin(m, far), p.paint('tail', { ...look, uFin: 1, uSpanM: m.th, uChord: (m.finRoot + m.finTip) / 2 })),
-    paint = p.paint('tail', { ...look, uFin: 0, uSpanM: m.sb, uChord: m.sc * 0.75 }),
+  const upright = mesh(fin(m, far), p.paint('tail', { ...look, uFin: 1, uSwing: 0, uSpanM: m.th, uChord: (m.finRoot + m.finTip) / 2 })),
+    paint = p.paint('tail', { ...look, uFin: 0, uSwing: 0, uSpanM: m.sb, uChord: m.sc * 0.75 }),
     sides = flat.pieces.map((shape) => mesh(shape, paint));
   tail.add(upright);
   stab.add(...sides);
