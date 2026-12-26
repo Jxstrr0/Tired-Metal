@@ -1,5 +1,5 @@
 // Gets things ready before they're needed, so the first tap, the first crash and the first look at the map don't freeze.
-import { host, startLoading } from '../load.js';
+import { ahead, host, startFetching, startLoading } from '../load.js';
 import { app, stage } from '../state.js';
 import * as THREE from 'three';
 import { fetchHangar } from '../view/hangar.js';
@@ -27,7 +27,12 @@ const translate = (scene, lights) =>
     new Promise((go) => setTimeout(go, 4000)),
   ]);
 // Only what you'll see first holds up the loading screen: the hangar, or the game itself if the page had to restart.
-export const firstPicture = () => translate(start.scene ?? strip.scene);
+// The line is free meanwhile, so the hangar's pictures come down, then the airstrip's for a quick tap on First flight.
+export function firstPicture() {
+  startFetching();
+  ahead(strip.pictures(place(app.route)));
+  return translate(start.scene ?? strip.scene);
+}
 
 // The start page is in the hangar, so get the airstrip ready behind it. Then a tap on First flight doesn't freeze, and the
 // ground's pictures come in early. It runs while the still picture of the hangar is up, where a stutter can't be seen.

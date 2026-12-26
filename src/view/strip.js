@@ -1,7 +1,7 @@
 // The airfields: where you look over a plane, test it and watch it meet the weather.
 // One scene is kept and dressed again for each place. The parts it's made of are in view/world/.
 import * as T from 'three';
-import { drop, picture } from '../load.js';
+import { drop, first, picture } from '../load.js';
 import { daylight } from './light.js';
 import { gulls } from './world/birds.js';
 import { buildingMaterial } from './world/buildings.js';
@@ -177,6 +177,7 @@ export function makeStrip() {
       }
       before.filter((t) => !held.has(t)).forEach(drop);
       dress();
+      first(this.pictures(r)); // before the grain you only see up close
     },
     // In the hangar there's no sky to see, so give back the storm's 4 MB until you're out again
     indoors(yes) {
@@ -189,6 +190,12 @@ export function makeStrip() {
     // Lightning, in a storm, where `camera` can see it
     strike(camera) {
       if (bad) flashed = storm.strike(camera);
+    },
+    // The files you'd miss most if you got there before they did
+    pictures(r) {
+      const { photo = 'fair', trees, pictures } = LOOKS[r.id];
+      const names = [pictures && `${r.id}-light`, pictures && `${r.id}-colour`, trees && `trees-${trees.sheet || 'north'}`, `sky-${photo}`];
+      return names.filter(Boolean).map((name) => `textures/world/${name}.webp`);
     },
     // Work out places you may go to next, while nothing is moving: nearly all of the wait is in here. One step of one
     // place at a time, so a tap never waits long. False once there's nothing left to do.
