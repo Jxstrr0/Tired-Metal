@@ -188,13 +188,13 @@ button.place.one {
     width: 70px;
   }
 }
-/* The planes and the money need more room than the map does */
-#panel:is([data-view='fleet'], [data-view='bank']) #sheet {
+/* The planes, the money and an overhaul need more room than the map does */
+#panel:is([data-view='fleet'], [data-view='bank'], [data-view='haul']) #sheet {
   max-height: 80vh;
   max-height: 80dvh;
 }
 @media (min-width: 900px), (orientation: landscape) and (max-height: 500px) {
-  #panel:is([data-view='fleet'], [data-view='bank']) #sheet {
+  #panel:is([data-view='fleet'], [data-view='bank'], [data-view='haul']) #sheet {
     max-height: none;
   }
 }
@@ -210,10 +210,47 @@ button.place.one {
   margin-bottom: 4px;
   font-size: 13.5px;
 }
+.tabs.two button {
+  min-height: 44px;
+}
 .tabs.four button {
   flex: 1 0 0;
   min-height: 44px;
   padding: 3px 4px;
+}
+/* The ones going in as part payment for new planes: painted in, from the edge of the screen like any stripe that's picked */
+button.place.one.pick {
+  width: calc(100% + var(--side));
+  margin: 2px 0 0 calc(-1 * var(--side));
+  padding: 4px 18px 4px var(--side);
+  border-radius: 0 28px 28px 0;
+}
+.pick .side {
+  grid-row: 1 / 3;
+}
+button.pick.on,
+.pick.on :is(small, .bad) {
+  color: #fff;
+}
+/* The total of what you've picked, always in sight */
+.row.pay {
+  position: sticky;
+  z-index: 2;
+  bottom: calc(-16px - var(--under));
+  flex-wrap: wrap;
+  margin: 12px calc(-1 * var(--side)) calc(-16px - var(--under));
+  padding: 10px var(--side) calc(12px + var(--under));
+  background: var(--white);
+  box-shadow: 0 -1.5px var(--pale);
+}
+.row.pay p {
+  flex: 1 0 100%;
+  margin: 0;
+  font-size: 14px;
+  order: -2;
+}
+.row.pay .go {
+  flex: 2.4;
 }
 /* Where the money goes: a stripe for each cost. The ones you can tap have an arrow. */
 .sinks {

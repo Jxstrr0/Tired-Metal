@@ -18,7 +18,6 @@ export const app = {
   part: 'span', // the part being changed
   asked: null, // the check you tapped to hear more about
   brief: null, // what a customer wants: { place, asks }, see brief() in sim/contracts.js
-  trade: false, // trading in the old planes for the new ones
 
   plane: null, // the 3D plane on the strip
   flight: {}, // the flight being shown

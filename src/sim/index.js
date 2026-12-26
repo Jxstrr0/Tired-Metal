@@ -17,6 +17,7 @@ export * from './fit.js';
 export * from './goals.js';
 export * from './lessons.js';
 export * from './manage.js';
+export * from './overhaul.js';
 export * from './parts.js';
 export * from './places.js';
 export * from './project.js';

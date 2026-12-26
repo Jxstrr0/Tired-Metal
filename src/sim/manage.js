@@ -56,9 +56,8 @@ export function shop(game) {
     free = Math.max(0, hangars(game) * BAYS - busy);
   return { free, k: free ? 1 : 1.5 };
 }
-// `what` is the line it's written down under (spent.js).
-export function sendToShop(game, p, cost, out, what = FIXING) {
-  const k = shop(game).k;
+// `what` is the line it's written down under (spent.js). `k` is 1 in your own hangar and 1.5 in somebody else's.
+export function sendToShop(game, p, cost, out, what = FIXING, k = shop(game).k) {
   spend(game, what, cost * k);
   p.out = Math.min(0.9, (p.out || 0) + out);
   p.shop = game.year;

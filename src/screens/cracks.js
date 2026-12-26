@@ -73,6 +73,13 @@ export function showCracks(id, planes, next = back) {
   choose(id, sorted, true);
 }
 
+// The crack you know about on this plane, with any others of its design that have one in the same place
+export function showKnownCrack(p) {
+  const known = (q, id) => sim.metal(q)[id].crack && sim.metal(q)[id].found,
+    id = sim.IDS.find((id) => known(p, id));
+  showCracks(id, [p, ...app.game.planes.filter((q) => q !== p && q.mk === p.mk && known(q, id))]);
+}
+
 function choose(id, planes, all) {
   const [p] = planes,
     g = sim.metal(p)[id],
