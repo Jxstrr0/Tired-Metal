@@ -1,0 +1,133 @@
+// When an airline with no planes is over, and when it isn't.  node --test tests/broke.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as sim from '../src/sim/index.js';
+
+const GOOD = sim.completeDesign({ seats: 24, span: 25.5, hp: 1050, fuel: 1300, frame: 0.85 });
+const LEAST = sim.completeDesign({ seats: 10, span: 14, hp: 600, fuel: 300, frame: 0.6, fat: false, engine: 'piston' }); // every slider down
+// An airline that built `d` once, with none of them left
+function grounded(d, more = {}) {
+  const game = { ...sim.newGame(), year: 1984, mk: 1, ...more },
+    first = sim.joinFamily(game, d);
+  sim.built(game, first);
+  game.home = first.fam;
+  return game;
+}
+// What the Build screen would charge, or Infinity if it wouldn't build it
+function build(game, d) {
+  const g = structuredClone(game),
+    x = sim.joinFamily(g, d, g.projects.find((f) => f.id === g.home)),
+    { sure, maybe } = sim.reach(g, x, sim.openPlaces(g));
+  return sure.length + maybe.length ? sim.drawnPrice(x) + sim.engineering(g, x) : Infinity;
+}
+const at = (game, cash) => ({ ...game, cash });
+
+test('no planes and too little for the cheapest one is the end, and a little more is not', () => {
+  const game = grounded(GOOD),
+    least = build(game, LEAST);
+  assert.ok(Math.abs(sim.cheapestPlane(game) - least) < 1e-9, 'the cheapest is what the Build screen charges for it');
+  assert.equal(sim.broke(at(game, least - 0.01)), true);
+  assert.equal(sim.broke(at(game, least + 0.01)), false);
+});
+
+test('test flights that use up the money before the first plane end it too', () => {
+  const game = sim.newGame(),
+    least = build(game, LEAST);
+  assert.equal(sim.broke(game), false);
+  assert.equal(sim.broke(at(game, least + 0.01)), false);
+  assert.equal(sim.broke(at(game, least - 0.01)), true);
+  assert.equal(sim.broke(at(game, -0.2)), true);
+  assert.match(sim.lookBack(game).advice, /test plane/);
+});
+
+test('any plane at all keeps it going: being built, in the shop, parked or cracked', () => {
+  for (const more of [{ out: 0.3 }, { out: 0.9, route: 'river' }, { standby: true }, { tired: 1 }]) {
+    const game = grounded(GOOD, { cash: 0, planes: [{ id: 1, d: GOOD, mk: 1, built: 1984, route: null, tired: 0, out: 0, ...more }] });
+    assert.equal(sim.broke(game), false, JSON.stringify(more));
+  }
+});
+
+test('a plane you already know can be cheaper than a new one, and that counts', () => {
+  const small = { ...LEAST, seats: 11 },
+    game = grounded(small),
+    again = sim.drawnPrice(small);
+  assert.ok(again < sim.newSheet(sim.drawnPrice(LEAST)) - 0.3);
+  assert.equal(sim.broke(at(game, again + 0.01), small), false);
+  assert.equal(sim.broke(at(game, 1.5), small), true);
+});
+
+test('selling your last plane says so when it would end the airline', () => {
+  const planes = [{ id: 1, d: GOOD, mk: 1, built: 1970, route: 'river', tired: 0.8, out: 0 }],
+    game = grounded(GOOD, { cash: 0.5, planes });
+  assert.equal(sim.broke(game), false);
+  assert.equal(sim.lastHope(game, planes[0]), true);
+  assert.equal(sim.lastHope(at(game, 5), planes[0]), false);
+  assert.equal(sim.lastHope({ ...game, planes: [...planes, { ...planes[0], id: 2 }] }, planes[0]), false);
+});
+
+test('with no planes nothing brings money in, so waiting never helps', () => {
+  const job = { id: 'x', kind: 'mine', place: 'river', key: 'daily', need: 5, pay: 3, fine: 3.6, from: 1984, until: 1990, strikes: 0 },
+    order = { id: 'o', who: Object.keys(sim.RIVALS)[0], place: 'river', n: 3, asks: [{ key: 'seats', min: 8 }], made: 1984, until: 1986 },
+    game = grounded(GOOD, { cash: 1, deals: [job], orders: [order], sold: [{ id: 1, who: order.who, place: 'gravel', n: 2, mk: 1, d: GOOD, sold: 1980, until: 1985, fee: 1 }] });
+  assert.deepEqual(sim.showroom(game), []);
+  assert.equal(sim.credit(game), 0);
+  for (let i = 0; i < 6; i++) {
+    const { cash } = game;
+    sim.fly(game);
+    assert.ok(game.cash < cash);
+  }
+});
+
+test('buying a cheaper engine first counts, and no other invention would help', () => {
+  const small = sim.completeDesign({ seats: 11, span: 18.5, hp: 800, fuel: 500, frame: 0.9, engine: 'hybrid', tip: 'tank' }),
+    late = grounded(small, { year: 2023, tech: ['hybrid'] }),
+    jets = sim.tech('jet1'),
+    first = sim.techCost(jets, 2023) + sim.cheapestPlane({ ...late, tech: ['hybrid', 'jet1'] }, small);
+  assert.ok(Math.abs(sim.cheapestPlane(late, small) - first) < 1e-9);
+
+  for (const year of [1980, 1984, 1985, 1990, 1996, 2005, 2015, 2025]) {
+    const game = grounded(GOOD, { year }),
+      now = sim.cheapestPlane(game);
+    for (const t of sim.tree().filter((t) => sim.techState(game, t) === 'ready'))
+      assert.ok(sim.cheapestPlane({ ...game, tech: [t.id] }) + sim.techCost(t, year) >= now, `${t.id} in ${year}`);
+  }
+});
+
+test('nothing you can draw is cheaper, and asking changes nothing', () => {
+  let seed = 11;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (const [year, first] of [[1982, GOOD], [1988, { ...LEAST, seats: 13, engine: 't80', build: 'spare' }], [2010, { ...GOOD, seats: 14, tip: 'tank' }]]) {
+    const game = grounded(first, { year, tech: sim.TECH.filter((t) => t.year < year - 5).map((t) => t.id) }),
+      was = JSON.stringify(game),
+      least = sim.cheapestPlane(game, first);
+    assert.equal(JSON.stringify(game), was);
+    let d = { ...first },
+      cost = build(game, d);
+    for (let i = 0; i < 1500; i++) {
+      const x = { ...d },
+        lim = sim.limits(game, d),
+        key = Object.keys(lim)[Math.floor(rand() * 5)],
+        [lo, hi, step] = lim[key];
+      x[key] = +Math.max(lo, Math.min(hi, x[key] + step * Math.round(rand() * 12 - 9))).toFixed(4);
+      if (rand() < 0.1) x.build = 'simple';
+      if (rand() < 0.1) x.fat = !x.fat;
+      if (rand() < 0.1) x.tip = 'plain';
+      const now = build(game, x);
+      if (now <= cost) [d, cost] = [x, now];
+    }
+    assert.ok(cost >= least - 1e-9, `${year}: drew one for ${cost}, below ${least}`);
+  }
+});
+
+test('an old save already past saving is over when it opens, with everything still in it', () => {
+  const log = [{ year: 1980, net: 1 }, { year: 1981, net: -3 }],
+    old = JSON.parse(JSON.stringify({ year: 1982, cash: 0.39, planes: [], mk: 2, name: 1, seed: 3, log })),
+    game = sim.completeGame(old);
+  assert.equal(sim.broke(game), true);
+  assert.deepEqual(game.log, log);
+  assert.equal(sim.lookBack(game).years.length, 2);
+});
+
+test('an airline that got past the last year has the real ending, even with no planes', () => {
+  assert.equal(sim.broke(grounded(GOOD, { cash: 0.5, year: sim.END_YEAR + 1 })), false);
+});

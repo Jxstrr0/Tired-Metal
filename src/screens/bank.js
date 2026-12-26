@@ -4,7 +4,7 @@ import * as sound from '../sound.js';
 import { goToMap } from '../play/fleet.js';
 import { save } from '../save.js';
 import { showAirline } from './airline.js';
-import { breaksWords } from './plane.js';
+import { breaksWords, lastWords } from './plane.js';
 import { showFleet } from './fleet.js';
 import { app } from '../state.js';
 import { $, onTap, paintHud, show } from '../ui/sheet.js';
@@ -24,7 +24,7 @@ export function showBank() {
   show(
     'bank',
     `<h1>${need ? `You're ${tiny(need) ? 'just a little' : money(need)} short` : 'Money'}</h1>
-    ${sell ? `<button class="opt go" id="sell">Sell ${sim.planeName(sell)}${sell.route ? ` at ${sim.routeOf(sell).name}` : ''}<small>${money(sim.saleValue(game, sell))}.${breaksWords(sim.breaks(game, sell, null))} Your planes can't take off until the bills are paid.</small></button>` : ''}
+    ${sell ? `<button class="opt go" id="sell">Sell ${sim.planeName(sell)}${sell.route ? ` at ${sim.routeOf(sell).name}` : ''}<small>${money(sim.saleValue(game, sell))}.${breaksWords(sim.breaks(game, sell, null))}${lastWords(sell)} Your planes can't take off until the bills are paid.</small></button>` : ''}
     ${need ? '' : whereItGoes(plan) + extras(game) + '<h2 class="sub">The bank</h2>'}
     ${hint ? `<p><b>${hint}</b></p>` : ''}
     <p>The bank lends against your planes, and worn metal counts for less. It charges ${Math.round(sim.rate(game) * 100)}% a year${trend(game)}.</p>

@@ -347,6 +347,11 @@ export function choices(game, slot) {
     .map((g) => g.slice(slot.length + 1));
   return [...FREE[slot], ...own.map((v) => (['flaps', 'radar', 'sensors'].includes(slot) ? +v : v))];
 }
+// Rivals have moved on from this engine, and you own a newer one of the same kind. It isn't offered any more, unless it's the one on (`now`).
+export function outgrown(game, id, now) {
+  const old = ENGINES[id];
+  return id !== now && old.until < game.year && choices(game, 'engine').some((k) => ENGINES[k].kind === old.kind && ENGINES[k].gen > old.gen);
+}
 // Why a design can't be built yet, or '' if it can
 export function blocked(game, d) {
   for (const slot in FREE)

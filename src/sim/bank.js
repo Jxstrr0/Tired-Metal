@@ -1,6 +1,7 @@
 // The bank. It lends against the planes, so worn-out metal means less money.
-import { loanRate } from './eras.js';
-import { fleetValue } from './manage.js';
+import { cheapestPlane } from './cheapest.js';
+import { END_YEAR, loanRate } from './eras.js';
+import { fleetValue, saleValue } from './manage.js';
 
 const LENDS = 0.6, // share of what the fleet would sell for
   CALLS = 0.75; // owe more than this share and the bank wants some back
@@ -39,4 +40,13 @@ export function settle(game) {
 export const strain = (game) => (game.loan > 0.05 ? game.loan / Math.max(0.01, fleetValue(game) * CALLS) : 0);
 // Short: you have to sell something before you can fly. Broke: selling everything wouldn't cover it.
 export const short = (game) => (game.cash < -0.005 ? -game.cash : 0);
-export const broke = (game) => short(game) > 0 && game.cash + fleetValue(game) < (game.loan || 0);
+// Or it has no planes, and not enough for the cheapest one it could still build. `design` is what's on the drawing board.
+export const broke = (game, design) => noWayBack(game, design) || (short(game) > 0 && game.cash + fleetValue(game) < (game.loan || 0));
+export function noWayBack(game, design) {
+  const purse = game.cash + credit(game);
+  // past the last year it has reached the real ending instead
+  return !game.planes.length && game.year <= END_YEAR && cheapestPlane(game, design, purse) > purse;
+}
+// Would selling this plane end it all?
+export const lastHope = (game, p, design) =>
+  noWayBack({ ...game, cash: game.cash + saleValue(game, p), planes: game.planes.filter((q) => q !== p) }, design);

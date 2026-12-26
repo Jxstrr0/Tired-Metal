@@ -140,7 +140,7 @@ export function play(style, seed, log, until = sim.END_YEAR + 1) {
           .news.map((n) => n.title)
           .join('. ')}`,
       );
-    if (game.cash < -5) {
+    if (game.cash < -5 || sim.noWayBack(game)) {
       out.bust = year;
       break;
     }

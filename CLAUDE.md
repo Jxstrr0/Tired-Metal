@@ -41,6 +41,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `sim/manage.js` | who flies where, how hard, standby planes, hangars, the year's forecast | airline management |
 | `sim/books.js`, `sim/spent.js` | what each plane and the whole airline earn and cost in a year; what you spent on top of flying, this year and last | airline management |
 | `screens/fleet.js`, `screens/bank.js` | every plane on one list, lined up by route, earnings, costs or wear; where the money goes | airline management |
+| `sim/cheapest.js` | the cheapest plane you could still build. No planes and less than that, bank credit included, is going broke: `broke()` in `sim/bank.js` (Kelbo, 26 December 2026) | airline management |
 | `sim/bank.js`, `sim/contracts.js` | the loan; jobs people pay for, each one a design brief | airline management |
 | `sim/rivals.js`, `screens/rival.js` | the other airlines: who comes where, and the share of the crowd each takes | rivals |
 | `sim/sales.js`, `screens/order.js` | rivals asking for planes, selling them your designs, and what happens if those crack | rivals |

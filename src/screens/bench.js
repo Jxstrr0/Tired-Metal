@@ -10,6 +10,7 @@ import { changePicture } from '../play/portrait.js';
 import { goToStrip, setPlaneSoon, strip } from '../play/stage.js';
 import { save } from '../save.js';
 import { showBuild } from './build.js';
+import { showEnd } from './end.js';
 import { catchOf, findFixes, knownChecks } from './lesson.js';
 import { app } from '../state.js';
 import { checkBar, follow, slider } from '../ui/stripes.js';
@@ -43,7 +44,7 @@ const parts = (slot) => ({
     sim
       .choices(app.game, slot)
       .filter((to) => !sim.blocked(app.game, { ...app.design, [slot]: to }))
-      .filter((to) => slot !== 'engine' || !outgrown(to))
+      .filter((to) => slot !== 'engine' || !sim.outgrown(app.game, to, app.design.engine))
       .map((to) => {
         const t = sim.TECH.find((t) => t.gives?.includes(`${slot}:${to}`)),
           part = sim.SLOTS[slot][to];
@@ -70,14 +71,6 @@ const SHORT = {
   lithium: 'Lithium',
   bonded: 'Bonded',
 };
-// Rivals have moved on from this engine, and you own a newer one of the same kind
-function outgrown(id) {
-  const old = sim.ENGINES[id],
-    own = sim.choices(app.game, 'engine').map((k) => sim.ENGINES[k]);
-  return (
-    id !== app.design.engine && old.until < app.game.year && own.some((e) => e.kind === old.kind && e.gen > old.gen)
-  );
-}
 const NOT = { flaps: 'Plain flaps', radar: 'No radar', sensors: 'No sensors' };
 const BASICS = {
   piston: 'Cheap to buy. Slow, thirsty and often being fixed.',
@@ -252,6 +245,7 @@ const aboutChoice = (choices) =>
 
 export function showBench(msg) {
   tune();
+  if (sim.noWayBack(app.game, app.design)) return showEnd(true);
   if (app.mode !== 'bench' || !app.plane) {
     app.mode = 'bench';
     goToStrip();

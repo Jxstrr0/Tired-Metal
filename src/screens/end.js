@@ -1,7 +1,7 @@
 // How it all turned out: what the airline is worth, what each year brought, and every plane you designed.
 import * as sim from '../sim/index.js';
 import { goToStrip } from '../play/stage.js';
-import { bestWorth, startOver } from '../save.js';
+import { bestWorth, save, startOver } from '../save.js';
 import { track } from '../site/analytics.js';
 import { showBench } from './bench.js';
 import { bindEndRow, endRow } from './menu.js';
@@ -13,8 +13,13 @@ export function showEnd(broke) {
   const { game } = app,
     story = sim.lookBack(game),
     best = bestWorth(story.worth);
-  const title = broke ? 'The bank took the keys' : `${sim.END_YEAR}: your airline is worth ${money(story.worth)}`,
-    verdict = broke ? `You ran out of money in ${game.year}.` : sim.rankOf(story.worth).name,
+  const stuck = broke && !game.planes.length && !sim.short(game),
+    cheapest = stuck && sim.cheapestPlane(game, app.design);
+  if (stuck) save(); // it's over for good, so opening the game again comes back here
+  const title = stuck ? 'No planes, and no money for one' : broke ? 'The bank took the keys' : `${sim.END_YEAR}: your airline is worth ${money(story.worth)}`,
+    verdict = stuck
+      ? `It's ${game.year}, and you have ${exact(Math.floor(game.cash * 100) / 100)}. The cheapest plane you could still build costs ${exact(Math.ceil(cheapest * 100) / 100)} in all.`
+      : broke ? `You ran out of money in ${game.year}.` : sim.rankOf(story.worth).name,
     carried = story.people ? ` You carried ${crowd(story.people)} people.` : '',
     reached = ` You reached ${Object.keys(game.goals).length} of ${sim.GOALS.length} goals.`,
     record = !broke && best > story.worth ? ` Your best is ${money(best)}.` : '';
@@ -74,6 +79,9 @@ function yearBars({ years, best, worst }) {
   const words = `Best year ${best.year}, ${money(best.net)}.${worst.net < 0 ? ` Worst ${worst.year}, ${money(worst.net)}.` : ''}`;
   return `<figure class="years"><svg viewBox="0 0 ${W} ${H + 1}" role="img" aria-label="Money made each year. ${words}">${bars.join('')}</svg><figcaption><span>${years[0].year}</span><span>${words}</span><span>${years.at(-1).year}</span></figcaption></figure>`;
 }
+
+// To the cent when it matters, rounded so that it never looks like enough
+const exact = (v) => `$${v.toFixed(2)}M`;
 
 // People, in numbers you can say out loud
 const crowd = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} million` : whole(Math.round(n / 1000) * 1000));

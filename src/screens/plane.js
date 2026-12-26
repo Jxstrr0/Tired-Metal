@@ -70,7 +70,7 @@ export function showPlane(id, list = () => showFleet()) {
     <h2 class="sub">Move it or let it go</h2>
     ${moves.map((m) => `<button class="opt" data-to="${m.r.id}">Send it to ${m.r.name}<small>${signed(m.gain)} a year in all.${crack ? '' : ` Cracks in ${yearsText(m.years)} there.`}${breaksWords(m.lost)}</small></button>`).join('')}
     ${p.standby ? '' : `<button class="opt" id="rest">Keep it on standby<small>${p.route ? `${signed(sim.moveGain(game, p, null))} a year in all. ` : ''}It covers for planes being fixed, and its metal rests.</small></button>`}
-    <button class="opt" id="sell">Sell it<small>${money(value)}.${breaksWords(sim.breaks(game, p, null))} ${game.loan > sim.loanLimit({ ...game, planes: game.planes.filter((q) => q !== p) }) ? 'The bank may want some of its loan back.' : 'New planes always cost more.'}</small></button>
+    <button class="opt" id="sell">Sell it<small>${money(value)}.${breaksWords(sim.breaks(game, p, null))}${lastWords(p) || (game.loan > sim.loanLimit({ ...game, planes: game.planes.filter((q) => q !== p) }) ? ' The bank may want some of its loan back.' : ' New planes always cost more.')}</small></button>
     ${extras ? `<h2 class="sub">In the shop, if you like</h2>${extras}` : ''}
     <div class="row"><button id="back">Airline</button><button id="all">All planes</button></div>`,
   );
@@ -135,6 +135,10 @@ export const months = (share) => {
 // A warning for a button that would cost you a contract
 export const breaksWords = (deals) =>
   deals.length ? ` It breaks your contract with ${deals.map((o) => sim.KINDS[o.kind].who.toLowerCase()).join(' and ')}.` : '';
+
+// A warning for selling the last one, when that wouldn't buy another
+export const lastWords = (p) =>
+  sim.lastHope(app.game, p, app.design) ? " It's your last plane and this won't pay for a new one, so your airline ends here." : '';
 
 // The two best other places for this plane, by what the whole airline would gain
 function couldGo(p) {

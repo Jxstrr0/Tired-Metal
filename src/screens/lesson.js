@@ -17,6 +17,7 @@ export const knownChecks = (d, r) =>
 function unlocked(d, part, to) {
   if (part === 'count') return sim.limits(app.game, d).seats[1] > 110;
   if (part === 'engine' && sim.engineOf({ engine: to }).kind !== sim.engineOf(d).kind) return false;
+  if (part === 'engine' && sim.outgrown(app.game, to, d.engine)) return false;
   return sim.choices(app.game, part).includes(to) && !sim.blocked(app.game, { ...d, [part]: to });
 }
 

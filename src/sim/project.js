@@ -117,13 +117,15 @@ export function trueTo(S, d) {
   return { ...d, off: { heavy: f.off.heavy, strong: f.off.strong, thirst: f.off.thirst[engineId(d)] } };
 }
 
+// A plane from a clean sheet, engineering and all
+export const newSheet = (price) => 0.5 + 1.22 * price;
 // What it costs to engineer this version, on top of building the planes, in $M
 export function engineering(S, d) {
   const f = familyOf(S, d),
     price = stats({ ...d, off: undefined }).price,
     a = f?.last;
   if (!S.projects?.some((f) => f.first)) return 0; // your savings already paid for the first one
-  if (!a) return 0.5 + 0.22 * price;
+  if (!a) return newSheet(price) - price;
   const moved = (k, w) => Math.abs(d[k] / a[k] - 1) * w,
     other = (k, w) => ((d[k] || '') === (a[k] || '') ? 0 : w);
   const work =

@@ -37,7 +37,7 @@ const GO = {
 
 export function showAirline() {
   const game = app.game;
-  if (sim.broke(game)) return showEnd(true);
+  if (sim.broke(game, app.design)) return showEnd(true);
   if (game.year > sim.END_YEAR) return showEnd();
   if (app.mode !== 'map') goToMap();
   else showPlaces();
