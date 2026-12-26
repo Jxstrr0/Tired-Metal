@@ -45,7 +45,11 @@ async function unpack(bytes) {
 const pictures = new Map(); // path to { path, texture, plain, bytes, tries }
 let queue = []; // jobs waiting for their turn to download
 let downloading = 0;
-let playing = false; // nothing downloads until the game can be played
+let unfinished = 0; // downloads, and pictures that have arrived but aren't up yet
+let fetching = false, // nothing downloads before the game's own files are here,
+  playing = false; // and nothing goes up until the game can be played
+let play;
+const played = new Promise((go) => (play = go));
 let turn = Promise.resolve(); // pictures go to the graphics chip one after the other
 let idle = []; // called once there's nothing left to do
 
@@ -96,10 +100,16 @@ export function ahead(paths) {
   next();
 }
 
-// The game can be played now, so the pictures may start coming in.
+// The game's own files are here, so the line is free: pictures may start downloading.
+export function startFetching() {
+  fetching = true;
+  next();
+}
+// The game can be played now, so they may go up too.
 export function startLoading() {
   playing = true;
-  next();
+  play();
+  startFetching();
 }
 
 // The phone took the 3D picture away and gave it back empty, so every file has to go in again.
@@ -111,17 +121,19 @@ export function loadAgain() {
 const wanted = (p) => pictures.get(p.path) === p;
 
 function next() {
-  while (playing && queue.length && downloading < AT_ONCE) {
+  while (fetching && queue.length && downloading < AT_ONCE) {
     const at = Math.max(0, queue.findIndex((job) => job.p)); // what's on screen first, then what might be
     download(queue.splice(at, 1)[0]);
   }
-  if (playing && !downloading && !queue.length) idle.splice(0).forEach((go) => go());
+  if (playing && !unfinished && !queue.length) idle.splice(0).forEach((go) => go());
 }
 
 async function download({ path, p }) {
   downloading++;
+  unfinished++;
   try {
-    const blob = await (await get(path, 'low')).blob();
+    const blob = await fetched(path);
+    await played;
     if (p && wanted(p)) {
       const image = await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
       await (turn = turn.then(() => put(p, image)));
@@ -130,8 +142,16 @@ async function download({ path, p }) {
     // No signal, most likely. The plain colour stays, and it tries again in a while.
     if (p && ++p.tries < TRIES) setTimeout(() => (queue.push({ path, p }), next()), 5000 * p.tries);
   }
-  downloading--;
+  unfinished--;
   next();
+}
+async function fetched(path) {
+  try {
+    return await (await get(path, 'low')).blob();
+  } finally {
+    downloading--; // the next one can start while this one waits to go up
+    next();
+  }
 }
 
 // Swap the plain colour for the picture, when nobody would notice a stutter.
