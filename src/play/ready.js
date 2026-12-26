@@ -21,11 +21,14 @@ host.busy = () => !['start', 'bench', 'map', 'hangar', ''].includes(app.mode) &&
 
 // The graphics chip has to translate each kind of paint before it can draw it. three.js can wait for that without
 // freezing the page, so do it while the title is still up. Never wait long: drawing it anyway works too.
-const translate = (scene, lights) =>
-  Promise.race([
-    renderer.compileAsync(scene, camera, lights).catch(() => {}),
-    new Promise((go) => setTimeout(go, 4000)),
-  ]);
+// three.js has its own way to wait (compileAsync), but that stops with an error if a plane or a place is thrown away meanwhile.
+export async function translate(scene, lights) {
+  const paints = [...renderer.compile(scene, camera, lights)],
+    late = performance.now() + 4000,
+    notYet = (paint) => renderer.properties.get(paint).currentProgram?.isReady() === false; // thrown away: nothing to wait for
+  do await new Promise((go) => setTimeout(go, 10));
+  while (performance.now() < late && paints.some(notYet));
+}
 // Only what you'll see first holds up the loading screen: the hangar, or the game itself if the page had to restart.
 // The line is free meanwhile, so the hangar's pictures come down, then the airstrip's for a quick tap on First flight.
 export function firstPicture() {

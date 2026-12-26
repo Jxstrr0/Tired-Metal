@@ -285,6 +285,24 @@ const CHECKS = {
       for (const end of seen) assert.ok(end.across > 0 && end.across < 1 && end.down > 60 && end.down < end.free, 'the panel hides the wreck: ' + JSON.stringify(seen));
     },
   ],
+  'a plane thrown away while its paint is still getting ready is no trouble': [
+    { local: { [KEY]: airline(1990) } },
+    async (p) =>
+      p.evaluate(async () => {
+        const { translate } = await import('/src/play/ready.js'),
+          { buildLittlePlane } = await import('/src/view/plane/little.js'),
+          { Mesh, MeshBasicMaterial, Scene } = await import('three'),
+          scene = new Scene(),
+          paint = new MeshBasicMaterial({ color: '#123456' }),
+          plane = buildLittlePlane(TM.app.design);
+        scene.add(plane.root, new Mesh(undefined, paint));
+        const ready = translate(scene);
+        plane.dispose();
+        paint.dispose();
+        await ready;
+        await new Promise((go) => setTimeout(go, 100)); // an error in there would come a moment later, and fail the check
+      }),
+  ],
   'the view sleeps when nothing moves, and wakes to a touch': [
     { local: { [KEY]: airline(1990) } },
     async (p) => {

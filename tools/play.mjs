@@ -37,9 +37,9 @@ const browser = await chromium.launch({
 const COUNTER = 'https://static.cloudflareinsights.com/beacon.min.js'; // the one outside file the page may ask for
 const errors = [];
 let page;
-async function openGame(before) {
+async function openGame(before, pixels = 1) {
   await page?.context().close();
-  page = await browser.newPage({ viewport: { width: +width, height: +height }, hasTouch: true });
+  page = await browser.newPage({ viewport: { width: +width, height: +height }, hasTouch: true, deviceScaleFactor: pixels });
   page.setDefaultTimeout(60000);
   page.on('pageerror', (e) => errors.push(e.stack || e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(`${m.text()} ${m.location().url}`));
@@ -498,9 +498,9 @@ async function placeOf(sel) {
 
 // Real clock, real thumb: the slider follows a drag, holding the button pulls harder, and a reload keeps the airline.
 async function touch() {
-  await openGame();
-  // Nothing is skipped here, so the test flight takes about 200 frames. GitHub's machines have no graphics chip and need
-  // up to half a second for each. How heavy a frame may be is checked by cost().
+  // Nothing is skipped here, so the test flight takes about 200 frames. GitHub's machines have no graphics chip and needed up
+  // to a second for each, so draw a small picture: this is about thumbs. How heavy a frame may be is checked by cost().
+  await openGame(null, 0.25);
   page.setDefaultTimeout(150000);
   const span = () => page.evaluate(() => TM.app.design.span);
   await page.evaluate(() => TM.set({}));
