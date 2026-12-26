@@ -129,3 +129,10 @@ test('a year is two flights: what you expect counts each one', () => {
   const flights = sim.expected(game, sim.FLIGHT) + sim.expected({ ...game, planes: [{ ...game.planes[0], out: 0 }] }, sim.FLIGHT);
   assert.ok(Math.abs(sim.expected(game) - flights) < 1e-9);
 });
+
+test('the last year offers no job that would start after it, and no fuel past it', () => {
+  const game = airline([plane('river')], { year: sim.END_YEAR, offers: [{ kind: 'team', made: sim.END_YEAR }] });
+  sim.newOffers(game);
+  assert.deepEqual(game.offers, []);
+  assert.equal(sim.lockOffer(game).until, sim.END_YEAR + 1);
+});

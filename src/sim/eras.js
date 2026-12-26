@@ -198,6 +198,7 @@ const LOAN = [
 export const loanRate = (year) => line(LOAN, year);
 // A hint a year ahead. It's right about the direction, never the size.
 export function outlook(game, year = game.year) {
+  if (year >= END_YEAR) return ''; // there's no next year to be ready for
   const up = fuelPrice(year + 1, game) / fuelPrice(year, game),
     next = market({ ...game, lock: null }, year + 1).news.find((n) => n.kind === 'slump');
   return next
@@ -209,7 +210,7 @@ export function outlook(game, year = game.year) {
         : '';
 }
 // Buy fuel ahead: three years at a bit over today's price, whatever happens.
-export const lockOffer = (game, year = game.year) => ({ price: fuelPrice(year, game) * 1.12, until: year + 3 });
+export const lockOffer = (game, year = game.year) => ({ price: fuelPrice(year, game) * 1.12, until: Math.min(year + 3, END_YEAR + 1) });
 
 // People a day who want to fly a route, each way. A place with `grow` fills up faster (above 1) or slower than the rest.
 export const demand = (r, year, game) => r.want * market(game, year, r.grow || 1).people * (game?.name ?? 1);

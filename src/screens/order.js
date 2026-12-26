@@ -104,6 +104,8 @@ export function showTrouble(x) {
     joint = sim.JOINTS[x.trouble],
     bill = sim.troubleBill(x),
     mine = game.planes.filter((q) => q.mk === x.mk).length,
+    purse = game.cash + sim.credit(game), // the bank lends for this too
+    loan = (share) => (bill * share > game.cash + 0.005 ? ' The bank lends what you lack.' : ''),
     names = `Mk\u00a0${x.mk}`;
   sim.metal(p)[x.trouble].found = true;
   goToHangar(p, sim.metal(p)[x.trouble].spot);
@@ -112,12 +114,13 @@ export function showTrouble(x) {
     'trouble',
     `<h1>${who.name}'s ${names}s are cracking</h1><p>All ${x.n} at the ${joint.name}, after ${plural(Math.max(1, game.year - x.sold), 'year')}. You promised ${x.until - x.sold}. ${joint.why}</p>
     ${mine ? `<p><b>Yours are built the same way.</b> Your mechanics know where to look now.</p>` : ''}
-    <button class="opt" data-how="all" ${game.cash < bill ? 'disabled' : ''}>Put them right, ${money(bill)}<small>You keep your word, and they'll buy from you again.</small></button>
-    <button class="opt" data-how="half" ${game.cash < bill / 2 ? 'disabled' : ''}>Split the bill, ${money(bill / 2)}<small>They won't be happy, and a few passengers will hear about it.</small></button>
+    <button class="opt" data-how="all" ${purse < bill ? 'disabled' : ''}>Put them right, ${money(bill)}<small>You keep your word, and they'll buy from you again.${loan(1)}</small></button>
+    <button class="opt" data-how="half" ${purse < bill / 2 ? 'disabled' : ''}>Split the bill, ${money(bill / 2)}<small>They won't be happy, and a few passengers will hear about it.${loan(0.5)}</small></button>
     <button class="opt" data-how="none">Say it's their problem<small>Free. It makes the papers, and ${whole((1 - sim.ANSWERS.none.name) * 100)}% fewer people want to fly with you.</small></button>`,
   );
   onTap('[data-how]', (b) => {
     sim.answerFor(game, x, b.dataset.how);
+    sim.overdraft(game);
     sound.tick();
     leaveHangar();
     app.mode = ''; // so the airline screen brings the map back

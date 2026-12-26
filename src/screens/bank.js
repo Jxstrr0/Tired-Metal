@@ -84,7 +84,8 @@ function fuelDeal(game) {
     return `<p>Your fuel price is fixed until ${game.lock.until}. ${Math.abs(saved) < 0.05 ? "It's about what others pay" : saved > 0 ? `It saves you ${money(saved)} this year` : `Without it you'd pay ${money(-saved)} less this year`}.</p>`;
   }
   const lock = sim.lockOffer(game);
-  return `<button class="opt" id="lock">Buy three years of fuel ahead<small>${money(sim.fuelBill({ ...game, lock }))} this year, not ${money(free)}. The price stays put until ${lock.until}, whatever happens.</small></button>`;
+  const years = lock.until - game.year;
+  return `<button class="opt" id="lock">${years === 1 ? "Fix this year's fuel price" : `Buy ${years === 2 ? 'two' : 'three'} years of fuel ahead`}<small>${money(sim.fuelBill({ ...game, lock }))} this year, not ${money(free)}. The price stays put until ${lock.until}, whatever happens.</small></button>`;
 }
 const trend = (game) => {
   const ahead = sim.loanRate(game.year) - sim.loanRate(game.year - 2);

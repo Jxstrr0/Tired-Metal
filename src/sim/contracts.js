@@ -253,6 +253,7 @@ function newBigOffer(game) {
 // Once a year: old offers lapse and maybe a new one or two arrive. A good name brings more.
 export function newOffers(game) {
   game.offers = (game.offers || []).filter((o) => o.made + (isBig(o) ? 1 : 0) >= game.year);
+  if (game.year >= END_YEAR) return (game.offers = []); // it would start after the last flight
   if (game.offersFor === game.year) return game.offers;
   game.offersFor = game.year;
   if (!game.planes.length) return game.offers;
