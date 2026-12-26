@@ -18,9 +18,9 @@ export function timeLeft(p, id) {
   const r = sim.routeOf(p);
   if (!r) return "It's parked, so it isn't getting any worse.";
   const [bad, kind] = sim.yearsFor(app.game, p, id);
-  if (bad < 1) return kind < 2 ? 'It could give out any time this year.' : 'One bad year could finish it.';
+  if (bad < 1) return kind < 2 ? 'It could give out any time now.' : 'One bad storm could finish it.';
   if (bad >= 12) return 'It should hold for a long time yet.';
-  return `It should hold ${bad === kind ? 'about' : 'at least'} ${plural(bad, 'more year')}.`;
+  return `It should hold ${bad === kind ? 'about' : 'at least'} ${plural(Math.floor(bad), 'more year')}.`;
 }
 
 const lifeText = (y) => (y >= 20 ? 'more than 20 years' : yearsText(y));

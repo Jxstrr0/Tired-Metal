@@ -47,7 +47,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `sim/wear.js`, `sim/fatigue.js` | storms; the six joints that crack, why, and how fast | metal fatigue |
 | `sim/finding.js`, `sim/repairs.js` | who knows about which crack; drill, patch, rebuild | metal fatigue |
 | `screens/inspect.js`, `screens/cracks.js` | looking a plane over by hand; what to do about a crack | metal fatigue |
-| `sim/year.js` | flies one year, in named steps | shared: add a step, keep it short |
+| `sim/year.js`, `sim/calendar.js` | flies half a year, in named steps; which flight comes next | shared: add a step, keep it short |
 | `sim/career.js`, `screens/end.js` | what every year and design did, and the look back at the end | the build thread |
 | `sim/airline.js` | the saved airline, buying, the dice | shared: add a field with a default |
 | `tools/planes/`, `models/`, `textures/plane-*` | the scripts that make plane parts in Blender and paint the wear, and the files they make | planes for every era |
@@ -100,6 +100,10 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 - **A design is a drawing, a plane is real.** `d.off` is how the real one differs, and `stats()` uses it. Before a test the
   player doesn't know it, so screens about a new design show `guess()` or `likely()` (`sim/project.js`), never `stats()`.
   Call `trueTo(game, d)` after changing the engine on a real plane. Planes with the same `d.fam` are versions of one plane.
+- **Two flights a year** (`sim/calendar.js`): spring and fall, with a stop at the airline screen before each. Prices, forecasts and every
+  "a year" on a screen are still for a whole year. `forecast(game, year, places, FLIGHT)` gives just the next flight. `game.spring` holds what
+  the first one brought, and is null before it. `p.out` is in years, so ask `awayFor(p)` how much of a flight a plane misses. News, offers,
+  rivals, goals and the report come once a year, after the fall flight. The stop in summer has no report and no news card.
 - Random things in the rules use `roll(game)`, never `Math.random()`, so a reload doesn't change your luck.
 
 ## Adding things without getting in each other's way
@@ -117,7 +121,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 - A card at the start of a year: a function in `CARDS` (`screens/cards.js`).
 - Another airline: a row in `RIVALS` (`sim/rivals.js`). At most one flies to any place. What it wants in a plane (`wants`) is a
   way of scoring a design in `SCORE` (`sim/contracts.js`), with words in `ASK_WORDS` (`sim/sales.js`) and `ASKS` (`screens/bench.js`).
-- Something that happens every year: a step in `sim/year.js`.
+- Something that happens on every flight: a step in `fly()` (`sim/year.js`). Something that happens once a year: a line in `endYear()`.
 - Something to aim for: a row in `GOALS` (`sim/goals.js`), in the order they usually come. The airline screen shows the closest of the next few and
   the year's report makes a fuss of one that's reached. Goals are only for pride: they never change the money or the rules.
 - Something the player should deal with this year: a line in `desk()` (`sim/desk.js`), with a rank and a screen to open. It shows the top three.
@@ -130,7 +134,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 
 - Kept in the browser (`save.js`) and in the player's Claude account (`cloud.js`), because iPhones clear page storage. The account
   copy needs the private page published with the `db` and `user` capabilities. Anywhere else it does nothing.
-- Call `save()` when a screen has settled, never in the middle of a year. Anything new to remember goes in `game` or a
+- Call `save()` when a screen has settled, never in the middle of a flight. Anything new to remember goes in `game` or a
   design, with a default, and it's saved by itself.
 - `startOver()` and `restore()` put the airline they replace aside under `tired-metal-1-replaced`, and Saves can bring it back.
 - The Saves screen makes a backup code (`site/backup.js`, starts `TM1:`) and keeps an online backup if the player turns it on
@@ -186,7 +190,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
   Pieces only ever hit the ground, never each other. Scraps come from `chips()` and cost one draw call however many there are.
 - `f.stick` is where the pilot holds the controls. `fly()` sets it in the air and `hold()` on the ground, and `steer()` shows it on the wings and tail.
 - `slowly(0.25, 0.8)` (`play/flight.js`) is slow motion. Save it for something breaking.
-- The button at the top while a year goes by (`#hurry`, or a tap on the view) runs it three times as fast (`app.fast`, `FAST` in `screens/year.js`).
+- The button at the top during a flight (`#hurry`, or a tap on the view) runs it three times as fast (`app.fast`, `FAST` in `screens/year.js`).
 - A take-off runs in quick time, 4 to 8 seconds however long the strip is.
 - `node tools/film.mjs films.json /tmp/films` films any design taking off, landing, snapping, losing an engine or in a storm, with the
   numbers for each picture. The film list is explained at the top of the file. Judge motion from these, not from stills.

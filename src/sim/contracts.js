@@ -195,21 +195,22 @@ export function standing(game, o, fc = forecast(game)) {
             : 'No plane there can do it';
   return { ok, able, why, have, got };
 }
-// After a year's flying: who pays and who's angry. One miss costs the fine; a second ends it.
-export function settleDeals(game, fc) {
+// After a flight: who pays and who's angry. Each flight brings its share of the pay, or of the fine. What counts against you is
+// how the year ends, so there's time to put a bad spring right. One bad year is forgiven; a second ends it.
+export function settleDeals(game, fc, part = 1, yearEnds = true) {
   const out = [];
   for (const o of game.deals || []) {
     if (game.year < o.from) continue;
     const st = standing(game, o, fc);
-    if (st.ok) out.push({ o, ok: true, money: o.pay });
+    if (st.ok) out.push({ o, ok: true, money: o.pay * part });
     else {
-      o.strikes++;
+      if (yearEnds) o.strikes++;
       const lost = o.strikes >= 2;
       if (lost) game.name *= 0.94;
-      out.push({ o, ok: false, money: -o.fine, why: st.why, lost });
+      out.push({ o, ok: false, money: -o.fine * part, why: st.why, lost });
     }
   }
-  game.deals = (game.deals || []).filter((o) => o.strikes < 2 && o.until > game.year);
+  if (yearEnds) game.deals = (game.deals || []).filter((o) => o.strikes < 2 && o.until > game.year);
   return out;
 }
 // What the design screen should aim for

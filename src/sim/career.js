@@ -4,19 +4,19 @@ import { age, fashion, worth } from './economy.js';
 import { market, START_YEAR } from './eras.js';
 import { forecast } from './manage.js';
 
-// Call once a year has been flown. game.hall keeps one entry for each design that carried people:
+// Call after each flight, with its routes. Returns how many people flew. game.hall keeps one entry for each design that carried any:
 //   { mk, d (how it looked last), from, to (its first and last year), people, route (where it flew last) }
-export function remember(game, report) {
+export function remember(game, routes) {
   let people = 0;
-  for (const t of report.routes)
+  for (const t of routes)
     for (const [p, y] of t.planes) {
       people += y.people;
       let h = game.hall.find((h) => h.mk === p.mk);
-      if (!h) game.hall.push((h = { mk: p.mk, from: report.year, people: 0 }));
+      if (!h) game.hall.push((h = { mk: p.mk, from: game.year, people: 0 }));
       const { off, ...d } = p.d; // how it differed from the drawing doesn't show
-      Object.assign(h, { d, to: report.year, people: h.people + y.people, route: t.r.id });
+      Object.assign(h, { d, to: game.year, people: h.people + y.people, route: t.r.id });
     }
-  game.log.push({ year: report.year, net: report.net, people: Math.round(people) });
+  return people;
 }
 
 // Every design you flew, oldest first. An airline saved before the hall was kept shows the planes it still has.

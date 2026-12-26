@@ -307,7 +307,9 @@ const CHECKS = {
           let now = performance.now();
           const frames = (ms) => { for (let i = 0; i < 46; i++) next((now += ms)); return renderer.getPixelRatio(); };
           document.querySelector('#yr').click();
-          const seen = [frames(40), frames(30), frames(17)];
+          const seen = [frames(40), frames(30)];
+          TM.app.clock = 0; // the three batches together take as long as a flight, so keep this one in the air
+          seen.push(frames(17));
           TM.app.mode = 'map';
           next((now += 9000));
           return [...seen, renderer.getPixelRatio()];
