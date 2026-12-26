@@ -2,6 +2,7 @@
 // Nothing in src/sim draws or touches the page, so the tests and tools/balance.mjs can play years in a blink.
 export * from './airline.js';
 export * from './bank.js';
+export * from './calendar.js';
 export * from './career.js';
 export * from './contracts.js';
 export * from './design.js';

@@ -25,4 +25,4 @@ export function setCalm(v) {
 }
 lessMotion.addEventListener('change', () => setCalm(chosen));
 
-export const yearsText = (y) => (y > 20 ? '20+ years' : y < 1.5 ? 'about a year' : `about ${Math.round(y)} years`);
+export const yearsText = (y) => (y > 20 ? '20+ years' : y < 0.75 ? 'about half a year' : y < 1.5 ? 'about a year' : `about ${Math.round(y)} years`);

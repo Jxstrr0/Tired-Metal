@@ -26,7 +26,7 @@ export function showBank() {
     <p>The bank lends against your planes, and worn metal counts for less. It charges ${Math.round(sim.rate(game) * 100)}% a year${trend(game)}.</p>
     ${most > 0.1 ? `<div class="dial"><b class="num" id="val"></b><span id="cost"></span></div>${makeSlider('loan', 'Loan', [0, most.toFixed(2), 0.1], game.loan, game.planes.at(-1) ?? { d: app.design, mk: 1 })}<p id="lean"></p>` : ''}
     ${need ? '' : fuelDeal(game)}
-    ${last ? `<h2 class="sub">${app.report.year}</h2><ul class="lines">${last.map((l) => `<li><span>${l.what}</span><b class="${l.amount < 0 ? 'neg' : ''}">${money(l.amount)}</b></li>`).join('')}</ul>` : ''}
+    ${last ? `<h2 class="sub">${app.report.year}${app.report.year === game.year ? ' so far' : ''}</h2><ul class="lines">${last.map((l) => `<li><span>${l.what}</span><b class="${l.amount < 0 ? 'neg' : ''}">${money(l.amount)}</b></li>`).join('')}</ul>` : ''}
     <div class="row"><button class="go" id="back">${need ? 'Back' : 'Done'}</button></div>`,
   );
   const words = () => {

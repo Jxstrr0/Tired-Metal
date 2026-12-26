@@ -20,8 +20,9 @@ export function repay(game, n) {
   return n;
 }
 export const interest = (game) => (game.loan || 0) * rate(game);
-// At the start of a year: the bank wants its money back if the planes no longer cover the loan,
-// and an overdraft becomes a loan while there's room. Returns what it took, for the card.
+// An overdraft becomes a loan while there's room
+export const overdraft = (game) => game.cash < 0 && borrow(game, -game.cash);
+// At the start of a year: the bank wants its money back if the planes no longer cover the loan. Returns what it took, for the card.
 export function settle(game) {
   // a little slack between the two, so a loan isn't called in the year it was taken
   const over = (game.loan || 0) - fleetValue(game) * CALLS;
@@ -31,7 +32,7 @@ export function settle(game) {
     game.cash -= over;
     game.loan -= over;
   }
-  if (game.cash < 0) borrow(game, -game.cash);
+  overdraft(game);
   return called;
 }
 // How close the bank is to calling the loan: 1 and it does. Planes lose value every year, so this creeps up.

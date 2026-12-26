@@ -11,6 +11,7 @@ import { makeMap } from '../view/map.js';
 import { buildLittlePlane } from '../view/plane/little.js';
 
 export let fleet = [];
+export const FLIGHT_TIME = 4; // seconds on the map for one flight, which is half a year
 
 export function goToMap() {
   cut();
@@ -82,7 +83,7 @@ export function placeFleet(dt, going) {
         b = r.map,
         len = Math.hypot(a[0] - b[0], a[1] - b[1]),
         sp = (((sim.stats(f.p.d).kmh / 450) * 8.5) / len) * 0.5;
-      f.ph += dt * sp * ((f.p.out || 0) > app.clock / 6.5 ? 0.0 : 1);
+      f.ph += dt * sp * (sim.awayFor(f.p) > app.clock / FLIGHT_TIME ? 0.0 : 1);
       let k = f.ph % 2,
         back = k > 1;
       k = back ? 2 - k : k;
