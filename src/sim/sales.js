@@ -84,9 +84,13 @@ export const orderBrief = (o) => ({
 });
 
 // ---- what you could sell them ----
+// They build their own from your drawing, so without the braces a repair added to yours
+const asBuilt = (d) => ({ ...d, brace: 0 });
 // Does this design do the job? why: the first thing it can't do
-export function answers(o, d, s = stats(d)) {
-  const r = place(o.place),
+export function answers(o, design) {
+  const d = asBuilt(design),
+    s = stats(d),
+    r = place(o.place),
     f = fit(d, r, s);
   if (!f.ok) return { ok: false, why: f.why.short };
   const miss = o.asks.find((a) => {
@@ -104,15 +108,16 @@ export function answers(o, d, s = stats(d)) {
 export const showroom = (game) => [...new Map(game.planes.map((p) => [p.mk, p])).values()].sort((a, b) => b.mk - a.mk);
 // Years before the metal cracks the way they fly, going by what you know: [low, high]. The low end allows for
 // a plane that happens to tire sooner than its sisters (quirk() in fatigue.js).
-export function theirYears(game, o, d) {
-  const r = place(o.place),
+export function theirYears(game, o, design) {
+  const d = asBuilt(design),
+    r = place(o.place),
     [low, high] = guess(game, d, (s) => lasts(d, r, s) / RIVALS[o.who].wear);
   return [low / 1.3, high];
 }
 // How they'd stand at that place once they fly your design
 export const bought = (game, o, d, sold) => ({
   ...{ who: o.who, place: o.place, from: game.year, bought: game.year, sold, hold: 4 },
-  kmh: Math.round(stats(d).kmh),
+  kmh: Math.round(stats(asBuilt(d)).kmh),
   n: Math.min(3, Math.max(rivalAt(game, o.place)?.n || 0, o.n >= 4 ? 2 : 1)),
 });
 export function sellTo(game, o, p, promise) {
@@ -136,7 +141,7 @@ export function salesYear(game) {
   const news = [];
   for (const x of game.sold || []) {
     if (x.over || x.trouble) continue;
-    x.metal ??= metal(soldPlane(x));
+    x.metal ??= metal({ ...soldPlane(x), tired: 0 }); // the worn look is paint: their metal is new
     wearYear(soldPlane(x), place(x.place), 0.8 + roll(game) * 0.32, ageing(game, x.d), RIVALS[x.who].wear);
     const id = IDS.find((id) => x.metal[id].crack > 0);
     if (id) {

@@ -30,3 +30,18 @@ test('a refit that grounds a plane leaves it parked, not stuck on a route', () =
   sim.doRefit(game, [p], short.slot, short.to);
   assert.equal(p.route, null);
 });
+
+test('planes sold to a rival start with new metal, not their paint wear', () => {
+  const game = airline([], { sold: [{ id: 1, who: Object.keys(sim.RIVALS)[0], place: 'gravel', n: 2, mk: 1, d: { ...GOOD, frame: 1.4 }, sold: 1988, until: 2003, fee: 1 }] });
+  sim.salesYear(game);
+  assert.ok(game.sold[0].metal.wing.worn < 0.5, `wing worn ${game.sold[0].metal.wing.worn}`);
+});
+
+test('the showroom judges the plane they will build, without your repair braces', () => {
+  const game = airline([]),
+    who = Object.keys(sim.RIVALS)[0],
+    o = { who, place: 'gravel', n: 2, asks: [{ key: 'lasts', min: Math.ceil(sim.lasts(GOOD, sim.place('gravel'))) + 1 }] },
+    braced = { ...GOOD, brace: 1 };
+  assert.deepEqual(sim.theirYears(game, o, braced), sim.theirYears(game, o, GOOD));
+  assert.deepEqual(sim.answers(o, braced), sim.answers(o, GOOD));
+});
