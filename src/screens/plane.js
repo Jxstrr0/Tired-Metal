@@ -25,7 +25,9 @@ export function showPlane(id) {
     shop = sim.shop(game),
     t = sim.ageing(game, p.d),
     work = sim.newMetalCost(p, t) * shop.k,
-    crack = sim.IDS.find((id) => sim.metal(p)[id].crack && sim.metal(p)[id].found),
+    urgent = sim.worry(game, p).id, // the one the words are about
+    cracks = sim.IDS.filter((id) => sim.metal(p)[id].crack && sim.metal(p)[id].found).sort((a, b) => (b === urgent) - (a === urgent)),
+    crack = cracks[0],
     value = sim.saleValue(game, p),
     moves = couldGo(p);
 
@@ -38,7 +40,10 @@ export function showPlane(id) {
       : 'Parked, with nothing to do.';
   // What the metal needs comes first. What's only for sale has a heading of its own at the end, so the two never mix.
   const care = [
-    crack && `<button class="opt" id="crack">Look at the crack<small>${sim.worry(game, p).words}</small></button>`,
+    ...cracks.map(
+      (id, i) =>
+        `<button class="opt" data-crack="${id}">Look at the ${i ? 'other crack' : 'crack'}<small>${i ? `At the ${sim.JOINTS[id].name}.` : sim.worry(game, p).words}</small></button>`,
+    ),
     p.looked !== sim.when(game) && `<button class="opt" id="look">Look it over yourself<small>${lookWords(p)}</small></button>`,
     !crack &&
       (p.tired || 0) > 0.2 &&
@@ -78,7 +83,8 @@ export function showPlane(id) {
     showPlane(id);
   });
   onTap('#look', () => showInspect(p));
-  onTap('#crack', () => {
+  onTap('[data-crack]', (b) => {
+    const crack = b.dataset.crack;
     const known = (q) => q.mk === p.mk && sim.metal(q)[crack].crack && sim.metal(q)[crack].found;
     showCracks(crack, [p, ...game.planes.filter((q) => q !== p && known(q))]);
   });
