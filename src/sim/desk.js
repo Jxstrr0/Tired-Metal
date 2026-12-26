@@ -3,16 +3,56 @@
 import { credit, short, strain } from './bank.js';
 import { KINDS, standing } from './contracts.js';
 import { worry } from './finding.js';
-import { bestPlace, bother, forecast, roomLeft, saleValue, typeCosts, yearsLeft } from './manage.js';
+import { bestPlace, bother, forecast, roomLeft, saleValue, typeCosts, wearingOut } from './manage.js';
 import { place } from './places.js';
 import { contest, rivalOf } from './rivals.js';
 import { answers, askWords, showroom } from './sales.js';
 
 const M = (v) => `$${Math.abs(v).toFixed(1)}M`,
   n0 = (v) => Math.round(v).toLocaleString('en-CA');
-const count = (n) => ['No', 'One', 'Two', 'Three'][n] || String(n);
+const count = (n) => ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'][n] || String(n);
 export const inTen = (share) => `${Math.max(1, Math.round(share * 10))} in 10`;
 export const planeName = (p) => `Mk\u00a0${p.mk || 1}`; // a space that never ends a line
+
+// Planes with a crack you know about, a crew that heard something, or metal about to go. Two or more make one line, so
+// upkeep never pushes everything else off the list. From what the player knows, never the hidden truth.
+export function needWork(game) {
+  const cracked = game.planes.map((p) => ({ p, ...worry(game, p) })).filter((x) => x.level),
+    worn = wearingOut(game).filter((x) => !cracked.some((c) => c.p === x.p));
+  return { cracked: cracked.sort((a, b) => b.level - a.level), worn };
+}
+export function workTitle(cracked, worn) {
+  const n = cracked.length + worn.length,
+    one = n === 1;
+  return `${count(n)} ${one ? 'plane' : 'planes'} ${cracked.length ? (one ? 'needs work' : 'need work') : one ? 'is wearing out' : 'are wearing out'}`;
+}
+function upkeep(game, add) {
+  const { cracked, worn } = needWork(game),
+    all = cracked.length + worn.length,
+    rank = cracked.some((x) => x.level > 1) ? 75 : worn.length ? 50 : 40; // a job or a rival on its way comes before metal that's only wearing
+  if (all > 1) {
+    const parts = [
+      [cracked.filter((x) => x.id), 'is cracked', 'are cracked'],
+      [cracked.filter((x) => !x.id), 'needs a look', 'need a look'],
+      [worn, 'is wearing out', 'are wearing out'],
+    ];
+    const words = parts
+      .filter(([list]) => list.length)
+      .map(([list, one, more]) => `${count(list.length)} ${list.length === 1 ? one : more}.`)
+      .join(' ');
+    return add(rank, 'metal', workTitle(cracked, worn), cracked.length ? words : 'Leave them and patch the cracks as they come, or give them new metal now.', ['upkeep']);
+  }
+  const at = (p) => (p.route ? `At ${place(p.route).name}. ` : '');
+  for (const { p, id, words } of cracked) add(rank, 'metal' + p.id, `${planeName(p)} ${id ? 'is cracked' : 'needs a look'}`, `${at(p)}${words}`, ['plane', p.id]);
+  for (const { p, years } of worn)
+    add(
+      rank,
+      'worn' + p.id,
+      `${place(p.route).name} is wearing out ${planeName(p)}`,
+      `The metal cracks in about ${years < 0.75 ? 'a season' : 'a year'} there. Move it, rest it or bring it in.`,
+      ['plane', p.id],
+    );
+}
 
 // Each item is { key, rank, title, words, go: [screen, what], offer }, highest rank first. `offer` marks what you can turn down. Only the first one shows its words, so
 // a title has to make sense without them.
@@ -56,12 +96,13 @@ export function desk(game, { max = 3 } = {}) {
     ]);
   }
   for (const o of game.offers || []) {
-    const st = standing(game, o, fc),
+    const { big } = KINDS[o.kind],
+      st = standing(game, o, fc),
       state = st.ok ? 'You already do it.' : st.have.length ? `${st.why}.` : "You'd need a new plane for it, so it's up to you.";
     add(
-      48,
+      big ? 59 : 48,
       'offer' + o.id,
-      `${KINDS[o.kind].who} has a job for you`,
+      `${KINDS[o.kind].who} has a ${big ? 'big ' : ''}job for you`,
       `At ${place(o.place).name}, ${M(o.pay)} a year for ${o.years} years. ${state}`,
       ['deal', o.id],
       true,
@@ -93,31 +134,12 @@ export function desk(game, { max = 3 } = {}) {
       ['rival', t.r.id],
     );
   }
-  for (const p of game.planes) {
-    const w = worry(game, p); // from what the player knows, never the hidden truth
-    if (w.level)
-      add(
-        w.level > 1 ? 75 : 40,
-        'metal' + p.id,
-        `${planeName(p)} ${w.id ? 'is cracked' : 'needs a look'}`,
-        `${p.route ? `At ${place(p.route).name}. ` : ''}${w.words}`,
-        ['plane', p.id],
-      );
-  }
+  upkeep(game, add);
 
   for (const t of fc) {
     if (!t.planes.length) continue;
     const full = t.room ? t.carried / t.room : 1,
       left = t.want - t.carried;
-    const tired = t.planes.map(([p]) => ({ p, y: yearsLeft(game, p, t.r) })).sort((a, b) => a.y - b.y)[0];
-    if (tired.y < 1.5 && !(tired.p.tired >= 1))
-      add(
-        60,
-        'worn' + tired.p.id,
-        `${t.r.name} is wearing out ${planeName(tired.p)}`,
-        `The metal cracks in about ${tired.y < 0.75 ? 'a season' : 'a year'} there. Move it, rest it or bring it in.`,
-        ['plane', tired.p.id],
-      );
     if (t.profit < -0.05)
       add(
         50 + Math.min(10, -t.profit * 5),

@@ -19,6 +19,7 @@
 //   hangars, open     how many hangars, and the ids of places you paid to open
 //   loan              what you owe the bank
 //   offers, deals     contracts you could sign, and ones you did (see contracts.js)
+//   bigJob            the last year somebody came with a big one
 //   rivals, quiet     which other airline flies where (rivals.js)
 //   orders, sold, cross, asked   planes other airlines want from you, and ones you sold them (sales.js)
 //   projects          families of planes and what you know about each, home: the one you're redesigning,
@@ -53,6 +54,7 @@ export const newGame = () => ({
   loan: 0,
   offers: [],
   deals: [],
+  bigJob: 0,
   rivals: [],
   quiet: {},
   orders: [],

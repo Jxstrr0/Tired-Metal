@@ -2,7 +2,7 @@
 // and what a year should earn. Rules only, no drawing, so the simulated airlines can play it.
 import { planeYear, resale } from './economy.js';
 import { demand, market } from './eras.js';
-import { ageing, metalUsed, saleShare, yearsToCrack } from './fatigue.js';
+import { ageing, hasKnownCrack, metalUsed, saleShare, yearsToCrack } from './fatigue.js';
 import { stats } from './design.js';
 import { fit } from './fit.js';
 import { rivalAt, service, taken } from './rivals.js';
@@ -26,6 +26,14 @@ export const wearPace = (game, p) => (p.route == null ? 0 : paceAt(game, p.route
 // Years until this plane is due to crack at a place, from how worn it is today
 export const yearsLeft = (game, p, r = place(p.route)) =>
   yearsToCrack(p, r, ageing(game, p.d), paceAt(game, r.id).wear);
+// Planes whose metal is due to crack within about a year where they fly, the soonest first. It leaves out ones with a crack
+// already, and ones that were in the hangar this year, because they've had their turn.
+export const wearingOut = (game) =>
+  game.planes
+    .filter((p) => p.route != null && p.shop !== game.year && !(p.tired >= 1) && !hasKnownCrack(p))
+    .map((p) => ({ p, years: yearsLeft(game, p) }))
+    .filter((x) => x.years < 1.5)
+    .sort((a, b) => a.years - b.years);
 
 // ---- the fleet ----
 export const routeOf = (p) => place(p.route);

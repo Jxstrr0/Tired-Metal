@@ -1,5 +1,5 @@
 // Fixing cracks, and new metal before there is one. Owned by the metal fatigue work.
-import { FRESH, metal, PLAIN, REBUILD, rebuildCost, rebuildJoint, SIZE, worstJoint, wornMost } from './fatigue.js';
+import { ageing, FRESH, metal, PLAIN, REBUILD, rebuildCost, rebuildJoint, SIZE, worstJoint, wornMost } from './fatigue.js';
 import { sendToShop, shop } from './manage.js';
 import { stats } from './design.js';
 
@@ -66,3 +66,10 @@ export function newMetal(game, p, t = PLAIN) {
   sendToShop(game, p, newMetalCost(p, t), FIXES.rebuild.out);
   rebuildJoint(p, worstJoint(p));
 }
+// The same for several planes, in the order given. The first ones get your own hangar, and `away` is how many won't fit.
+export function newMetalBill(game, planes) {
+  const { free } = shop(game),
+    cost = planes.reduce((a, p, i) => a + newMetalCost(p, ageing(game, p.d)) * (i < free ? 1 : 1.5), 0);
+  return { cost, away: Math.max(0, planes.length - free) };
+}
+export const newMetalForAll = (game, planes) => planes.forEach((p) => newMetal(game, p, ageing(game, p.d)));

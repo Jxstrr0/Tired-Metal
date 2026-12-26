@@ -18,15 +18,21 @@ export function showDeal(id) {
     r = sim.place(o.place),
     state = sim.standing(game, o),
     full = game.deals.length >= sim.MAX_DEALS,
-    last = signed ? o.until : game.year + o.years;
+    last = signed ? o.until : game.year + o.years,
+    newPlane = !signed && kind.big && !state.have.length; // a big job starts on the design screen, before you promise anything
+  const design = `<button class="opt ${newPlane ? 'go' : ''}" id="des">Design a plane for it<small>Opens the bench at ${r.name}.${newPlane ? ` The job stays open until the end of ${o.made + 1}.` : ''}</small></button>`,
+    sign = signed
+      ? ''
+      : full
+        ? `<p>You already have ${sim.MAX_DEALS} contracts. That's all the office can handle.</p>`
+        : `<button class="opt ${newPlane ? '' : 'go'}" id="sign">Sign it<small>It starts next year. Miss two years and they walk away.</small></button>`;
   show(
     'deal',
     `<h1>${kind.who} at ${r.name}</h1><p>${kind.why}${kind.sure ? ' They need you to show up, even with a plane in the hangar.' : ''}</p>
-    <p class="ask">${kind.say(o.need)}</p>
+    <p class="ask">${sim.jobWords(o)}</p>
     <ul class="lines"><li><span>Pays, on top of tickets</span><b>${money(o.pay)} a year</b></li><li><span>Runs</span><b>${signed ? o.from : game.year + 1} to ${last}</b></li><li><span>A year you miss it</span><b class="neg">${money(-o.fine)}</b></li></ul>
     <p class="lead">${verdict(o, state, signed)}</p>
-    ${signed ? '' : full ? `<p>You already have ${sim.MAX_DEALS} contracts. That's all the office can handle.</p>` : `<button class="opt go" id="sign">Sign it<small>It starts next year. Miss two years and they walk away.</small></button>`}
-    <button class="opt" id="des">Design a plane for it<small>Opens the bench at ${r.name}.</small></button>
+    ${newPlane ? design + sign : sign + design}
     <div class="row"><button id="back">${signed ? 'Back' : 'Decide later'}</button>${signed ? `<button id="go">See ${r.name}</button>` : '<button id="no">Turn it down</button>'}</div>`,
   );
   onTap('#sign', () => {
@@ -35,7 +41,7 @@ export function showDeal(id) {
     showAirline();
   });
   onTap('#des', () => {
-    redesign(`${kind.who} wants: ${kind.say(o.need)}.`, sim.brief(o));
+    redesign(`${kind.who} wants: ${sim.jobWords(o)}.`, sim.brief(o));
   });
   onTap('#no', () => {
     game.offers = game.offers.filter((x) => x !== o);
