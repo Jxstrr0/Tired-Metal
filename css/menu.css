@@ -41,6 +41,14 @@
   }
 }
 
+/* On its side a phone is too short for all of it once the backup reminder shows, so the page scrolls */
+@media (orientation: landscape) and (max-height: 500px) {
+  #panel[data-view='start'] #sheet {
+    overflow-y: auto;
+    touch-action: pan-y;
+  }
+}
+
 /* One stripe. Its ::before is the part that sweeps up the right edge, over the stripe above it */
 .band {
   position: relative;
