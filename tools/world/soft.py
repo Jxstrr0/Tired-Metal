@@ -12,7 +12,7 @@ total = 0
 for f in sorted(glob.glob(f'{WORLD}/*.webp')):
     name = os.path.basename(f)[:-5]
     trees = name.startswith('trees-') and not name.endswith('-turn')
-    if name.endswith('-soft') or not (trees or name == 'map' or name.endswith(('-colour', '-light'))):
+    if name.endswith('-soft') or name == 'tile-waves' or not (trees or name == 'map' or name.startswith('tile-') or name.endswith(('-colour', '-light'))):
         continue
     im = Image.open(f)
     k = (384 if name == 'map' else 256 if trees else 128) / max(im.size)

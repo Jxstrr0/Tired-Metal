@@ -149,7 +149,7 @@ export function makeHangar(size, { lamps = 1 } = {}) {
   };
   const floor = slab(HALL.x0, 100),
     yard = slab(-100, HALL.x0);
-  floorPaint.uniforms.tGrain = { value: picture('textures/world/tile-asphalt.webp', { color: '#bcbcbc', repeat: true }) };
+  floorPaint.uniforms.tGrain = { value: picture('textures/world/tile-asphalt.webp', { soft: true, color: '#bcbcbc', repeat: true }) };
   // what the plane's shadow falls on
   const shade = new T.Mesh(new T.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), new T.ShadowMaterial({ opacity: 0.55 }));
   shade.position.y = 0.02;

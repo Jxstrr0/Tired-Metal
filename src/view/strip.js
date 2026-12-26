@@ -48,7 +48,7 @@ export function makeStrip() {
 
   const file = (name, options) => picture(`textures/world/${name}.webp`, options),
     hold = (texture) => (SHARED.test(texture.name) || held.add(texture), texture);
-  const tile = (name) => hold(file('tile-' + name, { color: GREY, repeat: true }));
+  const tile = (name) => hold(file('tile-' + name, { soft: true, color: GREY, repeat: true }));
   // Something flat at height 0, in front of anything with a lower level
   const flat = (light, kind, level) => {
     const [name, size] = STRIPS[kind] || [kind, 6];

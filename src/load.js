@@ -160,7 +160,7 @@ async function fetched(path) {
 
 // Swap the plain colour for the picture, when nobody would notice a stutter.
 async function put(p, image, soft) {
-  while (host.busy()) await pause(250);
+  while (host.busy() && !soft) await pause(250); // a soft one is too small to make a stutter
   if (!wanted(p) || (soft && p.bytes)) return image.close(); // not needed any more
   const { texture } = p;
   texture.dispose(); // its size changes

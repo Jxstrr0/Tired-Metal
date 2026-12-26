@@ -60,7 +60,7 @@ export const mapSteps = Object.keys(SLOW).map((name) => () => slow(name));
 function landMaterial(light) {
   const u = {
     tMap: { value: file('map', { soft: true, color: '#5f7f63', sharp: 8 }) },
-    tGrain: { value: file('tile-grass', { color: '#bcbcbc', repeat: true }) },
+    tGrain: { value: file('tile-grass', { soft: true, color: '#bcbcbc', repeat: true }) },
     tWaves: { value: file('tile-waves', { color: '#808080', data: true, repeat: true }) },
     uTime: { value: 0 },
     uSunFrom: light.uniforms.uSunFrom,
