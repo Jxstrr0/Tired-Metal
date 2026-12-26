@@ -1,7 +1,7 @@
 // Works out everything about a place that never moves, from its look and its rules: land, buildings, trees.
 // No pictures and nothing drawn, so tools/world/ can ask for it too, to bake the light and the ground.
 import * as T from 'three';
-import { between, pick, reseed, rnd } from '../kit.js';
+import { between, luck, pick, reseed, rnd } from '../kit.js';
 import { Builder } from './buildings.js';
 import { LAKE, bumps, chart, offLine, shapeOf, smooth } from './land.js';
 import { LOOKS, airfield } from './places.js';
@@ -10,13 +10,18 @@ const plans = new Map(); // the last few, so going back to a place is quick
 export const KEPT = 6;
 export const planned = (id) => plans.get(id);
 export function layOut(r) {
-  const plan = plans.get(r.id) || work(r);
+  const plan = plans.get(r.id) || begin(r);
+  addTrees(plan);
+  return keep(r, plan);
+}
+function keep(r, plan) {
   plans.delete(r.id);
   plans.set(r.id, plan);
   if (plans.size > KEPT) plans.delete(plans.keys().next().value);
   return plan;
 }
-function work(r) {
+// A plan in two parts, so a phone can answer a tap in between: begin() puts up the buildings, then addTrees()
+export function begin(r) {
   const look = LOOKS[r.id] || LOOKS.gravel,
     len = r.strip,
     land = { ...look.land },
@@ -28,7 +33,12 @@ function work(r) {
   for (let x = 100; x < len; x += 100)
     for (const k of [-1, 1]) b.add(new T.ConeGeometry(0.55, 1.5, 8).translate(0, 0.75, 0), '#e8641c', x, 0, k * 17.6);
   look.build?.(b, len);
-  return { look, len, height, map: chart(len), b, trees: plant(look, len, height).concat(b.planted) };
+  return keep(r, { look, len, height, map: chart(len), b, luck: luck() });
+}
+export function addTrees(plan) {
+  if (plan.trees) return;
+  reseed(plan.luck); // another place may have been worked out since
+  plan.trees = plant(plan.look, plan.len, plan.height).concat(plan.b.planted);
 }
 
 // How high the water stands at a place, or 0 if there isn't any

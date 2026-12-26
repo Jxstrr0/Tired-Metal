@@ -7,7 +7,7 @@ import { gulls } from './world/birds.js';
 import { buildingMaterial } from './world/buildings.js';
 import { bumps, groundMaterial, landMesh } from './world/land.js';
 import { LOOKS } from './world/places.js';
-import { KEPT, layOut, planned, waterAt } from './world/plan.js';
+import { KEPT, addTrees, begin, layOut, planned, waterAt } from './world/plan.js';
 import { asphaltColour, blend, gravelColour, paintMesh, sheet } from './world/runway.js';
 import { makeSky } from './world/sky.js';
 import { STORMS, makeStorm } from './world/storm.js';
@@ -225,11 +225,12 @@ function shapes(r) {
   while (!planned(r.id)?.walls) step(r);
   return layOut(r);
 }
-// The plan first, then the land, then the buildings
+// The plan first, then its trees, then the land, then the buildings
 function step(r) {
-  if (!planned(r.id)) return layOut(r);
-  const l = planned(r.id),
-    { look } = l;
+  const l = planned(r.id);
+  if (!l) return begin(r);
+  if (!l.trees) return addTrees(l);
+  const { look } = l;
   if (!l.land) {
     const [shore, rock, snow, grass] = ['#8b8468', look.rock || '#85837a', '#eef3f6', look.ground].map((c) => new T.Color(c));
     l.land = landMesh(l.height, l.len, l.map, (x, y, z, steep) =>

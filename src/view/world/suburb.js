@@ -24,7 +24,8 @@ const CARS = ['#a32d25', '#1c4f86', '#e7e6e0', '#2a2e33', '#9aa1a6', '#b9a04a', 
 export function suburb(b, streets, { all = streets, avoid = [], walls, roofs, every = 21, cards = [0, 1] }) {
   const homes = [],
     road = (x, z) => all.reduce((near, p) => Math.min(near, offLine(p, x, z, 40) - p[0] / 2), 40),
-    free = (x, z, r) => homes.every(([X, Z]) => Math.hypot(x - X, z - Z) > r) && avoid.every(([X, Z, q]) => Math.hypot(x - X, z - Z) > q);
+    far = (x, z, X, Z, r) => (x - X) ** 2 + (z - Z) ** 2 > r * r,
+    free = (x, z, r) => homes.every(([X, Z]) => far(x, z, X, Z, r)) && avoid.every(([X, Z, q]) => far(x, z, X, Z, q));
   const plots = [];
   for (const [wide, ...p] of streets) {
     let left = every / 2;
