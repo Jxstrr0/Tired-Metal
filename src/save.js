@@ -4,7 +4,7 @@
 // It only saves when a screen has settled, never halfway through a year: closing the game mid-year flies that year again.
 // An older save still loads: completeGame and completeDesign fill in the gaps.
 import { cloudWorks, findCloudSave, flushCloud, releaseCloud, sendToCloud } from './cloud.js';
-import { completeDesign, completeGame, forecast, newGame, place, stats } from './sim/index.js';
+import { completeDesign, completeGame, FIRST_DESIGN, forecast, newGame, place, ROUTES, stats } from './sim/index.js';
 import { app } from './state.js';
 import { offer } from './ui/notice.js';
 
@@ -101,12 +101,42 @@ export function save() {
 // The airline as text, for a backup code.
 export const savedText = () => JSON.stringify({ ...pack(), at: Date.now() });
 
+// ---- the airline you had before this one ----
+const REPLACED = KEY + '-replaced';
+// Has it bought a plane yet? Before that there's nothing to lose.
+export const underway = (game) => game.planes.length > 0 || game.log.length > 0;
+
+// Keep this airline beside the next one, so changing your mind is free.
+const putAside = () => underway(app.game) && write(REPLACED, savedText());
+
+// The airline that was put aside: { text, game, at }, or null.
+export function setAside() {
+  const text = read(REPLACED),
+    old = unpack(text);
+  return old && underway(old.game) ? { text, game: old.game, at: old.at } : null;
+}
+
+// A new airline from 1980. The old one is put aside.
+export function startOver() {
+  putAside();
+  app.game = newGame();
+  app.game.seed = app.game.era = 1 + Math.floor(Math.random() * 1e6);
+  app.design = { ...FIRST_DESIGN };
+  app.route = ROUTES[0].id;
+  app.brief = null;
+  app.trade = app.stormSeen = false;
+  app.tries = 1; // they've seen the first plane hit the trees
+  app.part = 'span';
+  app.mode = '';
+  save();
+}
+
 // Puts a backup in place of this airline, and keeps the one it replaces beside it.
 // Returns the screen to go to, or null if the backup is broken.
 export function restore(text) {
   const found = unpack(text);
   if (!found) return null;
-  write(KEY + '-replaced', savedText());
+  if (!putAside() && text === read(REPLACED)) localStorage.removeItem(REPLACED); // it's back, so it isn't aside any more
   const screen = open(found);
   last = '';
   save();

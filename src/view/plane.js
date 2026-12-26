@@ -2,14 +2,17 @@
 // Its parts are in plane/: shape.js measures it, paint.js paints it, and each kind of part has its own file.
 // To look at one up close: node tools/studio.mjs
 import * as T from 'three';
-import { bodySkin, bullet, fairing, fin, tailplane, trinkets } from './plane/body.js';
+import { bodySkin, fairing, trinkets } from './plane/body.js';
+import { inksFor } from './plane/bits.js';
+import { inks, part } from './plane/models.js';
 import { breakBody, breakWing } from './plane/break.js';
 import { engineMaker } from './plane/engine.js';
 import { addGear } from './plane/gear.js';
-import { Kit, clamp } from './plane/geo.js';
-import { give, lettering, parts, take } from './plane/paint.js';
+import { Kit, clamp, skinOf } from './plane/geo.js';
+import { give, glass, lettering, parts, take, underneath } from './plane/paint.js';
 import { measure } from './plane/shape.js';
 import { findSpots } from './plane/spots.js';
+import { bullet, fin, tailplane } from './plane/tail.js';
 import { addWing } from './plane/wing.js';
 
 // Three colours for each new model of plane: main, second, dark.
@@ -37,6 +40,8 @@ export function buildPlane(d, mk = 1, tired = 0, opts = {}) {
   addOtherEngines(p, engine, tail.tail);
   const { gear, wheels } = addGear(p, body.paint),
     spots = p.far ? [] : findSpots(m, { ...p, ...body, ...tail, wings, wheels });
+
+  if (!p.far) p.top.add(contact(p, wheels));
 
   let broken = false;
   const plane = {
@@ -96,6 +101,39 @@ export function buildPlane(d, mk = 1, tired = 0, opts = {}) {
 
 const dial = (wing) => wing.mesh.material.userData.u;
 
+// Soft shade on the ground: one long patch under the body and a small dark one under each leg's wheels.
+function contact(p, wheels) {
+  const { m, d } = p,
+    pos = [],
+    uv = [],
+    dark = [],
+    index = [];
+  const patch = (x, z, long, wide, k) => {
+    const o = pos.length / 3;
+    for (const [u, v] of [
+      [0, 0],
+      [0, 1],
+      [1, 1],
+      [1, 0],
+    ]) {
+      pos.push(x + (u * 2 - 1) * long, 0.01, z + (v * 2 - 1) * wide);
+      uv.push(u, v);
+      dark.push(k);
+    }
+    index.push(o, o + 1, o + 2, o, o + 2, o + 3);
+  };
+  patch(0, 0, m.L * 0.56, m.r * 2.6, 0.38);
+  for (const g of wheels) patch(g.position.x, g.position.z, m.wheel * 1.25, m.wheelW * (m.r < 1.32 ? 1.7 : 3), d.fat ? 0.8 : 0.7);
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+  g.setAttribute('aDark', new T.Float32BufferAttribute(dark, 1));
+  g.setIndex(index);
+  const o = p.mesh(g, underneath(), false);
+  o.renderOrder = -1;
+  return o;
+}
+
 // What every part needs: the measurements, and helpers that remember what to clean up afterwards.
 function workshop(d, mk, tired, opts) {
   const m = measure(d),
@@ -128,7 +166,9 @@ function workshop(d, mk, tired, opts) {
     own.push(shape);
     return o;
   };
-  const small = (kit) => mesh(kit.geometry(), parts());
+  const small = (kit) => mesh(kit.geometry(), parts()),
+    kit = () => new Kit(tired),
+    ink = inks({ main: [m.colors[0], 0, 0.24] });
   const group = (parent, x = 0, y = 0, z = 0) => {
     const g = new T.Group();
     g.position.set(x, y, z);
@@ -148,6 +188,8 @@ function workshop(d, mk, tired, opts) {
     paint,
     mesh,
     small,
+    kit,
+    ink,
     group,
     top,
     plane,
@@ -180,7 +222,10 @@ function addBody(p, mk, name) {
     uDeck: style > 1.5 ? 2 : m.deck === 'glass' ? 1 : 0,
     uReg: m.mount === 'tail' ? m.tl * 1.12 : m.tl * 0.74,
     uName: new T.Vector2(win0 - 0.1, Math.min(m.r * (style > 0.5 ? 6 : 4.6), nameRoom)),
+    uWing: new T.Vector3(m.wx, m.root * 0.62, m.wy),
+    uPanes: !far && part('nose_' + m.deck) ? 0 : 1, // paint the cockpit windows on, or leave it to the real ones
     uOpen: m.build === 'open' ? 1 : 0,
+    uStab: new T.Vector3(-m.L / 2 + m.r * 0.9 + m.sc * 0.5, m.sc * 0.62, m.tTail ? 0 : 1), // where a low tailplane tilts
     uText: lettering(name, `C-G${letter(mk * 7)}${letter(mk * 11 + 4)}${letter(mk * 5 + 9)}`),
   });
   const skin = mesh(bodySkin(m, far), paint),
@@ -188,27 +233,49 @@ function addBody(p, mk, name) {
   p.body.add(skin, hump);
   let trims = null;
   if (!far) {
-    const kit = new Kit();
+    const kit = p.kit();
     trinkets(kit, m);
     trims = p.small(kit);
     p.body.add(trims);
   }
-  return { skin, hump, trims, paint, win0, pitch };
+  const cabin = !far && cockpit(m.deck);
+  if (cabin) {
+    cabin.position.x = m.L / 2;
+    cabin.scale.setScalar(m.r);
+    p.body.add(cabin);
+  }
+  return { skin, hump, trims, cabin, paint, win0, pitch };
+}
+
+// The cockpit and its windows are the same on every plane with that kind of cockpit, so they're only made once.
+const cabins = {};
+function cockpit(deck) {
+  if (!part('cockpit_' + deck)) return null;
+  const [room, panes] = (cabins[deck] ||= [
+      new Kit().put(part('cockpit_' + deck), { inks: inks() }).geometry(),
+      skinOf(part('glass_' + deck)),
+    ]),
+    g = new T.Group();
+  g.add(new T.Mesh(room, parts()), new T.Mesh(panes, glass()));
+  g.children[0].receiveShadow = true;
+  return g;
 }
 
 function addTail(p) {
   const { m, far, mesh, group } = p,
     tail = group(p.body),
     flat = tailplane(m, far),
-    stab = group(tail, flat.x, flat.y, 0);
-  const upright = mesh(fin(m, far), p.paint('tail', { uFin: 1, uSpanM: m.th, uChord: (m.finRoot + m.finTip) / 2 })),
-    paint = p.paint('tail', { uFin: 0, uSpanM: m.sb, uChord: m.sc * 0.75 }),
+    stab = group(tail, flat.x, flat.y, 0),
+    look = { uInk: inksFor(p), uReal: far ? 0 : 1, uBoot: m.jet ? 0 : 1 };
+  const upright = mesh(fin(m, far), p.paint('tail', { ...look, uFin: 1, uSpanM: m.th, uChord: (m.finRoot + m.finTip) / 2 })),
+    paint = p.paint('tail', { ...look, uFin: 0, uSpanM: m.sb, uChord: m.sc * 0.75 }),
     sides = flat.pieces.map((shape) => mesh(shape, paint));
   tail.add(upright);
   stab.add(...sides);
   if (m.tTail) {
-    const kit = new Kit();
-    kit.add(bullet(m), { color: m.colors[0], rough: 0.25 });
+    const kit = p.kit();
+    if (!far && part('bullet')) kit.put(part('bullet'), { inks: p.ink, scale: [m.finTip * 1.5, m.finTip * 0.125, m.finTip * 0.125] });
+    else kit.add(bullet(m), { color: m.colors[0], rough: 0.25 });
     stab.add(p.small(kit));
   }
   return { tail, stab, skins: [upright, ...sides] };

@@ -6,7 +6,7 @@ import { save } from '../save.js';
 import { showAirline } from './airline.js';
 import { app } from '../state.js';
 import { $, onTap, paintHud, show } from '../ui/sheet.js';
-import { money } from '../util.js';
+import { money, tiny } from '../util.js';
 
 export function showBank() {
   const game = app.game,
@@ -16,10 +16,10 @@ export function showBank() {
     most = Math.max(game.loan, sim.loanLimit(game)),
     least = Math.max(0, game.loan - Math.max(0, game.cash)),
     hint = sim.outlook(game),
-    last = app.report?.lines?.filter((l) => Math.abs(l.amount) > 0.005);
+    last = app.report?.lines?.filter((l) => !tiny(l.amount));
   show(
     'bank',
-    `<h1>${need ? `You're ${money(need)} short` : 'Money'}</h1>
+    `<h1>${need ? `You're ${tiny(need) ? 'just a little' : money(need)} short` : 'Money'}</h1>
     ${sell ? `<button class="opt go" id="sell">Sell ${sim.planeName(sell)}${sell.route ? ` at ${sim.routeOf(sell).name}` : ''}<small>${money(sim.saleValue(game, sell))}. Your planes can't take off until the bills are paid.</small></button>` : ''}
     ${hint ? `<p style="margin-top:8px"><b>${hint}</b></p>` : ''}
     <p style="margin-top:8px">The bank lends against your planes, and worn metal counts for less. It charges ${Math.round(sim.rate(game) * 100)}% a year${trend(game)}.</p>
@@ -29,13 +29,15 @@ export function showBank() {
     <div class="row"><button class="go" id="back">${need ? 'Back' : 'Done'}</button></div>`,
   );
   const words = () => {
-    $('#val').textContent = game.loan > 0.01 ? `Owe ${money(game.loan)}` : 'No loan';
-    $('#cost').textContent =
-      game.loan > 0.01 ? `${money(sim.interest(game))} a year in interest` : `you can borrow ${money(most)}`;
+    $('#val').textContent = tiny(game.loan) ? 'No loan' : `Owe ${money(game.loan)}`;
+    const cost = sim.interest(game);
+    $('#cost').textContent = tiny(game.loan)
+      ? `you can borrow ${money(most)}`
+      : `${tiny(cost) ? 'almost nothing' : money(cost)} a year in interest`;
     // the question a loan really asks: could you still pay it if the crowds stayed home?
     const lean = sim.leanYear(game);
     $('#lean').innerHTML =
-      `If a fifth of your passengers stayed home, you'd ${lean < 0 ? `<b class="bad">lose ${money(-lean)}</b>` : `still make ${money(lean)}`} this year.`;
+      `If a fifth of your passengers stayed home, you'd ${tiny(lean) ? 'about break even' : lean < 0 ? `<b class="bad">lose ${money(-lean)}</b>` : `still make ${money(lean)}`} this year.`;
   };
   const slider = $('#loan');
   if (slider) {

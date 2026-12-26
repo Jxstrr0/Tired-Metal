@@ -4,7 +4,7 @@ import * as sim from '../sim/index.js';
 import * as sound from '../sound.js';
 import { bits, chips, chute, chutes, clearBits, puff, throwPart, worldPos } from './effects.js';
 import { ENDINGS, iceBreaks, meetsRidge, reachesTheEnd } from './endings.js';
-import { renderer, setPlane, strip } from './stage.js';
+import { camera, setPlane, strip } from './stage.js';
 import { gauge, showPull } from '../screens/test-flight.js';
 import { app, lens } from '../state.js';
 import * as THREE from 'three';
@@ -134,8 +134,7 @@ function gees(dt, f) {
     if (k > 0.42 && k < 0.6) f.g = lerp(f.g, f.peak, 0.8);
     if (Math.random() < dt * 0.7) {
       sound.thunder();
-      renderer.domElement.style.filter = 'brightness(1.7)';
-      setTimeout(() => (renderer.domElement.style.filter = ''), 70);
+      if (!calm) strip.strike(camera);
     }
   }
   const g = Math.max(1, f.g),
@@ -235,9 +234,10 @@ function fall(dt, f) {
   if (!calm) puff(f.pos.x, f.pos.y, f.pos.z, 1.1, '#5d636b');
   sound.engine(0.5, 1);
   if (app.clock > 0.7 && !chutes.length) for (let i = 0; i < 2; i++) chute(i);
-  if (f.pos.y < 2) {
-    f.pos.y = 0;
-    breakUp(f, new THREE.Vector3(Math.cos(f.head) * 24, 12, Math.sin(f.head) * 24));
+  const ground = strip.heightAt(f.pos.x, f.pos.z);
+  if (f.pos.y < ground + 2) {
+    f.pos.y = ground;
+    breakUp(f, new THREE.Vector3(Math.cos(f.head) * 24, 12, Math.sin(f.head) * 24), ground);
     endFlight('broke');
     say('Snapped', `at ${s.limit.toFixed(1)} g`);
   }

@@ -168,6 +168,38 @@ const CHECKS = {
       assert.equal(await p.evaluate(() => docs.before.year), 1994);
     },
   ],
+  'a new airline puts the old one aside, and Saves brings it back': [
+    { local: { [KEY]: airline(1990) } },
+    async (p) => {
+      const go = (sel) => p.evaluate((sel) => document.querySelector(sel).click(), sel);
+      await go('#menu');
+      await go('#fresh');
+      await go('#new');
+      assert.deepEqual(await at(p), { view: 'bench', year: 1980, planes: 0 });
+      assert.equal((await saved(p, KEY + '-replaced')).game.year, 1990);
+      await p.reload();
+      await until(p, () => window.TM && TM.app.view === 'start');
+      await go('#saves');
+      await go('#old');
+      await go('#use');
+      assert.deepEqual(await at(p), { view: 'air', year: 1990, planes: 1 });
+      assert.equal(await saved(p, KEY + '-replaced'), null); // the new one never flew, so there was nothing to keep
+    },
+  ],
+  'settings are remembered': [
+    { local: { [KEY]: airline(1990) } },
+    async (p) => {
+      const pick = (set, v) => p.evaluate(([set, v]) => document.querySelector(`[data-set="${set}"][data-v="${v}"]`).click(), [set, v]);
+      const open = () => p.evaluate(() => { document.querySelector('#menu').click(); document.querySelector('#settings').click(); });
+      await open();
+      for (const [set, v] of [['sound', 'low'], ['graphics', 'saver'], ['motion', 'less'], ['counts', 'off']]) await pick(set, v);
+      await p.reload();
+      await ready(p);
+      await open();
+      assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('.set .on')].map((b) => b.dataset.v)), ['low', 'saver', 'less', 'off']);
+      assert.equal(await p.evaluate(async () => (await import('/src/util.js')).calm), true);
+    },
+  ],
   'no storage at all: it plays, and says so': [
     { noStorage: true },
     async (p) => {
@@ -176,13 +208,29 @@ const CHECKS = {
       assert.equal((await at(p)).view, 'bench');
     },
   ],
+  'the start page never waits for the airstrip, and a tap while that is being built still works': [
+    { stay: true },
+    async (p) => {
+      const found = await p.evaluate(async () => {
+        while (!window.TM || !document.querySelector('#boot')?.matches('.gone')) await new Promise((go) => setTimeout(go, 1));
+        const { strip } = await import('/src/play/stage.js');
+        const early = strip.newAt; // 0 until it's dressed
+        while (!strip.newAt) await new Promise((go) => setTimeout(go, 1));
+        document.querySelector('#on').click(); // right in the middle
+        await new Promise((go) => setTimeout(go, 2500));
+        return { early, view: TM.app.view, onStrip: TM.app.plane.root.parent === strip.scene };
+      });
+      assert.deepEqual(found, { early: 0, view: 'intro', onStrip: true });
+    },
+  ],
   'the view sleeps when nothing moves, and wakes to a touch': [
     { local: { [KEY]: airline(1990) } },
     async (p) => {
+      await p.evaluate(async () => (await import('/src/load.js')).allLoaded()); // a picture coming in wakes it, as it should
       await p.waitForTimeout(4500);
       assert.equal(await countFrames(p, 1000), 0, 'the map kept drawing');
       await p.mouse.move(100, 200);
-      assert.ok((await countFrames(p, 1000)) > 0, 'a touch did not wake it');
+      assert.ok((await countFrames(p, 3000)) > 0, 'a touch did not wake it'); // the first frame is slow without a graphics chip
     },
   ],
   'a slow phone gets fewer pixels while things move, and full sharpness at rest': [
@@ -243,10 +291,11 @@ const CHECKS = {
     { local: { [KEY]: airline(1990) }, handClock: true }, // so nothing moves between the two pictures
     async (p) => {
       const seen = await p.evaluate(async () => {
-        const { renderer } = await import('/src/play/stage.js'), { stage } = await import('/src/state.js');
+        const { renderer } = await import('/src/play/stage.js'), { stage } = await import('/src/state.js'), { allLoaded } = await import('/src/load.js');
         const gl = renderer.getContext(), lose = gl.getExtension('WEBGL_lose_context');
         const px = () => { TM.frame(0.001); const c = new Uint8Array(4); gl.readPixels(200, 700, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, c); return [...c]; };
         for (let i = 0; i < 60; i++) TM.frame(0.05); // let the camera arrive
+        await allLoaded(); // a picture arriving in between would change what's there
         const first = px();
         lose.loseContext();
         // The page hears about it a moment later. A frame before then, with something new to draw, must not trip.
@@ -255,6 +304,7 @@ const CHECKS = {
         await new Promise((done) => setTimeout(done, 300));
         lose.restoreContext();
         await new Promise((done) => setTimeout(done, 1200));
+        await allLoaded(); // the files go in again
         return [first, px()];
       });
       assert.ok(seen[0].some((v) => v > 0 && v < 255));
@@ -312,6 +362,9 @@ const CHECKS = {
         const { allLoaded, drop, host, picture, pictureMemory } = await import('/src/load.js'),
           T = await import('three'),
           { renderer } = await import('/src/play/stage.js');
+        await allLoaded(); // the planes have pictures of their own
+        // the game goes on fetching pictures for later while this runs, so weigh only this one
+        const weight = () => pictureMemory('red.png');
         const target = new T.WebGLRenderTarget(1, 1), scene = new T.Scene(), eye = new T.OrthographicCamera(-1, 1, 1, -1, 0, 2);
         eye.position.z = 1;
         const look = (map) => {
@@ -330,9 +383,9 @@ const CHECKS = {
         all.push(look(map));
         host.busy = really;
         await allLoaded();
-        all.push(look(map), pictureMemory() > 16000);
+        all.push(look(map), weight() > 16000);
         drop(map);
-        return [...all, pictureMemory()];
+        return [...all, weight()];
       });
       assert.deepEqual(seen, ['plain', 'plain', 'red', true, 0]);
     },
@@ -340,7 +393,13 @@ const CHECKS = {
   'the map is built ahead of time, while nobody is touching anything': [
     {},
     async (p) => {
-      await p.waitForFunction(async () => (await import('/src/state.js')).stage.map, null, { polling: 300 });
+      // Not waitForFunction: it takes a promise as a yes, so it would never wait here.
+      const built = await p.evaluate(async () => {
+        const { stage } = await import('/src/state.js');
+        for (let n = 0; n < 100 && !stage.map; n++) await new Promise((go) => setTimeout(go, 300));
+        return !!stage.map;
+      });
+      assert.ok(built);
       assert.notEqual(await p.evaluate(() => TM.app.mode), 'map');
     },
   ],
@@ -351,10 +410,61 @@ const CHECKS = {
         const { setQuality } = await import('/src/play/pace.js'), { drawRate } = await import('/src/play/wake.js'),
           { renderer, strip } = await import('/src/play/stage.js');
         setQuality(q);
-        return [renderer.getPixelRatio(), drawRate(), strip.sun.shadow.mapSize.x];
+        return [renderer.getPixelRatio(), drawRate(), strip.light.sun.shadow.mapSize.x];
       }, q);
       assert.deepEqual(await set('saver'), [1.5, 30, 512]);
       assert.deepEqual(await set('auto'), [2, 60, 1024]);
+    },
+  ],
+  'going to the map fades over instead of jumping, then leaves nothing behind': [
+    {},
+    async (p) => {
+      const fading = () => p.evaluate(() => document.getAnimations().filter((a) => a.effect.target.tagName === 'CANVAS').length);
+      await p.waitForFunction(() => !document.getAnimations().length); // the fade from the start page has to finish first
+      await p.evaluate(() => TM.home());
+      assert.equal(await fading(), 1);
+      await p.waitForFunction(() => !document.getAnimations().length);
+    },
+  ],
+  'a flick keeps the view gliding, a slow drag stops where you let go, and a pinch brings the plane closer': [
+    {},
+    async (p) => {
+      const at = () => p.evaluate(async () => { const { lens } = await import('/src/state.js'); return [lens.orbit, lens.zoom]; });
+      const thumb = (type, id, x, y = 250) =>
+        p.evaluate(([type, pointerId, clientX, clientY]) =>
+          document.querySelector('#c').dispatchEvent(new PointerEvent(type, { pointerId, clientX, clientY, bubbles: true })), [type, id, x, y]);
+      await p.evaluate(() => { // 90 px in 160 ms by our own clock, so a busy computer can't slow the thumb down
+        const c = document.querySelector('#c');
+        const send = (type, clientX) => c.dispatchEvent(new PointerEvent(type, { pointerId: 1, clientX, clientY: 250, bubbles: true }));
+        let now = performance.now();
+        performance.now = () => now; // hides the real one until it's deleted below
+        send('pointerdown', 100);
+        for (let x = 110; x <= 200; x += 10) {
+          now += 16;
+          send('pointermove', x);
+        }
+        send('pointerup', 200); // straight after the last move
+        delete performance.now;
+      });
+      const [thrown] = await at();
+      let glided = thrown; // a busy computer may take a while to draw the next few frames
+      for (let i = 0; i < 20 && glided <= thrown + 0.02; i++) {
+        await p.waitForTimeout(250);
+        [glided] = await at();
+      }
+      assert.ok(glided > thrown + 0.02, `it didn't glide: ${thrown} to ${glided}`);
+      await thumb('pointerdown', 1, 100);
+      await thumb('pointermove', 1, 130);
+      await p.waitForTimeout(150);
+      await thumb('pointerup', 1, 130);
+      const [held] = await at();
+      await p.waitForTimeout(300);
+      assert.equal((await at())[0], held);
+      await thumb('pointerdown', 1, 150);
+      await thumb('pointerdown', 2, 250);
+      await thumb('pointermove', 2, 290);
+      const [, zoom] = await at();
+      assert.ok(zoom < 0.75 && zoom > 0.5, `zoom is ${zoom}`);
     },
   ],
   'fingers never zoom the page, open a menu or highlight, but still tap, scroll and hold text to copy': [
@@ -433,7 +543,7 @@ async function worker() {
       await page.route(/cloudflareinsights/, (r) => r.abort()); // a test isn't a visit
       await page.addInitScript(dress, setup);
       await page.goto(`http://localhost:${server.address().port}/`);
-      await ready(page);
+      if (!setup.stay) await ready(page);
       await check(page);
       assert.deepEqual(errors, []);
       console.log('ok    ' + name);

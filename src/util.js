@@ -1,5 +1,6 @@
 // Small helpers for numbers and words.
 export const money = (v) => (v < 0 ? '−' : '') + '$' + Math.abs(v).toFixed(1) + 'M';
+export const tiny = (v) => Math.abs(v) < 0.05; // would read as $0.0M, so say it in words or leave it out
 
 const commas = new Intl.NumberFormat('en-CA'); // made once: making one is slow, and sliders ask for a lot of numbers
 export const whole = (v) => commas.format(Math.round(v));

@@ -1,6 +1,7 @@
 // Wheels and legs. Each leg is its own group with its hinge at the top, so it can fold away.
 import * as T from 'three';
 import { Kit, loft, turned } from './geo.js';
+import { part } from './models.js';
 import { parts } from './paint.js';
 
 const STEEL = { color: '#c3c8ce', metal: 0.85, rough: 0.32 },
@@ -60,8 +61,44 @@ function wheel(kit, x, y, z, R, W, fat, low) {
     }
 }
 
+// One leg made of Blender's parts: a strut that's stretched to the right length, and its wheels.
+function model(p, { drop, wheels = 2, axles = 1, steer = false, k = 1, brace = 1 }) {
+  const { m, ink } = p,
+    R = m.wheel * k,
+    W = m.wheelW * k,
+    fat = !!m.d.fat,
+    kit = p.kit(),
+    S = m.size * (steer ? 0.78 : 1) * (fat ? 1.1 : 1),
+    fork = wheels === 1,
+    gap = fork ? W * 0.5 + 0.09 * S : W * 0.5 + 0.13 * S;
+  const crown = fork ? R * 1.18 : 0, // height of the fork over the wheel
+    base = fork ? 1 : 0,
+    room = (drop - crown) / S, // how long the strut has to be
+    solid = Math.min(0.32, room * 0.4);
+  const fit = (q) => {
+    const up = q[1] - base;
+    if (fork && up < 0) {
+      q[1] = (q[1] * crown) / S;
+      q[2] *= gap / S;
+    } else {
+      if (Math.abs(q[2]) > 0.3) q[2] = Math.sign(q[2]) * (0.3 + ((Math.abs(q[2]) - 0.3) / 0.7) * (gap / S - 0.3));
+      if (fork) q[2] *= up < 0.05 ? gap / S : 1;
+      q[1] = crown / S + (up < 0.32 ? (up / 0.32) * solid : solid + ((up - 0.32) / 0.68) * (room - solid));
+    }
+    if (up > 0.33) q[0] *= brace;
+  };
+  kit.put(part(`leg_${fork ? 'fork' : 'twin'}_${steer ? 'nose' : 'main'}`), { inks: ink, at: [0, -drop, 0], scale: S, fit });
+  const tyre = part(fat ? 'wheel_fat' : 'wheel_thin');
+  for (const x of axles === 1 ? [0] : [R * 1.12, -R * 1.12])
+    for (const z of fork ? [0] : [-gap, gap]) kit.put(tyre, { inks: ink, at: [x, -drop, z], scale: [R, R, W] });
+  if (axles > 1)
+    for (const x of [R * 1.12, -R * 1.12]) kit.rod([x, -drop, -gap], [x, -drop, gap], 0.055 * S, STEEL);
+  if (axles > 1) kit.rod([R * 1.12, -drop, 0], [-R * 1.12, -drop, 0], 0.085 * S, WHITE);
+  return kit.geometry();
+}
+
 // One leg. axle: height of the wheel centre below the hinge. pairs: how many axles.
-export function leg(m, { drop, wheels = 2, axles = 1, lean = 0, brace = 1, steer = false, k = 1, low = false }) {
+function simpleLeg(m, { drop, wheels = 2, axles = 1, lean = 0, brace = 1, steer = false, k = 1, low = false }) {
   const R = m.wheel * k,
     W = m.wheelW * k,
     fat = !!m.d.fat,
@@ -108,6 +145,8 @@ export function leg(m, { drop, wheels = 2, axles = 1, lean = 0, brace = 1, steer
   return kit.geometry();
 }
 
+const leg = (p, how) => (p.far || !part('wheel_fat') ? simpleLeg(p.m, { ...how, low: p.far }) : model(p, how));
+
 // The bulges on the sides of a high-wing plane that the main legs fold into.
 function blister(m, x, side, low) {
   const { r } = m,
@@ -142,15 +181,14 @@ export function addGear(p, bodyPaint) {
     wheels.push(g);
   };
   const x = m.low ? wx - root * 0.42 : wx - L * 0.055,
-    z = m.low ? r * 1.42 : r * 1.16,
+    z = m.low ? r * 1.42 : r * 1.08,
     y = m.low ? m.wy + m.rise(z / b) - root * 0.02 : -r * 0.58,
     single = r < 1.32 || (d.fat && r < 1.5);
-  const main = leg(m, {
+  const main = leg(p, {
     drop: y + H - m.wheel,
     wheels: single ? 1 : 2,
     axles: d.seats > 200 ? 2 : 1,
     brace: m.low ? 0.5 : 1,
-    low: far,
   });
   for (const side of [1, -1]) {
     stand(main, x, y, side * z, m.low ? [-side * 1.5, 0, 0] : [0, 0, -1.55]);
@@ -158,12 +196,11 @@ export function addGear(p, bodyPaint) {
   }
   const noseY = -r * 0.74,
     small = 0.78;
-  const nose = leg(m, {
+  const nose = leg(p, {
     drop: noseY + H - m.wheel * small,
     wheels: r < 1.15 ? 1 : 2,
     steer: true,
     k: small,
-    low: far,
   });
   stand(nose, L / 2 - m.nl * 0.98, noseY, 0, [0, 0, 1.6]);
   return { gear, wheels };

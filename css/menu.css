@@ -1,4 +1,234 @@
-/* The start screen, Saves, Settings and Help */
+/* The start page: the title up in the dark roof, the plane in the middle, and the buttons under your thumb. The sheet covers the
+   whole screen here, but only its buttons catch a touch, so you can still turn the view. */
+#sheet[data-view='start'] {
+  top: 0;
+  max-height: none;
+  max-width: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  border-radius: 0;
+  padding: calc(26px + env(safe-area-inset-top, 0px)) 20px calc(8px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(#14243ab3, #14243a66 30%, #14243a00 42%, #14243a00 58%, #14243ab8);
+  pointer-events: none;
+}
+#sheet[data-view='start'] :is(button, a) {
+  pointer-events: auto;
+}
+#title,
+#boot {
+  text-align: center;
+}
+#title h1,
+#boot h1 {
+  margin: 0;
+  color: #fff;
+  font-size: min(25vw, 15vh, 128px);
+  line-height: 0.82;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+}
+/* A crack through the letters: the shape that's left is everything except the crack */
+#title h1,
+#boot h1 {
+  --crack: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath fill-rule='evenodd' d='M0 0H100V100H0zM101 72.5L93 78 88 71.5 79 82 73 74.5 62 85.4 61.4 84.6 73 71 79 77.5 88 66.5 93 72.5 101 66z'/%3E%3C/svg%3E");
+  -webkit-mask: var(--crack) 0 0 / 100% 100% no-repeat;
+  mask: var(--crack) 0 0 / 100% 100% no-repeat;
+}
+#title h1 {
+  width: min-content;
+  margin: 0 auto;
+}
+#boot h1 {
+  width: min-content;
+}
+#title p {
+  margin: 12px auto 0;
+  max-width: 300px;
+  color: #fff;
+  font-weight: 600;
+  line-height: 1.3;
+  text-wrap: balance;
+  text-shadow: 0 1px 6px #0b0d0d99;
+}
+@media (max-height: 700px) {
+  #title p {
+    display: none; /* the plane needs the room more */
+  }
+}
+#doors {
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+}
+#doors > button {
+  width: 100%;
+  margin-top: 8px;
+}
+#doors > .need {
+  border-radius: 7px;
+}
+#doors .go {
+  min-height: 62px;
+  font-size: 26px;
+  line-height: 1.1;
+}
+#doors button small {
+  display: block;
+  font:
+    600 15px/1.25 Barlow,
+    Arial,
+    sans-serif;
+}
+#doors .row {
+  margin-top: 8px;
+}
+#doors .foot {
+  color: #fff;
+}
+@media (min-width: 900px) {
+  #sheet[data-view='start'] {
+    left: 0;
+    bottom: 0;
+    width: 520px;
+    padding: 48px;
+    background: linear-gradient(90deg, #14243a80, #14243a00);
+  }
+  #title h1,
+  #title p {
+    margin-left: 0;
+    text-align: left;
+  }
+}
+/* A still picture of the hangar, in front of the 3D until that's ready. It shows 1.3 times the height the camera does, so
+   the two line up (tools/world/still.mjs). */
+#still {
+  position: fixed;
+  inset: 0;
+  background: #14171a url(../textures/world/hangar-still.webp) center / auto 130% no-repeat;
+  pointer-events: none;
+  transition: opacity 0.5s;
+}
+#still.gone {
+  opacity: 0;
+}
+/* Loading: the same hangar and the same title in the same place, so nothing jumps when the plane appears */
+#boot {
+  place-content: space-between center;
+  justify-items: center;
+  padding: calc(26px + env(safe-area-inset-top, 0px)) 20px calc(34px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(#14243ab3, #14243a66 30%, #14243a00 42%, #14243a00 58%, #14243ab8); /* as on the start page */
+  transition: opacity 0.4s;
+}
+#boot.gone {
+  opacity: 0;
+  pointer-events: none;
+}
+#boot p {
+  margin: 10px auto 0;
+  max-width: 300px;
+  color: #fff;
+  font-weight: 600;
+}
+#boot .dl {
+  margin: 0 auto;
+  fill: none;
+  stroke: #fff;
+  stroke-linecap: round;
+}
+#boot :is(.rim, .face) {
+  fill: #14243a;
+  stroke: none;
+}
+/* a dial whose needle keeps hunting. Nobody knows how long a download takes, so it doesn't pretend to */
+#boot .hand {
+  transform-origin: 50% 50%;
+  animation: hunt 1.6s ease-in-out infinite alternate;
+}
+@keyframes hunt {
+  from {
+    transform: rotate(-70deg);
+  }
+  40% {
+    transform: rotate(10deg);
+  }
+  60% {
+    transform: rotate(-12deg);
+  }
+  to {
+    transform: rotate(75deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #boot .hand {
+    animation: none;
+  }
+}
+@media (min-width: 900px) {
+  #boot {
+    place-content: space-between start;
+    justify-items: start;
+    padding: 48px;
+  }
+}
+
+/* Settings */
+.set {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.set b {
+  display: block;
+  font:
+    700 21px/1.15 'Barlow Condensed',
+    Arial,
+    sans-serif;
+}
+.set small {
+  display: block;
+  margin-top: 2px;
+  color: var(--soft);
+  font-size: 15px;
+  line-height: 1.3;
+}
+.set .picks {
+  margin-top: 8px;
+}
+.set + .opt {
+  margin-top: 14px;
+}
+.credits p {
+  margin: 0;
+  color: var(--soft);
+}
+/* Long pages: the words scroll, and the way out stays under your thumb. (A sticky row over the 3D view made Chrome leave a
+   strip of the view undrawn.) */
+#sheet:is([data-view='settings'], [data-view='help']) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.long {
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.done {
+  flex: none;
+  margin-top: 0;
+  padding-top: 8px;
+}
+.tip {
+  margin: 14px 0 4px;
+  font-size: 15px;
+}
+.tip b {
+  color: var(--ink);
+}
+#sheet[data-view='help'] h2 {
+  margin-top: 12px;
+}
+/* The start page's row of three, Saves, Settings and Help */
 .trio button {
   padding: 0 6px;
   font-size: 19px;
@@ -18,9 +248,6 @@
 .foot button {
   font-size: 18px;
   margin-bottom: 8px;
-}
-#sheet .go.wide + .need {
-  margin-top: 10px;
 }
 textarea {
   width: 100%;

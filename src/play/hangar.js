@@ -2,6 +2,8 @@
 // The crack card uses it to show you the damage, and the inspection to let you hunt for it.
 import * as sim from '../sim/index.js';
 import * as sound from '../sound.js';
+import { room } from './camera.js';
+import { cut } from './cut.js';
 import { camera, setPlane } from './stage.js';
 import { wakeView } from './wake.js';
 import { app, lens } from '../state.js';
@@ -27,9 +29,10 @@ const eye = new THREE.Vector3(),
 
 // You walk in from the side that `facing` (a spot id) is on, and the camera glides from there.
 export function goToHangar(p, facing = 'R') {
+  cut();
   leaveHangar();
   setPlane(p.d, p.mk, p.tired, p.paint); // only a plane you sold has its own paint
-  hall = makeHangar(Math.max(app.plane.span, app.plane.L));
+  hall = makeHangar(Math.max(app.plane.span, app.plane.L), { lamps: 0.55 }); // dim, so the torch matters
   hall.scene.add(app.plane.root);
   app.plane.root.rotation.set(0, 0, 0);
   Object.assign(hangar, { scene: hall.scene, p, spots: app.plane.spots, near: null, scuffs: [], onTap: null });
@@ -48,6 +51,7 @@ export function goToHangar(p, facing = 'R') {
 // Call it whenever you go somewhere else. It does nothing if you weren't in the hangar.
 export function leaveHangar() {
   if (!hall) return;
+  cut();
   marks.undress();
   rings.forEach((o) => o.material.dispose());
   rings = [];
@@ -200,7 +204,7 @@ export function hangarTick(dt) {
   camera.aspect = W / H;
   camera.fov = W < H ? 50 : 40;
   camera.near = 0.1; // close enough to lean right in
-  camera.setViewOffset(W, H, wide ? -230 : 0, py / 2, W, H);
+  camera.setViewOffset(W, H, wide ? -230 : 0, room(dt).bottom / 2, W, H);
   camera.position.copy(eye);
   camera.lookAt(look);
   camera.updateProjectionMatrix();
@@ -210,6 +214,8 @@ export function hangarTick(dt) {
   torch.target.position.lerp(near || !lit ? look : lit, k);
   torch.angle = clamp(near ? 0.36 : 0.2, 0.1, 0.5);
   torch.intensity = near ? 2.4 : 2;
+
+  hall.show(camera);
 
   for (const o of rings) {
     o.userData.age += dt;

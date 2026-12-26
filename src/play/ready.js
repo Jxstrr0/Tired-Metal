@@ -2,16 +2,21 @@
 import { host, startLoading } from '../load.js';
 import { app, stage } from '../state.js';
 import * as THREE from 'three';
+import { fetchHangar } from '../view/hangar.js';
+import { place } from '../sim/places.js';
 import { makeMap } from '../view/map.js';
 import { buildLittlePlane } from '../view/plane/little.js';
+import { loadJets } from '../view/plane/models.js';
 import { warmEffects } from './effects.js';
 import { camera, renderer, strip } from './stage.js';
+import { start } from './start.js';
 import { drawRate, isQuiet, wakeView } from './wake.js';
 
 host.upload = (texture) => (renderer.initTexture(texture), true);
 host.wake = wakeView;
-// In the air is when a stutter shows. Everywhere else the view stands still or sleeps.
-host.busy = () => !['start', 'bench', 'map', 'hangar', ''].includes(app.mode) && drawRate() > 0;
+// In the air is when a stutter shows. Everywhere else the view stands still or sleeps. A storm can be over a place you haven't
+// seen today, though, and a bare plain for the whole flight is worse than a stutter as it starts.
+host.busy = () => !['start', 'bench', 'map', 'hangar', ''].includes(app.mode) && drawRate() > 0 && performance.now() - strip.newAt > 2500;
 
 // The graphics chip has to translate each kind of paint before it can draw it. three.js can wait for that without
 // freezing the page, so do it while the title is still up. Never wait long: drawing it anyway works too.
@@ -20,10 +25,39 @@ const translate = (scene, lights) =>
     renderer.compileAsync(scene, camera, lights).catch(() => {}),
     new Promise((go) => setTimeout(go, 4000)),
   ]);
-export const firstPicture = () => translate(strip.scene);
+// Only what you'll see first holds up the loading screen: the hangar, or the game itself if the page had to restart.
+export const firstPicture = () => translate(start.scene ?? strip.scene);
+
+// The start page is in the hangar, so get the airstrip ready behind it. Then a tap on First flight doesn't freeze, and the
+// ground's pictures come in early. It runs while the still picture of the hangar is up, where a stutter can't be seen.
+// Shadows only get their paint when something is really drawn, so draw it once.
+async function readyStrip() {
+  const r = place(app.route);
+  while (app.mode === 'start' && strip.ahead([r])) await breath();
+  if (app.mode !== 'start') return; // you're already out there
+  strip.set(r);
+  await breath();
+  await Promise.all([translate(strip.scene), translate(app.plane.root, strip.scene)]);
+  if (app.mode !== 'start') return;
+  const { root } = app.plane,
+    home = root.parent,
+    eye = camera.clone();
+  eye.clearViewOffset();
+  eye.position.set(30, 9, 30); // about where you stand before the first take-off
+  eye.lookAt(0, 3, 0);
+  strip.scene.add(root);
+  renderer.setViewport(0, 0, 1, 1); // a dot is enough, and quick to fill
+  renderer.render(strip.scene, eye);
+  renderer.setViewport(0, 0, innerWidth, innerHeight);
+  home.add(root);
+  renderer.render(start.scene, camera); // put the hangar back before anyone sees the dot
+}
+const breath = () => new Promise((go) => setTimeout(go, 30)); // lets a tap in
 
 // One job at a time, each at a moment when nothing moves and nobody is touching the phone.
 const jobs = [
+  readyStrip,
+  () => loadJets(),
   () => translate(warmEffects(), strip.scene),
   () => (stage.map ??= makeMap()),
   () => {
@@ -31,11 +65,17 @@ const jobs = [
     stage.map.scene.add(plane.root);
     return translate(stage.map.scene).then(() => plane.dispose());
   },
+  () => fetchHangar(),
 ];
+// Where the next flight may be: the place you're designing for, then wherever your planes go
+const likely = () => [...new Set([app.route, ...app.game.planes.map((p) => p.route)])].map(place).filter(Boolean);
 export function getReady() {
   startLoading();
   setTimeout(async function check() {
-    if (isQuiet()) await jobs.shift()();
-    if (jobs.length) setTimeout(check, 400);
-  }, 400);
+    if (isQuiet() || app.mode === 'start') {
+      if (jobs.length) await jobs.shift()();
+      else if (!strip.ahead(likely())) return setTimeout(check, 3000);
+    }
+    setTimeout(check, 400);
+  }, 100);
 }

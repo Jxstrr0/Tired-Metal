@@ -1,8 +1,9 @@
 // Models and pictures from files. Nothing here holds the game up: a picture is a plain colour until its file arrives.
 //   parts('models/engines.bin')                    a promise of the file's bytes, unpacked if it was gzipped
-//   picture('textures/gravel.webp', { color })     a texture you can use straight away
+//   picture('textures/gravel.webp', { color })     a texture you can use straight away. then(texture) is called once it's here
 //   drop(texture)                                  gives its memory back. Ask for the picture again to have it again.
 //   ahead(['textures/snow.webp'])                  fetch now, quietly, so it's quick to get later
+//   first(['textures/world/hangar.webp'])          these are on screen, so they go to the front of the line
 // Paths start from the game's own folder. Pictures aren't flipped, so v runs down from the top, as in glTF files.
 import * as T from 'three';
 
@@ -49,9 +50,14 @@ let turn = Promise.resolve(); // pictures go to the graphics chip one after the 
 let idle = []; // called once there's nothing left to do
 
 // color: what it looks like until it arrives. repeat: for tiling. data: true if it holds numbers, not colours.
+// keep: true for a picture that shiny things reflect: three.js has to see how big it is.
 // mipmaps: false saves a quarter of the memory, for a sky that's never far away.
-export function picture(path, { color = '#8a8f94', repeat = false, data = false, mipmaps = true, sharp = 4 } = {}) {
-  if (pictures.has(path)) return pictures.get(path).texture;
+export function picture(path, { color = '#8a8f94', repeat = false, data = false, mipmaps = true, sharp = 4, keep = false, then } = {}) {
+  const had = pictures.get(path);
+  if (had) {
+    if (then) had.bytes ? queueMicrotask(() => then(had.texture)) : had.then.push(then);
+    return had.texture;
+  }
   const plain = document.createElement('canvas');
   plain.width = plain.height = 1;
   const pen = plain.getContext('2d');
@@ -66,7 +72,7 @@ export function picture(path, { color = '#8a8f94', repeat = false, data = false,
   if (!mipmaps) texture.minFilter = T.LinearFilter;
   texture.anisotropy = sharp;
   texture.needsUpdate = true;
-  const p = { path, texture, plain, bytes: 0, tries: 0 };
+  const p = { path, texture, plain, bytes: 0, tries: 0, keep, then: then ? [then] : [] };
   pictures.set(path, p);
   queue.push({ path, p });
   next();
@@ -79,6 +85,10 @@ export function drop(texture) {
   pictures.delete(p.path);
   queue = queue.filter((job) => job.p !== p);
   texture.dispose();
+}
+
+export function first(paths) {
+  queue.sort((a, b) => paths.includes(b.path) - paths.includes(a.path));
 }
 
 export function ahead(paths) {
@@ -133,14 +143,20 @@ async function put(p, image) {
   texture.image = image;
   texture.needsUpdate = true;
   p.bytes = Math.round(image.width * image.height * 4 * (texture.generateMipmaps ? 4 / 3 : 1));
-  if (host.upload(texture)) {
+  if (host.upload(texture) && !p.keep) {
     texture.image = p.plain; // it's on the graphics chip now, so the phone needn't keep a second copy
     image.close();
   }
+  p.then.splice(0).forEach((go) => go(texture));
   host.wake();
   await pause(30); // a frame in between, so two never land in the same one
 }
 
+// For shaders: 1 once a picture is here, 0 while it's still a plain colour. It asks the picture itself, so it's also right
+// after the phone drops everything on the graphics chip and the pictures come in again one by one.
+export const HERE = 'float here(sampler2D t) { return textureSize(t, 0).x > 1 ? 1. : 0.; }';
+
 // ---- for the checks ----
-export const pictureMemory = () => [...pictures.values()].reduce((sum, p) => sum + p.bytes, 0);
+// How much of the graphics chip's memory pictures take, in bytes: all of them, or just the one from `path`
+export const pictureMemory = (path) => [...pictures.values()].reduce((sum, p) => sum + (path && p.path !== path ? 0 : p.bytes), 0);
 export const allLoaded = () => new Promise((go) => (idle.push(go), next()));
