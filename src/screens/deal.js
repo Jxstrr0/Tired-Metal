@@ -21,7 +21,7 @@ export function showDeal(id) {
     last = signed ? o.until : game.year + o.years;
   show(
     'deal',
-    `<h1>${kind.who} at ${r.name}</h1><p>${kind.why}${kind.sure ? ' They need you to show up, even with a plane in the shop.' : ''}</p>
+    `<h1>${kind.who} at ${r.name}</h1><p>${kind.why}${kind.sure ? ' They need you to show up, even with a plane in the hangar.' : ''}</p>
     <p class="ask">${kind.say(o.need)}</p>
     <ul class="lines"><li><span>Pays, on top of tickets</span><b>${money(o.pay)} a year</b></li><li><span>Runs</span><b>${signed ? o.from : game.year + 1} to ${last}</b></li><li><span>A year you miss it</span><b class="neg">${money(-o.fine)}</b></li></ul>
     <p class="lead">${verdict(o, state, signed)}</p>

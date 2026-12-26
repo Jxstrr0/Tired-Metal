@@ -23,7 +23,7 @@ export const GOALS = [
   { id: 'profit', ask: 'Finish a year ahead', won: 'Your first year in the black', done: (g) => last(g).net > 0 },
   { id: 'two', ask: 'Fly to two places', won: 'Two places on the map', now: placesFlown, need: 2 },
   { id: 'crowd', ask: 'Carry 100,000 people in a year', won: '100,000 people in one year', now: (g) => last(g).people || 0, need: 1e5, say: people },
-  { id: 'tech', ask: 'Buy something from the workshop', won: 'Something new from the workshop', done: (g) => g.tech.length > 0 },
+  { id: 'tech', ask: 'Buy something from the shop', won: 'Something new from the shop', done: (g) => g.tech.length > 0 },
   { id: 'five', ask: 'Own five planes', won: 'A fleet of five', now: (g) => g.planes.length, need: 5 },
   { id: 'net5', ask: 'Make $5M in a year', won: '$5M in one year', now: (g) => last(g).net, need: 5, say: M },
   { id: 'crack', ask: 'Find a crack before it breaks', won: 'Found a crack before it broke', when: () => false, done: foundOne },

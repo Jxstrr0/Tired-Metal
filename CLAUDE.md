@@ -225,7 +225,10 @@ airliner's side. The same three stripes, amber, red and maroon, are the edge of 
 - One red stripe (`go`) on a screen: the thing you most likely want next. A choice with a line under it is a pale stripe (`opt`). Any other
   button is an outline with round ends and needs no class. The one that's picked (`on`) is solid maroon.
 - Words are dark maroon on white. Red words (`bad`) are bad news and amber ones (`maybe`) mean not sure. The stripes on the airline screen
-  (`need`) are only for things that need the player this year, and only the first shows its small line.
+  (`need`) are only for things that need the player this year, and only the first shows its small line. One you can turn down (`offer`) is pale.
+- **Buying is never mixed with upkeep** (Kelbo, 26 Dec 2026). What you can do without is in the Shop, or under a heading "In the shop, if you like",
+  and wears its price as a tag (`priceTag`, `ui/stripes.js`). Repairs and bills never do. Nothing for sale pops up by itself: the January card only
+  names what's new, and the Shop button says New until you've been in (`newInShop`). A plane being fixed is "in the hangar", never "in the shop".
 - Bars are in `ui/stripes.js`: `checkBar` (how close to a limit), `trail` (a plane trailing its own three colours along a line), `wearBar`,
   `pullBar` (in the air) and `slider`, where the plane is the handle: call `follow(input)` as it moves. Always put the number or words beside one.
 - `side(p)` is a side-on picture of a plane. `play/portrait.js` takes it with the game's own renderer when nobody is touching the phone,

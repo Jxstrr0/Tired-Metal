@@ -36,7 +36,7 @@ export const PARTS = {
 };
 
 // Choices that sit under a part's slider. Each option is { to, name, what }. A list with one option isn't shown.
-// They come from the parts you've unlocked in the workshop.
+// They come from the parts you've unlocked in the shop.
 const parts = (slot) => ({
   field: slot,
   options: () =>
@@ -80,7 +80,7 @@ function outgrown(id) {
 }
 const NOT = { flaps: 'Plain flaps', radar: 'No radar', sensors: 'No sensors' };
 const BASICS = {
-  piston: 'Cheap to buy. Slow, thirsty and often in the shop.',
+  piston: 'Cheap to buy. Slow, thirsty and often being fixed.',
   tank: 'Weight at the tips makes the wings stronger. A bit more drag.',
 };
 const COUNTS = { 2: 'Two', 3: 'Three', 4: 'Four' };
