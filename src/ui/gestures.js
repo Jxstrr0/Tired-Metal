@@ -54,3 +54,39 @@ document.addEventListener('contextmenu', (e) => {
 document.addEventListener('dragstart', (e) => {
   if (!within(e, TEXT)) e.preventDefault();
 });
+
+// A swipe to scroll often starts on a slider, and a slider jumps to wherever it's touched. So what it says is held back
+// until the thumb goes sideways or lifts. If the page scrolls instead, the slider goes back where it was.
+let held = null; // { slider, was, x, y }
+const letGo = () => {
+  const { slider } = held;
+  held = null;
+  slider.dispatchEvent(new Event('input', { bubbles: true }));
+};
+addEventListener(
+  'pointerdown',
+  (e) => {
+    const slider = e.target;
+    held = e.pointerType === 'touch' && slider.type === 'range' ? { slider, was: slider.value, x: e.clientX, y: e.clientY } : null;
+  },
+  true,
+);
+addEventListener('input', (e) => held?.slider === e.target && e.stopPropagation(), true);
+addEventListener(
+  'pointermove',
+  (e) => {
+    if (!held) return;
+    const across = Math.abs(e.clientX - held.x);
+    if (across > 8 && across > Math.abs(e.clientY - held.y)) letGo();
+  },
+  true,
+);
+addEventListener('pointerup', () => held && letGo(), true);
+addEventListener(
+  'pointercancel', // the browser has taken the touch to scroll
+  () => {
+    if (held) held.slider.value = held.was;
+    held = null;
+  },
+  true,
+);
