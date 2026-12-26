@@ -43,7 +43,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `sim/rivals.js`, `screens/rival.js` | the other airlines: who comes where, and the share of the crowd each takes | rivals |
 | `sim/sales.js`, `screens/order.js` | rivals asking for planes, selling them your designs, and what happens if those crack | rivals |
 | `sim/goals.js`, `screens/goals.js` | what to aim for next, what's been reached, and what an airline is called by its worth | the build thread; any subject can add a goal |
-| `sim/desk.js` | the three things that most need the player this year | airline management; any subject can add a line |
+| `sim/desk.js`, `screens/upkeep.js` | the three things that most need the player this year; every plane that needs work, in one place | airline management; any subject can add a line |
 | `sim/wear.js`, `sim/fatigue.js` | storms; the six joints that crack, why, and how fast | metal fatigue |
 | `sim/finding.js`, `sim/repairs.js` | who knows about which crack; drill, patch, rebuild | metal fatigue |
 | `screens/inspect.js`, `screens/cracks.js` | looking a plane over by hand; what to do about a crack | metal fatigue |
@@ -126,6 +126,10 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 - Something to aim for: a row in `GOALS` (`sim/goals.js`), in the order they usually come. The airline screen shows the closest of the next few and
   the year's report makes a fuss of one that's reached. Goals are only for pride: they never change the money or the rules.
 - Something the player should deal with this year: a line in `desk()` (`sim/desk.js`), with a rank and a screen to open. It shows the top three.
+- A job someone pays for: a row in `KINDS` (`sim/contracts.js`). With `big: true` it's a big job: only from 2000, only for an airline that makes
+  $8M a year, paying about 15% of that. It asks for two things in one plane (`key` and `also`), more than any plane the airline owns can do.
+- Two or more planes that need work share one line in `desk()`, so upkeep never hides rivals and jobs. New metal for worn planes costs far more
+  than patching cracks as they come (in simulations it halves what an airline ends up worth), so it's never the red button.
 - Planned work on a plane: `sendToShop()` (`sim/manage.js`) takes the money and the time, and knows if the hangar is full.
 - A setting: a default in `prefs` and what it does in `APPLY` (`src/prefs.js`), then a `setting()` row in `showSettings()` (`screens/menu.js`).
 - The app icon: change `icons/icon.svg`, then run `node tools/icons.mjs`. Keep the picture inside `<g id="art">`.

@@ -15,6 +15,7 @@ import { showPlace } from './place.js';
 import { showOrder } from './order.js';
 import { showPlane } from './plane.js';
 import { showRival } from './rival.js';
+import { showUpkeep } from './upkeep.js';
 import { halfway, startFlight } from './year.js';
 import { app } from '../state.js';
 import { trail, wearWords } from '../ui/stripes.js';
@@ -31,6 +32,7 @@ const GO = {
   place: showPlace,
   plane: showPlane,
   rival: showRival,
+  upkeep: showUpkeep,
 };
 
 export function showAirline() {
