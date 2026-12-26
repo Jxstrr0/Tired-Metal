@@ -19,7 +19,10 @@ export const RULES = [
   {
     id: 'tires',
     short: 'needs fat tires',
-    check: (d, r) => ({ value: goodTires(d), limit: !!r.soft, ok: !r.soft || goodTires(d) }),
+    check: (d, r) => ({
+      ...{ value: goodTires(d), limit: !!r.soft, ok: !r.soft || goodTires(d) },
+      ...(engineOf(d).soft === false && { gulps: true, short: 'engines swallow gravel' }), // fat tires won't help
+    }),
   },
   { id: 'runway', short: 'too short', check: (d, r, s) => atMost(s.need(r), r.strip) },
   { id: 'stop', short: "can't stop", when: (r) => r.surface === 'ice', check: (d, r, s) => atMost(s.stop(r), r.strip) },

@@ -74,6 +74,7 @@ function open(save) {
   app.tries = save.tries || 0;
   app.stormSeen = !!save.stormSeen;
   app.brief = save.brief || null;
+  app.report = null; // the last flight's, which belonged to the airline before this one
   app.trade = !!save.trade;
   if (place(save.route)) app.route = save.route;
   if (save.best > (+read(KEY + '-best') || 0)) write(KEY + '-best', save.best);
@@ -123,7 +124,7 @@ export function startOver() {
   app.game.seed = app.game.era = 1 + Math.floor(Math.random() * 1e6);
   app.design = { ...FIRST_DESIGN };
   app.route = ROUTES[0].id;
-  app.brief = null;
+  app.brief = app.report = null;
   app.trade = app.stormSeen = false;
   app.tries = 1; // they've seen the first plane hit the trees
   app.part = 'span';

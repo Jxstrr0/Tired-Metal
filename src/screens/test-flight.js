@@ -109,6 +109,14 @@ export function showTestResult() {
 // How a place says no, by check: [title, what happened]
 const t1 = (v) => v.toFixed(1);
 const TURNED_AWAY = {
+  tires: (c) => [
+    c.gulps ? "These engines can't use gravel" : "Skinny tires won't do on gravel",
+    "You got away with it once. In service it can't fly there.",
+  ],
+  runway: (c, r) => [
+    `It needs ${whole(c.value)}\u00a0m. ${r.name} has ${whole(c.limit)}`,
+    "You got off with nothing to spare. In service it can't fly there.",
+  ],
   ice: (c) => [
     `The ice holds ${c.limit}\u00a0t. Your plane weighs\u00a0${t1(c.value)}`,
     'It cracked underneath, and everyone got out before it settled.',
@@ -139,7 +147,7 @@ function verdict(f) {
     c = no && TURNED_AWAY[no] && f.fit.checks.find((x) => x.id === no);
   if (c) {
     const [title, text] = TURNED_AWAY[no](c, r);
-    return { title, text: ['stop', 'range'].includes(no) ? `${text} ${sim.why(d, no, r)}` : text, bad: { id: no } };
+    return { title, text: ['tires', 'runway', 'stop', 'range'].includes(no) ? `${text} ${sim.why(d, no, r)}` : text, bad: { id: no } };
   }
   const lasts = (x, q) => sim.jointLasts(x, r, 'wing', undefined, q),
     life = lasts(d, s),

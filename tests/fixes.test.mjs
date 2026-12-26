@@ -136,3 +136,9 @@ test('the last year offers no job that would start after it, and no fuel past it
   assert.deepEqual(game.offers, []);
   assert.equal(sim.lockOffer(game).until, sim.END_YEAR + 1);
 });
+
+test('a jet with fat tires is told the engines are the trouble', () => {
+  const c = sim.checks({ ...GOOD, engine: 'jet1', fat: true }, sim.place('gravel')).find((c) => c.id === 'tires');
+  assert.equal(c.ok, false);
+  assert.match(c.short, /swallow gravel/);
+});

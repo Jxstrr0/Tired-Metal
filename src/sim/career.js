@@ -61,7 +61,7 @@ export function advice(game) {
       `Your planes were ${Math.round(old)} years old on average. Old metal costs more to look after every year, so swap planes out before they get there.`,
     ],
     [
-      planes.length && planes.every((p) => fashion(p.d, year) < 1),
+      planes.length && planes.every((p) => fashion(p.d, year - 5) < 1), // old for years, not only at the very end
       'Everyone else had newer, quieter engines, so your seats had to be cheap. Buy an engine from the shop while it still counts.',
     ],
     [

@@ -129,7 +129,7 @@ export const routeStatus = (d, r) => {
 // How to read each check out. `big` gets the check and its number or range as text; `small` says what the place asks.
 const g1 = (v) => v.toFixed(1);
 const GAUGES = {
-  tires: { big: () => 'Wrong tires', small: () => 'for gravel' },
+  tires: { big: (c) => (c.gulps ? 'Engines' : 'Wrong tires'), small: (c) => (c.gulps ? 'swallow gravel' : 'for gravel') },
   runway: { say: whole, big: (c, v) => `${v} m`, small: (c) => `to lift off, of ${whole(c.limit)}` },
   stop: { say: whole, big: (c, v) => `${v} m`, small: (c) => `to stop on ice, of ${whole(c.limit)}` },
   range: {
