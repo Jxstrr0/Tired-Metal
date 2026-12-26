@@ -42,15 +42,18 @@ export const fixButtons = (list) =>
     .join('');
 
 // Tapping one makes the change and goes back to the drawing board, where you can still move it.
-// `before` runs first, for a plane that wasn't the one on the board.
-export function bindFixes(list, before) {
+// `before` runs first, for a plane that wasn't the one on the board. `later` can put something else on screen first:
+// it gets the change to make when it's ready.
+export function bindFixes(list, before, later = (change) => change()) {
   onTap('[data-fix]', (b) => {
     const f = list[b.dataset.fix];
-    before?.();
-    app.design = { ...f.d, brace: 0, grown: 0 }; // braces and refits were work on one plane
-    app.part = f.parts[0] in sim.limits(app.game, f.d) || f.parts[0] === 'fat' ? f.parts[0] : 'frame';
-    app.asked = null;
-    app.mode = '';
-    showBench(`${f.title}. Test it and see.`);
+    later(() => {
+      before?.();
+      app.design = { ...f.d, brace: 0, grown: 0 }; // braces and refits were work on one plane
+      app.part = f.parts[0] in sim.limits(app.game, f.d) || f.parts[0] === 'fat' ? f.parts[0] : 'frame';
+      app.asked = null;
+      app.mode = '';
+      showBench(`${f.title}. Test it and see.`);
+    }, f);
   });
 }

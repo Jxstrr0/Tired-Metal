@@ -42,12 +42,16 @@ export function betterVersions(p, id, r = sim.routeOf(p)) {
   for (const f of list) f.gain = `lasts ${lifeText(sim.jointLasts(f.d, r, id))}`;
   return { list, html: list.length ? `<h2 class="or">Or build a version that wouldn't</h2>${fixButtons(list)}` : '' };
 }
-export const bindVersions = (p, list, before) =>
-  bindFixes(list, () => {
-    before?.();
-    if (p.route) app.route = p.route; // the place that broke it is the one to design for
-    app.game.home = p.d.fam ?? null;
-  });
+export const bindVersions = (p, list, before, later) =>
+  bindFixes(
+    list,
+    () => {
+      before?.();
+      if (p.route) app.route = p.route; // the place that broke it is the one to design for
+      app.game.home = p.d.fam ?? null;
+    },
+    later,
+  );
 
 const shopTime = (out) =>
   out < 0.02 ? 'Back by morning' : out < 0.12 ? 'A month in the hangar' : 'Three months in the hangar';
