@@ -603,7 +603,7 @@ async function worker() {
     const [name, [setup, check]] = c;
     const page = await browser.newPage({ viewport: { width: 390, height: 760 }, hasTouch: true, deviceScaleFactor: setup.pixels || 1 }),
       errors = [];
-    page.setDefaultTimeout(30000);
+    page.setDefaultTimeout(90000); // GitHub's machine has no graphics chip and runs three of these at once, so a step can take ten times as long there
     page.on('pageerror', (e) => errors.push(e.stack || e.message));
     try {
       await page.route(/cloudflareinsights/, (r) => r.abort()); // a test isn't a visit
