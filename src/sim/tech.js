@@ -9,6 +9,8 @@ import { age } from './economy.js';
 import { START_YEAR } from './eras.js';
 import { sendToShop, shop } from './manage.js';
 import { BASIC, engineOf, ENGINES, SLOTS, WINGS } from './parts.js';
+import { fit } from './fit.js';
+import { place } from './places.js';
 import { trueTo } from './project.js';
 
 export const BRANCHES = [
@@ -423,6 +425,7 @@ export function doRefit(game, planes, slot, to) {
     sendToShop(game, p, f.cost, f.out);
     p.young = (p.young || 0) + (slot === 'engine' ? 0.5 : 0.1) * age(p, game.year);
     p.d = trueTo(game, f.d);
+    if (p.route && !fit(p.d, place(p.route)).ok) p.route = null; // it can't fly there any more, so "Needs you" says so
   }
 }
 // A starting point for the next plane: the old design with the newest engine of its kind you own, and screens.

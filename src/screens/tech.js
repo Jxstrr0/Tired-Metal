@@ -140,8 +140,10 @@ export function showRefits(mk) {
     `<h1>${title(group)}</h1><p>${ROOM[sim.roomLevel(group.d)]}.${sim.roomLevel(group.d) ? ' Every new part uses some up.' : ''}${n > free ? ' Your hangar is full this year, so another company does some of it for half as much again.' : ''}</p>${group.refits
       .map((f, i) => {
         const cost = bill(f),
+          lost = [...new Set(group.planes.filter((p) => p.route && !sim.fit(f.d, sim.routeOf(p)).ok).map((p) => sim.routeOf(p).name))],
+          grounded = lost.length ? ` It couldn't fly to ${lost.join(' or ')} any more.` : '',
           power = f.d.hp < group.d.hp ? ` Turned down to ${Math.round((f.d.hp / group.d.hp) * 100)}% power.` : '';
-        return `<button class="opt" data-f="${i}" ${cost > app.game.cash ? 'disabled' : ''}>${priceTag(cost)}${f.name}<small>${HOW[f.level]}, about ${plural(Math.max(1, Math.round(f.out * 52)), 'week')} in the hangar.${power}</small></button>`;
+        return `<button class="opt" data-f="${i}" ${cost > app.game.cash ? 'disabled' : ''}>${priceTag(cost)}${f.name}<small>${HOW[f.level]}, about ${plural(Math.max(1, Math.round(f.out * 52)), 'week')} in the hangar.${power}${grounded}</small></button>`;
       })
       .join('')}<div class="row"><button id="a">Back to the shop</button></div>`,
   );

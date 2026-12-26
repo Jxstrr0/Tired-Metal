@@ -29,7 +29,9 @@ export function showPlane(id) {
     value = sim.saleValue(game, p),
     moves = couldGo(p, here);
 
-  const doing = r
+  const doing = r && !here
+    ? `It can't fly to ${r.name} any more. Send it somewhere else, or rest it.`
+    : r
     ? `It ${here.adds < 0 ? 'loses' : 'makes'} about ${money(Math.abs(here.adds))} a year at ${r.name}${crack ? '' : `, and the metal should crack in ${yearsText(here.years)} there`}.`
     : p.standby
       ? 'On standby. It steps in when another plane is in the hangar.'

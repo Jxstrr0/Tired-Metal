@@ -20,3 +20,13 @@ test('a place cannot be paid for before its year, or twice', () => {
   assert.equal(game.cash, 20 - r.setup);
   assert.deepEqual(game.open, ['capital']);
 });
+
+test('a refit that grounds a plane leaves it parked, not stuck on a route', () => {
+  const game = airline([plane('gravel')], { year: 2022, cash: 100, tech: sim.TECH.map((t) => t.id) }),
+    p = game.planes[0];
+  p.d = { ...p.d, engine: 'q90' };
+  const short = sim.refits(game, p.d).find((f) => !sim.fit(f.d, sim.place('gravel')).ok);
+  assert.ok(short, 'some refit should be too much for the gravel strip');
+  sim.doRefit(game, [p], short.slot, short.to);
+  assert.equal(p.route, null);
+});
