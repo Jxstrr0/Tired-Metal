@@ -49,13 +49,13 @@ export function showRival(id) {
     <p class="ask">${c.coming ? `Starts in ${c.s.from}, and could take` : 'Takes'} ${sim.inTen(c.share)} people</p>
     ${mine ? `<ul class="lines"><li><span>Speed</span><b class="${c.slower ? 'neg' : ''}">${whole(c.yours.kmh)} to its ${whole(c.theirs.kmh)} km/h</b></li><li><span>Round trips a day</span><b class="${c.fewer ? 'neg' : ''}">${c.yours.daily.toFixed(1)} to its ${c.theirs.daily.toFixed(1)}</b></li></ul>` : ''}
     <p class="lead">${outlook(c, mine)}</p>
-    ${mine ? `<button class="opt ${c.slower ? 'go' : ''}" id="fast">Design something faster<small>Opens the bench at ${r.name}, with ${whole(target(c))} km/h to beat.</small></button>` : ''}
+    ${mine && fastest(r) > c.s.kmh ? `<button class="opt ${c.slower ? 'go' : ''}" id="fast">Design something faster<small>Opens the bench at ${r.name}, with ${whole(target(c, r))} km/h to beat.</small></button>` : ''}
     ${harder ? `<button class="opt" id="flat">Fly it flat out<small>${name} would take ${sim.inTen(harder.share)}. ${signed(harder.gain)} a year for you, and the metal tires faster.</small></button>` : ''}
     <button class="opt" id="place">${mine ? `See your planes at ${r.name}` : `See ${r.name}`}<small>${mine ? 'Another plane means more flights, and people like that.' : 'What it asks of a plane, and which of yours could go.'}</small></button>
     <div class="row"><button id="back">Back</button></div>`,
   );
   onTap('#fast', () => {
-    const ask = { key: 'kmh', min: target(c), words: `${whole(target(c))} km/h` };
+    const ask = { key: 'kmh', min: target(c, r), words: `${whole(target(c, r))} km/h` };
     redesign(`${name} does ${whole(c.s.kmh)} km/h here. Beat that and people come back to you.`, {
       place: id,
       asks: [ask],
@@ -71,7 +71,21 @@ export function showRival(id) {
   onTap('#back', showAirline);
   save();
 }
-const target = (c) => Math.ceil((Math.max(c.s.kmh, c.yours.kmh) * 1.05) / 10) * 10;
+// A bit faster than the better of the two, but never more than anything you could draw for there
+const target = (c, r) => Math.min(fastest(r), Math.ceil((Math.max(c.s.kmh, c.yours.kmh) * 1.05) / 10) * 10);
+// The top speed of the best engine and wing you own that can use that strip
+function fastest(r) {
+  const { game } = app,
+    engines = sim.choices(game, 'engine').filter((id) => !r.soft || sim.ENGINES[id].soft !== false);
+  return Math.max(
+    ...engines.flatMap((engine) =>
+      sim
+        .choices(game, 'wing')
+        .filter((wing) => !sim.blocked(game, { ...app.design, engine, wing }))
+        .map((wing) => Math.min(sim.ENGINES[engine].top || 620, sim.SLOTS.wing[wing].top || Infinity)),
+    ),
+  );
+}
 
 // How it's going, and how it ends if nothing changes
 function outlook(c, mine) {
