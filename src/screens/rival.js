@@ -49,7 +49,7 @@ export function showRival(id) {
     <p class="ask">${c.coming ? `Starts in ${c.s.from}, and could take` : 'Takes'} ${sim.inTen(c.share)} people</p>
     ${mine ? `<ul class="lines"><li><span>Speed</span><b class="${c.slower ? 'neg' : ''}">${whole(c.yours.kmh)} to its ${whole(c.theirs.kmh)} km/h</b></li><li><span>Round trips a day</span><b class="${c.fewer ? 'neg' : ''}">${c.yours.daily.toFixed(1)} to its ${c.theirs.daily.toFixed(1)}</b></li></ul>` : ''}
     <p class="lead">${outlook(c, mine)}</p>
-    ${mine && fastest(r) > c.s.kmh ? `<button class="opt ${c.slower ? 'go' : ''}" id="fast">Design something faster<small>Opens the bench at ${r.name}, with ${whole(target(c, r))} km/h to beat.</small></button>` : ''}
+    ${mine && fastest(r) > c.s.kmh ? `<button class="opt ${c.slower ? 'go' : ''}" id="fast">Design something faster<small>Opens the bench at ${r.name}, with ${whole(target(c, r))} km/h to beat.</small></button>` : mine && c.slower ? `<p class="aside">Nothing you can build yet is faster than its planes. The Shop may have something one day.</p>` : ''}
     ${harder ? `<button class="opt" id="flat">Fly it flat out<small>${name} would take ${sim.inTen(harder.share)}. ${signed(harder.gain)} a year for you, and the metal tires faster.</small></button>` : ''}
     <button class="opt" id="place">${mine ? `See your planes at ${r.name}` : `See ${r.name}`}<small>${mine ? 'Another plane means more flights, and people like that.' : 'What it asks of a plane, and which of yours could go.'}</small></button>
     <div class="row"><button id="back">Back</button></div>`,
