@@ -30,14 +30,13 @@ test('no planes and too little for the cheapest one is the end, and a little mor
   assert.equal(sim.broke(at(game, least + 0.01)), false);
 });
 
-test('before the first plane, wrecked test planes never end it, but shopping the savings away does', () => {
+test('before the first plane, wrecked test planes never end it, and the same price decides', () => {
   const game = sim.newGame(),
     least = build(game, LEAST);
   for (let i = 0; i < 100; i++) sim.spend(game, sim.DRAWING, sim.testCost(game, GOOD));
   assert.equal(sim.broke(game), false);
   assert.equal(sim.broke(at(game, least + 0.01)), false);
   assert.equal(sim.broke(at(game, least - 0.01)), true);
-  assert.match(sim.lookBack(game).advice, /spent your savings before you had a plane/);
 });
 
 test('a place an airline paid for before its year moved still counts as somewhere to fly', () => {

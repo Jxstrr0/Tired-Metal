@@ -61,10 +61,6 @@ export function advice(game) {
     tech = game.tech.length;
   const reasons = [
     [
-      !game.mk && !planes.length,
-      'You spent your savings before you had a plane to earn them back. Build your first one before you buy anything else.',
-    ],
-    [
       old > OLD,
       `Your planes were ${Math.round(old)} years old on average. Old metal costs more to look after every year, so swap planes out before they get there.`,
     ],
