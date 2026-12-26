@@ -163,11 +163,10 @@ def roof():
             a, b = i / 12 * math.tau, (i + 1) / 12 * math.tau
             c = [(x + math.cos(q) * r, y, z + math.sin(q) * r) for q, r, y in ((a, 0.75, 11.4), (b, 0.75, 11.4), (b, 0.16, 11.95), (a, 0.16, 11.95))]
             quad(c, 'shade', g, (math.cos(a), 0.4, math.sin(a)), 0.7)
-        for i in range(0, 6, 2):
-            p = [(x + math.cos(q / 6 * math.tau) * 0.72, 11.42, z + math.sin(q / 6 * math.tau) * 0.72) for q in (0, i, i + 1, i + 2)]
-            if i:
-                quad(p, 'bulb', g, (0, -1, 0), 0.5)
-        quad([(x - 0.68, 11.41, z - 0.3), (x + 0.68, 11.41, z - 0.3), (x + 0.68, 11.41, z + 0.3), (x - 0.68, 11.41, z + 0.3)], 'bulb', g, (0, -1, 0), 0.5)
+        # the glowing underside: eight sides from three faces, just under the shade's rim
+        rim = [(x + math.cos((q + 0.5) / 8 * math.tau) * 0.78, 11.39, z + math.sin((q + 0.5) / 8 * math.tau) * 0.78) for q in range(8)]
+        for i in (1, 3, 5):
+            quad([rim[0], rim[i], rim[i + 1], rim[i + 2]], 'bulb', g, (0, -1, 0), 0.5)
     # a crane that runs the length of the hall
     x = -14
     for d in (-0.6, 0.6):

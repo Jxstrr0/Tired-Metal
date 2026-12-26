@@ -264,6 +264,11 @@ const CHECKS = {
         for (let i = 0; i < 1500 && !(TM.app.mode === 'over' && TM.app.clock > 1.4); i++) TM.frame(1 / 60);
         for (let i = 0; i < 1200; i++) (TM.app.clock = 1.4), TM.frame(1 / 60); // every last piece lies still by now
         TM.skip = false;
+        // from here on, a phone that struggles: every picture takes 0.7 seconds by the clock
+        const [now, next] = [performance.now.bind(performance), requestAnimationFrame];
+        let late = 0;
+        performance.now = () => now() + late;
+        window.requestAnimationFrame = (fn) => next(() => ((late += 700), fn(performance.now())));
       });
       await until(p, () => TM.app.view === 'result');
       const seen = await p.evaluate(async () => {
