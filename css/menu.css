@@ -197,6 +197,13 @@
   color: #fff;
   font: 600 17px/1.35 var(--text);
 }
+#bootmsg button {
+  display: block;
+  min-height: 44px;
+  margin: 10px auto 0;
+  padding: 0 24px;
+  font: inherit;
+}
 @keyframes roll {
   to {
     transform: translateY(-9px);
