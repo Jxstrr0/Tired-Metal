@@ -214,6 +214,7 @@ export function breakWing(p, wing) {
   const c = new T.Vector3(m.lead(0.7) - chord * 0.4, m.rise(0.7) + m.lift(bend, 0.7), side * m.b * 0.7);
   out.children.forEach((x) => x.position.sub(c));
   out.position.copy(c);
+  out.userData = { s, from: c.clone().add(w.position) }; // where it broke, and where its pivot was, from the plane's middle
   wing.set(bend);
   return out;
 }
@@ -248,11 +249,13 @@ export function breakBody(p, { skin, trims, cabin, tail, paint }) {
   front.add(torn(x0, -1));
   back.add(torn(x1, 1));
   // pivots in the middle of each piece
-  const centre = (g, x) => {
+  const centre = (g, a, b) => {
+    const x = (a + b) / 2;
     g.children.forEach((o) => (o.position.x -= x));
     g.position.x = x;
+    g.userData = { at: x, ends: [a, b] };
   };
-  centre(front, (x0 + m.L / 2) / 2);
-  centre(back, (x1 - m.L / 2) / 2);
+  centre(front, x0, m.L / 2);
+  centre(back, -m.L / 2, x1);
   return [front, back];
 }

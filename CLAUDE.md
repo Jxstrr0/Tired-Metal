@@ -63,6 +63,9 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `view/hangar.js` | the hangar, for looking planes over and behind the start page | the world thread |
 | `view/cracks.js`, `play/hangar.js` | cracks and patches on the plane, and walking around it in the hangar | metal fatigue |
 | `play/` | the stage, camera, effects, flights, how a place can end one (`endings.js`), the fleet on the map | flights: plane engineering; endings: routes and airfields |
+| `play/flight.js`, `landing.js`, `storm.js`, `chase.js` | what a flight does from moment to moment, coming in to land, the storm ride, and the camera that follows | flight physics |
+| `play/physics/` | how things move: `craft.js` how a design handles, `air.js` flying and wings that bend, `legs.js` the landing gear, `body.js` a solid thing that falls and lands, `shapes.js` what each piece weighs and where it touches | flight physics |
+| `play/wreck.js`, `view/plane/break.js` | taking a plane apart, and what the pieces do next | flight physics |
 | `screens/` | one file per screen | whoever owns the subject |
 | `css/style.css`, `css/airline.css`, `ui/icons.js`, `ui/stripes.js`, `play/portrait.js` | the look: colours, type, buttons, icons, stripes and bars, side-on pictures of planes | the interface thread |
 | `ui/sheet.js`, `state.js`, `main.js` | the page, what's going on now, the start | the build thread |
@@ -116,7 +119,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 - Planned work on a plane: `sendToShop()` (`sim/manage.js`) takes the money and the time, and knows if the hangar is full.
 - A setting: a default in `prefs` and what it does in `APPLY` (`src/prefs.js`), then a `setting()` row in `showSettings()` (`screens/menu.js`).
 - The app icon: change `icons/icon.svg`, then run `node tools/icons.mjs`. Keep the picture inside `<g id="art">`.
-- A new kind of moment in the air: a step in `STEPS` (`play/flight.js`).
+- A new kind of moment in the air: a step in `STEPS` (`play/flight.js`), and a place for the camera in `SHOTS` (`play/chase.js`).
 
 ## Saves
 
@@ -164,6 +167,21 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
   part of the screen the panel covers, eased. Aim cameras with it, so the view slides when a panel changes size.
 - On the design screen `showPart(part)` (`play/camera.js`) glides to the best view of the part you picked. A thumb stops it.
 - Thumbs are in `play/thumb.js`: drag, flick, and pinch on the design screen (`lens.zoom`). With less motion on, nothing slides or glides.
+
+## How planes fly and break
+
+- **The rules decide, the physics shows it.** `sim/` says how much runway it needs, when the wings go and how hard a gust hits. `play/physics/`
+  only decides how it looks on the way there, so it can use `Math.random()` and never changes a result. `tests/flight.test.mjs` holds
+  a take-off to exactly the runway the rules say.
+- `handling()` (`physics/craft.js`) turns a design into how it moves: heavy planes answer slowly, weak ones climb flat, long thin wings
+  bend more. A new part that should feel different goes there.
+- In every flight `app.flight` has `pos` (at wheel height), `vel` (metres a second), `g`, `bank` and `head`, and `touch` and `touchAt` once it lands.
+- **Loose pieces** are `Body`s. `drop(part, shape, v, w)` (`play/wreck.js`) lets go of one, and `effectsTick` moves it until it lies still.
+  Pieces only ever hit the ground, never each other. Scraps come from `chips()` and cost one draw call however many there are.
+- `slowly(0.25, 0.8)` (`play/flight.js`) is slow motion. Save it for something breaking.
+- A take-off runs in quick time, 4 to 8 seconds however long the strip is.
+- `node tools/film.mjs films.json /tmp/films` films any design taking off, landing, snapping, losing an engine or in a storm, with the
+  numbers for each picture. The film list is explained at the top of the file. Judge motion from these, not from stills.
 
 ## Touch
 

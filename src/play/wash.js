@@ -42,8 +42,8 @@ export function washTick(dt) {
   if (dt <= 0) return;
   if (!trails) setUp();
   const { mode, flight: f } = app,
-    aloft = mode === 'over' && ['storm', 'landed', 'quit'].includes(f?.result),
-    flying = SPINNING.includes(mode) || aloft;
+    after = mode === 'over' && ['storm', 'landed', 'quit'].includes(f?.result),
+    flying = SPINNING.includes(mode) || after;
   follow(dt);
   const low = flying && app.plane.root.position.y < 6 + app.plane.H,
     fast = vel.length();
@@ -52,7 +52,7 @@ export function washTick(dt) {
     if (low) dust(dt, fast);
     exhaust(dt, mode);
     if (f?.touch > touched) tires(fast);
-    wings(dt, f, aloft ? 1 : f?.g || 1);
+    wings(dt, f, after ? 1 : f?.g || 1);
   } else trails.forEach((t) => t.tick(dt, null, 0));
   touched = f?.touch || 0;
   lamps(flying);
@@ -74,7 +74,8 @@ function follow(dt) {
 function dust(dt, fast) {
   const { colour, many, thick } = DUST[strip.surface],
     high = app.plane.root.position.y,
-    k = 1 - Math.min(1, high / 6);
+    // full power on the way out, and only idling once it has landed
+    k = (1 - Math.min(1, high / 6)) * (app.mode === 'roll' || app.mode === 'climb' ? 1 : Math.min(0.5, fast / 80));
   for (const e of app.plane.engines) {
     e.getWorldPosition(at);
     const floor = strip.heightAt(at.x, at.z),

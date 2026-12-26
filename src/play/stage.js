@@ -25,6 +25,8 @@ renderer.setPixelRatio(sharpest()); // pace.js lowers it if the phone can't keep
 setUpRenderer(renderer);
 
 export const strip = makeStrip();
+// How high the land is there. The pieces of a plane need it.
+export const ground = (x, z) => strip.heightAt(x, z);
 
 export function setShadowSize(n) {
   const { shadow } = strip.light.sun;
