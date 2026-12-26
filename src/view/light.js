@@ -8,19 +8,21 @@ export const SUN_FROM = new T.Vector3(-40, 70, 45);
 // Colours are what you see; sun and sky are how strong. bounce: light coming back up off the ground.
 // reflect: how much of the surroundings shows in paint and metal.
 const DAY = {
-  sun: ['#ffeed6', 3.3],
-  sky: ['#d3e6ff', 1.55],
+  sun: ['#ffecd0', 3.4],
+  sky: ['#dce8f8', 1.6],
   bounce: '#75785a',
   fog: '#cfe2ec',
-  reflect: 0.55,
+  reflect: 0.75,
 };
 const LIGHTS = {
   day: DAY,
-  storm: { ...DAY, sun: ['#dfe6ee', 0.55], sky: ['#bccbdb', 1.15], bounce: '#4d5452', fog: '#6f7c87', reflect: 0.45 },
+  storm: { ...DAY, sun: ['#dfe6ee', 0.55], sky: ['#bccbdb', 1.15], bounce: '#4d5452', fog: '#6f7c87', reflect: 0.7 },
 };
 
 // Tone mapping keeps colours true and only softens the brightest highlights, so white paint in the sun still has a shape.
-export function setUpRenderer(renderer) {
+let renderer; // the game's own, which also draws what shiny things mirror
+export function setUpRenderer(it) {
+  renderer = it;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   renderer.toneMapping = T.NeutralToneMapping;
@@ -37,7 +39,8 @@ export function daylight(scene, { shadows = 1024 } = {}) {
   sun.shadow.normalBias = 0.05;
   sun.position.copy(SUN_FROM);
   scene.fog = new T.Fog('#fff', 350, 2300);
-  scene.environment = reflections();
+  const around = surroundings();
+  scene.environment = around.picture;
   scene.add(hemi, sun, sun.target);
   // The same light for materials with their own shaders
   const uniforms = {
@@ -50,6 +53,7 @@ export function daylight(scene, { shadows = 1024 } = {}) {
   const light = {
     sun,
     uniforms,
+    around,
     // A name from LIGHTS. `own` is anything this place does differently, such as { bounce: '#dfe8ee' } on snow.
     set(name, own = {}) {
       const l = { ...LIGHTS[name], ...own };
@@ -97,7 +101,7 @@ export function lamplight(scene, size, bright = 1) {
   lamp.shadow.radius = 5;
   Object.assign(lamp.shadow.camera, { left: -size * 0.75, right: size * 0.75, top: size * 0.75, bottom: -size * 0.75, near: 1, far: size * 4 });
   scene.add(new T.HemisphereLight('#cfc3b4', '#6b5a48', 0.25 + 0.75 * bright), lamp, dusk);
-  scene.environment = reflections();
+  scene.environment = surroundings().picture; // until reflect() brings something better
   scene.environmentIntensity = 0.3 * bright;
   return {
     // Something better to mirror, once it's here
@@ -110,41 +114,66 @@ export function lamplight(scene, size, bright = 1) {
   };
 }
 
-// ---- what the shiny parts reflect: a small made-up sky ----
-let sky;
-function reflections() {
-  if (sky) return sky;
-  const W = 256,
-    H = 128,
-    px = new Uint16Array(W * H * 4),
-    h = T.DataUtils.toHalfFloat;
-  const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
-  for (let y = 0; y < H; y++)
-    for (let x = 0; x < W; x++) {
-      const el = ((y + 0.5) / H) * 2 - 1,
-        az = (x / W) * Math.PI * 2; // -1 straight down, 1 straight up
-      const hills = 0.035 + 0.02 * Math.sin(az * 5) + 0.012 * Math.sin(az * 13 + 1);
-      let c =
-        el > hills
-          ? mix([0.92, 0.98, 1.04], [0.13, 0.33, 0.72], Math.min(1, (el - hills) * 1.5) ** 0.6)
-          : el > 0
-            ? [0.1, 0.17, 0.13]
-            : mix([0.26, 0.29, 0.15], [0.17, 0.16, 0.1], Math.min(1, -el * 1.4));
-      const cloud = Math.sin(az * 4 + 2) * Math.sin(az * 7 + el * 9) * Math.max(0, 1 - Math.abs(el - 0.33) * 6);
-      if (cloud > 0.15) c = mix(c, [1.25, 1.25, 1.25], Math.min(1, (cloud - 0.15) * 2.4));
-      const sun = Math.exp(-((az - 3.9) ** 2 * 9 + (el - 0.62) ** 2 * 40)); // broad, so highlights stay soft
-      c = c.map((v, i) => v + sun * [5, 4.4, 3.4][i]);
-      const o = (y * W + x) * 4;
-      px[o] = h(c[0]);
-      px[o + 1] = h(c[1]);
-      px[o + 2] = h(c[2]);
-      px[o + 3] = h(1);
-    }
-  sky = new T.DataTexture(px, W, H, T.RGBAFormat, T.HalfFloatType);
-  sky.mapping = T.EquirectangularReflectionMapping;
-  sky.colorSpace = T.LinearSRGBColorSpace;
-  sky.minFilter = sky.magFilter = T.LinearFilter;
-  sky.wrapS = T.RepeatWrapping;
-  sky.needsUpdate = true;
-  return sky;
+// ---- what the shiny parts mirror ----
+// Everything around the plane, drawn into one small picture: this place's sky, trees along the horizon, the ground and the
+// strip. three.js blurs copies of it for rougher paint. It's only drawn again when the place or its weather changes.
+const WIDE = 512;
+const LAND = { top: '#4a86bf', low: '#cfdfe8', ground: '#5d6638', strip: '#6b655a', far: '#2a3626' };
+function surroundings() {
+  const film = new T.WebGLRenderTarget(WIDE, WIDE / 2, { type: T.HalfFloatType, depthBuffer: false, wrapS: T.RepeatWrapping });
+  film.texture.mapping = T.EquirectangularReflectionMapping;
+  const u = { tSky: { value: null }, uReady: { value: 0 }, uBright: { value: 1 } };
+  for (const k in LAND) u[k] = { value: new T.Color(LAND[k]) };
+  const wall = new T.Mesh(
+      new T.PlaneGeometry(2, 2),
+      new T.ShaderMaterial({ uniforms: u, vertexShader: 'varying vec2 vAt; void main() { vAt = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: AROUND, depthTest: false }),
+    ),
+    scene = new T.Scene(),
+    eye = new T.Camera();
+  wall.frustumCulled = false;
+  scene.add(wall);
+  const draw = () => {
+    if (!renderer) return;
+    const before = renderer.getRenderTarget();
+    renderer.setRenderTarget(film);
+    renderer.render(scene, eye);
+    renderer.setRenderTarget(before);
+    film.texture.needsPMREMUpdate = true;
+  };
+  draw();
+  return {
+    picture: film.texture,
+    // The colours of a place, any of LAND, and how brightly the sun lights them
+    set(colours, bright = 1) {
+      for (const k in LAND) u[k].value.set(colours[k] || LAND[k]);
+      u.uBright.value = bright;
+      draw();
+    },
+    // The sky's own photo, once it's here. null for plain colours
+    photo(t) {
+      u.tSky.value = t;
+      u.uReady.value = t ? 1 : 0;
+      draw();
+    },
+  };
 }
+const AROUND = `varying vec2 vAt;
+uniform sampler2D tSky; uniform float uReady, uBright; uniform vec3 top, low, ground, strip, far;
+void main() {
+  float az = (vAt.x - .5) * 6.28319, el = (vAt.y - .5) * 3.14159, up = sin(el);
+  vec3 w = vec3(cos(az) * cos(el), up, sin(az) * cos(el)), c;
+  float trees = .05 + .012 * sin(az * 5.) + .01 * sin(az * 17. + 1.) + .006 * sin(az * 61.);
+  if (el > 0.) {
+    c = mix(low, top, smoothstep(0., .55, up));
+    // the same sums as the sky itself (world/sky.js)
+    if (uReady > 0.) c = textureLod(tSky, vec2(az / 6.28319 + 1., 1. - pow(el / 1.5708, .66667)), 0.).rgb;
+    c = mix(low, c, smoothstep(0., .16, up));
+    c *= 1. + 1.1 * smoothstep(.55, 1., dot(c, vec3(.3, .5, .2))); // a photo can't be as bright as a real cloud
+    c = mix(far * uBright, c, smoothstep(trees - .008, trees + .008, el));
+  } else {
+    vec2 at = w.xz / max(.01, -up) * 3.; // where you'd be looking, from 3 m up
+    c = mix(ground, strip, 1. - smoothstep(13., 17., abs(at.y))) * uBright * (1. - .35 * exp(-dot(at, at) / 60.)); // in its own shade below
+    c = mix(c, mix(far, ground, .5) * uBright, smoothstep(-.12, 0., up));
+  }
+  gl_FragColor = vec4(c, 1.);
+}`;

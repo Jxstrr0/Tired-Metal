@@ -64,6 +64,7 @@ canvas {
   width: 100%;
   height: 100%;
   display: block;
+  background: #000; /* the soft edges of grass and trees are a little see-through, and nothing pale may show behind them */
   touch-action: none;
 }
 h1,

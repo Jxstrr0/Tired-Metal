@@ -5,6 +5,7 @@ import { drop, first, picture } from '../load.js';
 import { daylight } from './light.js';
 import { gulls } from './world/birds.js';
 import { buildingMaterial } from './world/buildings.js';
+import { makeGrass } from './world/grass.js';
 import { bumps, groundMaterial, landMesh } from './world/land.js';
 import { LOOKS } from './world/places.js';
 import { KEPT, addTrees, begin, layOut, planned, waterAt } from './world/plan.js';
@@ -39,6 +40,7 @@ export function makeStrip() {
     bad = false,
     water = null,
     birds = null,
+    grass = null,
     shown = '', // the sky's picture
     day = null, // { name, texture }: the sky this place has when there's no storm
     flashed = null; // which way the last lightning was
@@ -64,6 +66,7 @@ export function makeStrip() {
     sky.set(top, fog, s ? 0.1 : look.hazy || 0.1, s?.tint);
     storm.set(kind);
     light.set(s ? 'storm' : 'day', s ? s.light : { fog, ...look.light });
+    light.around.set({ top, low: fog, ground: look.ground, strip: look.mirror, far: look.trees ? '#26331f' : look.ground }, s ? 0.45 : 1.2);
     if (flashed) sky.flash(flashed, 0);
     [scene.fog.near, scene.fog.far] = s ? s.far : look.haze;
     if (water) {
@@ -75,8 +78,9 @@ export function makeStrip() {
       if (day) drop(day.texture); // the last place's sky: it's 9 MB
       day = { name };
     }
-    sky.photo(null);
-    const photo = file(name, { ...SKY, then: (t) => shown === name && sky.photo(t) });
+    const show = (t) => (sky.photo(t), light.around.photo(t));
+    show(null);
+    const photo = file(name, { ...SKY, then: (t) => shown === name && show(t) });
     if (!bad) day.texture = photo;
   }
 
@@ -125,11 +129,15 @@ export function makeStrip() {
           });
         add(wear(l.land, m), 4);
       }
+      const grassy = look.pictures && ['grass', undefined].includes(look.tile);
+      grass = grassy ? makeGrass({ colour: above, light: lit, ground: look.ground, len }) : null;
+      if (grass) add(grass.mesh, 0);
+
       // the strip
       const side = flat(lit, look.tile || 'grass', 1),
         top = flat(lit, kind, 3),
         lines = flat(lit, kind, 4),
-        main = look.strip || (kind === 'gravel' ? '#b39a78' : '#505458');
+        main = look.strip || (kind === 'gravel' ? '#b39a78' : '#74767a');
       const wide = [[-34, 0], [-29, 0.8], [-15, 1], [15, 1], [29, 0.8], [34, 0]];
       const mown = sheet(-75, len + 40, wide, () => look.shoulder, side, map, 60);
       painted = () => (mown.visible = false); // it's in the picture
@@ -141,7 +149,7 @@ export function makeStrip() {
             : kind === 'ice'
               ? (x, z) => blend(main, '#e4f1f6', 0.5 + 0.8 * bumps(x / 30, z / 7))
               : asphaltColour(main, len);
-      if (look.tidy) cols.forEach((c) => c[1] === 1 && (c[1] = 1.4)); // no grass in the cracks
+      if (kind === 'paved') cols.forEach((c) => c[1] === 1 && (c[1] = 1.4)); // no grass in the cracks
       add(sheet(-60, len, [...cols, ...cols.slice(0, -1).reverse().map(([z, a]) => [-z, a])], colour, top, map, 9), 2);
       const marks = linesFor(kind, len);
       add(paintMesh(marks, lines, map), 1);
@@ -204,7 +212,9 @@ export function makeStrip() {
       if (r) step(r);
       return !!r;
     },
-    tick(dt, eye) {
+    tick(dt, camera) {
+      const eye = camera.position;
+      grass?.tick(dt, camera);
       if (water) water.uniforms.uTime.value += dt;
       if (birds) {
         birds.material.uniforms.uTime.value += dt;

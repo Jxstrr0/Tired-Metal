@@ -72,7 +72,7 @@ export function leaveStart() {
   hall.dispose();
   strip.indoors(false);
   hall = start.scene = null;
-  Object.assign(lens, { orbit: 2.35, tilt: 0.2 }); // where the design screen looks from
+  Object.assign(lens, { orbit: 0.62, tilt: 0.12 }); // where the design screen looks from
 }
 
 const size = () => Math.max(app.plane.span, app.plane.L);
