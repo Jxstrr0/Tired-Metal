@@ -87,14 +87,24 @@ export function whyNew(f, d) {
 
 // Put a design in the right family and give it that family's true numbers. Call it after every change.
 // home is the family you started redesigning from. Drag too far from it and you're on a clean sheet.
-// There's one clean sheet at a time, S.sheet, until you build it.
+// There's one clean sheet at a time, S.sheet, until you build it. The last one you tested is kept too (S.tested),
+// so looking at another part and back doesn't throw its results away.
 export function joinFamily(S, d, home) {
   S.projects ||= [];
-  const sheet = S.projects.find((f) => f.id === S.sheet);
-  let f = [home, sheet].find((f) => f && !whyNew(f, d));
+  const sheet = S.projects.find((f) => f.id === S.sheet),
+    tested = S.projects.find((f) => f.id === S.tested && !f.first);
+  // an untested sheet takes any design, so the tested ones are asked first
+  let f = [home, sheet?.base && sheet, tested, sheet].find((f) => f && !whyNew(f, d));
   if (!f) {
     f = newFamily(S, d);
-    S.projects = [...S.projects.filter((x) => x !== sheet), f];
+    const drop = sheet?.base ? tested : sheet; // a tested sheet is set aside, in place of the one set aside before
+    if (sheet?.base) S.tested = sheet.id;
+    S.projects = [...S.projects.filter((x) => x !== drop), f];
+    S.sheet = f.id;
+  } else if (f === tested && f !== sheet) {
+    // back to the one you tested: it's the clean sheet again
+    if (sheet && !sheet.base) S.projects = S.projects.filter((x) => x !== sheet);
+    S.tested = sheet?.base ? sheet.id : null;
     S.sheet = f.id;
   }
   return trueTo(S, { ...d, fam: f.id, sized: f.first?.seats || d.seats });
@@ -140,6 +150,7 @@ export function built(S, d) {
   f.base ||= bare(d);
   f.last = bare(d);
   if (S.sheet === f.id) S.sheet = null;
+  if (S.tested === f.id) S.tested = null;
 }
 const bare = ({ off, ...d }) => ({ ...d });
 

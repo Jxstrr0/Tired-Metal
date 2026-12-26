@@ -89,3 +89,15 @@ test('a repair to one plane is not copied to the next one built', () => {
   assert.equal(sim.newest(game, worn).grown, 0);
   assert.equal(sim.newest(game, worn).brace, 0);
 });
+
+test('reading about another part keeps what the tests taught', () => {
+  const game = airline([], { mk: 0 }),
+    d = sim.joinFamily(game, { ...GOOD });
+  sim.learnWeight(game, d);
+  sim.learnStrength(game, d, 9, true);
+  const skin = sim.joinFamily(game, { ...d, skin: 'bonded' });
+  assert.notEqual(skin.fam, d.fam);
+  const back = sim.joinFamily(game, { ...skin, skin: d.skin });
+  assert.equal(back.fam, d.fam);
+  assert.deepEqual(sim.known(game, back).strong, sim.known(game, d).strong);
+});
