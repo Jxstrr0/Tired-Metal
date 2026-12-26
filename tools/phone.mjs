@@ -208,6 +208,21 @@ const CHECKS = {
       assert.equal((await at(p)).view, 'bench');
     },
   ],
+  'the start page never waits for the airstrip, and a tap while that is being built still works': [
+    { stay: true },
+    async (p) => {
+      const found = await p.evaluate(async () => {
+        while (!window.TM || !document.querySelector('#boot')?.matches('.gone')) await new Promise((go) => setTimeout(go, 1));
+        const { strip } = await import('/src/play/stage.js');
+        const early = strip.newAt; // 0 until it's dressed
+        while (!strip.newAt) await new Promise((go) => setTimeout(go, 1));
+        document.querySelector('#on').click(); // right in the middle
+        await new Promise((go) => setTimeout(go, 2500));
+        return { early, view: TM.app.view, onStrip: TM.app.plane.root.parent === strip.scene };
+      });
+      assert.deepEqual(found, { early: 0, view: 'intro', onStrip: true });
+    },
+  ],
   'the view sleeps when nothing moves, and wakes to a touch': [
     { local: { [KEY]: airline(1990) } },
     async (p) => {
@@ -217,7 +232,7 @@ const CHECKS = {
       await p.waitForTimeout(3500);
       assert.equal(await countFrames(p, 1000), 0, 'the map kept drawing');
       await p.mouse.move(100, 200);
-      assert.ok((await countFrames(p, 1000)) > 0, 'a touch did not wake it');
+      assert.ok((await countFrames(p, 3000)) > 0, 'a touch did not wake it'); // the first frame is slow without a graphics chip
     },
   ],
   'a slow phone gets fewer pixels while things move, and full sharpness at rest': [
@@ -530,7 +545,7 @@ async function worker() {
       await page.route(/cloudflareinsights/, (r) => r.abort()); // a test isn't a visit
       await page.addInitScript(dress, setup);
       await page.goto(`http://localhost:${server.address().port}/`);
-      await ready(page);
+      if (!setup.stay) await ready(page);
       await check(page);
       assert.deepEqual(errors, []);
       console.log('ok    ' + name);

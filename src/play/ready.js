@@ -26,25 +26,38 @@ const translate = (scene, lights) =>
     renderer.compileAsync(scene, camera, lights).catch(() => {}),
     new Promise((go) => setTimeout(go, 4000)),
   ]);
-// The start page is in the hangar, so dress the airstrip and get it ready behind the loading screen too. Then a quick tap on
-// First flight doesn't freeze, and the ground's pictures come in while you're still on the start page. Shadows only get
-// their paint when something is really drawn, so draw it once. The hangar goes on top.
-export async function firstPicture() {
-  const { root } = app.plane;
-  strip.set(place(app.route));
-  await Promise.all([translate(start.scene ?? strip.scene), translate(strip.scene), translate(root, strip.scene)]);
-  const home = root.parent;
+// Only what you'll see first holds up the loading screen: the hangar, or the game itself if the page had to restart.
+export const firstPicture = () => translate(start.scene ?? strip.scene);
+
+// The start page is in the hangar, so get the airstrip ready behind it. Then a tap on First flight doesn't freeze, and the
+// ground's pictures come in early. It runs while the still picture of the hangar is up, where a stutter can't be seen.
+// Shadows only get their paint when something is really drawn, so draw it once.
+async function readyStrip() {
+  const r = place(app.route);
+  while (app.mode === 'start' && strip.ahead([r])) await breath();
+  if (app.mode !== 'start') return; // you're already out there
+  strip.set(r);
+  await breath();
+  await Promise.all([translate(strip.scene), translate(app.plane.root, strip.scene)]);
+  if (app.mode !== 'start') return;
+  const { root } = app.plane,
+    home = root.parent,
+    eye = camera.clone();
+  eye.clearViewOffset();
+  eye.position.set(30, 9, 30); // about where you stand before the first take-off
+  eye.lookAt(0, 3, 0);
   strip.scene.add(root);
-  camera.position.set(30, 9, 30); // about where you stand before the first take-off
-  camera.lookAt(0, 3, 0);
   renderer.setViewport(0, 0, 1, 1); // a dot is enough, and quick to fill
-  renderer.render(strip.scene, camera);
+  renderer.render(strip.scene, eye);
   renderer.setViewport(0, 0, innerWidth, innerHeight);
   home.add(root);
+  renderer.render(start.scene, camera); // put the hangar back before anyone sees the dot
 }
+const breath = () => new Promise((go) => setTimeout(go, 30)); // lets a tap in
 
 // One job at a time, each at a moment when nothing moves and nobody is touching the phone.
 const jobs = [
+  readyStrip,
   () => loadJets(),
   () => translate(warmEffects(), strip.scene),
   () => (stage.map ??= makeMap()),
@@ -71,5 +84,5 @@ export function getReady() {
       else done = !strip.ahead(likely());
     }
     setTimeout(check, done ? 3000 : 400);
-  }, 400);
+  }, 100);
 }
