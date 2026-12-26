@@ -80,8 +80,11 @@ export function typeCosts(game) {
 //   { r, want, rival (share of the crowd another airline takes, already out of want), carried, room (seats a day), income, profit, missed (people a day), planes: [[plane, its year]], cover }
 // Planes in the shop miss part of the year, and a parked plane that can fly the same trip steps
 // in for them. Each time it does is a line in `cover`: { p, for, share (of the year), won (money) }.
-export function forecast(game, year = game.year, places = PLACES) {
-  const spare = game.planes.filter((p) => p.route == null).map((p) => ({ p, time: 1 - (p.out || 0) }));
+// `part` is how much of a year to work out: 1, or FLIGHT for just the next flight. Money, people carried in all and missed
+// people are for that long. Everything else is a day's worth, so it stays the same.
+export function forecast(game, year = game.year, places = PLACES, part = 1) {
+  const away = (p) => Math.min(1, (p.out || 0) / part);
+  const spare = game.planes.filter((p) => p.route == null).map((p) => ({ p, time: 1 - away(p) }));
   const m = market(game, year);
   return places.map((r) => {
     const pace = paceAt(game, r.id),
@@ -95,34 +98,36 @@ export function forecast(game, year = game.year, places = PLACES) {
     const t = { r, want, rival, carried: 0, room: 0, income: 0, profit: 0, missed: 0, planes: [], cover: [] };
     let left = want;
     for (const [i, p] of flying.entries()) {
-      const y = planeYear(p, r, year, left, daily[i], m),
+      const y = planeYear({ ...p, out: away(p) }, r, year, left, daily[i], m),
         extra = (y.crew + y.care) * (pace.crew - 1);
       y.cost += extra;
       y.profit -= extra;
+      for (const k of ADD_UP) y[k] *= part;
       left -= y.carried;
       t.carried += y.carried;
       t.room += y.room;
       t.income += y.income;
       t.profit += y.profit;
       t.planes.push([p, y]);
-      let gap = p.out || 0;
+      let gap = away(p);
       for (const s of spare) {
         const share = Math.min(gap, s.time);
         if (share < 0.02 || !fit(s.p.d, r).ok) continue;
         const c = planeYear({ ...s.p, out: 0 }, r, year, y.carried, daily[i], m),
-          won = (c.income - c.fuel - c.fees) * share;
+          won = (c.income - c.fuel - c.fees) * share * part;
         if (won <= 0) continue;
         gap -= share * Math.min(1, c.room / y.carried);
         s.time -= share;
-        t.income += c.income * share;
+        t.income += c.income * share * part;
         t.profit += won;
         t.cover.push({ p: s.p, for: p, share, won });
       }
-      t.missed += Math.max(0, gap) * y.carried;
+      t.missed += Math.max(0, gap) * y.carried * part;
     }
     return t;
   });
 }
+const ADD_UP = ['income', 'cost', 'fuel', 'fees', 'crew', 'care', 'profit', 'people']; // what a plane does over a whole year
 export const PARKED = 0.1; // a year of keeping an idle plane ready to go
 // The office takes a share of ticket sales, and the share grows with every plane that flies: more crews to
 // place, more things to go wrong. So a dozen good planes can beat forty dull ones.
@@ -130,15 +135,15 @@ const OFFICE = 0.02,
   PER_PLANE = 0.003;
 const sales = (routes) => routes.reduce((a, t) => a + t.income, 0);
 export const officeShare = (routes) => OFFICE + PER_PLANE * routes.reduce((a, t) => a + t.planes.length, 0);
-export const office = (routes) => 0.1 + officeShare(routes) * sales(routes);
+export const office = (routes, part = 1) => 0.1 * part + officeShare(routes) * sales(routes);
 // What one more plane adds to the office bill. A plane that earns less than this isn't worth the trouble.
 export const bother = (routes) => PER_PLANE * sales(routes);
-// What the airline costs to run in a year, on top of its flights. Takes the year's forecast.
-export function overheads(game, routes) {
+// What the airline costs to run in a year, on top of its flights. Takes the forecast, for the same `part` of a year.
+export function overheads(game, routes, part = 1) {
   return {
-    office: office(routes),
-    parked: game.planes.filter((p) => p.route == null).length * PARKED,
-    types: typeCosts(game).reduce((a, t) => a + t.cost, 0),
+    office: office(routes, part),
+    parked: game.planes.filter((p) => p.route == null).length * PARKED * part,
+    types: typeCosts(game).reduce((a, t) => a + t.cost, 0) * part,
   };
 }
 

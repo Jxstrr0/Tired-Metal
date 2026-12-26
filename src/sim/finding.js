@@ -1,5 +1,6 @@
 // Who knows about which crack: what the mechanics turn up, what they check next, and what to tell the player.
 // Owned by the metal fatigue work.
+import { when } from './calendar.js';
 import { ageing, COMPLAINTS, crackShows, crackYears, IDS, JOINTS, metal } from './fatigue.js';
 import { stats } from './design.js';
 import { wearPace } from './manage.js';
@@ -35,7 +36,7 @@ export const lookCost = (p) => Math.max(0.15, stats(p.d).price * 0.05);
 export const mechanicsSee = (game, p) =>
   IDS.filter((id) => !metal(p)[id].found && crackShows(metal(p)[id], ageing(game, p.d)) === 'see');
 
-// The next cracked joint you have something to decide about: when it's found, and again when it could go this year.
+// The next cracked joint you have something to decide about: when it's found, and again when it could go within a year.
 // Returns { id, planes } with the planes of one design together, or null. It won't ask the same thing twice.
 export function nextCrack(game) {
   checkWeakSpots(game);
@@ -67,10 +68,10 @@ export function complaints(game, p) {
     (a, b) => yearsFor(game, p, a)[0] - yearsFor(game, p, b)[0],
   );
 }
-// The next plane whose crew has something to say this year, or null. Each plane is brought up once a year.
+// The next plane whose crew has something to say, or null. Each plane is brought up once a year at most.
 export function nextComplaint(game) {
-  const p = game.planes.find((p) => p.route != null && p.heard !== game.year && complaints(game, p).length);
-  if (p) p.heard = game.year;
+  const p = game.planes.find((p) => p.route != null && when(game) - (p.heard || 0) >= 1 && complaints(game, p).length);
+  if (p) p.heard = when(game);
   return p || null;
 }
 
@@ -88,7 +89,7 @@ export function worry(game, p) {
     return {
       level: soon ? 2 : 1,
       id: bad,
-      words: `Cracked at the ${JOINTS[bad].name}. ${soon ? 'It could give out this year.' : 'It will only grow.'}`,
+      words: `Cracked at the ${JOINTS[bad].name}. ${soon ? 'It could give out any time now.' : 'It will only grow.'}`,
     };
   }
   const [felt] = complaints(game, p);

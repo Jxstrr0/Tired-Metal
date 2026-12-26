@@ -37,7 +37,7 @@ export function showPlane(id) {
   // What the metal needs comes first. What's only for sale has a heading of its own at the end, so the two never mix.
   const care = [
     crack && `<button class="opt" id="crack">Look at the crack<small>${sim.worry(game, p).words}</small></button>`,
-    p.looked !== game.year && `<button class="opt" id="look">Look it over yourself<small>${lookWords(p)}</small></button>`,
+    p.looked !== sim.when(game) && `<button class="opt" id="look">Look it over yourself<small>${lookWords(p)}</small></button>`,
     !crack &&
       (p.tired || 0) > 0.2 &&
       p.shop !== game.year &&
@@ -56,7 +56,7 @@ export function showPlane(id) {
     .join('');
   show(
     'plane',
-    `<h1>${sim.planeName(p)}, built ${p.built}</h1><p>${doing}${p.out ? ` It misses ${months(p.out)} of this year.` : ''}</p>${wearBar([p])}
+    `<h1>${sim.planeName(p)}, built ${p.built}</h1><p>${doing}${p.out ? ` It's in the hangar for ${months(p.out)}.` : ''}</p>${wearBar([p])}
     ${care ? `<h2 class="sub">Look after it</h2>${care}` : ''}
     <h2 class="sub">Move it or let it go</h2>
     ${moves.map((m) => `<button class="opt" data-to="${m.r.id}">Send it to ${m.r.name}<small>${signed(m.gain)} a year in all.${crack ? '' : ` Cracks in ${yearsText(m.years)} there.`}</small></button>`).join('')}
@@ -108,7 +108,7 @@ export function showPlane(id) {
 // Why you might want to look, from what you know about the plane
 function lookWords(p) {
   const { level, id, words } = sim.worry(app.game, p);
-  return level && !id ? words : p.looked ? `Last done in ${p.looked}.` : 'Nobody has gone over it yet.';
+  return level && !id ? words : p.looked ? `Last done in ${Math.floor(p.looked)}.` : 'Nobody has gone over it yet.';
 }
 
 const months = (share) => {

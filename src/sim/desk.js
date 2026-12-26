@@ -49,7 +49,7 @@ export function desk(game, { max = 3 } = {}) {
       ? `It starts in ${o.from}.`
       : o.strikes
         ? 'Miss again and you lose the contract.'
-        : `It costs ${M(o.fine)} if you miss.`;
+        : `It costs ${M(o.fine)} a year until it's fixed.`;
     add(!now ? 55 : o.strikes ? 90 : 80, 'deal' + o.id, `${KINDS[o.kind].who} ${now ? "isn't happy" : 'is waiting'}`, `${r.name}: ${st.why}. ${cost}`, [
       'deal',
       o.id,

@@ -213,7 +213,7 @@ async function years(tag = '') {
   let refitted = 0,
     looked = 0,
     shopping = false;
-  for (let step = 0; step < 500; step++) {
+  for (let step = 0; step < 900; step++) {
     const v = await view();
     if (!seen.has(v)) {
       seen.add(v);
@@ -231,7 +231,7 @@ async function years(tag = '') {
       await tapFirst('[data-t]', '#a');
     } else if (v === 'air') {
       await tap('#yr');
-      await run(9, 'storm');
+      await run(4.5, 'storm');
       if ((await page.evaluate(() => TM.app.mode)) === 'storm') {
         await run(2.6);
         if (!seen.has('storm')) await picture(tag + 'storm');

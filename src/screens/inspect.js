@@ -107,10 +107,10 @@ function walk() {
     theyLook();
   });
 }
-// The first close look uses up this year's inspection.
+// The first close look uses up the inspection before this flight.
 function begin() {
-  if (p.looked === app.game.year) return;
-  p.looked = app.game.year;
+  if (p.looked === sim.when(app.game)) return;
+  p.looked = sim.when(app.game);
   save();
 }
 

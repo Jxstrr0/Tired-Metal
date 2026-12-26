@@ -148,7 +148,7 @@ function showSettings() {
 const TOPICS = [
   ['Design a plane for a place', "Each place asks for something different: a short runway, a long trip, thin ice. The bars on the design screen show what your plane can do, and the dark mark is what the place needs."],
   ['Test it before you build it', "The pale end of a bar means you're not sure yet. Test flights turn guesses into numbers, and only cost you a test plane if you break one."],
-  ['Fly a year at a time', 'Tap a place on the map to send planes there and set how hard they work. The further a plane is along its line, the more of the crowd it carries. Tap the map while a year goes by to hurry it along.'],
+  ['Fly twice a year', 'Every year has a spring flight and a fall flight, and you can fix, move or buy planes before each. Tap a place on the map to send planes there and set how hard they work. The further a plane is along its line, the more of the crowd it carries. Tap the map while they fly to hurry them along.'],
   ['Watch the metal', 'Every storm wears a plane out, and cracks grow until somebody finds them. A break in the stripes behind a plane is a crack you know about. Look your planes over, then drill, patch or rebuild. If the same joint keeps cracking, change the design.'],
   ['Beat the calendar', `You have until ${sim.END_YEAR} to build the best airline you can. Tap your next goal, above your routes, to see them all.`],
 ];
