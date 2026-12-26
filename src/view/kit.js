@@ -7,6 +7,7 @@ let seed = 5;
 export const reseed = (n) => {
   seed = n;
 };
+export const luck = () => seed; // reseed(luck()) carries on from here later
 export const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 export const between = (a, b) => a + rnd() * (b - a);
 export const pick = (list) => list[Math.floor(rnd() * list.length)];
