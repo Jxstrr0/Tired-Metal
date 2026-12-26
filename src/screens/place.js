@@ -38,7 +38,7 @@ export function showPlace(id) {
     ${rivalButton(t)}
     ${here.length ? paces(id, here) : ''}
     ${here.map((p) => `<button class="place one" data-plane="${p.id}">${side(p)}<b>${sim.planeName(p)}</b><small>${wearWords([p])}${sim.hasKnownCrack(p) ? '' : `, cracks in ${yearsText(sim.yearsLeft(game, p))}`}</small></button>`).join('')}
-    ${open ? '' : `<button class="opt go" id="open" ${game.cash < r.setup ? 'disabled' : ''}>Open it<small>${money(r.setup)} for a counter, fuel and a crew. It stays open for good.</small></button>`}
+    ${open ? '' : sim.canOpen(game, r) ? `<button class="opt go" id="open" ${game.cash < r.setup ? 'disabled' : ''}>Open it<small>${money(r.setup)} for a counter, fuel and a crew. It stays open for good.</small></button>` : `<p class="lead">You can't fly here until ${r.opens}.</p>`}
     ${sends.length ? `<h2 class="sub">Send a plane</h2>${sends.map((s) => `<button class="opt" data-send="${s.p.id}">${sim.planeName(s.p)}, ${s.p.route ? `from ${sim.routeOf(s.p).name}` : 'parked'}<small>${signed(s.gain)} a year in all. Cracks in ${yearsText(s.years)} there.</small></button>`).join('')}` : ''}
     ${open && !here.length && !sends.length ? `<p class="lead">${whyNot(r)}</p>` : ''}
     <div class="row"><button id="back">Back</button><button class="${here.length || sends.length || !open ? '' : 'go'}" id="des">Design for here</button></div>`,

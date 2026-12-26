@@ -228,6 +228,7 @@ export function prospects(game, lines = forecast(game)) {
     .slice(0, 3);
 }
 export function openPlace(game, r) {
+  if (!canOpen(game, r) || game.open.includes(r.id)) return;
   game.cash -= r.setup;
   game.open.push(r.id);
 }
