@@ -143,10 +143,18 @@ export const PARKED = 0.1; // a year of keeping an idle plane ready to go
 // The office takes a share of ticket sales, and the share grows with every plane that flies: more crews to
 // place, more things to go wrong. So a dozen good planes can beat forty dull ones.
 const OFFICE = 0.02,
-  PER_PLANE = 0.003;
+  PER_PLANE = 0.0039;
 const sales = (routes) => routes.reduce((a, t) => a + t.income, 0);
 export const officeShare = (routes) => OFFICE + PER_PLANE * routes.reduce((a, t) => a + t.planes.length, 0);
 export const office = (routes, part = 1) => 0.1 * part + officeShare(routes) * sales(routes);
+// Help from the government, so small airlines can keep flying to far places: 40% of the first $3M a year in tickets. It fades
+// as the airline grows and is gone at $12M, so it carries a new airline or a struggling one and does nothing for a big one.
+const HELP = { share: 0.4, full: 3, gone: 12 };
+export function grant(routes, part = 1) {
+  const sold = sales(routes) / part,
+    fade = (HELP.gone - sold) / (HELP.gone - HELP.full);
+  return HELP.share * Math.min(sold, HELP.full) * Math.min(1, Math.max(0, fade)) * part;
+}
 // What one more plane adds to the office bill. A plane that earns less than this isn't worth the trouble.
 export const bother = (routes) => PER_PLANE * sales(routes);
 // What the airline costs to run in a year, on top of its flights. Takes the forecast, for the same `part` of a year.

@@ -62,7 +62,7 @@ export function advice(game) {
   const reasons = [
     [
       !game.mk && !planes.length,
-      'Every test plane you wreck costs money. Build your first one while you can still pay for it, and let it earn.',
+      'You spent your savings before you had a plane to earn them back. Build your first one before you buy anything else.',
     ],
     [
       old > OLD,

@@ -31,7 +31,7 @@ export function cheapestPlane(game, from = FIRST_DESIGN, enough = 0, most = Infi
   const ask = (x, cost) => {
     for (const r of PLACES) {
       const all = cost + (isOpen(game, r) ? 0 : r.setup); // somewhere it could fly, paying to open it if that has to come first
-      if (!canOpen(game, r) || all >= best) continue;
+      if (!(isOpen(game, r) || canOpen(game, r)) || all >= best) continue;
       const { sure, maybe } = reach({ ...game, projects: kept }, x, [r]);
       if (sure.length || maybe.length) best = all;
     }
@@ -48,8 +48,9 @@ export function cheapestPlane(game, from = FIRST_DESIGN, enough = 0, most = Infi
       if (best <= enough || (old || !started ? price : newSheet(price)) >= best) return;
       // a version of the last one costs more the further it is from it
       if (old) {
-        const near = { ...x, ...later, fam: home.id };
-        if (whyNew(home, near) || price * (1 + engineering(game, near) / stats({ ...near, off: undefined }).price) >= best) continue;
+        const near = { ...x, ...later, fam: home.id },
+          size = Math.min(1, price / stats({ ...near, off: undefined }).price); // smaller planes are cheaper to draw, by no more than its cube
+        if (whyNew(home, near) || price + engineering(game, near) * size ** 3 >= best) continue;
       }
       slide(x, lists, home, i + 1);
     }

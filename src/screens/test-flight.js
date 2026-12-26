@@ -68,13 +68,12 @@ export function gauge() {
 }
 
 // What the flight taught you, and what to do about it.
-const TESTS = 0.2; // the least a wrecked test plane costs, $ millions
 export function showTestResult() {
   const f = app.flight,
-    { d, r, s } = f,
+    { d, r } = f,
     game = app.game,
-    broke = f.why === 'wings',
-    first = !app.tries++;
+    broke = f.why === 'wings';
+  app.tries++;
   say('');
   track('test_flight', { result: f.result, place: r.id, tries: app.tries });
 
@@ -87,8 +86,8 @@ export function showTestResult() {
   const list = bad ? findFixes(d, r, bad.id, bad.solved) : [];
   if (bad?.gain) for (const f of list) f.gain = bad.gain(f.d);
   let bill = '';
-  if (f.result !== 'landed' && !(first && !game.planes.length)) {
-    const cost = Math.max(TESTS, s.price * 0.04);
+  const cost = f.result === 'landed' ? 0 : sim.testCost(game, d);
+  if (cost) {
     sim.spend(game, sim.DRAWING, cost);
     bill = `A new test plane costs ${money(cost)}.`;
   }

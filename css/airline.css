@@ -97,6 +97,14 @@ button.goal {
   margin: 6px 0 0 calc(-1 * var(--side));
 }
 
+/* The next step for a tiny airline: the same line, with its words underneath */
+button.goal.step {
+  grid-template-columns: 1fr;
+}
+.step .gauge {
+  grid-column: 1;
+}
+
 /* A route: what it makes, and one of its planes as far along the line as the share of people it carries */
 button.place {
   display: grid;

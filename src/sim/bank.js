@@ -8,8 +8,16 @@ const LENDS = 0.6, // share of what the fleet would sell for
 export const rate = (game) => loanRate(game.year);
 export const loanLimit = (game) => fleetValue(game) * LENDS;
 export const credit = (game) => Math.max(0, loanLimit(game) - (game.loan || 0));
-export function borrow(game, n) {
-  n = Math.min(n, credit(game));
+// What it would lend toward one more plane like `d`. For a small airline that owes nothing, the new plane counts too, so it never
+// needs all the money first. Bigger ones borrow against what they have, or debts pile up (tools/newcomer.mjs shows it).
+const SMALL = 3; // planes
+export function creditFor(game, d) {
+  const n = game.planes.length;
+  if (!n || n > SMALL || game.loan > 0.05) return credit(game);
+  return loanLimit(game) + LENDS * saleValue(game, { d, built: game.year, tired: 0 });
+}
+export function borrow(game, n, most = credit(game)) {
+  n = Math.min(n, most);
   game.loan = (game.loan || 0) + n;
   game.cash += n;
   return n;

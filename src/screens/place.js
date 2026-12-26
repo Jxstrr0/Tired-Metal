@@ -21,7 +21,9 @@ export function showPlace(id) {
     books = sim.planeBooks(game).filter((b) => b.r === r),
     here = books.map((b) => b.p),
     deals = game.deals.filter((o) => o.place === id),
-    sends = open ? couldSend(id) : [];
+    sends = open ? couldSend(id) : [],
+    later = !open && !sim.canOpen(game, r), // its year hasn't come
+    start = here.length ? {} : sim.startAt(game, r);
 
   showPlaces(id);
   const people = here.length
@@ -40,10 +42,10 @@ export function showPlace(id) {
     ${rivalButton(t)}
     ${here.length ? paces(id, here) : ''}
     ${books.map((b) => planeRow(b, { words: sim.hasKnownCrack(b.p) ? wearWords([b.p]) : `Cracks in ${yearsText(sim.yearsLeft(game, b.p))}` })).join('')}
-    ${open ? '' : sim.canOpen(game, r) ? `<button class="opt go" id="open" ${game.cash < r.setup ? 'disabled' : ''}>Open it<small>${money(r.setup)} for a counter, fuel and a crew. It stays open for good.</small></button>` : `<p class="lead">You can't fly here until ${r.opens}.</p>`}
+    ${open ? '' : later ? `<p class="lead">You can't fly here until ${r.opens}.</p>` : `${start.p ? '' : `<p class="lead">${whyNot(r, start.cost)}</p>`}<button class="opt ${start.p ? 'go' : ''}" id="open" ${game.cash < r.setup ? 'disabled' : ''}>Open it<small>${money(r.setup)} for a counter, fuel and a crew. It stays open for good.</small></button>`}
     ${sends.length ? `<h2 class="sub">Send a plane</h2>${sends.map((s) => `<button class="opt" data-send="${s.p.id}">${sim.planeName(s.p)}, ${s.p.route ? `from ${sim.routeOf(s.p).name}` : 'parked'}<small>${signed(s.gain)} a year in all. Cracks in ${yearsText(s.years)} there.${breaksWords(s.lost)}</small></button>`).join('')}` : ''}
-    ${open && !here.length && !sends.length ? `<p class="lead">${whyNot(r)}</p>` : ''}
-    <div class="row"><button id="back">Back</button><button class="${here.length || sends.length || !open ? '' : 'go'}" id="des">Design for here</button></div>`,
+    ${open && !here.length && !sends.length ? `<p class="lead">${whyNot(r, start.cost)}</p>` : ''}
+    <div class="row"><button id="back">Back</button><button class="${here.length || sends.length || start.p || later ? '' : 'go'}" id="des">Design for here</button></div>`,
   );
   onTap('#rival', () => showRival(id));
   onTap('[data-pace]', (b) => {
@@ -106,7 +108,8 @@ function couldSend(id) {
     .slice(0, 3);
 }
 
-function whyNot(r) {
-  const p = app.game.planes.at(-1);
-  return p ? `None of your planes can fly here. ${sim.planeName(p)}: ${routeStatus(p.d, r)}.` : 'You have no planes.';
+function whyNot(r, cost) {
+  const p = app.game.planes.at(-1),
+    price = cost ? ` A small new one that can costs near ${money(cost)}${sim.isOpen(app.game, r) ? '' : ', with opening the place'}.` : '';
+  return p ? `None of your planes can fly here. ${sim.planeName(p)}: ${routeStatus(p.d, r)}.${price}` : 'You have no planes.';
 }

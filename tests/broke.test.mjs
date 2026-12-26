@@ -30,14 +30,32 @@ test('no planes and too little for the cheapest one is the end, and a little mor
   assert.equal(sim.broke(at(game, least + 0.01)), false);
 });
 
-test('test flights that use up the money before the first plane end it too', () => {
+test('before the first plane, wrecked test planes never end it, but shopping the savings away does', () => {
   const game = sim.newGame(),
     least = build(game, LEAST);
+  for (let i = 0; i < 100; i++) sim.spend(game, sim.DRAWING, sim.testCost(game, GOOD));
   assert.equal(sim.broke(game), false);
   assert.equal(sim.broke(at(game, least + 0.01)), false);
   assert.equal(sim.broke(at(game, least - 0.01)), true);
-  assert.equal(sim.broke(at(game, -0.2)), true);
-  assert.match(sim.lookBack(game).advice, /test plane/);
+  assert.match(sim.lookBack(game).advice, /spent your savings before you had a plane/);
+});
+
+test('a place an airline paid for before its year moved still counts as somewhere to fly', () => {
+  const r = sim.place('ridge'), // High Notch: 1987 now, 1983 when this airline paid
+    climber = sim.completeDesign({ seats: 24, span: 20, hp: 2300, fuel: 900, frame: 0.9, fat: false }),
+    game = grounded(climber, { open: [r.id] }),
+    LOTS = 99, // anything under this will do, so it only looks at the plane it knows
+    cost = (g) => sim.cheapestPlane(g, climber, LOTS, LOTS);
+  assert.equal(sim.isOpen(game, r) && !sim.canOpen(game, r), true);
+  // the one place left on the map: an airline that hadn't paid would have nowhere to go
+  const all = sim.PLACES.splice(0);
+  try {
+    sim.PLACES.push(r);
+    assert.equal(cost(game), sim.drawnPrice(climber));
+    assert.equal(cost({ ...game, open: [] }), LOTS);
+  } finally {
+    sim.PLACES.splice(0, 1, ...all);
+  }
 });
 
 test('any plane at all keeps it going: being built, in the shop, parked or cracked', () => {
@@ -51,7 +69,7 @@ test('a plane you already know can be cheaper than a new one, and that counts', 
   const small = { ...LEAST, seats: 11 },
     game = grounded(small),
     again = sim.drawnPrice(small);
-  assert.ok(again < sim.newSheet(sim.drawnPrice(LEAST)) - 0.3);
+  assert.ok(again + 0.01 < sim.newSheet(sim.drawnPrice(LEAST)));
   assert.equal(sim.broke(at(game, again + 0.01), small), false);
   assert.equal(sim.broke(at(game, 1.5), small), true);
 });

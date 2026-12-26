@@ -258,7 +258,7 @@ export function newOffers(game) {
   game.offersFor = game.year;
   if (!game.planes.length) return game.offers;
   for (let i = 0; i < 2; i++)
-    if (roll(game) < (i ? 0.25 : 0.5) * (game.name ?? 1)) {
+    if (roll(game) < (i ? 0.25 : game.deals?.length ? 0.5 : 0.8) * (game.name ?? 1)) { // more likely while you have no job at all
       const o = makeOffer(game);
       if (o) game.offers.push(o);
     }
