@@ -5,10 +5,11 @@ import { goToMap, showPlaces } from '../play/fleet.js';
 import { save } from '../save.js';
 import { showAirline, signed } from './airline.js';
 import { redesign, routeStatus } from './bench.js';
+import { planeRow } from './fleet.js';
 import { breaksWords, showPlane } from './plane.js';
 import { rivalButton, showRival } from './rival.js';
 import { app } from '../state.js';
-import { side, wearWords } from '../ui/stripes.js';
+import { wearWords } from '../ui/stripes.js';
 import { onTap, show } from '../ui/sheet.js';
 import { money, whole, yearsText } from '../util.js';
 
@@ -17,7 +18,8 @@ export function showPlace(id) {
     r = sim.place(id),
     open = sim.isOpen(game, r),
     [t] = sim.forecast(game, game.year, [r]),
-    here = t.planes.map(([p]) => p),
+    books = sim.planeBooks(game).filter((b) => b.r === r),
+    here = books.map((b) => b.p),
     deals = game.deals.filter((o) => o.place === id),
     sends = open ? couldSend(id) : [];
 
@@ -37,7 +39,7 @@ export function showPlace(id) {
     ${deals.map((o) => `<p class="ask">${sim.KINDS[o.kind].who} pays ${money(o.pay)} a year until ${o.until} for ${lower(sim.jobWords(o))}</p>`).join('')}
     ${rivalButton(t)}
     ${here.length ? paces(id, here) : ''}
-    ${here.map((p) => `<button class="place one" data-plane="${p.id}">${side(p)}<b>${sim.planeName(p)}</b><small>${wearWords([p])}${sim.hasKnownCrack(p) ? '' : `, cracks in ${yearsText(sim.yearsLeft(game, p))}`}</small></button>`).join('')}
+    ${books.map((b) => planeRow(b, { words: sim.hasKnownCrack(b.p) ? wearWords([b.p]) : `Cracks in ${yearsText(sim.yearsLeft(game, b.p))}` })).join('')}
     ${open ? '' : sim.canOpen(game, r) ? `<button class="opt go" id="open" ${game.cash < r.setup ? 'disabled' : ''}>Open it<small>${money(r.setup)} for a counter, fuel and a crew. It stays open for good.</small></button>` : `<p class="lead">You can't fly here until ${r.opens}.</p>`}
     ${sends.length ? `<h2 class="sub">Send a plane</h2>${sends.map((s) => `<button class="opt" data-send="${s.p.id}">${sim.planeName(s.p)}, ${s.p.route ? `from ${sim.routeOf(s.p).name}` : 'parked'}<small>${signed(s.gain)} a year in all. Cracks in ${yearsText(s.years)} there.${breaksWords(s.lost)}</small></button>`).join('')}` : ''}
     ${open && !here.length && !sends.length ? `<p class="lead">${whyNot(r)}</p>` : ''}
@@ -99,10 +101,7 @@ function couldSend(id) {
   const game = app.game;
   return game.planes
     .filter((p) => p.route !== id && sim.fit(p.d, sim.place(id)).ok)
-    .map((p) => {
-      const to = { route: id, standby: false };
-      return { p, years: sim.placeValue(game, p, id).years, gain: sim.changeBy(game, p, to), lost: sim.breaks(game, p, to) };
-    })
+    .map((p) => ({ p, years: sim.yearsLeft(game, p, sim.place(id)), gain: sim.moveGain(game, p, id), lost: sim.breaks(game, p, { route: id }) }))
     .sort((a, b) => b.gain - a.gain)
     .slice(0, 3);
 }

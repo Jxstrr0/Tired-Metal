@@ -89,7 +89,7 @@ export function showTestResult() {
   let bill = '';
   if (f.result !== 'landed' && !(first && !game.planes.length)) {
     const cost = Math.max(TESTS, s.price * 0.04);
-    game.cash -= cost;
+    sim.spend(game, sim.DRAWING, cost);
     bill = `A new test plane costs ${money(cost)}.`;
   }
   if (bad) app.part = { tires: 'fat', wings: 'frame' }[bad.id] || 'span';

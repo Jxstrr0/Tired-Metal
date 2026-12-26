@@ -26,6 +26,7 @@
 //   sheet, tested     a clean sheet you haven't built yet, and the last tested one set aside. See project.js.
 //   log               { year, net, people } for each year flown       seed   for the dice
 //   goals             what you've reached: { a goal's id: the year }. See goals.js.
+//   spent             what went on repairs, new planes and the shop this year and last. See spent.js.
 //   hall              every design you've flown, for the ending. See career.js.
 import { goodSpring, when } from './calendar.js';
 import { completeDesign, stats } from './design.js';
@@ -33,6 +34,7 @@ import { metal } from './fatigue.js';
 import { START_CASH, START_YEAR } from './eras.js';
 import { reachGoals } from './goals.js';
 import { place } from './places.js';
+import { BUYING, goodSpent, spend } from './spent.js';
 import { has } from './tech.js';
 
 export const newGame = () => ({
@@ -68,6 +70,7 @@ export const newGame = () => ({
   log: [],
   hall: [],
   goals: {},
+  spent: {},
   seed: 7,
 });
 
@@ -81,6 +84,7 @@ export function completeGame(old) {
     route: place(p.route) ? p.route : null, // a place that's gone: park the plane
   }));
   if (!goodSpring(game)) game.spring = null; // fly the whole year instead
+  if (!goodSpent(game.spent)) game.spent = {};
   game.planes.forEach(metal); // so a game that was only looked at still matches its save
   if (!old.goals && game.log.length) reachGoals(game, null, 1); // from before goals: already done, but nobody wrote down when
   return game;
@@ -95,7 +99,7 @@ export const unitPrice = (game, d, n = 1) => stats(d).price * (n >= 3 && has(gam
 export function buy(game, d, n, mk) {
   const price = unitPrice(game, d, n);
   for (let i = 0; i < n && game.cash >= price; i++) {
-    game.cash -= price;
+    spend(game, BUYING, price);
     game.planes.push({
       id: game.nextId++,
       d: { ...d, brace: 0, grown: 0 }, // braces and a filled frame belong to the plane that was repaired or refitted

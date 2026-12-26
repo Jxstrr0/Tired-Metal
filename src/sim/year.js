@@ -5,6 +5,7 @@
 //                 { year, lines: { what: money }, routes: { a place's id: its profit }, people }
 import { roll } from './airline.js';
 import { interest, overdraft, settle } from './bank.js';
+import { expected } from './books.js';
 import { awayFor, FLIGHT, isFall } from './calendar.js';
 import { remember } from './career.js';
 import { newOffers, settleDeals, standing } from './contracts.js';
@@ -16,6 +17,7 @@ import { forecast, overheads, routeOf, wearPace } from './manage.js';
 import { learnService } from './project.js';
 import { rivalsYear } from './rivals.js';
 import { newOrders, salesYear } from './sales.js';
+import { FIXING, note } from './spent.js';
 import { storm } from './wear.js';
 
 // The next flight. The report says how it went, and the one in fall adds up the whole year: only that one has `rivals` and `goals`.
@@ -37,28 +39,6 @@ export function flyYear(game) {
   const spring = isFall(game) ? null : fly(game),
     report = fly(game);
   return { ...report, ev: [...(spring?.ev || []), ...report.ev] };
-}
-
-// What a year should bring, if no storm breaks anything. Or just the next flight, when `part` is FLIGHT.
-export function expected(game, part = 1) {
-  // a whole year is flown in two halves, and a plane can be in the shop for only the first
-  if (part === 1) {
-    const later = { ...game, planes: game.planes.map((p) => ({ ...p, out: Math.max(0, (p.out || 0) - FLIGHT) })) };
-    return expected(game, FLIGHT) + expected(later, FLIGHT);
-  }
-  const routes = forecast(game, game.year, undefined, part),
-    costs = overheads(game, routes, part);
-  const deals = (game.deals || [])
-    .filter((o) => game.year >= o.from)
-    .map((o) => (standing(game, o, routes).ok ? o.pay : -o.fine) * part);
-  return (
-    routes.reduce((a, t) => a + t.profit, 0) +
-    deals.reduce((a, x) => a + x, 0) -
-    costs.office -
-    costs.parked -
-    costs.types -
-    interest(game) * part
-  );
 }
 
 // The airline with one plane changed: `how` is what to set on it, such as { route }, or null to sell it
@@ -115,7 +95,9 @@ const total = (lines) => lines.reduce((a, l) => a + l.amount, 0);
 function pay(game, routes, ev, quits) {
   const costs = overheads(game, routes, FLIGHT);
   const deals = settleDeals(game, routes, FLIGHT, isFall(game)); // contracts: who paid, and who you let down
-  const bills = ev.reduce((a, e) => a + e.bill, 0);
+  const bills = ev.reduce((a, e) => a + e.bill, 0),
+    engines = quits.reduce((a, q) => a + q.bill, 0);
+  note(game, FIXING, bills + engines); // the total takes the money, below
   const lines = [
     { what: 'Routes', amount: routes.reduce((a, t) => a + t.profit, 0) },
     { what: 'Contracts', amount: deals.reduce((a, x) => a + x.money, 0) },
@@ -124,7 +106,7 @@ function pay(game, routes, ev, quits) {
     { what: 'Extra designs', amount: -costs.types },
     { what: 'Interest', amount: -interest(game) * FLIGHT },
     { what: 'Repairs', amount: -bills },
-    { what: 'Engine failures', amount: -quits.reduce((a, q) => a + q.bill, 0) },
+    { what: 'Engine failures', amount: -engines },
   ];
   const net = total(lines);
   game.cash += net;

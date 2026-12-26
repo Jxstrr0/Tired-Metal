@@ -15,7 +15,7 @@ import { airborne } from '../play/physics/air.js';
 import { track } from '../site/analytics.js';
 import { app, lens } from '../state.js';
 import * as THREE from 'three';
-import { pullBar, shareBar, side } from '../ui/stripes.js';
+import { pullBar, shareBar, side, stripe } from '../ui/stripes.js';
 import { icon } from '../ui/icons.js';
 import { $, hud, onTap, paintHud, say, sheet, show, tags, turnTo } from '../ui/sheet.js';
 import { clamp, money, tiny, whole } from '../util.js';
@@ -313,19 +313,13 @@ function worthLine() {
 const best = (r) => flownRoutes(r).filter((x) => x.planes.length).sort((a, b) => b.profit - a.profit)[0]?.planes[0][0];
 const flownRoutes = (r) => r.routes.filter((x) => x.flown); // in either half of the year
 
-// Routes that made money, as bars from the edge of the screen. The stripes' own colours run down the list, amber to maroon.
-const PAINT = ['#f6a01a', '#ef7f1a', '#dd5215', '#d93a16', '#bf2f1d', '#a92629', '#8b1c31', '#6d1539'];
+// Routes that made money, as bars from the edge of the screen
 function earned(r) {
   const list = flownRoutes(r)
       .filter((x) => x.profit >= 0)
       .sort((a, b) => b.profit - a.profit),
     top = Math.max(0.1, list[0]?.profit);
-  const bar = ({ r, profit }, i) => {
-    const v = profit / top,
-      name = v > 0.6 ? [r.name, ''] : ['', `<span>${r.name}</span>`], // a short bar has its name beside it
-      paint = Math.round((i * (PAINT.length - 1)) / Math.max(PAINT.length - 1, list.length - 1));
-    return `<li><u style="--v:${v.toFixed(3)};background:${PAINT[paint]};color:${paint < 2 ? 'var(--ink)' : '#fff'}">${name[0]}</u>${name[1]}<b>${money(profit)}</b></li>`;
-  };
+  const bar = ({ r, profit }, i) => `<li>${stripe({ name: r.name, v: profit / top, i, of: list.length, words: money(profit) })}</li>`;
   return list.length ? `<ul class="earned" style="--tall:${list.length > 9 ? 30 : 36}px">${list.map(bar).join('')}</ul>` : '';
 }
 

@@ -102,7 +102,7 @@ function walk() {
   );
   onTap('#done', finish);
   onTap('#crew', () => {
-    app.game.cash -= price;
+    sim.spend(app.game, sim.FIXING, price);
     begin();
     theyLook();
   });

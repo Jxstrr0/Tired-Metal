@@ -17,6 +17,15 @@ export const checkBar = ({ from, to, limit, was }) =>
 // How far along something is, on its own
 export const shareBar = (v) => `<span class="gauge" style="--v:${pc(v)};--w:${pc(v)}"></span>`;
 
+// One of a list of bars from the edge of the screen, `v` as long as the longest, with its name and what it comes to. It's
+// number `i` of `of`: the stripes' own colours run down the list, amber to maroon.
+const PAINT = ['#f6a01a', '#ef7f1a', '#dd5215', '#d93a16', '#bf2f1d', '#a92629', '#8b1c31', '#6d1539'];
+export function stripe({ name, v, i, of, words, more = '' }) {
+  const [on, after] = v > 0.6 ? [name, ''] : ['', `<span>${name}</span>`], // a short bar has its name beside it
+    paint = Math.round((i * (PAINT.length - 1)) / Math.max(PAINT.length - 1, of - 1));
+  return `<u style="--v:${v.toFixed(3)};background:${PAINT[paint]};color:${paint < 2 ? 'var(--ink)' : '#fff'}">${on}</u>${after}<b>${words}</b>${more}`;
+}
+
 // The price on something you can buy but don't need. Repairs and bills never wear one
 export const priceTag = (v) => `<b class="price">${money(v)}</b>`;
 
@@ -43,12 +52,14 @@ export function wearWords(planes) {
   return w < 0.05 ? 'Fresh metal' : `${Math.round(Math.min(1, w) * 100)}% worn`;
 }
 
-// The same with a bar in front. The mark is where metal is about to crack.
-export function wearBar(planes) {
+// A bar for it. The mark is where metal is about to crack.
+function wearGauge(planes, words = '') {
   const w = planes.some(sim.hasKnownCrack) ? 1 : worst(planes),
     look = w > 0.75 ? 'bad' : w > 0.5 ? 'maybe' : '';
-  return `<span class="wear ${look}"><span class="gauge" style="--v:${pc(w)};--w:0%">${mark(0.75)}</span><span>${wearWords(planes)}</span></span>`;
+  return `<span class="wear ${look}"><span class="gauge" style="--v:${pc(w)};--w:0%">${mark(0.75)}</span>${words}</span>`;
 }
+export const wearBar = (planes) => wearGauge(planes, `<span>${wearWords(planes)}</span>`); // with the words after it
+export const wearSpot = (p) => wearGauge([p]); // on its own, under a plane's picture, where the words are beside it
 
 // ---- the slider: the plane is the handle ----
 export const slider = (id, name, [min, max, step], value, p) =>

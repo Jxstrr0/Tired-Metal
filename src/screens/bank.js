@@ -1,13 +1,15 @@
-// Money: the loan, and where last year's went.
+// Money: where a year's goes, the biggest first, what else you spent, and the bank.
 import * as sim from '../sim/index.js';
 import * as sound from '../sound.js';
 import { goToMap } from '../play/fleet.js';
 import { save } from '../save.js';
 import { showAirline } from './airline.js';
 import { breaksWords } from './plane.js';
+import { showFleet } from './fleet.js';
 import { app } from '../state.js';
 import { $, onTap, paintHud, show } from '../ui/sheet.js';
-import { follow, slider as makeSlider } from '../ui/stripes.js';
+import { icon } from '../ui/icons.js';
+import { follow, slider as makeSlider, stripe } from '../ui/stripes.js';
 import { money, tiny } from '../util.js';
 
 export function showBank() {
@@ -18,16 +20,17 @@ export function showBank() {
     most = Math.max(game.loan, sim.loanLimit(game)),
     least = Math.max(0, game.loan - Math.max(0, game.cash)),
     hint = sim.outlook(game),
-    last = app.report?.lines?.filter((l) => !tiny(l.amount));
+    plan = sim.yearAhead(game);
   show(
     'bank',
     `<h1>${need ? `You're ${tiny(need) ? 'just a little' : money(need)} short` : 'Money'}</h1>
     ${sell ? `<button class="opt go" id="sell">Sell ${sim.planeName(sell)}${sell.route ? ` at ${sim.routeOf(sell).name}` : ''}<small>${money(sim.saleValue(game, sell))}.${breaksWords(sim.breaks(game, sell, null))} Your planes can't take off until the bills are paid.</small></button>` : ''}
+    ${need ? '' : whereItGoes(plan) + extras(game) + '<h2 class="sub">The bank</h2>'}
     ${hint ? `<p><b>${hint}</b></p>` : ''}
     <p>The bank lends against your planes, and worn metal counts for less. It charges ${Math.round(sim.rate(game) * 100)}% a year${trend(game)}.</p>
     ${most > 0.1 ? `<div class="dial"><b class="num" id="val"></b><span id="cost"></span></div>${makeSlider('loan', 'Loan', [0, most.toFixed(2), 0.1], game.loan, game.planes.at(-1) ?? { d: app.design, mk: 1 })}<p id="lean"></p>` : ''}
     ${need ? '' : fuelDeal(game)}
-    ${last ? `<h2 class="sub">${app.report.year}${app.report.year === game.year ? ' so far' : ''}</h2><ul class="lines">${last.map((l) => `<li><span>${l.what}</span><b class="${l.amount < 0 ? 'neg' : ''}">${money(l.amount)}</b></li>`).join('')}</ul>` : ''}
+    ${need ? whereItGoes(plan) + extras(game) : ''}
     <div class="row"><button class="go" id="back">${need ? 'Back' : 'Done'}</button></div>`,
   );
   const words = () => {
@@ -72,7 +75,44 @@ export function showBank() {
     goToMap();
     sim.short(game) && game.planes.length ? showBank() : showAirline();
   });
+  onTap('[data-cost]', (b) => showFleet({ cost: b.dataset.cost }));
   onTap('#back', showAirline);
+}
+
+// A year as things stand: what comes in, and a stripe for each thing it goes on. The ones that come from planes open the list of them.
+function whereItGoes({ tickets, jobs, costs, left }) {
+  const list = costs.filter((c) => !tiny(c.amount)),
+    total = list.reduce((a, c) => a + c.amount, 0),
+    top = list[0]?.amount;
+  if (!top) return '';
+  const row = ({ id, name, amount }, i) => {
+    const planes = sim.RUNNING.some((k) => k.id === id),
+      tag = planes ? 'button' : 'div',
+      note = NOTES[id]?.(app.game);
+    return `<${tag} class="sink" ${planes ? `data-cost="${id}"` : ''}>${stripe({ name, v: amount / top, i, of: list.length, words: money(amount), more: planes ? icon('go', 16) : '' })}${note ? `<small>${note}</small>` : ''}</${tag}>`;
+  };
+  return `<p>As things stand, a year brings ${money(tickets)} in tickets${tiny(jobs) ? '' : ` and ${money(jobs)} from contracts`}, and costs ${money(total)}. That ${left < 0 ? `loses <b class="bad">${money(-left)}</b>` : `leaves <b>${money(left)}</b>`}.</p>
+    <h2 class="sub">Where it goes</h2><div class="sinks">${list.map(row).join('')}</div>`;
+}
+// Why the ones that don't come from a plane are as big as they are
+const NOTES = {
+  office: (game) => {
+    const lines = sim.forecast(game),
+      more = sim.bother(lines);
+    return `${(sim.officeShare(lines) * 100).toFixed(0)}% of ticket sales.${tiny(more) ? '' : ` One more plane in the air would add ${money(more)}.`}`;
+  },
+  types: (game) => `Parts and training for ${sim.typeCosts(game).length + 1} different designs. Versions of one design share them.`,
+};
+
+// What you spent on top of that, last year and this one
+function extras(game) {
+  const year = (y) => {
+    const list = sim.spentIn(game, y).filter((l) => !tiny(l.amount));
+    return list.length
+      ? `<h2 class="sub">What else you spent, ${y}${y === game.year ? ' so far' : ''}</h2><ul class="lines">${list.map((l) => `<li><span>${l.what}</span><b class="neg">${money(-l.amount)}</b></li>`).join('')}</ul>`
+      : '';
+  };
+  return year(game.year) + year(game.year - 1);
 }
 
 // Fuel at a fixed price for three years: safe if it jumps, dear if it drops.

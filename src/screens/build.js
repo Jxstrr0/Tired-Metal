@@ -58,7 +58,7 @@ export function showBuild() {
       game.cash += gain;
       game.planes = [];
     }
-    game.cash -= work;
+    sim.spend(game, sim.DRAWING, work);
     game.mk++;
     sim.buy(game, design, +b.dataset.n, game.mk);
     sim.built(game, design);

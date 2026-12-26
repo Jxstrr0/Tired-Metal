@@ -352,6 +352,13 @@ async function manage() {
   await see('#rest', 'plane');
   await see('#all', 'fleet');
   await picture('fleet');
+  const rows = () => page.locator('#sheet [data-plane]').count();
+  for (const by of ['earns', 'costs', 'wear', 'route']) {
+    await see(`[data-by="${by}"]`, 'fleet');
+    must((await rows()) === 3, `lined up by ${by}, the list should still have every plane`);
+  }
+  await see('#sheet [data-plane]', 'plane');
+  await see('#all', 'fleet');
   await see('#hangar', 'fleet');
   await see('#back', 'air');
   await see('[data-need]', await page.evaluate(() => TM.sim.desk(TM.app.game)[0].go[0]));
@@ -382,6 +389,12 @@ async function manage() {
   });
   must((await page.evaluate(() => TM.app.game.loan)) === 2, 'the loan slider did not borrow');
   await picture('bank');
+  await see('[data-cost="fuel"]', 'fleet');
+  await picture('fuel-by-plane');
+  await see('#sheet [data-plane]', 'plane');
+  await see('#all', 'fleet');
+  must((await text()).startsWith('Fuel'), 'a plane should lead back to the list it was picked from');
+  await see('#back', 'bank');
   await see('#lock', 'bank');
   must(await page.evaluate(() => TM.app.game.lock?.until === 1992), 'the fuel deal was not signed');
   await picture('fuel-ahead');

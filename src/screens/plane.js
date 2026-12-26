@@ -12,15 +12,16 @@ import { showRefits } from './tech.js';
 import { app } from '../state.js';
 import { priceTag, wearBar } from '../ui/stripes.js';
 import { onTap, show } from '../ui/sheet.js';
-import { money, yearsText } from '../util.js';
+import { money, tiny, yearsText } from '../util.js';
 
-export function showPlane(id) {
+// `list` goes back to the list it was picked from, as you left it
+export function showPlane(id, list = () => showFleet()) {
   const game = app.game,
     p = game.planes.find((p) => p.id === id);
-  if (!p) return showFleet();
+  if (!p) return list();
   const r = sim.routeOf(p),
     s = sim.stats(p.d),
-    here = r && sim.placeValue(game, p, r.id),
+    book = sim.planeBooks(game).find((b) => b.p === p),
     price = s.price,
     shop = sim.shop(game),
     t = sim.ageing(game, p.d),
@@ -31,10 +32,10 @@ export function showPlane(id) {
     value = sim.saleValue(game, p),
     moves = couldGo(p);
 
-  const doing = r && !here
+  const doing = r && !sim.fit(p.d, r).ok
     ? `It can't fly to ${r.name} any more. Send it somewhere else, or rest it.`
     : r
-    ? `It ${here.adds < 0 ? 'loses' : 'makes'} about ${money(Math.abs(here.adds))} a year at ${r.name}${crack ? '' : `, and the metal should crack in ${yearsText(here.years)} there`}.`
+    ? `It ${book.profit < 0 ? 'loses' : 'makes'} about ${money(Math.abs(book.profit))} a year at ${r.name}${crack ? '' : `, and the metal should crack in ${yearsText(sim.yearsLeft(game, p))} there`}.`
     : p.standby
       ? 'On standby. It steps in when another plane is in the hangar.'
       : 'Parked, with nothing to do.';
@@ -63,24 +64,25 @@ export function showPlane(id) {
     .join('');
   show(
     'plane',
-    `<h1>${sim.planeName(p)}, built ${p.built}</h1><p>${doing}${p.out ? ` It's in the hangar for ${months(p.out)}.` : ''}</p>${wearBar([p])}
+    `<h1>${sim.planeName(p)}, ${p.d.seats} seats</h1><p>Built in ${p.built}. ${doing}${p.out ? ` It's in the hangar for ${months(p.out)}.` : ''}</p>${wearBar([p])}
+    ${book.income ? yearOf(book) : ''}
     ${care ? `<h2 class="sub">Look after it</h2>${care}` : ''}
     <h2 class="sub">Move it or let it go</h2>
     ${moves.map((m) => `<button class="opt" data-to="${m.r.id}">Send it to ${m.r.name}<small>${signed(m.gain)} a year in all.${crack ? '' : ` Cracks in ${yearsText(m.years)} there.`}${breaksWords(m.lost)}</small></button>`).join('')}
-    ${p.standby ? '' : `<button class="opt" id="rest">Keep it on standby<small>It covers for planes being fixed, and its metal rests. ${money(sim.PARKED)} a year.</small></button>`}
+    ${p.standby ? '' : `<button class="opt" id="rest">Keep it on standby<small>${p.route ? `${signed(sim.moveGain(game, p, null))} a year in all. ` : ''}It covers for planes being fixed, and its metal rests.</small></button>`}
     <button class="opt" id="sell">Sell it<small>${money(value)}.${breaksWords(sim.breaks(game, p, null))} ${game.loan > sim.loanLimit({ ...game, planes: game.planes.filter((q) => q !== p) }) ? 'The bank may want some of its loan back.' : 'New planes always cost more.'}</small></button>
     ${extras ? `<h2 class="sub">In the shop, if you like</h2>${extras}` : ''}
-    <div class="row"><button id="back">Back</button><button id="all">All planes</button></div>`,
+    <div class="row"><button id="back">Airline</button><button id="all">All planes</button></div>`,
   );
   onTap('[data-to]', (b) => {
     sendTo(p, b.dataset.to);
-    showPlane(id);
+    showPlane(id, list);
   });
   onTap('#rest', () => {
     p.route = null;
     p.standby = true;
     goToMap();
-    showPlane(id);
+    showPlane(id, list);
   });
   onTap('#look', () => showInspect(p));
   onTap('[data-crack]', (b) => {
@@ -91,7 +93,7 @@ export function showPlane(id) {
   onTap('#work', () => {
     sim.newMetal(game, p, t);
     sound.good();
-    showPlane(id);
+    showPlane(id, list);
   });
   onTap('#more', () => {
     sim.buy(game, p.d, 1, p.mk);
@@ -106,10 +108,10 @@ export function showPlane(id) {
     sim.sell(game, p);
     sound.coin();
     goToMap();
-    game.planes.length ? showFleet() : showAirline();
+    game.planes.length ? list() : showAirline();
   });
   onTap('#back', showAirline);
-  onTap('#all', () => showFleet());
+  onTap('#all', list);
   save();
 }
 
@@ -119,7 +121,13 @@ function lookWords(p) {
   return level && !id ? words : p.looked ? `Last done in ${Math.floor(p.looked)}.` : 'Nobody has gone over it yet.';
 }
 
-const months = (share) => {
+// What it takes in tickets in a year, and what flying it costs
+const yearOf = (b) =>
+  `<ul class="costs year"><li><span>Tickets</span><b>${money(b.income)}</b></li>${sim.RUNNING.filter(({ id }) => !tiny(b[id]))
+    .map(({ id, name }) => `<li><span>${name}</span><b class="neg">${money(-b[id])}</b></li>`)
+    .join('')}</ul>`;
+
+export const months = (share) => {
   const n = Math.max(1, Math.round(share * 12));
   return n === 1 ? 'a month' : `${n} months`;
 };
@@ -130,14 +138,11 @@ export const breaksWords = (deals) =>
 
 // The two best other places for this plane, by what the whole airline would gain
 function couldGo(p) {
-  const game = app.game;
+  const { game } = app;
   return sim
     .openPlaces(game)
     .filter((r) => r.id !== p.route && sim.fit(p.d, r).ok)
-    .map((r) => {
-      const v = sim.placeValue(game, p, r.id);
-      return { r, years: v.years, gain: sim.changeBy(game, p, { route: r.id }), lost: sim.breaks(game, p, { route: r.id }) };
-    })
+    .map((r) => ({ r, years: sim.yearsLeft(game, p, r), gain: sim.moveGain(game, p, r.id), lost: sim.breaks(game, p, { route: r.id }) }))
     .sort((a, b) => b.gain - a.gain)
     .slice(0, 2);
 }

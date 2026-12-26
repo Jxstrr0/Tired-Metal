@@ -202,7 +202,7 @@ export function desk(game, { max = 3 } = {}) {
       'types',
       `${types.length + 1} different designs`,
       `Parts and training for the extra ones cost ${M(cost)} a year.`,
-      ['fleet'],
+      ['bank'],
     );
 
   // one line for each place or plane is enough, and the most serious one wins

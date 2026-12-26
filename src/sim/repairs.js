@@ -2,6 +2,7 @@
 import { ageing, FRESH, metal, PLAIN, REBUILD, rebuildCost, rebuildJoint, SIZE, worstJoint, wornMost } from './fatigue.js';
 import { sendToShop, shop } from './manage.js';
 import { stats } from './design.js';
+import { FIXING, spend } from './spent.js';
 
 // share: cost as a share of the plane's price. out: share of the year in the shop.
 const FIXES = {
@@ -48,7 +49,7 @@ export function mend(game, ps, id, how, t = PLAIN) {
     if (!canFix(g, how, t)) continue;
     if (how === 'drill') {
       Object.assign(g, { drilled: true, hold: HOLD_YEARS, told: 0 });
-      game.cash -= cost;
+      spend(game, FIXING, cost);
       p.out = Math.min(0.9, (p.out || 0) + job.out);
       continue;
     }

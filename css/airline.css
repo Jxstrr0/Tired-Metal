@@ -124,30 +124,122 @@ button.place {
   grid-column: 1 / 3;
   margin-top: 5px;
 }
+/* Which planes, after the name of a place */
+.place b i {
+  margin-left: 5px;
+  color: var(--soft);
+  font-size: 14.5px;
+  font-style: normal;
+  font-weight: 500;
+}
+.place.ground {
+  padding-bottom: 9px;
+}
 .place.empty {
   padding-bottom: 9px;
   color: var(--soft);
   background: repeating-linear-gradient(90deg, var(--dots) 0 3px, transparent 3px 9px) bottom / 100% 3px no-repeat;
 }
-/* One plane in a list: its picture, its name, and how worn it is */
+/* One plane in a list: its picture over a bar for how worn it is, its name, and what it makes */
 button.place.one {
-  grid-template-columns: 92px 1fr;
+  grid-template-columns: 76px 1fr auto;
   align-items: center;
-  gap: 0 14px;
-  min-height: 66px;
-  padding: 5px 0;
+  gap: 0 12px;
+  min-height: 56px;
+  padding: 4px 0;
+  font-size: 16.5px;
+}
+.place.one .look {
+  grid-row: 1 / 3;
 }
 .place.one .side {
-  grid-row: 1 / 3;
-  width: 92px;
+  width: 76px;
 }
-.place.one b {
+.place.one .look .gauge {
+  width: 76px;
+  height: 5px;
+}
+.place.one > b {
   align-self: end;
+}
+.place.one > b + b {
+  font-size: 18px;
 }
 .place.one small {
   grid-column: 2;
   align-self: start;
 }
+.place.one small + small {
+  grid-column: 3;
+}
+.place.one > b + b,
+.place.one small + small {
+  text-align: right;
+  white-space: nowrap;
+}
+@media (max-width: 374px) {
+  button.place.one {
+    grid-template-columns: 70px 1fr auto;
+    gap: 0 9px;
+    font-size: 15.5px;
+  }
+  .place.one .look > * > .gauge,
+  .place.one .side {
+    width: 70px;
+  }
+}
+/* The planes and the money need more room than the map does */
+#panel:is([data-view='fleet'], [data-view='bank']) #sheet {
+  max-height: 80vh;
+  max-height: 80dvh;
+}
+@media (min-width: 900px), (orientation: landscape) and (max-height: 500px) {
+  #panel:is([data-view='fleet'], [data-view='bank']) #sheet {
+    max-height: none;
+  }
+}
+#panel[data-view='fleet'] h1 small {
+  margin-left: 9px;
+  color: var(--soft);
+  font: 500 14.5px/1 var(--text);
+}
+.tabs.four {
+  margin-bottom: 7px;
+}
+.tabs.four + p {
+  margin-bottom: 4px;
+  font-size: 13.5px;
+}
+.tabs.four button {
+  flex: 1 0 0;
+  min-height: 44px;
+  padding: 3px 4px;
+}
+/* Where the money goes: a stripe for each cost. The ones you can tap have an arrow. */
+.sinks {
+  margin: 6px 0 0;
+}
+.sink {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--ink);
+  text-align: left;
+  font: 600 16px/1.1 var(--text);
+}
+.sink small {
+  flex: none;
+  width: 100%;
+  margin: -1px 0 5px;
+  color: var(--soft);
+  font: 400 13.5px/1.3 var(--text);
+}
+
 /* How tired the metal is: a short bar before the words, with a mark where it's about to crack */
 .wear {
   display: flex;
@@ -354,7 +446,9 @@ button:disabled .price {
   font-size: 16.5px;
   white-space: nowrap;
 }
-.earned u {
+/* One bar, there and on the Money screen */
+.earned u,
+.sink u {
   flex: none;
   align-self: stretch;
   display: flex;
@@ -365,8 +459,24 @@ button:disabled .price {
   text-decoration: none;
   transform-origin: 0;
 }
-.earned span {
+.sink u {
+  min-height: 36px;
+  margin: 4px 0 4px calc(-1 * var(--side));
+}
+.earned span,
+.sink span {
   padding-left: 10px;
+}
+.sink > b {
+  margin-left: auto;
+  font: 400 18px/1 var(--title);
+}
+.sink .ic {
+  margin: 0 -6px 0 2px;
+  color: var(--soft);
+}
+div.sink > b {
+  margin-right: 12px;
 }
 .earned b {
   margin-left: auto;
