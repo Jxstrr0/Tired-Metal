@@ -95,19 +95,45 @@ test('with no planes nothing brings money in, so waiting never helps', () => {
   }
 });
 
-test('buying a cheaper engine first counts, and no other invention would help', () => {
-  const small = sim.completeDesign({ seats: 11, span: 18.5, hp: 800, fuel: 500, frame: 0.9, engine: 'hybrid', tip: 'tank' }),
-    late = grounded(small, { year: 2023, tech: ['hybrid'] }),
-    jets = sim.tech('jet1'),
-    first = sim.techCost(jets, 2023) + sim.cheapestPlane({ ...late, tech: ['hybrid', 'jet1'] }, small);
-  assert.ok(Math.abs(sim.cheapestPlane(late, small) - first) < 1e-9);
-
-  for (const year of [1980, 1984, 1985, 1990, 1996, 2005, 2015, 2025]) {
-    const game = grounded(GOOD, { year }),
-      now = sim.cheapestPlane(game);
-    for (const t of sim.tree().filter((t) => sim.techState(game, t) === 'ready'))
-      assert.ok(sim.cheapestPlane({ ...game, tech: [t.id] }) + sim.techCost(t, year) >= now, `${t.id} in ${year}`);
+test('buying an invention first never makes a plane cheaper', () => {
+  const small = sim.completeDesign({ seats: 11, span: 18.5, hp: 800, fuel: 500, frame: 0.9, engine: 'hybrid', tip: 'tank' });
+  const airlines = [1980, 1984, 1985, 1990, 1996, 2005, 2015, 2025].map((year) => [grounded(GOOD, { year })]);
+  airlines.push([grounded(small, { year: 2023, tech: ['hybrid'] }), small]); // owns the newest engine and not the cheap jet
+  for (const [game, d] of airlines) {
+    const now = sim.cheapestPlane(game, d);
+    for (const t of sim.tree().filter((t) => sim.techState(game, t) === 'ready')) {
+      const first = sim.cheapestPlane({ ...game, tech: [...game.tech, t.id] }, d) + sim.techCost(t, game.year);
+      assert.ok(first >= now - 1e-9, `${t.id} in ${game.year}`);
+    }
   }
+});
+
+test('tapping another engine, or drawing a new version, never puts the cheapest plane out of reach', () => {
+  const small = grounded(LEAST, { year: 1986 });
+  assert.equal(sim.broke(at(small, 2.6), LEAST), false);
+  assert.equal(sim.broke(at(small, 2.6), { ...LEAST, engine: 't80' }), false);
+
+  const engines = sim.TECH.filter((t) => t.gives?.some((g) => g.startsWith('engine:')));
+  for (const year of [1986, 1993, 2007, 2025]) {
+    const tech = engines.filter((t) => t.year <= year).map((t) => t.id);
+    for (const own of [[], tech.slice(0, 1), tech]) {
+      const game = { ...sim.newGame(), year, tech: own },
+        all = sim.choices(game, 'engine');
+      for (const on of all) {
+        const d = { ...LEAST, engine: on },
+          least = sim.cheapestPlane(game, d);
+        for (const to of all) {
+          assert.equal(sim.outgrown(game, to, on), false, `${to} is offered with ${on} on in ${year}`);
+          assert.ok(sim.cheapestPlane(game, { ...d, engine: to }) <= least + 1e-9, `${on} to ${to} in ${year}`);
+        }
+        assert.ok(sim.cheapestPlane(game, sim.newest(game, d)) <= least + 1e-9, `a new version of ${on} in ${year}`);
+      }
+    }
+  }
+  // An airline with planes still isn't offered engines everyone has moved on from
+  const flying = { ...small, planes: [{ id: 1, d: LEAST }] };
+  assert.equal(sim.outgrown(flying, 'piston', 't80'), true);
+  assert.equal(sim.outgrown(flying, 'piston', 'piston'), false);
 });
 
 test('nothing you can draw is cheaper, and asking changes nothing', () => {

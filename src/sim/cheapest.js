@@ -101,7 +101,7 @@ export function cheapestPlane(game, from = FIRST_DESIGN, enough = 0, most = Infi
   for (const f of flown) weigh(completeDesign(f.last), f);
   search();
   flown.forEach(search);
-  // an engine you could buy first might be cheaper. No other invention makes a plane cheaper.
+  // in case an engine you could buy first is cheaper. The old ones have always won so far, and no other invention makes a plane cheaper.
   for (const t of tree('engines').filter((t) => techState(game, t) === 'ready')) {
     const cost = techCost(t, game.year);
     if (cost < best) best = cost + cheapestPlane({ ...game, tech: [...(game.tech || []), t.id] }, from, enough - cost, best - cost);

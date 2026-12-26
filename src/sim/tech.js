@@ -348,7 +348,9 @@ export function choices(game, slot) {
   return [...FREE[slot], ...own.map((v) => (['flaps', 'radar', 'sensors'].includes(slot) ? +v : v))];
 }
 // Rivals have moved on from this engine, and you own a newer one of the same kind. It isn't offered any more, unless it's the one on (`now`).
+// With no planes left every engine is offered: the oldest may be all you can pay for, and one tap mustn't take it away (sim/cheapest.js).
 export function outgrown(game, id, now) {
+  if (!game.planes.length) return false;
   const old = ENGINES[id];
   return id !== now && old.until < game.year && choices(game, 'engine').some((k) => ENGINES[k].kind === old.kind && ENGINES[k].gen > old.gen);
 }
