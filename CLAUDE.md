@@ -52,7 +52,8 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `sim/airline.js` | the saved airline, buying, the dice | shared: add a field with a default |
 | `tools/planes/`, `models/`, `textures/plane-*` | the scripts that make plane parts in Blender and paint the wear, and the files they make | planes for every era |
 | `view/plane.js`, `view/plane/` | the 3D plane, one file per kind of part; `paint.js` draws livery, windows, rivets, dirt | planes for every era |
-| `sound.js`, `sound/engines.js` | all sound, made in code; one voice per engine id | planes for every era |
+| `sound.js`, `sound/engines.js` | every sound effect, made in code; one voice per engine id | planes for every era |
+| `music.js`, `music/`, `tools/music/` | which piece plays where, the three pieces, and the script that makes them repeat | the build thread |
 | `view/strip.js` | dresses one scene for each airfield, and its weather | the world thread |
 | `view/world/` | what airfields are made of: `places.js` how each one looks, `plan.js` where everything stands, `land.js` hills and ground, `buildings.js`, `trees.js`, `runway.js`, `water.js`, `sky.js` | the world thread |
 | `tools/world/`, `textures/world/` | the scripts that make the ground, shadows, skies, trees and walls in Blender, and the pictures they make | the world thread |
@@ -201,9 +202,19 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 menus. Something new that scrolls needs its own `touch-action` (`pan-y` or `pan-x`). A new button that's held down goes in `PLAY`, and text
 people should be able to copy goes in `TEXT` and needs `user-select: text`.
 
+## Music
+
+- Three pieces (`music.js`): `hangar` for the start page, the hangar and the design screen, `map` for the airline and its map, and `late` in
+  `map`'s place from 2000 on. A flight keeps what's on and turns it down under the engines. A new screen has to stay 3 seconds before the music follows.
+- It goes through `out` like every sound, so Sound off, the volume, the silent switch and leaving the page need nothing extra. After a call
+  `audio.js` may start over, and `listen()` notices and carries on from the same spot.
+- Nothing is fetched before a tap, before the pictures are in, or with Music off. One piece is kept unpacked at a time, about 25 MB.
+- To change a piece: put the master in a folder, run `python tools/music/loop.py <folder>`, and copy the seconds it prints into `TRACKS`. The
+  masters are with Kelbo, not in the repo. Making new ones costs money, so ask first.
+
 ## Keeping the phone cool
 
-- Settings change three things live: `setQuality('auto' | 'sharp' | 'saver')` (`play/pace.js`), `setVolume(0 to 1)` (`audio.js`) and
+- Settings change four things live: `setMusic(true | false)` (`music.js`), `setQuality('auto' | 'sharp' | 'saver')` (`play/pace.js`), `setVolume(0 to 1)` (`audio.js`) and
   `setCalm(true | false | null)` (`util.js`). `calm` can change while you play, so read it when you need it and don't keep a copy.
 
 - **The 3D view sleeps** on the design screen and the map about 3 seconds after the last touch. If something there moves or

@@ -80,6 +80,16 @@ const ready = async (p) => {
   await until(p, () => window.TM && !document.querySelector('#boot'));
   await p.evaluate(() => TM.app.view === 'start' && document.querySelector('#on').click()); // carry on with the saved airline
 };
+// Waits until what a file's own function says is `want`. (`until` takes a promise for a yes, so it can't import anything.)
+const comesTo = async (p, file, name, want) => {
+  let is;
+  for (let i = 0; i < 400; i++) {
+    is = await p.evaluate(async ([file, name]) => (await import(file))[name](), [file, name]);
+    if (is === want) return;
+    await new Promise((go) => setTimeout(go, 50));
+  }
+  throw Error(`${name} never came to ${want}: it's ${is}`);
+};
 const countFrames = (p, ms) =>
   p.evaluate(async (ms) => {
     const { renderer } = await import('/src/play/stage.js');
@@ -192,11 +202,11 @@ const CHECKS = {
       const pick = (set, v) => p.evaluate(([set, v]) => document.querySelector(`[data-set="${set}"][data-v="${v}"]`).click(), [set, v]);
       const open = () => p.evaluate(() => { document.querySelector('#menu').click(); document.querySelector('#settings').click(); });
       await open();
-      for (const [set, v] of [['sound', 'low'], ['graphics', 'saver'], ['motion', 'less'], ['counts', 'off']]) await pick(set, v);
+      for (const [set, v] of [['sound', 'low'], ['music', 'off'], ['graphics', 'saver'], ['motion', 'less'], ['counts', 'off']]) await pick(set, v);
       await p.reload();
       await ready(p);
       await open();
-      assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('.set .on')].map((b) => b.dataset.v)), ['low', 'saver', 'less', 'off']);
+      assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('.set .on')].map((b) => b.dataset.v)), ['low', 'off', 'saver', 'less', 'off']);
       assert.equal(await p.evaluate(async () => (await import('/src/util.js')).calm), true);
     },
   ],
@@ -399,7 +409,7 @@ const CHECKS = {
     {},
     async (p) => {
       const state = () => p.evaluate(async () => (await import('/src/audio.js')).audioState());
-      const is = (s) => until(p, async (s) => (await import('/src/audio.js')).audioState() === s, s);
+      const is = (s) => comesTo(p, '/src/audio.js', 'audioState', s);
       await p.mouse.click(200, 200);
       await is('running');
       await p.evaluate(() => hide(true));
@@ -429,6 +439,54 @@ const CHECKS = {
         return audio.ac !== old && audio.ac.state;
       });
       assert.equal(fresh, 'running');
+    },
+  ],
+  'music waits for a tap, suits where you are, outlives a lost sound, and is never fetched when it is off': [
+    { local: { [KEY]: airline(1999) }, stay: true },
+    async (p) => {
+      const asked = [];
+      p.on('request', (r) => r.url().includes('/music/') && asked.push(r.url().split('/').pop()));
+      const plays = (name) => comesTo(p, '/src/music.js', 'musicState', name);
+      await until(p, () => window.TM && !document.querySelector('#boot'));
+      await new Promise((go) => setTimeout(go, 1500));
+      assert.deepEqual(asked, [], 'it was fetched before anyone touched the phone');
+      await p.mouse.click(200, 60);
+      await plays('hangar');
+      await p.click('#on');
+      await plays('map');
+      await p.evaluate(() => (TM.app.game.year = 2000));
+      await plays('late');
+      assert.deepEqual(asked, ['hangar.mp3', 'map.mp3', 'late.mp3']);
+      const carriesOn = await p.evaluate(async () => {
+        const audio = await import('/src/audio.js'), { musicState } = await import('/src/music.js'), old = audio.ac;
+        await old.suspend();
+        old.resume = () => Promise.reject(Error('interrupted'));
+        dispatchEvent(new Event('pointerup'));
+        await new Promise((done) => setTimeout(done, 900));
+        dispatchEvent(new Event('pointerup'));
+        await new Promise((done) => setTimeout(done, 700));
+        const ear = audio.ac.createAnalyser(), wave = new Float32Array(ear.fftSize);
+        audio.out.connect(ear);
+        await new Promise((done) => setTimeout(done, 1500));
+        ear.getFloatTimeDomainData(wave);
+        return audio.ac !== old && musicState() === 'late' && wave.some((v) => Math.abs(v) > 0.001);
+      });
+      assert.ok(carriesOn, 'the music was gone after the sound came back');
+      assert.equal(asked.length, 3, 'it was fetched again');
+      const setOn = (v) => p.evaluate(async (v) => (await import('/src/audio.js')).setOn(v), v);
+      await setOn(false);
+      await plays('none');
+      await setOn(true);
+      await plays('late');
+      await p.evaluate(async () => (await import('/src/prefs.js')).setPref('music', 'off'));
+      await plays('none');
+      await p.reload();
+      asked.length = 0;
+      await ready(p);
+      await p.mouse.click(200, 60);
+      await comesTo(p, '/src/audio.js', 'audioState', 'running');
+      await new Promise((go) => setTimeout(go, 2500));
+      assert.deepEqual(asked, [], 'it was fetched with Music off');
     },
   ],
   'a picture from a file is a plain colour first, comes in between flights, and gives its memory back': [
