@@ -14,11 +14,11 @@ const count = (n) => ['No', 'One', 'Two', 'Three'][n] || String(n);
 export const inTen = (share) => `${Math.max(1, Math.round(share * 10))} in 10`;
 export const planeName = (p) => `Mk\u00a0${p.mk || 1}`; // a space that never ends a line
 
-// Each item is { key, rank, title, words, go: [screen, what] }, highest rank first. Only the first one shows its words, so
+// Each item is { key, rank, title, words, go: [screen, what], offer }, highest rank first. `offer` marks what you can turn down. Only the first one shows its words, so
 // a title has to make sense without them.
 export function desk(game, { max = 3 } = {}) {
   const out = [],
-    add = (rank, key, title, words, go) => out.push({ rank, key, title, words, go });
+    add = (rank, key, title, words, go, offer = false) => out.push({ rank, key, title, words, go, offer });
   const fc = forecast(game),
     need = short(game);
   if (need)
@@ -57,13 +57,14 @@ export function desk(game, { max = 3 } = {}) {
   }
   for (const o of game.offers || []) {
     const st = standing(game, o, fc),
-      state = st.ok ? 'You already do it.' : st.have.length ? `${st.why}.` : "It needs a plane you don't have.";
+      state = st.ok ? 'You already do it.' : st.have.length ? `${st.why}.` : "You'd need a new plane for it, so it's up to you.";
     add(
       48,
       'offer' + o.id,
       `${KINDS[o.kind].who} has a job for you`,
       `At ${place(o.place).name}, ${M(o.pay)} a year for ${o.years} years. ${state}`,
       ['deal', o.id],
+      true,
     );
   }
   for (const o of game.orders || []) {
@@ -74,6 +75,7 @@ export function desk(game, { max = 3 } = {}) {
       `${rivalOf(o).name} wants ${o.n} planes`,
       `For ${place(o.place).name}: ${askWords(o)}. ${p ? `Your ${planeName(p)} would do.` : "You don't have one like that."}`,
       ['order', o.id],
+      true,
     );
   }
   for (const t of fc) {

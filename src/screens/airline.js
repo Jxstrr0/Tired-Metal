@@ -8,7 +8,7 @@ import { showBank } from './bank.js';
 import { showNextCard } from './cards.js';
 import { showDeal } from './deal.js';
 import { showEnd } from './end.js';
-import { canBuyTech, showTech } from './tech.js';
+import { showShop } from './tech.js';
 import { showFleet } from './fleet.js';
 import { goalLine, showGoals } from './goals.js';
 import { showPlace } from './place.js';
@@ -50,11 +50,11 @@ export function showAirline() {
   show(
     'air',
     `${first ? `<p class="lead">Your planes are on the routes that suit them. Tap a route to change it. You have until ${sim.END_YEAR} to build the best airline you can.</p>` : ''}
-    ${needs.length ? `<div class="needs">${needs.map((n, i) => `<button class="need ${n.rank >= 60 ? 'now' : ''}" data-need="${i}">${n.title}${i ? '' : `<small>${n.words}</small>`}</button>`).join('')}</div>` : ''}
+    ${needs.length ? `<div class="needs">${needs.map((n, i) => `<button class="need ${n.offer ? 'offer' : n.rank >= 60 ? 'now' : ''}" data-need="${i}">${n.title}${i ? '' : `<small>${n.words}</small>`}</button>`).join('')}</div>` : ''}
     ${goalLine()}
     ${flown.map(flownRow).join('')}
     ${others.map(emptyRow).join('')}
-    <div class="bar"><button id="fleet">${icon('plane')}Planes</button><button id="bank">${icon('money')}Money</button><button id="des">${icon('design')}Design</button><button class="${canBuyTech(game) ? 'new' : ''}" id="tech">${icon('wrench')}Workshop</button><button class="go" id="yr">${sim.short(game) ? 'Pay the bills' : `Fly ${game.year}<small>about ${signed(next)}</small>`}</button></div>`,
+    <div class="bar"><button id="fleet">${icon('plane')}Planes</button><button id="bank">${icon('money')}Money</button><button id="des">${icon('design')}Design</button><button class="${sim.newInShop(game).length ? 'new' : ''}" id="tech">${icon('bag')}Shop</button><button class="go" id="yr">${sim.short(game) ? 'Pay the bills' : `Fly ${game.year}<small>about ${signed(next)}</small>`}</button></div>`,
   );
   onTap('[data-need]', (b) => {
     const [screen, what] = needs[+b.dataset.need].go;
@@ -65,7 +65,7 @@ export function showAirline() {
   onTap('#fleet', () => showFleet());
   onTap('#bank', () => showBank());
   onTap('#des', () => redesign());
-  onTap('#tech', () => showTech());
+  onTap('#tech', () => showShop());
   onTap('#yr', () => (sim.short(game) ? showBank() : startYear()));
   save();
 }

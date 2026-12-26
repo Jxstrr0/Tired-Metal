@@ -3,7 +3,7 @@
 import * as sim from '../sim/index.js';
 import { pictureOf } from '../play/portrait.js';
 import { liveryOf } from '../view/plane.js';
-import { clamp } from '../util.js';
+import { clamp, money } from '../util.js';
 import { icon } from './icons.js';
 
 const pc = (v) => (clamp(v, 0, 1) * 100).toFixed(1) + '%';
@@ -16,6 +16,9 @@ export const checkBar = ({ from, to, limit, was }) =>
 
 // How far along something is, on its own
 export const shareBar = (v) => `<span class="gauge" style="--v:${pc(v)};--w:${pc(v)}"></span>`;
+
+// The price on something you can buy but don't need. Repairs and bills never wear one
+export const priceTag = (v) => `<b class="price">${money(v)}</b>`;
 
 // ---- planes ----
 // A side-on picture of a plane. It's blank until there's time to take it.

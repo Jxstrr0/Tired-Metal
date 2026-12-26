@@ -211,7 +211,8 @@ async function play() {
 async function years(tag = '') {
   const seen = new Set();
   let refitted = 0,
-    looked = 0;
+    looked = 0,
+    shopping = false;
   for (let step = 0; step < 500; step++) {
     const v = await view();
     if (!seen.has(v)) {
@@ -221,7 +222,14 @@ async function years(tag = '') {
       console.log(`${v}: ${await text()}`);
     }
     if (v === 'end') break;
-    if (v === 'air') {
+    if (v === 'air' && looked !== (await year()) && (await page.locator('#tech.new').count())) {
+      looked = await year(); // something new in the shop: go in and look at one thing
+      shopping = true;
+      await tap('#tech');
+    } else if (v === 'tech' && shopping) {
+      shopping = false;
+      await tapFirst('[data-t]', '#a');
+    } else if (v === 'air') {
       await tap('#yr');
       await run(9, 'storm');
       if ((await page.evaluate(() => TM.app.mode)) === 'storm') {
@@ -235,10 +243,10 @@ async function years(tag = '') {
       await run(25, 'quit'); // an engine quit on the way
     else if (v === 'quit' || v === 'stormdone') await tap('#ok');
     else if (v === 'report') await tap('#nx');
-    else if (v === 'news' && looked !== (await year())) {
-      looked = await year(); // look at one new thing a year
-      await tapFirst('[data-t]', '#a');
-    } else if (v === 'news') await tap('#a');
+    else if (v === 'news') {
+      must(!(await page.locator('#sheet .opt, #sheet .price').count()), 'the news should never sell anything');
+      await tap('#a');
+    }
     else if (v === 'item') await tapFirst('#buy', '#a');
     else if (v === 'bought') await tapFirst('#fit', '#a');
     else if (v === 'refits' && refitted !== (await year())) {
@@ -329,7 +337,7 @@ async function manage() {
   await tap('[data-f]');
   must((await cash()) < had, 'the refit was free');
   await see('#a', 'tech');
-  await picture('workshop');
+  await picture('shop');
   await see('#a', 'air');
   await see('#bank', 'bank');
   await page.evaluate(() => {

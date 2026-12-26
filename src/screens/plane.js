@@ -10,7 +10,7 @@ import { showInspect } from './inspect.js';
 import { sendTo } from './place.js';
 import { showRefits } from './tech.js';
 import { app } from '../state.js';
-import { wearBar } from '../ui/stripes.js';
+import { priceTag, wearBar } from '../ui/stripes.js';
 import { onTap, show } from '../ui/sheet.js';
 import { money, yearsText } from '../util.js';
 
@@ -32,19 +32,37 @@ export function showPlane(id) {
   const doing = r
     ? `It ${here.adds < 0 ? 'loses' : 'makes'} about ${money(Math.abs(here.adds))} a year at ${r.name}${crack ? '' : `, and the metal should crack in ${yearsText(here.years)} there`}.`
     : p.standby
-      ? 'On standby. It steps in when another plane is in the shop.'
+      ? 'On standby. It steps in when another plane is in the hangar.'
       : 'Parked, with nothing to do.';
+  // What the metal needs comes first. What's only for sale has a heading of its own at the end, so the two never mix.
+  const care = [
+    crack && `<button class="opt" id="crack">Look at the crack<small>${sim.worry(game, p).words}</small></button>`,
+    p.looked !== game.year && `<button class="opt" id="look">Look it over yourself<small>${lookWords(p)}</small></button>`,
+    !crack &&
+      (p.tired || 0) > 0.2 &&
+      p.shop !== game.year &&
+      `<button class="opt" id="work" ${game.cash < work ? 'disabled' : ''}>Bring it in for new metal<small>${money(work)}, and it misses 3 months. It goes where the metal is most worn. ${shop.free ? '' : 'Your hangar is full this year, so another company does it for half as much again.'}</small></button>`,
+  ]
+    .filter(Boolean)
+    .join('');
+  const extras = [
+    sim.roomLeft(game) > 0 &&
+      game.cash >= price &&
+      `<button class="opt" id="more">${priceTag(price)}Buy another one<small>It shares parts and training with this one.</small></button>`,
+    sim.refits(game, p.d).length &&
+      '<button class="opt" id="refit">Put new parts on it<small>Every plane of this design gets them.</small></button>',
+  ]
+    .filter(Boolean)
+    .join('');
   show(
     'plane',
     `<h1>${sim.planeName(p)}, built ${p.built}</h1><p>${doing}${p.out ? ` It misses ${months(p.out)} of this year.` : ''}</p>${wearBar([p])}
-    ${crack ? `<button class="opt" id="crack">Look at the crack<small>${sim.worry(game, p).words}</small></button>` : ''}
-    ${p.looked === game.year ? '' : `<button class="opt" id="look">Look it over yourself<small>${lookWords(p)}</small></button>`}
+    ${care ? `<h2 class="sub">Look after it</h2>${care}` : ''}
+    <h2 class="sub">Move it or let it go</h2>
     ${moves.map((m) => `<button class="opt" data-to="${m.r.id}">Send it to ${m.r.name}<small>${signed(m.gain)} a year in all.${crack ? '' : ` Cracks in ${yearsText(m.years)} there.`}</small></button>`).join('')}
-    ${p.standby ? '' : `<button class="opt" id="rest">Keep it on standby<small>It covers for planes in the shop, and its metal rests. ${money(sim.PARKED)} a year.</small></button>`}
-    ${!crack && (p.tired || 0) > 0.2 && p.shop !== game.year ? `<button class="opt" id="work" ${game.cash < work ? 'disabled' : ''}>Bring it in for new metal<small>${money(work)}, and it misses 3 months. It goes where the metal is most worn. ${shop.free ? '' : 'Your hangar is full this year, so another shop does it for half as much again.'}</small></button>` : ''}
-    ${sim.roomLeft(game) > 0 && game.cash >= price ? `<button class="opt" id="more">Buy another one<small>${money(price)}. It shares parts and training with this one.</small></button>` : ''}
-    ${sim.refits(game, p.d).length ? '<button class="opt" id="refit">Put new parts on it<small>Every plane of this design gets them.</small></button>' : ''}
+    ${p.standby ? '' : `<button class="opt" id="rest">Keep it on standby<small>It covers for planes being fixed, and its metal rests. ${money(sim.PARKED)} a year.</small></button>`}
     <button class="opt" id="sell">Sell it<small>${money(value)}. ${game.loan > sim.loanLimit({ ...game, planes: game.planes.filter((q) => q !== p) }) ? 'The bank may want some of its loan back.' : 'New planes always cost more.'}</small></button>
+    ${extras ? `<h2 class="sub">In the shop, if you like</h2>${extras}` : ''}
     <div class="row"><button id="back">Back</button><button id="all">All planes</button></div>`,
   );
   onTap('[data-to]', (b) => {

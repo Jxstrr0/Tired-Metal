@@ -50,7 +50,7 @@ export const bindVersions = (p, list, before) =>
   });
 
 const shopTime = (out) =>
-  out < 0.02 ? 'Back by morning' : out < 0.12 ? 'A month in the shop' : 'Three months in the shop';
+  out < 0.02 ? 'Back by morning' : out < 0.12 ? 'A month in the hangar' : 'Three months in the hangar';
 const notes = (t) => ({
   drill: `Stops it for about ${sim.HOLD_YEARS} years.`,
   patch: t.glue ? 'As strong as before.' : 'Strong, but it tires sooner.',
@@ -83,7 +83,7 @@ function choose(id, planes, all) {
     others = planes.length - 1,
     sisters =
       others === 1 ? 'Another plane of this design has one too.' : `${others} more of this design have one too.`,
-    full = jobs.some((j) => j.away) ? 'Your hangar is short of room, so another shop charges more.' : '';
+    full = jobs.some((j) => j.away) ? 'Your hangar is short of room, so another company does it for more.' : '';
   show(
     'crack',
     `<h1>${crackLength(g.crack)} crack at the ${sim.placeName(g.spot)}</h1>

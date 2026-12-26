@@ -96,3 +96,15 @@ test('what counts as fast goes up over the years', () => {
   const pay = (year) => sim.speedPay(sim.place('money'), 600, sim.market(null, year).usual);
   assert.ok(pay(1993) > pay(2010));
 });
+
+test('something new in the shop is only new until you have been in', () => {
+  const game = rich(1984),
+    ids = () => sim.newInShop(game).map((t) => t.id);
+  assert.ok(ids().includes('jet1'));
+  game.seen.shop = 1984;
+  assert.deepEqual(ids(), []);
+  game.year = 1987;
+  assert.ok(ids().includes('probe') && !ids().includes('jet1'));
+  game.tech.push('probe');
+  assert.ok(!ids().includes('probe'), 'nothing you own is new');
+});

@@ -6,6 +6,7 @@
 //   cost    $ millions in its first year. It gets cheaper as everyone else learns how.
 import { stats } from './design.js';
 import { age } from './economy.js';
+import { START_YEAR } from './eras.js';
 import { sendToShop, shop } from './manage.js';
 import { BASIC, engineOf, ENGINES, SLOTS, WINGS } from './parts.js';
 import { trueTo } from './project.js';
@@ -74,7 +75,7 @@ export const TECH = [
     gives: ['engine:gear4'],
     risk: 0.8,
     what: 'The least fuel of any jet.',
-    catch: 'The gearbox spends a lot of time in the shop.',
+    catch: 'The gearbox needs a lot of fixing.',
   },
   {
     id: 'hybrid',
@@ -260,7 +261,7 @@ export const TECH = [
   {
     id: 'shop',
     branch: 'hangar',
-    name: 'Overhaul shop',
+    name: 'Overhaul bay',
     year: 1988,
     cost: 1.5,
     what: 'New parts go on in half the time.',
@@ -282,7 +283,7 @@ export const TECH = [
     year: 1995,
     cost: 2,
     what: 'A repair that holds as long as the metal around it. Works on carbon.',
-    catch: 'Takes a clean shop and more time.',
+    catch: 'Takes a clean hangar and more time.',
   },
   {
     id: 'scan',
@@ -314,7 +315,9 @@ export const techState = (game, t) =>
       : (t.needs || []).some((n) => !has(game, n))
         ? 'needs'
         : 'ready';
-export const newThisYear = (game) => ON.filter((t) => t.year === game.year && techState(game, t) === 'ready');
+// What has come into the shop since the player last opened it (game.seen.shop is that year)
+export const newInShop = (game) =>
+  ON.filter((t) => t.year > (game.seen.shop ?? START_YEAR) && techState(game, t) === 'ready');
 export function buyTech(game, id) {
   const t = tech(id),
     c = techCost(t, game.year);

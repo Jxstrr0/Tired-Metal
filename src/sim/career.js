@@ -62,7 +62,7 @@ export function advice(game) {
     ],
     [
       planes.length && planes.every((p) => fashion(p.d, year) < 1),
-      'Everyone else had newer, quieter engines, so your seats had to be cheap. Buy an engine from the workshop while it still counts.',
+      'Everyone else had newer, quieter engines, so your seats had to be cheap. Buy an engine from the shop while it still counts.',
     ],
     [
       total('room') && total('carried') / total('room') < 0.6,
