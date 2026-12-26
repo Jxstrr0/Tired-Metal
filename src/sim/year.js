@@ -13,7 +13,7 @@ import { stats } from './design.js';
 import { engineTrouble } from './engine-out.js';
 import { ageing, JOINTS, rebuildJoint, wearYear, wornMost } from './fatigue.js';
 import { reachGoals } from './goals.js';
-import { forecast, overheads, routeOf, wearPace } from './manage.js';
+import { forecast, grant, overheads, routeOf, wearPace } from './manage.js';
 import { learnService } from './project.js';
 import { rivalsYear } from './rivals.js';
 import { newOrders, salesYear } from './sales.js';
@@ -88,6 +88,7 @@ function pay(game, routes, ev, quits) {
   const lines = [
     { what: 'Routes', amount: routes.reduce((a, t) => a + t.profit, 0) },
     { what: 'Contracts', amount: deals.reduce((a, x) => a + x.money, 0) },
+    { what: 'Small airline grant', amount: grant(routes, FLIGHT) },
     { what: 'Office', amount: -costs.office },
     { what: 'Parked planes', amount: -costs.parked },
     { what: 'Extra designs', amount: -costs.types },

@@ -2,7 +2,7 @@
 // something earns or costs reads it here, so the numbers always add up to the one on the Fly button.
 import { interest } from './bank.js';
 import { standing } from './contracts.js';
-import { forecast, overheads, PARKED } from './manage.js';
+import { forecast, grant, overheads, PARKED } from './manage.js';
 
 // What flying a plane costs, in the order the screens list it. `id` is the field on a plane's year (economy.js).
 export const RUNNING = [
@@ -29,13 +29,14 @@ export function planeBooks(game, routes = forecast(game)) {
 }
 
 // The year as things stand, if no storm breaks anything, or `part` of one:
-//   { tickets, jobs (what contracts pay), costs: [{ id, name, amount }] biggest first, left }
+//   { tickets, jobs (what contracts pay), help (the small airline grant), costs: [{ id, name, amount }] biggest first, left }
 export function yearAhead(game, part = 1, routes = forecast(game, game.year, undefined, part)) {
   const over = overheads(game, routes, part),
     planes = planeBooks(game, routes),
     total = (k) => planes.reduce((a, b) => a + b[k], 0),
     deals = (game.deals || []).filter((o) => game.year >= o.from).map((o) => ({ o, ok: standing(game, o, routes).ok })),
     tickets = total('income'),
+    help = grant(routes, part),
     jobs = deals.reduce((a, x) => a + (x.ok ? x.o.pay : 0), 0) * part;
   const costs = [
     ...RUNNING.map(({ id, name }) => ({ id, name, amount: total(id) })),
@@ -45,7 +46,7 @@ export function yearAhead(game, part = 1, routes = forecast(game, game.year, und
     { id: 'parked', name: 'Parked planes', amount: over.parked },
     { id: 'fines', name: 'Missed contracts', amount: deals.reduce((a, x) => a + (x.ok ? 0 : x.o.fine), 0) * part },
   ].sort((a, b) => b.amount - a.amount);
-  return { tickets, jobs, costs, left: tickets + jobs - costs.reduce((a, c) => a + c.amount, 0) };
+  return { tickets, jobs, help, costs, left: tickets + jobs + help - costs.reduce((a, c) => a + c.amount, 0) };
 }
 
 // What a year should bring, or just the next flight, when `part` is FLIGHT

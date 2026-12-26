@@ -292,9 +292,12 @@ async function laterYears() {
   await openGame(() => (window.requestAnimationFrame = () => 1));
   await page.evaluate((game) => {
     const { sim, app } = TM;
-    Object.assign(app.game, game, { cash: 90, offers: [] });
+    Object.assign(app.game, game, { cash: 90, offers: [], rivals: [] }); // no rival on the way, or it could push these off a list of three
     app.game.seen['news' + game.year] = 1;
-    for (const p of app.game.planes) Object.values(sim.metal(p)).forEach((g) => Object.assign(g, { crack: 0, worn: 0 }));
+    for (const p of app.game.planes) {
+      p.tired = 0;
+      Object.values(sim.metal(p)).forEach((g) => Object.assign(g, { crack: 0, worn: 0 }));
+    }
     app.game.planes.slice(0, 5).forEach((p) => (sim.metal(p).wing.worn = p.tired = 0.97));
     for (let o; !app.game.offers.length;) if ((o = sim.makeBigOffer(app.game))) app.game.offers.push(o);
     TM.home();
