@@ -162,6 +162,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 - Models and pictures from files go through `src/load.js`: `parts(path)` for a model's bytes (gzip the file yourself, it's unpacked
   for you), `picture(path, { color })` for a texture that's a plain colour until its file arrives, `drop(texture)` when you leave,
   `ahead(paths)` for what might be next. Everything must look fine with only the plain colour.
+  A big picture asked for with `soft: true` has a tiny blurry copy that shows first. `python tools/world/soft.py` makes those, after any bake.
 - `play/ready.js` builds the map and warms up the paint for smoke and wreckage while nobody touches the phone. Something slow the first time
   it's shown? Add a job there. `firstPicture()` holds up the loading screen, so only what's on the first screen goes in it. After the jobs it lays out the places your planes may go next, a step at a time (`strip.ahead`).
 - `tools/play.mjs` fails over 250 draw calls or 400,000 triangles in a view, 1.5 MB before the first plane (pictures aside), 12 MB for the
