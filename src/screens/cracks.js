@@ -37,7 +37,7 @@ function moral(p, id) {
 // Versions of this plane that wouldn't crack there, as buttons, or '' if there aren't any.
 export function betterVersions(p, id, r = sim.routeOf(p)) {
   if (!r) return { list: [], html: '' };
-  const d = { ...p.d, brace: 0 },
+  const d = { ...p.d, brace: 0, grown: 0 },
     list = findFixes(d, r, id, sim.cured(d, r, id)).slice(0, 2);
   for (const f of list) f.gain = `lasts ${lifeText(sim.jointLasts(f.d, r, id))}`;
   return { list, html: list.length ? `<h2 class="or">Or build a version that wouldn't</h2>${fixButtons(list)}` : '' };
@@ -118,7 +118,7 @@ function showVersions(id, planes, all) {
   bindVersions(p, list, leaveHangar);
   onTap('#self', () => {
     leaveHangar();
-    redesign(why, null, p.route);
+    redesign(why, null, p.route, p.d); // this plane, not the newest one
   });
   onTap('#back', () => choose(id, planes, all));
 }

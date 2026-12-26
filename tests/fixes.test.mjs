@@ -79,3 +79,13 @@ test('a move or a sale is counted with its contracts', () => {
   assert.deepEqual(sim.breaks(game, other, null), []);
   assert.ok(Math.abs(sim.changeBy(game, holder, { route: 'river' })) < 1e-9);
 });
+
+test('a repair to one plane is not copied to the next one built', () => {
+  const game = airline([], { cash: 100 }),
+    worn = { ...GOOD, brace: 1, grown: 2.8 };
+  sim.buy(game, worn, 1, 1);
+  assert.equal(game.planes[0].d.brace, 0);
+  assert.equal(game.planes[0].d.grown, 0);
+  assert.equal(sim.newest(game, worn).grown, 0);
+  assert.equal(sim.newest(game, worn).brace, 0);
+});

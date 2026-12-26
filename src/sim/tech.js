@@ -435,5 +435,5 @@ export function newest(game, d) {
       (id) => ENGINES[id].kind === mine.kind && !ENGINES[id].reach && ENGINES[id].gen > mine.gen,
     );
   const deck = (d.deck ?? BASIC.deck) === 'dials' && has(game, 'glass') ? 'glass' : d.deck;
-  return { ...d, deck, engine: better.sort((a, b) => ENGINES[b].gen - ENGINES[a].gen)[0] || d.engine };
+  return { ...d, brace: 0, grown: 0, deck, engine: better.sort((a, b) => ENGINES[b].gen - ENGINES[a].gen)[0] || d.engine };
 }

@@ -97,7 +97,7 @@ export function buy(game, d, n, mk) {
     game.cash -= price;
     game.planes.push({
       id: game.nextId++,
-      d: { ...d },
+      d: { ...d, brace: 0, grown: 0 }, // braces and a filled frame belong to the plane that was repaired or refitted
       mk,
       built: game.year,
       route: null,

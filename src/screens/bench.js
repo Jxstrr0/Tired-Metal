@@ -354,9 +354,8 @@ export const lastDesign = () => app.game.planes.at(-1)?.d || app.design;
 
 // Back to the drawing board with a plane you fly, or one you've started changing.
 // `brief` is what a customer wants from it, if one does. `at` is the place to design for, or else where that plane flies.
-export function redesign(msg, brief = null, at = brief?.place ?? app.game.planes.at(-1)?.route) {
-  const from = lastDesign(),
-    d = { ...sim.newest(app.game, from), brace: 0 };
+export function redesign(msg, brief = null, at = brief?.place ?? app.game.planes.at(-1)?.route, from = lastDesign()) {
+  const d = sim.newest(app.game, from);
   // an overhaul can leave odd numbers, so bring them back inside the sliders
   for (const [k, [min, max]] of Object.entries(sim.limits(app.game, d))) d[k] = clamp(d[k], min, max);
   app.game.home = sim.familyOf(app.game, from)?.id ?? null;
