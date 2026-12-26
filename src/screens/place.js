@@ -62,10 +62,7 @@ export function showPlace(id) {
     showPlace(id);
   });
   onTap('#back', showAirline);
-  onTap('#des', () => {
-    app.route = id;
-    redesign();
-  });
+  onTap('#des', () => redesign('', null, id));
   save();
 }
 
@@ -94,7 +91,7 @@ const lasts = (y) =>
   y > 20
     ? 'lasts 20+ years'
     : y < 1
-      ? 'cracks this year'
+      ? 'cracks soon'
       : `lasts ${Math.round(y)} ${Math.round(y) === 1 ? 'year' : 'years'}`;
 
 // Planes that could come here, best change for the whole airline first

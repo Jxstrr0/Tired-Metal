@@ -2,7 +2,7 @@
 import * as sim from '../sim/index.js';
 import * as sound from '../sound.js';
 import { app } from '../state.js';
-import { calm, money } from '../util.js';
+import { beside, calm, money } from '../util.js';
 import { icon } from './icons.js';
 
 export const $ = (s) => document.querySelector(s);
@@ -41,13 +41,16 @@ const PAGES = ['start', 'report']; // these fill the screen, so there's no edge 
 const STRIPES = 28;
 export const covers = () => (sheet.offsetHeight ? sheet.offsetHeight + (panel.dataset.edge === 'none' ? 0 : STRIPES) : 0);
 
+// How much of its left side, when the panel stands beside it. The 27 is the stripes, which css/style.css draws.
+export const coversSide = () => (beside() && covers() ? panel.offsetWidth + 27 : 0);
+
 // How high up the screen they come at `x`, where they climb to the left over the map
 export const climbs = (x) => (panel.dataset.edge === 'left' ? $('#swoop').clientHeight * Math.max(0, 1 - x / (innerWidth * 0.6)) ** 1.4 : 0);
 
 // A new screen: a taller panel slides up from where the last one ended, and what's on it fades in. It's quick, and
 // buttons work from the start.
 function arrive(was) {
-  const up = innerWidth < 900 ? Math.max(0, panel.offsetHeight - was) : 0,
+  const up = beside() ? 0 : Math.max(0, panel.offsetHeight - was),
     timing = { duration: 220, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' };
   if (up) panel.animate({ transform: [`translateY(${up}px)`, 'none'] }, timing);
   for (const part of sheet.children) part.animate({ opacity: [0.2, 1] }, timing);
@@ -92,13 +95,20 @@ export function turnTo(id, words) {
   });
 }
 
+// Make the years go by faster, or not
+export function hurry(on) {
+  app.fast = on;
+  $('#hurry')?.setAttribute('aria-pressed', on);
+}
+
 export function paintHud() {
   if (app.mode === 'start') return (hud.innerHTML = ''); // the start page has its own title, and sound is in Settings
   const still = app.view === 'air' || app.view === 'bench', // where you can stop and open the menu
     when = `${Math.min(app.game.year, sim.END_YEAR)}`;
   hud.innerHTML =
-    `<div class="plate">${app.view === 'intro' ? 'Tired Metal' : digits('when', when) + digits('cash', money(app.game.cash))}${app.view === 'year' ? '<span id="season">Winter</span>' : ''}</div>` +
+    `<div class="plate">${app.view === 'intro' ? 'Tired Metal' : digits('when', when) + digits('cash', money(app.game.cash))}${app.view === 'year' ? '<span id="season">${app.flight.seasons[0]}</span>' : ''}</div>` +
     (app.game.planes.length && app.view === 'bench' && !isBusy() ? '<button id="back">Airline</button>' : '') +
+    (app.view === 'year' ? `<button id="hurry" aria-label="Faster" aria-pressed="${app.fast}">${icon('fast')}</button>` : '') +
     (still
       ? `<button id="menu" aria-label="Menu">${icon('menu')}</button>`
       : `<button id="mute" aria-label="Sound" aria-pressed="${sound.on}">${icon(sound.on ? 'sound' : 'quiet')}</button>`);
@@ -108,6 +118,7 @@ export function paintHud() {
     sound.setOn(!sound.on);
     paintHud();
   });
+  press('#hurry', () => hurry(!app.fast));
   press('#back', home.show);
   press('#menu', () => menu.show(app.view));
 }

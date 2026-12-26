@@ -1,10 +1,11 @@
-// Watching the year go by, its storms, and the report at the end.
+// Watching a flight, half a year long, with its storms. After the spring one you're back at the airline, and after the fall one
+// there's a report on the whole year.
 import * as sim from '../sim/index.js';
 import * as sound from '../sound.js';
 import { clearBits } from '../play/effects.js';
-import { fleet, goToMap, placeFleet } from '../play/fleet.js';
+import { fleet, FLIGHT_TIME, goToMap, placeFleet } from '../play/fleet.js';
 import { setPlane, strip } from '../play/stage.js';
-import { save } from '../save.js';
+import { bestWorth, save } from '../save.js';
 import { showAirline } from './airline.js';
 import { redesign } from './bench.js';
 import { betterVersions, bindVersions } from './cracks.js';
@@ -14,32 +15,39 @@ import { airborne } from '../play/physics/air.js';
 import { track } from '../site/analytics.js';
 import { app, lens } from '../state.js';
 import * as THREE from 'three';
-import { pullBar, side } from '../ui/stripes.js';
+import { pullBar, shareBar, side } from '../ui/stripes.js';
+import { icon } from '../ui/icons.js';
 import { $, hud, onTap, paintHud, say, sheet, show, tags, turnTo } from '../ui/sheet.js';
 import { clamp, money, tiny, whole } from '../util.js';
 
-export function startYear() {
+const FAST = 3; // how much quicker a flight goes with the button at the top on
+
+const SEASONS = { spring: ['Winter', 'Spring'], fall: ['Summer', 'Fall'] };
+
+export function startFlight() {
   sheet.innerHTML = '';
   app.mode = 'year';
   app.view = 'year';
   app.clock = 0;
   app.report = null;
   app.flight.cash = app.game.cash;
-  app.flight.run = sim.expected(app.game); // what the cash counter climbs by
+  app.flight.run = sim.expected(app.game, sim.FLIGHT); // what the cash counter climbs by
+  app.flight.seasons = SEASONS[sim.flightName(app.game)];
   fleet.forEach((f) => (f.tr = null));
   paintHud();
 }
 
 export function yearTick(dt) {
+  if (app.fast) dt *= FAST;
   app.clock += dt;
   placeFleet(dt, true);
-  const k = clamp(app.clock / 6.5, 0, 1),
+  const k = clamp(app.clock / FLIGHT_TIME, 0, 1),
     season = $('#season');
   turnTo('cash', money(app.flight.cash + app.flight.run * k));
-  turnTo('when', `${app.game.year - (app.report ? 1 : 0)}`);
-  if (season) season.textContent = ['Winter', 'Spring', 'Summer', 'Fall'][Math.min(3, Math.floor(k * 4))];
+  turnTo('when', `${app.report?.year ?? app.game.year}`);
+  if (season) season.textContent = app.flight.seasons[k < 0.5 ? 0 : 1];
   if (k > 0.55 && !app.report) {
-    app.report = sim.flyYear(app.game);
+    app.report = sim.fly(app.game);
     const bad = app.report.ev[0],
       w = app.game.planes
         .filter((p) => p.route != null && p.worst)
@@ -55,8 +63,30 @@ export function yearTick(dt) {
     const down = app.report.quits.find((q) => q.down && !q.shown);
     if (down) return startQuit(down);
   }
-  if (k >= 1) showReport();
+  if (k >= 1) landed();
 }
+
+// Everyone's home. Halfway through a year that means straight back to the airline, so a quiet spring is one tap.
+function landed() {
+  if (!sim.isFall(app.game)) return showReport();
+  settle();
+  showAirline();
+}
+function settle() {
+  if (app.mode !== 'map') app.mode = 'map';
+  say('');
+  sound.engine(0);
+}
+
+// The line on the airline screen between the two flights: how the year is going, and anything you didn't see happen
+export function halfway() {
+  const { game, report } = app;
+  if (!sim.isFall(game)) return '';
+  const made = Object.values(game.spring.lines).reduce((a, v) => a + v, 0),
+    limped = report?.year === game.year && report.quits.find((q) => !q.down);
+  return `<p class="lead">Halfway through ${game.year}, you've ${made >= 0 ? 'made' : 'lost'} ${money(Math.abs(made))}. ${limped ? flewHome(limped) : ''}</p>`;
+}
+const flewHome = (q) => `An engine quit on the way to ${q.r.name}. The plane flew home on what was left, just as you designed it.`;
 
 // Joints whose failure you see happen, in the storm. The others are told in words.
 const IN_THE_AIR = ['wing', 'engine', 'tank'];
@@ -69,13 +99,13 @@ function showBroken(e) {
     `<h1>${sim.JOINTS[e.joint].breaks}</h1><p>${brokenText(e)}</p><button class="go wide" id="ok">Keep going</button>${html}`,
     'map',
   );
-  onTap('#ok', showReport);
+  onTap('#ok', landed);
   bindVersions(e.p, list);
 }
 const brokenText = (e) =>
   `A crack nobody fixed gave out at ${e.r.name}. Everyone walked away. The repair costs ${money(e.bill)}, and fewer people want to fly with you.`;
-// All that a flight keeps from the one before: the money you had, for the counter at the top
-const counter = () => ({ cash: app.flight.cash, run: app.flight.run });
+// All that a flight keeps from the one before: the money you had, for the counter at the top, and what time of year it is
+const counter = () => ({ cash: app.flight.cash, run: app.flight.run, seasons: app.flight.seasons });
 
 // An engine quit, and the other one couldn't hold it up.
 function startQuit(e) {
@@ -109,10 +139,13 @@ export function showQuitResult() {
   );
   const done = () => {
     goToMap();
-    showReport();
+    landed();
   };
   onTap('#ok', done);
-  bindFixes(list, () => (app.game.home = d.fam ?? null));
+  bindFixes(list, () => {
+    app.game.home = d.fam ?? null;
+    app.route = e.r.id;
+  });
 }
 
 export function startStorm(e) {
@@ -170,14 +203,12 @@ export function showStormResult() {
   bindVersions(e.p, list);
   onTap('#ok', () => {
     goToMap();
-    showReport();
+    landed();
   });
 }
 
 export function showReport() {
-  if (app.mode !== 'map') app.mode = 'map';
-  say('');
-  sound.engine(0);
+  settle();
   const r = app.report,
     y = r.year,
     tips = [];
@@ -209,8 +240,7 @@ export function showReport() {
       `A storm used ${Math.round(closest.m * 100)}% of what your wings can take. Every one of those tires the metal.`,
     );
   const limped = r.quits.find((q) => !q.down);
-  if (limped)
-    tips.push(`An engine quit on the way to ${limped.r.name}. It flew home on what was left, just as you designed it.`);
+  if (limped) tips.push(flewHome(limped));
   if (left)
     tips.push(
       `${whole(left.n)} people a day were left behind at ${left.r.name}. More seats or another plane would catch them.`,
@@ -220,23 +250,49 @@ export function showReport() {
   if (un && tips.length < 2) tips.push(`Nobody flies ${un.r.name} yet.`);
   show(
     'report',
-    `<p class="made">In ${y} you ${r.net >= 0 ? 'made' : 'lost'}</p><h1 class="sum${r.net < 0 ? ' bad' : ''}">${money(Math.abs(r.net))}</h1>
+    `<p class="made">In ${y} you ${r.net >= 0 ? 'made' : 'lost'}</p><h1 class="sum${r.net < 0 ? ' bad' : ''}">${money(Math.abs(r.net))}</h1>${against(r)}
+    ${reached(r)}
     ${best(r) ? side(best(r)) : ''}${earned(r)}${costs(r)}${tips
       .slice(0, 2)
       .map((x) => `<p>${x}</p>`)
       .join('')}
+    ${worthLine()}
     <div class="row"><button class="go" id="nx">${app.game.year > sim.END_YEAR ? 'See how you did' : 'On to ' + app.game.year}</button><button id="re">Redesign</button></div>`,
   );
   if (app.game.year > sim.END_YEAR) $('#re').remove();
   track('year_flown', { year: y, planes: app.game.planes.length, places: r.routes.filter((x) => x.planes.length).length, made_money: r.net >= 0 });
+  if (r.goals.length) sound.fanfare();
+  else sound.tally(r.net >= 0);
   onTap('#nx', showAirline);
   onTap('#re', () => redesign());
   save();
 }
 
+// This year beside the ones before it
+function against(r) {
+  const before = app.game.log.slice(0, -1);
+  if (!before.length) return '';
+  const change = r.net - before.at(-1).net,
+    record = r.net > 0 && before.every((y) => r.net > y.net);
+  const words = record ? 'Your best year yet' : tiny(change) ? `The same as ${r.year - 1}` : `${money(Math.abs(change))} ${change > 0 ? 'more' : 'less'} than ${r.year - 1}`;
+  return `<p class="against">${words}</p>`;
+}
+
+// What you got to this year, for the first time
+const reached = (r) => r.goals.map((g) => `<p class="won">${icon('flag')}${g.won}</p>`).join('');
+
+// What the airline is worth, and how far it is to the next thing people would call it. Past the last one, your best to beat.
+function worthLine() {
+  const worth = sim.worth(app.game),
+    next = sim.nextRank(worth),
+    top = bestWorth(-Infinity),
+    aim = next ? [next.least, `${money(next.least).replace('.0', '')} makes it ${next.next}`] : top > worth && [top, `Your best airline ended at ${money(top)}`];
+  return `<div class="worth"><b>Your airline is worth ${money(worth)}</b>${aim ? `${shareBar(worth / aim[0])}<small>${aim[1]}</small>` : ''}</div>`;
+}
+
 // The plane that flies your best route
-const best = (r) => flownRoutes(r).sort((a, b) => b.profit - a.profit)[0]?.planes[0][0];
-const flownRoutes = (r) => r.routes.filter((x) => x.planes.length);
+const best = (r) => flownRoutes(r).filter((x) => x.planes.length).sort((a, b) => b.profit - a.profit)[0]?.planes[0][0];
+const flownRoutes = (r) => r.routes.filter((x) => x.flown); // in either half of the year
 
 // Routes that made money, as bars from the edge of the screen. The stripes' own colours run down the list, amber to maroon.
 const PAINT = ['#f6a01a', '#ef7f1a', '#dd5215', '#d93a16', '#bf2f1d', '#a92629', '#8b1c31', '#6d1539'];

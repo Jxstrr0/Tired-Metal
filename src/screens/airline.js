@@ -1,5 +1,5 @@
-// The airline at the start of a year: what needs you, your routes, and Fly.
-// Nothing here has to be touched. The airline carries on as you left it, so a quiet year is one tap.
+// The airline before each flight, twice a year: what needs you, your routes, and Fly.
+// Nothing here has to be touched. The airline carries on as you left it, so a quiet half year is one tap.
 import * as sim from '../sim/index.js';
 import { goToMap, showPlaces } from '../play/fleet.js';
 import { save } from '../save.js';
@@ -10,11 +10,12 @@ import { showDeal } from './deal.js';
 import { showEnd } from './end.js';
 import { canBuyTech, showTech } from './tech.js';
 import { showFleet } from './fleet.js';
+import { goalLine, showGoals } from './goals.js';
 import { showPlace } from './place.js';
 import { showOrder } from './order.js';
 import { showPlane } from './plane.js';
 import { showRival } from './rival.js';
-import { startYear } from './year.js';
+import { halfway, startFlight } from './year.js';
 import { app } from '../state.js';
 import { trail, wearWords } from '../ui/stripes.js';
 import { icon } from '../ui/icons.js';
@@ -45,25 +46,27 @@ export function showAirline() {
   const flown = lines.filter((t) => t.planes.length);
   const others = sim.prospects(game, lines);
   const next = sim.expected(game);
-  const first = game.mk && !game.log.length;
+  const first = game.mk && !game.log.length && !sim.isFall(game);
   show(
     'air',
-    `${first ? '<p class="lead">Your planes are on the routes that suit them. Tap a route to change it.</p>' : ''}
+    `${first ? `<p class="lead">Your planes are on the routes that suit them. Tap a route to change it. You have until ${sim.END_YEAR} to build the best airline you can.</p>` : halfway()}
     ${needs.length ? `<div class="needs">${needs.map((n, i) => `<button class="need ${n.rank >= 60 ? 'now' : ''}" data-need="${i}">${n.title}${i ? '' : `<small>${n.words}</small>`}</button>`).join('')}</div>` : ''}
+    ${goalLine()}
     ${flown.map(flownRow).join('')}
     ${others.map(emptyRow).join('')}
-    <div class="bar"><button id="fleet">${icon('plane')}Planes</button><button id="bank">${icon('money')}Money</button><button id="des">${icon('design')}Design</button><button class="${canBuyTech(game) ? 'new' : ''}" id="tech">${icon('wrench')}Workshop</button><button class="go" id="yr">${sim.short(game) ? 'Pay the bills' : `Fly ${game.year}<small>about ${signed(next)}</small>`}</button></div>`,
+    <div class="bar"><button id="fleet">${icon('plane')}Planes</button><button id="bank">${icon('money')}Money</button><button id="des">${icon('design')}Design</button><button class="${canBuyTech(game) ? 'new' : ''}" id="tech">${icon('wrench')}Workshop</button><button class="go" id="yr">${sim.short(game) ? 'Pay the bills' : `Fly ${sim.flightName(game)}<small>${signed(next)} a year</small>`}</button></div>`,
   );
   onTap('[data-need]', (b) => {
     const [screen, what] = needs[+b.dataset.need].go;
     GO[screen](what);
   });
+  onTap('#goal', showGoals);
   onTap('[data-place]', (b) => showPlace(b.dataset.place));
   onTap('#fleet', () => showFleet());
   onTap('#bank', () => showBank());
   onTap('#des', () => redesign());
   onTap('#tech', () => showTech());
-  onTap('#yr', () => (sim.short(game) ? showBank() : startYear()));
+  onTap('#yr', () => (sim.short(game) ? showBank() : startFlight()));
   save();
 }
 
@@ -92,5 +95,5 @@ function emptyRow(t) {
   const open = sim.isOpen(app.game, t.r),
     people = `${whole(t.want)} people a day`,
     rival = t.rival && sim.rivalOf(sim.rivalAt(app.game, t.r.id)).name;
-  return `<button class="place empty" data-place="${t.r.id}"><b>${t.r.name}</b><b>${open ? '' : money(t.r.setup)}</b><small>${open ? '' : 'Not open. '}${people} ${rival ? `want to go, after ${rival}` : open ? 'have no flight' : 'want to go'}</small></button>`;
+  return `<button class="place empty" data-place="${t.r.id}"><b>${t.r.name}</b><b>${open ? '' : `${money(t.r.setup)} to open`}</b><small>${people} ${rival ? `want to go, after ${rival}` : open ? 'have no flight' : 'want to go'}</small></button>`;
 }

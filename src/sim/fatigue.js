@@ -3,6 +3,7 @@
 //
 // A joint is a group of places on the plane that wears out because of one design choice. That is the point of the game:
 // a crack should send you back to the bench knowing which slider did it.
+import { FLIGHT } from './calendar.js';
 import { buildOf, stats } from './design.js';
 import { engineOf, SKINS } from './parts.js';
 import { trips } from './places.js';
@@ -193,26 +194,26 @@ const yearOf = (p, id, x, r, s, t, pace) => {
   return (wearRate(x[id], laps(id, r, s), t) * pace + salt(id, p.d, r) * t.tire) * (g.patched && !g.glued ? 1.6 : 1);
 };
 
-// One plane's year. `luck` is how the year's worst storm compared with a normal one (about 0.8 to 1.12).
-// `pace` is how hard the route is flown (1 is normal). Returns the groups that broke. The caller turns those into bills and scenes.
-export function wearYear(p, r, luck = 1, t = PLAIN, pace = 1) {
+// One plane's year. `luck` is how the worst storm compared with a normal one (about 0.8 to 1.12).
+// `pace` is how hard the route is flown (1 is normal), and `part` how much of a year this is. Returns the groups that broke. The caller turns those into bills and scenes.
+export function wearYear(p, r, luck = 1, t = PLAIN, pace = 1, part = 1) {
   const s = stats(p.d),
     x = strainOf(p, r, s),
     m = metal(p),
     broke = [];
   for (const id of IDS) {
     const g = m[id];
-    // A crack never breaks in the year it starts, so there is always a chance to find it first.
+    // A crack never breaks on the flight it starts, so there is always a chance to find it first.
     if (!g.crack) {
-      g.worn += yearOf(p, id, x, r, s, t, pace) * quirk(p, id);
+      g.worn += yearOf(p, id, x, r, s, t, pace) * quirk(p, id) * part;
       if (g.worn >= 1) {
         g.worn = 1;
         g.crack = FIRST;
       }
       continue;
     }
-    if (g.hold > 0) g.hold--;
-    else g.crack *= Math.exp(growth(x[id], t) * pace);
+    if (g.hold > 0) g.hold -= part;
+    else g.crack *= Math.exp(growth(x[id], t) * pace * part);
     if (breaks(x[id] * luck, g.crack, t)) broke.push(id);
   }
   return broke;
@@ -220,7 +221,7 @@ export function wearYear(p, r, luck = 1, t = PLAIN, pace = 1) {
 // How worn the most tired joint is, 0 to 1. The paint and the wear bar show this. It doesn't say which joint.
 export const wornMost = (p) => Math.max(...IDS.map((id) => metal(p)[id].worn));
 export const hasKnownCrack = (p) => IDS.some((id) => metal(p)[id].crack > 0 && metal(p)[id].found);
-// How many more years this crack has on this route: [if the weather is bad, if it is kind]. 0 means it could go this year.
+// How many more years this crack has on this route: [if the weather is bad, if it is kind]. 0 means it could go on the next flight.
 export function crackYears(p, r, id, t = PLAIN, pace = 1) {
   const s = stats(p.d),
     x = strainOf(p, r, s)[id],
@@ -229,9 +230,9 @@ export function crackYears(p, r, id, t = PLAIN, pace = 1) {
     let mm = g.crack,
       hold = g.hold,
       y = 0;
-    for (; y < 30; y++) {
-      if (hold > 0) hold--;
-      else mm *= Math.exp(growth(x, t) * pace);
+    for (; y < 30; y += FLIGHT) {
+      if (hold > 0) hold -= FLIGHT;
+      else mm *= Math.exp(growth(x, t) * pace * FLIGHT);
       if (breaks(x * luck, mm, t)) break;
     }
     return y;

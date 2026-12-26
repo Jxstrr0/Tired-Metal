@@ -5,8 +5,8 @@ import { camera, strip } from './stage.js';
 import { cameraMoves } from './wake.js';
 import { app, lens, stage } from '../state.js';
 import * as THREE from 'three';
-import { covers } from '../ui/sheet.js';
-import { calm } from '../util.js';
+import { covers, coversSide } from '../ui/sheet.js';
+import { beside, calm } from '../util.js';
 
 const look = new THREE.Vector3();
 
@@ -17,11 +17,11 @@ const eye = new THREE.Vector3(-20, 8, 20);
 const covered = { left: 0, bottom: 0 };
 let placed = false;
 export function room(dt) {
-  const wide = innerWidth >= 900,
+  const wide = beside(),
     tall = covers(),
     k = !placed || calm ? 1 : 1 - Math.exp(-dt * 11);
   placed = true;
-  const left = (wide && tall ? 467 : 0) - covered.left,
+  const left = coversSide() - covered.left,
     bottom = (wide ? 0 : tall) - covered.bottom;
   covered.left += left * k;
   covered.bottom += bottom * k;
@@ -58,7 +58,7 @@ function drift(dt) {
 export function moveCamera(dt) {
   const W = innerWidth,
     H = innerHeight,
-    wide = W >= 900,
+    wide = beside(),
     sh = covers(),
     onMap = app.mode === 'map' || app.mode === 'year';
   const { left, bottom } = room(dt);

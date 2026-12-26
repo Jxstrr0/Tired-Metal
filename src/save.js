@@ -1,7 +1,7 @@
 // The saved game. It's kept in this browser, and in your Claude account too when the page has that (see cloud.js),
 // because iPhones sometimes clear what a page has stored.
 //
-// It only saves when a screen has settled, never halfway through a year: closing the game mid-year flies that year again.
+// It only saves when a screen has settled, never in the middle of a flight: closing the game then flies it again.
 // An older save still loads: completeGame and completeDesign fill in the gaps.
 import { cloudWorks, findCloudSave, flushCloud, releaseCloud, sendToCloud } from './cloud.js';
 import { completeDesign, completeGame, FIRST_DESIGN, forecast, newGame, place, ROUTES, stats } from './sim/index.js';

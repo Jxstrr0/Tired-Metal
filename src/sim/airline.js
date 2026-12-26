@@ -1,11 +1,12 @@
 // The saved airline: starting one, loading an old one, and buying planes.
 //
 //   year, cash        name    how much people trust you, 0 to 1
+//   spring            what this year's first flight brought, or null before it (year.js). Each year has two: spring and fall.
 //   planes            { id, d (its design), mk, built (year), route (a place id, or null when parked),
 //                       standby (parked on purpose), shop (the last year it had planned work),
 //                       tired (0 to 1, how worn it looks), metal (each joint, see fatigue.js),
-//                       looked and heard (the years you last looked it over, and last heard from its crew),
-//                       out (share of this year in the shop), worst (hardest storm, g),
+//                       looked and heard (when you last looked it over, and last heard from its crew: see when()),
+//                       out (how much of a year it still has to spend in the shop), worst (hardest storm, g),
 //                       young (years a refit took off its age) }
 //   nextId            the next plane's id. Ids are never reused.
 //   mk                how many designs you've built. Planes of one design share a mk.
@@ -23,15 +24,19 @@
 //   projects          families of planes and what you know about each, home: the one you're redesigning,
 //   sheet             a clean sheet you haven't built yet. See project.js.
 //   log               { year, net, people } for each year flown       seed   for the dice
+//   goals             what you've reached: { a goal's id: the year }. See goals.js.
 //   hall              every design you've flown, for the ending. See career.js.
+import { goodSpring, when } from './calendar.js';
 import { completeDesign, stats } from './design.js';
 import { metal } from './fatigue.js';
 import { START_CASH, START_YEAR } from './eras.js';
+import { reachGoals } from './goals.js';
 import { place } from './places.js';
 import { has } from './tech.js';
 
 export const newGame = () => ({
   year: START_YEAR,
+  spring: null,
   cash: START_CASH,
   planes: [],
   nextId: 1,
@@ -59,6 +64,7 @@ export const newGame = () => ({
   sheet: null,
   log: [],
   hall: [],
+  goals: {},
   seed: 7,
 });
 
@@ -71,7 +77,9 @@ export function completeGame(old) {
     d: completeDesign(p.d),
     route: place(p.route) ? p.route : null, // a place that's gone: park the plane
   }));
+  if (!goodSpring(game)) game.spring = null; // fly the whole year instead
   game.planes.forEach(metal); // so a game that was only looked at still matches its save
+  if (!old.goals && game.log.length) reachGoals(game, null, 1); // from before goals: already done, but nobody wrote down when
   return game;
 }
 
@@ -92,7 +100,7 @@ export function buy(game, d, n, mk) {
       built: game.year,
       route: null,
       tired: 0,
-      out: game.year > START_YEAR ? 0.3 : 0, // built during the year, so it misses some of it
+      out: when(game) > START_YEAR ? 0.3 : 0, // it takes a few months to build
     });
   }
 }

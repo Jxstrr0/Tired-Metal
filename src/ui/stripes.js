@@ -14,6 +14,9 @@ const mark = (at, look = 'limit') => `<i class="${look}" style="--l:${pc(at)}"><
 export const checkBar = ({ from, to, limit, was }) =>
   `<span class="gauge" style="--v:${pc(from)};--w:${pc(to)}">${was == null ? '' : mark(was, 'was')}${mark(limit)}</span>`;
 
+// How far along something is, on its own
+export const shareBar = (v) => `<span class="gauge" style="--v:${pc(v)};--w:${pc(v)}"></span>`;
+
 // ---- planes ----
 // A side-on picture of a plane. It's blank until there's time to take it.
 export const side = (p) => `<span class="side" ${pictureOf(p)}></span>`;

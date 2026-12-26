@@ -55,7 +55,6 @@ export function showRival(id) {
     <div class="row"><button id="back">Back</button></div>`,
   );
   onTap('#fast', () => {
-    app.route = id;
     const ask = { key: 'kmh', min: target(c), words: `${whole(target(c))} km/h` };
     redesign(`${name} does ${whole(c.s.kmh)} km/h here. Beat that and people come back to you.`, {
       place: id,

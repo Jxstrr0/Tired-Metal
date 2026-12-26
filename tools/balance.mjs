@@ -111,7 +111,10 @@ export function play(style, seed, log, until = sim.END_YEAR + 1) {
     retire(game, style);
     if (!((year - sim.START_YEAR) % (style.every || 1))) out.built += expand(game, style, spare);
 
-    const report = sim.flyYear(game);
+    out.broke += sim.fly(game).ev.length;
+    fixCracks(game, out); // halfway: mend what cracked. It saves up and buys once a year, because buying twice means smaller planes
+    sim.assign(game, true);
+    const report = sim.fly(game);
     out.broke += report.ev.length;
     if (LOOK.includes(year)) out.places[year] = shares(report.routes);
     if (report.called) out.called++;

@@ -90,10 +90,10 @@ const drift = (share) => {
   const k = share / MOST;
   return k < 0.3 ? -2 : k < 0.43 ? -1 : k > 0.57 ? 1 : 0;
 };
+export const placesFlown = (game) => new Set(game.planes.map((p) => p.route).filter((id) => id != null)).size;
 // They follow success. Fly to three places or fewer and they leave you alone; past that, they fight you for more of them.
 export const mostRivals = (game) => {
-  const flown = new Set(game.planes.map((p) => p.route).filter((id) => id != null)).size;
-  return Math.max(0, Math.floor((flown - 2) * 0.6));
+  return Math.max(0, Math.floor((placesFlown(game) - 2) * 0.6));
 };
 const stockSpeed = (who, year) => Math.round(market(null, year).usual * RIVALS[who].speed);
 export const arrive = (game, who, id, from, more = {}) => {

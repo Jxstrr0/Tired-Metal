@@ -30,7 +30,7 @@ export function showPull() {
       : "It can't stay up on one engine. Now the wings";
   show(
     'pull',
-    `<h2>${title}</h2>${pullBar({ top, red: lo, storm: f.st }, `<span>Storms here reach ${f.st.toFixed(1)} g</span><span class="bad">Might break in the red</span>`)}<button class="go" id="hold">Hold to pull harder</button><div class="row">${f.cut ? '' : '<button id="cut">Cut an engine</button>'}<button id="land">Land it</button></div>`,
+    `<h2>${title}</h2>${app.tries < 2 ? '<p>1 g is level flight. At 2 g, everything on board weighs twice as much.</p>' : ''}${pullBar({ top, red: lo, storm: f.st }, `<span>Storms here reach ${f.st.toFixed(1)} g</span><span class="bad">Might break in the red</span>`)}<button class="go" id="hold">Hold to pull harder</button><div class="row">${f.cut ? '' : '<button id="cut">Cut an engine</button>'}<button id="land">Land it</button></div>`,
     'pull',
   );
   onTap('#cut', cutEngine);

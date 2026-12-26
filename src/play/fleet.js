@@ -5,12 +5,13 @@ import { cut } from './cut.js';
 import { camera } from './stage.js';
 import { app, stage } from '../state.js';
 import * as THREE from 'three';
-import { climbs, covers, say, tags } from '../ui/sheet.js';
-import { clamp, lerp } from '../util.js';
+import { climbs, covers, coversSide, say, tags } from '../ui/sheet.js';
+import { beside, clamp, lerp } from '../util.js';
 import { makeMap } from '../view/map.js';
 import { buildLittlePlane } from '../view/plane/little.js';
 
 export let fleet = [];
+export const FLIGHT_TIME = 4; // seconds on the map for one flight, which is half a year
 
 export function goToMap() {
   cut();
@@ -82,7 +83,7 @@ export function placeFleet(dt, going) {
         b = r.map,
         len = Math.hypot(a[0] - b[0], a[1] - b[1]),
         sp = (((sim.stats(f.p.d).kmh / 450) * 8.5) / len) * 0.5;
-      f.ph += dt * sp * ((f.p.out || 0) > app.clock / 6.5 ? 0.0 : 1);
+      f.ph += dt * sp * (sim.awayFor(f.p) > app.clock / FLIGHT_TIME ? 0.0 : 1);
       let k = f.ph % 2,
         back = k > 1;
       k = back ? 2 - k : k;
@@ -115,12 +116,13 @@ const ASIDE = [0, -26, 52, 78, -52];
 const v = new THREE.Vector3();
 function placeTags() {
   const taken = [],
-    floor = innerWidth < 900 ? innerHeight - covers() : innerHeight;
+    side = coversSide(),
+    floor = beside() ? innerHeight : innerHeight - covers();
   for (const e of tags.children) {
     const c = (sim.place(e.dataset.place) || sim.HOME).map;
     v.set(c[0], 2.6, c[1] - 1.2).project(camera);
     e.half ??= e.offsetWidth / 2;
-    const x = clamp(((v.x + 1) / 2) * innerWidth, e.half + 6, innerWidth - e.half - 6),
+    const x = clamp(((v.x + 1) / 2) * innerWidth, side + e.half + 6, innerWidth - e.half - 6),
       y = Math.max(((1 - v.y) / 2) * innerHeight, 90),
       hidden = Math.abs(v.x) > 1 || ((1 - v.y) / 2) * innerHeight < 58 || y > floor - climbs(x - e.half) - 6,
       clear = (dy) =>
