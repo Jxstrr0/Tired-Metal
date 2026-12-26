@@ -139,6 +139,14 @@ export function crash() {
   for (let i = 0; i < 7; i++) tone({ f: any(2600, 5200), v: 0.03, dur: any(0.08, 0.25), when: any(0.15, 1.1) }); // glass
 }
 
+// Tires meeting the strip: a chirp as they start to turn, and a thump up the legs. k: 0 to 1, how hard.
+export function touchdown(k) {
+  if (!ok()) return;
+  for (const when of [0, 0.06]) burst({ type: 'bandpass', f: 1500, to: 900, q: 6, v: 0.35 + 0.3 * k, dur: 0.16, when });
+  tone({ f: 120, to: 45, v: 0.4 + 0.6 * k, dur: 0.22 });
+  clang(240, 0.05 * k, 0.2, 0.03);
+}
+
 // A tire bursting
 export function pop() {
   if (!ok()) return;

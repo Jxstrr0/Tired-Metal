@@ -10,6 +10,7 @@ import { redesign } from './bench.js';
 import { betterVersions, bindVersions } from './cracks.js';
 import { bindFixes, findFixes, fixButtons } from './lesson.js';
 import { cutEngine } from '../play/flight.js';
+import { airborne } from '../play/physics/air.js';
 import { track } from '../site/analytics.js';
 import { app, lens } from '../state.js';
 import * as THREE from 'three';
@@ -73,6 +74,9 @@ function showBroken(e) {
 }
 const brokenText = (e) =>
   `A crack nobody fixed gave out at ${e.r.name}. Everyone walked away. The repair costs ${money(e.bill)}, and fewer people want to fly with you.`;
+// All that a flight keeps from the one before: the money you had, for the counter at the top
+const counter = () => ({ cash: app.flight.cash, run: app.flight.run });
+
 // An engine quit, and the other one couldn't hold it up.
 function startQuit(e) {
   e.shown = true;
@@ -83,19 +87,11 @@ function startQuit(e) {
   setPlane(e.p.d, e.p.mk, e.p.tired);
   app.plane.gearUp(0);
   app.flight = {
-    ...app.flight,
+    ...counter(),
     ...{ d: e.p.d, r: e.r, s: sim.stats(e.p.d), ev: e, service: true },
-    ...{
-      head: 0.4,
-      bank: 0,
-      pos: new THREE.Vector3(-300, 90, -200),
-      vfly: 80,
-      g: 1,
-      torn: false,
-      smoke: 0,
-      last: null,
-    },
+    ...{ head: 0.4, bank: 0, pos: new THREE.Vector3(-300, 90, -200) },
   };
+  airborne(app.flight);
   cutEngine();
   lens.snap = true;
   hud.innerHTML = '';
@@ -129,7 +125,7 @@ export function startStorm(e) {
   strip.weather(true);
   app.plane.gearUp(0);
   app.flight = {
-    ...app.flight,
+    ...counter(),
     d,
     r: e.r,
     s: sim.stats(d),
@@ -140,11 +136,8 @@ export function startStorm(e) {
     head: 0.4,
     bank: 0,
     pos: new THREE.Vector3(-400, 160, -300),
-    vfly: 80,
-    g: 1,
-    torn: false,
-    last: null,
   };
+  airborne(app.flight);
   app.clock = 0;
   lens.snap = true;
   sound.thunder();
