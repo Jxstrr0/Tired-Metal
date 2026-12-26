@@ -113,7 +113,9 @@ export function engineering(S, d) {
     price = stats({ ...d, off: undefined }).price,
     a = f?.last;
   if (!S.projects?.some((f) => f.first)) return 0; // your savings already paid for the first one
-  if (!a) return 0.5 + 0.22 * price;
+  const sheet = 0.5 + 0.22 * price, // a clean sheet
+    small = Math.min(1, (0.03 * price ** 2) / sheet); // a small plane is quick to draw: this is 1 from about $9M a plane
+  if (!a) return sheet * small;
   const moved = (k, w) => Math.abs(d[k] / a[k] - 1) * w,
     other = (k, w) => ((d[k] || '') === (a[k] || '') ? 0 : w);
   const work =
@@ -130,8 +132,11 @@ export function engineering(S, d) {
     other('radar', 0.02) +
     other('sensors', 0.02) +
     (!!d.fat === !!a.fat ? 0 : 0.02);
-  return work ? 0.05 + price * Math.min(0.2, work) : 0;
+  return work ? 0.05 + price * Math.min(0.2, work) * small : 0;
 }
+// What a wrecked test plane costs, in $M. Nothing while you own no planes, or crashing could use up all the money before
+// there's any way to earn more.
+export const testCost = (S, d) => (S.planes.length ? Math.max(0.2, stats(d).price * 0.04) : 0);
 // Call when planes of this design are actually built
 export function built(S, d) {
   const f = familyOf(S, d);

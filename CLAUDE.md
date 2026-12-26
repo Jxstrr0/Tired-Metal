@@ -47,6 +47,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `sim/rivals.js`, `screens/rival.js` | the other airlines: who comes where, and the share of the crowd each takes | rivals |
 | `sim/sales.js`, `screens/order.js` | rivals asking for planes, selling them your designs, and what happens if those crack | rivals |
 | `sim/goals.js`, `screens/goals.js` | what to aim for next, what's been reached, and what an airline is called by its worth | the build thread; any subject can add a goal |
+| `sim/step.js` | the next step for an airline with one or two planes, and what it takes to start at a place | airline management |
 | `sim/desk.js`, `screens/upkeep.js` | the three things that most need the player this year; every plane that needs work, in one place | airline management; any subject can add a line |
 | `sim/wear.js`, `sim/fatigue.js` | storms; the six joints that crack, why, and how fast | metal fatigue |
 | `sim/finding.js`, `sim/repairs.js` | who knows about which crack; drill, patch, rebuild | metal fatigue |
@@ -192,6 +193,15 @@ money go? Planes and Money, one tap from the airline screen, answer them. Keep i
   out the whole airline before and after. `placeValue()` is only a quick guide for sending planes out by themselves: it misses who covers for whom.
 - A new running cost: a line in `costs` in `yearAhead()`, and the same money in `pay()` (`sim/year.js`). If it has a why, add a line to `NOTES` (`screens/bank.js`).
 - **Taking money for anything else** goes through `spend(game, what, amount)` (`sim/spent.js`), so the Money screen can say where it went. Never `game.cash -=`.
+- **The small airline grant** (`grant()`, `sim/manage.js`): 40% of the first $3M a year in tickets, fading to nothing at $12M. It's what makes the first years quick
+  and lets a struggling airline climb back, without making good airlines richer later. To speed up the start, change that and not fares or starting cash.
+  Drawing small planes is cheap for the same reason (`engineering()`), and crashed test planes are free while you own no planes (`testCost()`).
+- When one plane is just out of reach, the Build screen offers to borrow the rest, if the bank would lend it.
+- **A tiny airline always has a next step** (Kelbo, 26 Dec 2026, stuck in 1990 with one plane). With one or two planes, `nextStep()` (`sim/step.js`) stands in
+  the goal's place: move a plane, buy another, or design a small one, with the price, the gain and how long to save. It stays out of `desk()`, because buying isn't upkeep.
+- **A new place is a chance, not a tease** (Kelbo, same day). Each empty place says which plane of yours can go, or what a small new one costs in all (`startAt()`).
+  Building a plane for a place that isn't open yet opens it on the same bill. After adding a place, check that `PLAIN` in `sim/step.js` has a small plane that can fly there, if one should.
+- `creditFor(game, d)` (`sim/bank.js`) is what the bank lends toward one more plane. Up to three planes and no loan, it counts the new plane too.
 - One plane on a list is `planeRow(b)` (`screens/fleet.js`), and `mkNames(planes)` names several. Always say where a plane flies beside its name.
 - `showPlane(id, list)`: `list` goes back to the list it was picked from, lined up and scrolled as it was.
 
@@ -354,6 +364,8 @@ Call `show(camera)` before drawing it: it hides the walls you're looking through
 - `node --test tests/*.test.mjs` for the rules.
 - `node tools/balance.mjs` plays whole airlines in six styles, and `node tools/balance.mjs planes 1994` shows the best plane
   for each place that year and what each tech item is worth.
+- `node tools/newcomer.mjs` plays the first 15 years the way a new player might, mistakes and all, and says how long they wait for each new thing. Run it
+  after changing prices or money: the third plane should come by about 1982 and the fifth by about 1987. `UNTIL=2026` plays to the end.
 - `node tools/places.mjs` finds the best plane for each place and tries it everywhere else, with every invention switched on.
   Run it after changing a place, a design rule or the money (about 20 seconds).
 - `node tools/studio.mjs shots.json /tmp/pictures` photographs any design from any angle: bent, worn, broken or `far`.

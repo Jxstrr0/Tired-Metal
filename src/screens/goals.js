@@ -13,6 +13,10 @@ export function goalLine() {
   return `<button class="goal" id="goal"><span><small>Next goal</small><b>${goal.ask}</b></span><small>${words}</small>${words ? shareBar(share) : ''}</button>`;
 }
 
+// What a tiny airline could do next. It stands in the goal's place until there are three planes (sim/step.js)
+export const stepLine = (step) =>
+  `<button class="goal step" id="step"><span><small>Next step</small><b>${step.title}</b></span><small>${step.words}</small>${step.share == null ? '' : shareBar(step.share)}</button>`;
+
 export function showGoals() {
   const { game } = app,
     done = sim.GOALS.filter((g) => game.goals[g.id]).sort((a, b) => game.goals[b.id] - game.goals[a.id]),

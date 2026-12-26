@@ -4,6 +4,7 @@ import * as sound from '../sound.js';
 import { save } from '../save.js';
 import { showAirline } from './airline.js';
 import { showBench } from './bench.js';
+import { showEnd } from './end.js';
 import { showModel } from './factory.js';
 import { mkNames } from './fleet.js';
 import { bindFixes, findFixes, fixButtons } from './lesson.js';
@@ -22,15 +23,24 @@ export const names = (rs) =>
 // `picked` holds the old planes going in as part payment. Nothing is picked until you pick it, and leaving forgets it.
 // `again` is a design from the shelf (sim/shelf.js), when you're ordering more of it. Without one it's what's on the drawing board.
 export function showBuild({ again, picked = new Set() } = {}) {
-  const { game } = app,
-    design = again?.d ?? app.design,
+  const { game } = app;
+  if (sim.broke(game)) return showEnd(true); // no planes, and not enough for even the smallest
+  const design = again?.d ?? app.design,
     price = sim.drawnPrice(design),
     all = (n) => sim.unitPrice(game, design, n) * n,
     work = again ? 0 : sim.engineering(game, design),
-    { sure, maybe } = sim.reach(game, design, sim.openPlaces(game)),
+    // designed for a place you haven't opened yet? Then opening it is part of the bill
+    target = sim.place(app.route),
+    opening = !again && target && !sim.isOpen(game, target) && sim.canOpen(game, target) ? target : null,
+    { sure, maybe } = sim.reach(game, design, [...sim.openPlaces(game), ...(opening ? [opening] : [])]),
+    pays = opening && [...sure, ...maybe].includes(opening) ? opening.setup : 0,
     gain = worth(picked),
-    purse = game.cash + gain - work,
+    purse = game.cash + gain - work - pays,
     max = Math.min(sim.roomLeft(game) + picked.size, Math.floor(purse / price + 1e-6));
+  // Not quite enough? The bank may lend the rest, against the planes you have and the new one.
+  const gap = price - purse,
+    lend = max < 1 && gap > 0 && !picked.size && sim.roomLeft(game) > 0 && gap <= sim.creditFor(game, design) ? gap : 0;
+  const extras = pays ? ` with ${work ? 'the engineering and ' : ''}opening ${opening.name}` : work ? ' with the engineering' : '';
   const why =
     (again && sim.blocked(game, design)) ||
     (!sure.length && !maybe.length
@@ -38,7 +48,7 @@ export function showBuild({ again, picked = new Set() } = {}) {
       : sim.roomLeft(game) + picked.size < 1
         ? 'Your hangar is full. Sell a plane, trade one in, or build another hangar.'
         : max < 1
-          ? `One costs ${money(price + work)}${work ? ' with the engineering' : ''} and you have ${money(game.cash + gain)}${picked.size ? ' with the trade-in' : ''}. ${again ? 'Fly' : 'Make it cheaper, or fly'} another year first.`
+          ? `One costs ${money(price + work + pays)}${extras} and you have ${money(game.cash + gain)}${picked.size ? ' with the trade-in' : ''}. ${game.planes.length ? `${again ? 'Fly' : 'Make it cheaper, or fly'} another year first${lend ? ', or borrow the rest' : ''}` : 'Make it cheaper'}.`
           : '');
   const where = [
     sure.length && `It can fly to ${names(sure)}.`,
@@ -47,6 +57,7 @@ export function showBuild({ again, picked = new Set() } = {}) {
   const [low, high] = again ? [0, 0] : sim.known(game, design).strong;
   const about = [
     `Each one costs ${money(price)}${work ? `, plus ${money(work)} once to engineer it` : ''}.`,
+    pays && `Opening ${opening.name} adds ${money(pays)}.`,
     ...where,
     high - low > 0.2 && 'You never tested the wings.',
   ].filter(Boolean);
@@ -57,26 +68,33 @@ export function showBuild({ again, picked = new Set() } = {}) {
     : 'Trade in old planes<small>Only the ones you pick. The rest keep flying.</small>';
   show(
     'build',
-    `<h1>${why ? 'Not yet' : again ? `How many more ${sim.planeName(again)}?` : 'How many?'}</h1><p>${why || about.join(' ')}</p>
-    ${why ? '' : counts.map((n) => `<button class="opt" data-n="${n}">${plural(n, 'plane')}<small>${money(all(n) + work)}, leaves ${money(purse - all(n))}</small></button>`).join('')}
+    `<h1>${why ? 'Not yet' : again ? `How many more ${sim.planeName(again)}?` : 'How many?'}</h1><p>${why ? [why, ...(lend ? where : [])].filter(Boolean).join(' ') : about.join(' ')}</p>
+    ${why ? '' : counts.map((n) => `<button class="opt" data-n="${n}">${plural(n, 'plane')}<small>${money(all(n) + work + pays)}, leaves ${money(purse - all(n))}</small></button>`).join('')}
+    ${lend && (sure.length || maybe.length) ? `<button class="opt" id="lend">Borrow ${money(lend)} and build one<small>The bank charges ${Math.round(sim.rate(game) * 100)}% a year, about ${money(lend * sim.rate(game))}. Pay it back from Money.</small></button>` : ''}
     ${game.planes.length ? `<h2 class="sub">Part payment, if you like</h2><button class="opt ${picked.size ? 'on' : ''}" id="tr">${trade}</button>` : ''}
     <div class="row"><button id="no">${again ? 'Back' : 'Back to the plane'}</button></div>`,
   );
   onTap('#tr', () => showTradeIn(picked, again));
   onTap('#no', () => (again ? showModel(again.mk) : showBench()));
-  onTap('[data-n]', (b) => {
+  const order = (n) => {
     for (const p of picked) sim.sell(game, p);
     const mk = again?.mk ?? ++game.mk;
     sim.spend(game, sim.DRAWING, work);
-    sim.buy(game, design, +b.dataset.n, mk);
+    if (pays) sim.openPlace(game, opening);
+    sim.buy(game, design, n, mk);
     if (!again) {
       sim.shelve(game, design, mk);
       sim.built(game, design);
       game.home = design.fam;
       app.brief = null;
     }
-    track('planes_built', { count: +b.dataset.n, design: mk, year: game.year, seats: design.seats });
+    track('planes_built', { count: n, design: mk, year: game.year, seats: design.seats });
     deliver(design, maybe);
+  };
+  onTap('[data-n]', (b) => order(+b.dataset.n));
+  onTap('#lend', () => {
+    sim.borrow(game, lend + 1e-6, Infinity); // a hair more, so rounding can't leave it short
+    order(1);
   });
 }
 const worth = (planes) => [...planes].reduce((a, p) => a + sim.saleValue(app.game, p), 0);

@@ -29,7 +29,7 @@ test('the planes add up to the routes, and every cost to what is left', () => {
   assert.ok(books[3].income > 0, 'a standby should be credited for stepping in');
   // the same sum as the money that really comes in, before any storm
   const over = sim.overheads(game, sim.forecast(game));
-  near(sim.expected(game), sim.routeProfit(game) - over.office - over.parked - over.types - sim.interest(game) + 0.8 - 1, 'the year ahead');
+  near(sim.expected(game), sim.routeProfit(game) - over.office - over.parked - over.types - sim.interest(game) + 0.8 - 1 + sim.grant(sim.forecast(game)), 'the year ahead');
 });
 test('moving a plane says what the whole airline gains, even when it was covering for another', () => {
   const game = airline([plane('river', { out: 0.5 }), plane(null, { standby: true })]),
@@ -55,4 +55,34 @@ test('money spent is written down for this year and the last', () => {
   assert.deepEqual(Object.keys(game.spent), ['1990']);
   assert.deepEqual(sim.completeGame({ ...game, spent: { 1990: { x: 'lots' } } }).spent, {});
   assert.deepEqual(sim.completeGame({ year: 1990 }).spent, {});
+});
+
+test('the grant carries a small airline, fades as it grows, and is gone for a big one', () => {
+  const sells = (income) => sim.grant([{ income }]);
+  assert.equal(sells(0), 0);
+  assert.ok(sells(2) > 0.7 && sells(3) > sells(2));
+  assert.ok(sells(8) < sells(3) && sells(8) > 0);
+  assert.equal(sells(12), 0);
+  assert.equal(sells(90), 0);
+  for (let v = 0; v < 15; v += 0.5) assert.ok(v + 0.5 + sells(v + 0.5) > v + sells(v) + 0.4, 'selling more tickets should always leave you with more');
+  near(sim.grant([{ income: 1 }], sim.FLIGHT) * 2, sells(2), 'half a year brings half of it');
+});
+test('crashing test planes can never leave you with no way to start', () => {
+  const game = sim.newGame();
+  assert.equal(sim.testCost(game, GOOD), 0);
+  sim.buy(game, GOOD, 1, 1);
+  assert.ok(sim.testCost(game, GOOD) > 0);
+  assert.equal(sim.completeGame({ year: 1980, cash: 0.3 }).cash, sim.START_CASH, 'an airline that got stuck gets its money back');
+  assert.equal(sim.completeGame({ year: 1981, cash: 0.3, mk: 1, log: [{ year: 1980, net: 1, people: 1 }] }).cash, 0.3);
+  assert.equal(sim.broke(sim.newGame()), false);
+  assert.equal(sim.broke({ ...sim.newGame(), cash: 1 }), true, 'no planes and too little for any is the end');
+});
+test('drawing a small plane costs far less than a big one, and a new version less than a clean sheet', () => {
+  const game = sim.newGame(),
+    d = sim.joinFamily(game, GOOD);
+  sim.built(game, d);
+  const cost = (change) => sim.engineering(game, sim.joinFamily(game, { ...d, ...change }, game.projects[0]));
+  assert.ok(cost({ seats: 14 }) < 0.5);
+  assert.ok(cost({ seats: 100, hp: 4000, span: 32 }) > 3);
+  assert.ok(cost({ seats: 28, span: 27 }) < cost({ seats: 40 }));
 });

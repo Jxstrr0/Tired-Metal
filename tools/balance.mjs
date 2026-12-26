@@ -22,6 +22,7 @@ const SERVICE = process.env.SERVICE === 'on'; // new metal for every plane that'
 const noRivals = process.env.RIVALS === 'off'; // to see what rivals do to the money
 let dice = 1;
 const rand = () => (dice = (dice * 16807) % 2147483647) / 2147483647;
+export const reseed = (seed) => (dice = seed);
 const pick = (list) => list[Math.floor(rand() * list.length)];
 const clamp = (v, [lo, hi]) => Math.max(lo, Math.min(hi, v));
 const sum = (list) => list.reduce((a, x) => a + x, 0);

@@ -20,6 +20,7 @@
 //            The rich places down south grow slowly, so they never crowd out the small ones up north. Before changing one,
 //            run tools/balance.mjs: no place should make more than about a third of the money.
 // opens = the first year you can go there, setup = what it costs to start ($ millions), map = its spot on the map.
+// was = an earlier first year from an older version of the game, so an airline that had already paid to start there keeps flying.
 export const PLACES = [
   {
     id: 'gravel',
@@ -96,7 +97,8 @@ export const PLACES = [
     what: 'Mountain town',
     people: ['lodge', 'clinic'],
     map: [-20, 6],
-    opens: 1983,
+    opens: 1987,
+    was: 1983,
     setup: 0.8,
     dist: 520,
     strip: 900,
@@ -132,7 +134,7 @@ export const PLACES = [
     what: 'Fishing island',
     people: ['clinic', 'lodge'],
     map: [-21, 21],
-    opens: 1987,
+    opens: 1983,
     setup: 0.6,
     dist: 600,
     strip: 950,
@@ -252,7 +254,7 @@ export const ROUTES = PLACES;
 export const HOME = { id: 'home', name: 'Home', map: [-1.5, 10] };
 export const place = (id) => PLACES.find((p) => p.id === id);
 // The places this airline may fly to: their year has come, and the setup is paid (game.open holds the ids of those that cost something).
-export const isOpen = (game, r) => r.opens <= game.year && (!r.setup || (game.open || []).includes(r.id));
+export const isOpen = (game, r) => ((r.setup && r.was) || r.opens) <= game.year && (!r.setup || (game.open || []).includes(r.id));
 export const openPlaces = (game) => PLACES.filter((r) => isOpen(game, r));
 
 // ---- the ground and the air there ----

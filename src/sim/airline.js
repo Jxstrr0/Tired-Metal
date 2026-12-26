@@ -84,6 +84,7 @@ export function completeGame(old) {
   }));
   if (!goodSpring(game)) game.spring = null; // fly the whole year instead
   if (!goodSpent(game.spent)) game.spent = {};
+  if (!game.mk && !game.log.length) game.cash = Math.max(game.cash, START_CASH); // from when test planes cost money before you had a real one
   game.planes.forEach(metal); // so a game that was only looked at still matches its save
   if (!old.goals && game.log.length) reachGoals(game, null, 1); // from before goals: already done, but nobody wrote down when
   return game;

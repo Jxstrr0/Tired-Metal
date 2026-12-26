@@ -7,9 +7,9 @@ import { showBank } from './bank.js';
 import { showNextCard } from './cards.js';
 import { showDeal } from './deal.js';
 import { showEnd } from './end.js';
-import { bindSides, sides } from './factory.js';
+import { bindSides, showModel, sides } from './factory.js';
 import { mkNames, showFleet } from './fleet.js';
-import { goalLine, showGoals } from './goals.js';
+import { goalLine, showGoals, stepLine } from './goals.js';
 import { showPlace } from './place.js';
 import { showPlane } from './plane.js';
 import { showRival } from './rival.js';
@@ -21,11 +21,12 @@ import { icon } from '../ui/icons.js';
 import { onTap, show } from '../ui/sheet.js';
 import { money, whole } from '../util.js';
 
-// Where each line of the "needs you" list goes when it's tapped
+// Where each line of the "needs you" list, and the next step, goes when it's tapped
 const GO = {
   bank: showBank,
   deal: showDeal,
   fleet: showFleet,
+  model: showModel,
   place: showPlace,
   plane: showPlane,
   rival: showRival,
@@ -46,12 +47,13 @@ export function showAirline() {
   const grounded = sim.planeBooks(game, lines).filter((b) => !b.r);
   const others = sim.prospects(game, lines);
   const next = sim.expected(game);
+  const step = sim.nextStep(game);
   const first = game.mk && !game.log.length && !sim.isFall(game);
   show(
     'air',
     `${sides('air')}${first ? `<p class="lead">Your planes are on the routes that suit them. Tap a route to change it. You have until ${sim.END_YEAR} to build the best airline you can.</p>` : halfway()}
     ${needs.length ? `<div class="needs">${needs.map((n, i) => `<button class="need ${n.offer ? 'offer' : n.rank >= 60 ? 'now' : ''}" data-need="${i}">${n.title}${i ? '' : `<small>${n.words}</small>`}</button>`).join('')}</div>` : ''}
-    ${goalLine()}
+    ${step ? stepLine(step) : goalLine()}
     ${flown.map(flownRow).join('')}
     ${grounded.length ? groundRow(grounded) : ''}
     ${others.map(emptyRow).join('')}
@@ -63,6 +65,7 @@ export function showAirline() {
   });
   bindSides();
   onTap('#goal', showGoals);
+  onTap('#step', () => GO[step.go[0]](step.go[1]));
   onTap('[data-place]', (b) => showPlace(b.dataset.place));
   onTap('#fleet, #ground', () => showFleet());
   onTap('#bank', () => showBank());
@@ -101,6 +104,8 @@ function groundRow(books) {
 function emptyRow(t) {
   const open = sim.isOpen(app.game, t.r),
     people = `${whole(t.want)} people a day`,
+    { p, cost } = sim.startAt(app.game, t.r),
+    how = p ? `${sim.planeName(p)} can fly there` : `needs a new plane${cost ? `, near ${money(cost)} in all` : ''}`,
     rival = t.rival && sim.rivalOf(sim.rivalAt(app.game, t.r.id)).name;
-  return `<button class="place empty" data-place="${t.r.id}"><b>${t.r.name}</b><b>${open ? '' : `${money(t.r.setup)} to open`}</b><small>${people} ${rival ? `want to go, after ${rival}` : open ? 'have no flight' : 'want to go'}</small></button>`;
+  return `<button class="place empty" data-place="${t.r.id}"><b>${t.r.name}</b><b>${open ? '' : `${money(t.r.setup)} to open`}</b><small>${people}${rival ? `, after ${rival}` : ''}</small><small></small><small>${how[0].toUpperCase() + how.slice(1)}</small></button>`;
 }
