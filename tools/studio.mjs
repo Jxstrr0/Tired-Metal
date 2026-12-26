@@ -4,6 +4,7 @@
 //   w, h      picture size                    mk, tired      which model, and how worn from 0 to 1
 //   at        the id of a spot to look at     look           [x, y, z] to look at instead
 //   air, gear, flaps, spin, bend, stress      how it's flying
+//   steer     { pitch, roll, yaw }, -1 to 1   where the pilot holds the controls
 //   snap, crash                               break a wing or the body
 //   far       a simpler plane                 little         the tiny one on the map
 //   marks     show every spot
