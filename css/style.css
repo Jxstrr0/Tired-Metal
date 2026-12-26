@@ -58,12 +58,17 @@ body {
   touch-action: none; /* the page never moves or zooms. What scrolls says so itself. See ui/gestures.js */
   overscroll-behavior: none;
 }
+html.indoors,
+.indoors body {
+  background: #1b0a14; /* the top of the start page */
+}
 canvas {
   position: fixed;
   inset: 0;
   width: 100%;
   height: 100%;
   display: block;
+  background: #000; /* the soft edges of grass and trees are a little see-through, and nothing pale may show behind them */
   touch-action: none;
 }
 h1,

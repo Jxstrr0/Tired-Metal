@@ -43,6 +43,7 @@ export class Builder {
     this.row = [];
     this.col = [];
     this.round = []; // [first corner, last corner, x, z]: what's a tube around (x, z), so it's shaded smoothly
+    this.faces = []; // [first corner, six directions]: a facet that knows which way it faces
     this.planted = []; // trees that go with the buildings, six numbers each, see treeCards()
     this.deep = 0; // in a big city, how many metres up it takes to get out of the other buildings' shade
   }
@@ -211,6 +212,19 @@ export class Builder {
     geo.dispose();
     return this;
   }
+  // One four-sided piece of something smooth. corners: in the world, going around with its outside toward you.
+  // faces: which way the surface looks at each corner, or nothing for a flat piece.
+  facet([p, q, r, s], colour, faces) {
+    if (faces) this.faces.push([this.pos.length / 3, [0, 1, 2, 0, 2, 3].map((i) => faces[i])]);
+    this.pos.push(...p, ...q, ...r, ...p, ...r, ...s);
+    const { r: R, g: G, b: B } = colourOf(colour),
+      row = rowOf('plaster');
+    for (let i = 0; i < 6; i++) {
+      this.uv.push(0.031, 0.5);
+      this.row.push(row);
+      this.col.push(R, G, B);
+    }
+  }
   box(w, h, d, colour, x, z, y = 0, turn = 0) {
     return this.add(new T.BoxGeometry(w, h, d), colour, x, y + h / 2, z, turn);
   }
@@ -247,6 +261,7 @@ export class Builder {
           k = Math.sqrt(1 - up * up) / (Math.hypot(a, c) || 1);
         nor.setXYZ(i, a * k, up, c * k);
       }
+    for (const [from, six] of this.faces) six.forEach((n, i) => nor.setXYZ(from + i, ...n));
     const m = new T.Mesh(g, material);
     m.receiveShadow = true;
     return m;

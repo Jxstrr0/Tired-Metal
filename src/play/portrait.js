@@ -8,9 +8,9 @@ import { daylight } from '../view/light.js';
 import { renderer } from './stage.js';
 import { drawRate, sinceTouch } from './wake.js';
 
-const W = 300, // sharp enough for a phone, and about 25 KB each
-  H = 120,
-  FINE = 2, // photographed at twice the size, then shrunk, which smooths the edges
+const W = 480, // the biggest one is 160 points wide, and an iPhone has 3 dots a point. About 50 KB each
+  H = 192,
+  FINE = 1.5, // photographed bigger than that, then shrunk, which smooths the edges
   MOST = 40; // pictures kept. After that the oldest goes
 const taken = new Map(), // picture addresses, by the plane they show
   wanted = new Map(); // planes waiting for theirs

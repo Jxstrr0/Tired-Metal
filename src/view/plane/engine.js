@@ -48,9 +48,9 @@ export function blurDisc() {
     // aInk: blades, tip start, darkness
     fragmentShader: `varying vec2 vQ; varying vec3 vK;
       void main(){ float r = length(vQ), a = atan(vQ.y, vQ.x), b = pow(.5 + .5 * cos(a * vK.x), 3.);
-        float tip = smoothstep(vK.y, vK.y + .02, r), e = 1. - smoothstep(.985, 1., r), i = smoothstep(.13, .2, r);
+        float tip = smoothstep(vK.y - .03, vK.y + .05, r), e = 1. - smoothstep(.985, 1., r), i = smoothstep(.13, .2, r);
         vec3 c = mix(vec3(.05, .055, .065), vec3(.95, .82, .45), tip);
-        gl_FragColor = vec4(c, (.10 + .22 * b + tip * .22) * e * i * vK.z);
+        gl_FragColor = vec4(c, (.10 + .22 * b + tip * .07) * e * i * vK.z);
         #include <colorspace_fragment>
       }`,
   }));

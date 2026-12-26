@@ -14,6 +14,7 @@ import { camera, setPlane, strip } from './stage.js';
 const DRIFT = 0.07; // radians, the slow walk from side to side
 const TURN = 0.5; // radians, how far a thumb can turn the view before it meets a wall
 const ROOF = 1.36; // radians from straight up, as high as it can go
+const MARGIN = 1.08; // room left beside the wings when they're turned to face you
 const PICTURES = ['hangar', 'hangar-floor', 'hangar-around'].map((name) => `textures/world/${name}.webp`);
 const PATIENCE = 8000; // ms. With no signal the still goes anyway, and there's a plain dark hall
 const FADE = 500; // ms, as in css/menu.css
@@ -72,7 +73,7 @@ export function leaveStart() {
   hall.dispose();
   strip.indoors(false);
   hall = start.scene = null;
-  Object.assign(lens, { orbit: 2.35, tilt: 0.2 }); // where the design screen looks from
+  Object.assign(lens, { orbit: 0.62, tilt: 0.12 }); // where the design screen looks from
 }
 
 const size = () => Math.max(app.plane.span, app.plane.L);
@@ -89,6 +90,7 @@ export function startTick(dt) {
   spot.setFromVector3(from.subVectors(view.eye, look));
   spot.theta -= lens.orbit + Math.sin(app.clock * 0.16) * DRIFT;
   spot.phi = clamp(spot.phi - Math.max(0, lens.tilt - 0.04), ROOF, spot.phi);
+  spot.radius += stepBack(spot, view.fov, W / H) * THREE.MathUtils.smoothstep(Math.abs(lens.orbit), 0, TURN * 0.7); // none at rest, to match the still
   camera.position.setFromSpherical(spot).add(look);
   camera.lookAt(look);
   camera.aspect = W / H;
@@ -99,6 +101,19 @@ export function startTick(dt) {
   if (!still) slide = slide.map((at, i) => (calm ? to[i] : at + (to[i] - at) * (1 - Math.exp(-dt * 2.5))));
   camera.setViewOffset(W, H, -slide[0], -slide[1], W, H);
   hall.show(camera);
+}
+
+// How much farther off the camera has to be to get both wingtips, the nose and the tail in
+function stepBack({ theta, radius }, fov, aspect) {
+  const { span, L } = app.plane,
+    half = (Math.tan((fov * Math.PI) / 360) * aspect) / MARGIN;
+  let more = 0;
+  for (const [x, z] of [[L / 2, 0], [-L / 2, 0], [0, span / 2], [0, -span / 2]]) {
+    const across = Math.abs(x * Math.cos(theta) - z * Math.sin(theta)),
+      closer = x * Math.sin(theta) + z * Math.cos(theta);
+    more = Math.max(more, across / half + closer - radius);
+  }
+  return more;
 }
 
 // The middle of the space between the title and the buttons, wherever they end up on this phone. Settings and Help have

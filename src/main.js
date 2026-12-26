@@ -1,4 +1,5 @@
 // Starts the game and runs its clock.
+import { washTick } from './play/wash.js';
 import { moveCamera } from './play/camera.js';
 import { effectsTick, puff, worldPos } from './play/effects.js';
 import { placeFleet } from './play/fleet.js';
@@ -7,6 +8,7 @@ import { draw } from './play/cut.js';
 import { hangar, hangarTick, tapHangar } from './play/hangar.js';
 import { run } from './play/pace.js';
 import { firstPicture, getReady } from './play/ready.js';
+import { smokeTick } from './play/smoke.js';
 import { camera, fitScreen, setPlane, strip } from './play/stage.js';
 import { leaveStart, start, startTick } from './play/start.js';
 import { glide, watchThumbs } from './play/thumb.js';
@@ -44,7 +46,7 @@ function frame(dt) {
   else if (isFlying(app.mode)) flightTick(slowed);
 
   const f = app.flight;
-  if (f.smoke && f.torn && (app.mode === 'storm' || app.mode === 'over') && !calm && app.plane.wings[0])
+  if (f.smoke && f.torn && (app.mode === 'storm' || app.mode === 'over') && !calm && app.plane.wings[0] && Math.random() < slowed * 24)
     puff(...worldPos(app.plane.wings[0].w).toArray(), 0.7, '#4b4f55');
   effectsTick(slowed);
   if (app.mode === 'start') {
@@ -57,7 +59,12 @@ function frame(dt) {
     return;
   } else moveCamera(dt);
   const onMap = app.mode === 'map' || app.mode === 'year';
-  (onMap ? stage.map : strip).tick(dt, camera.position);
+  if (onMap) stage.map.tick(dt, camera.position);
+  else {
+    washTick(slowed);
+    smokeTick(slowed, camera);
+    strip.tick(dt, camera);
+  }
   if (!TM.skip) draw(onMap ? stage.map.scene : strip.scene);
 }
 

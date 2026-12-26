@@ -42,7 +42,8 @@ varying vec3 vP; varying vec3 vN; varying vec2 vU; varying float vOpen;
 uniform float uTired, uSkin, uR, uL, uSeed;
 uniform vec3 uC0, uC1, uC2, uBase;
 uniform sampler2D uWear, uDents;
-const float PAINT = .76; // even white paint soaks up about a quarter of the light, which leaves room for shape and shine
+uniform float uWet, uTime;
+const float PAINT = .68; // even white paint soaks up about a third of the light, which leaves room for shape and shine
 float pRough, pMetal, pHeight, pOpen;
 float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
@@ -88,7 +89,7 @@ void paint(inout vec3 col){
   float f = max(fwidth(vP.x) + fwidth(vP.y) + fwidth(vP.z), 1e-5) * .6;  // about one pixel, in metres
   float t = clamp(1. - z / uTail, 0., 1.), mid = step(uNose * .9, a) * step(uTail * .5, z);
   vec3 metal = vec3(.60, .62, .65);
-  col = uBase; pRough = .24; pMetal = 0.;
+  col = uBase; pRough = .15; pMetal = 0.;
 
   // ---- livery ----
   float belly = 0.;
@@ -100,7 +101,7 @@ void paint(inout vec3 col){
     pRough = mix(pRough, uSkin > 1.5 ? .34 : .2, belly); pMetal = belly * (uSkin > 1.5 ? 0. : .92);
     if (uSkin > 1.5) col = mix(col, vec3(.44, .47, .51), belly);
     float s0 = inside(abs(y + .08) * uR - w * uR * .5), s1 = inside(abs(y + .08 + w * 1.12) * uR - w * uR * .5), s2 = inside(abs(y + .08 + w * 2.24) * uR - w * uR * .5);
-    float on = max(s0, max(s1, s2)); lay(col, uC1, s0); lay(col, uC0, s1); lay(col, uC2, s2); pMetal *= 1. - on; pRough = mix(pRough, .24, on);
+    float on = max(s0, max(s1, s2)); lay(col, uC1, s0); lay(col, uC0, s1); lay(col, uC2, s2); pMetal *= 1. - on; pRough = mix(pRough, .15, on);
   } else if (uStyle < 1.5) {                                            // 1990s: a dark belly in one long curve, colour climbing the tail
     float y = vP.y / uR + .62 - 1.9 * pow(max(t - .02, 0.), 1.25) - .16 * pow(clamp(1. - a / uNose, 0., 1.), 2.);
     lay(col, uC1, inside((y - .10) * uR)); lay(col, uC0, inside(y * uR));
@@ -214,7 +215,7 @@ uniform vec4 uEz;
 void paint(inout vec3 col){
   if (small(col)) return;
   float c = vU.x, z = vU.y, s = z / uB, top = step(0., vN.y), f = max(fwidth(vP.x) + fwidth(vP.z), 1e-5) * .7, ch = uChord * (1. - .5 * s);
-  col = uSkin > 2.5 ? vec3(.80, .81, .82) : mix(vec3(.70, .72, .74), vec3(.80, .81, .82), top); pRough = .3; pMetal = 0.;
+  col = uSkin > 2.5 ? vec3(.80, .81, .82) : mix(vec3(.70, .72, .74), vec3(.80, .81, .82), top); pRough = .2; pMetal = 0.;
   // the box in the middle that takes the load: bare metal, or painted grey against the weather. The parts that move are white.
   { float box = step(.055, c) * inside((c - .66) * ch) * step(s, .93), bare = uSkin < 1.5 ? 1. : 0.;
     col = mix(col, mix(vec3(.40, .42, .45), vec3(.60, .62, .65), bare), box); pMetal = box * bare * .62; pRough = mix(pRough, mix(.42, .36, bare), box); }
@@ -271,7 +272,7 @@ uniform float uStyle, uFin, uSpanM, uChord, uReal, uBoot;
 void paint(inout vec3 col){
   if (small(col)) return;
   float c = vU.x, s = vU.y, f = max(fwidth(vP.x) + fwidth(vP.y) + fwidth(vP.z), 1e-5) * .6;
-  col = uBase; pRough = .24; pMetal = 0.;
+  col = uBase; pRough = .15; pMetal = 0.;
   if (uFin > .5) {
     if (uStyle < .5) { float y = s * uSpanM; lay(col, uC2, inside((.40 - s) * uSpanM)); lay(col, uC1, inside((.56 - s) * uSpanM)); lay(col, uC0, inside((.72 - s) * uSpanM)); }
     else if (uStyle < 1.5) { col = uC0; float d = (s - .28 - c * .55) * uSpanM; lay(col, uC1, inside(abs(d) - .10 * uSpanM)); lay(col, uBase, inside(abs(d - .17 * uSpanM) - .025 * uSpanM)); }
@@ -295,7 +296,7 @@ const POD = /* glsl */ `
 uniform float uStyle, uLen, uJet, uElec;
 void paint(inout vec3 col){
   float x = vU.x, f = max(fwidth(vP.x) + fwidth(vP.y) + fwidth(vP.z), 1e-5) * .6, m = x * uLen, y = vP.y;
-  col = uBase; pRough = .24; pMetal = 0.;
+  col = uBase; pRough = .15; pMetal = 0.;
   float band = inside((x - .52) * uLen) * inside((.34 - x) * uLen);
   if (uJet > .5) { if (uStyle > 1.5) col = uC2; if (uStyle > .5 && uStyle < 1.5) col = uC0; if (uStyle < .5) { lay(col, uC1, inside((abs(x - .42) - .035) * uLen)); lay(col, uC0, inside((abs(x - .50) - .035) * uLen)); lay(col, uC2, inside((abs(x - .58) - .035) * uLen)); } }
   else { float w = .10; float yy = y / uR + (x - .2) * .5; lay(col, uC1, inside((abs(yy - .20) - w) * uR)); lay(col, uC0, inside((yy - .10 + 2. * w - .10) * uR)); if (uElec > .5) lay(col, vec3(.05, .55, .75), inside((abs(yy - .34) - .03) * uR)); }
@@ -331,6 +332,9 @@ vec3 flex(vec3 p, inout vec3 n){
 `;
 
 // Corners and crevices get less light from the sky, and reflect less of it.
+// Paint and glass mirror more than three.js gives them, less so once they're chalky or dirty.
+const SHINE = `#include <lights_physical_fragment>
+material.specularColor = mix(vec3(mix(.085, .035, smoothstep(.2, .6, roughnessFactor))), diffuseColor.rgb, metalnessFactor);`;
 const CORNERS = `float open = clamp(vOpen, 0., 1.) * pOpen; reflectedLight.indirectDiffuse *= open; reflectedLight.directDiffuse *= mix(1., open, .45);
 reflectedLight.indirectSpecular *= smoothstep(.1, .9, open);`;
 
@@ -340,6 +344,16 @@ export function wearPictures() {
   const get = (name, color) => ({ value: picture(`textures/${name}.webp`, { color, repeat: true, data: true }) });
   return (wear ??= { uWear: get('plane-wear', '#807380'), uDents: get('plane-dents', '#999999') });
 }
+
+// Rain on the paint: wet is 0 or 1, and time makes the water run back along the plane. Every plane shares it.
+export const rain = { uWet: { value: 0 }, uTime: { value: 0 } };
+const WET = `if (uWet > 0.) { // water runs back in streaks, and what's under it looks darker and shinier
+  float across = (vP.y + vP.z) * 7., run = noise(vec2((vP.x + uTime * 7.) * .8, across)) * noise(vec2((vP.x + uTime * 11.) * 2.3, across * 2.7));
+  run = smoothstep(.2, .5, run);
+  diffuseColor.rgb *= 1. - .22 * uWet;
+  pRough = mix(pRough, .05 + .3 * run, uWet * .85);
+  pHeight += run * .0016 * uWet;
+}`;
 
 const pools = {};
 function build(kind) {
@@ -360,7 +374,7 @@ function build(kind) {
   for (const k in U) u[k] = { value: U[k] };
   if (flexes) Object.assign(u, { uBend: { value: 0 }, uBm: { value: 1 }, uFlap: { value: 0 } });
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, u, wearPictures());
+    Object.assign(sh.uniforms, u, wearPictures(), rain);
     sh.vertexShader = sh.vertexShader
       .replace(
         '#include <common>',
@@ -378,10 +392,11 @@ function build(kind) {
         `${KINDS[kind].replace(/COCK_X|COCK_LO|COCK_HI|POST_A|POST_B|AZ_END/g, (k) => ({ COCK_X: '.60', COCK_LO: '.40', COCK_HI: '.72', POST_A: '.62', POST_B: '1.12', AZ_END: '1.62' })[k])}\nvoid main() {`,
       )
       .replace('uInk[INKS]', `uInk[${INK_COUNT}]`)
-      .replace('#include <color_fragment>', 'paint(diffuseColor.rgb); diffuseColor.rgb *= mix(PAINT, 1., pMetal);')
+      .replace('#include <color_fragment>', 'paint(diffuseColor.rgb); diffuseColor.rgb *= mix(PAINT, 1., pMetal);\n' + WET)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = pRough;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = pMetal;')
       .replace('#include <normal_fragment_maps>', 'normal = bumpy(normal, pHeight);')
+      .replace('#include <lights_physical_fragment>', SHINE)
       .replace('#include <aomap_fragment>', CORNERS);
   };
   m.customProgramCacheKey = () => 'plane-' + kind;
@@ -437,8 +452,9 @@ export const parts = (() => {
         .replace('#include <common>', '#include <common>\nvarying vec2 vMR; float vOpen, pOpen = 1.;')
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vMR.y;')
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vMR.x;')
+        .replace('#include <lights_physical_fragment>', SHINE)
         .replace('#include <aomap_fragment>', `vOpen = vColor.a; ${CORNERS}`)
-        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(.76, 1., vMR.x);');
+        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(.7, 1., vMR.x);');
     };
     m.customProgramCacheKey = () => 'plane-parts';
     return m;

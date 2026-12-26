@@ -26,7 +26,8 @@ export const app = {
 };
 
 // The camera around the plane, how close a pinch has brought it (1 is normal), and how much it shakes.
-export const lens = { orbit: 2.35, tilt: 0.2, zoom: 1, spinIdle: 0, shake: 0, snap: true };
+// `to` is a view it's gliding to by itself (showPart in play/camera.js).
+export const lens = { orbit: 0.62, tilt: 0.12, zoom: 1, to: null, spinIdle: 0, shake: 0, snap: true };
 
 // 3D places that are only built once they're needed.
 export const stage = { map: null };

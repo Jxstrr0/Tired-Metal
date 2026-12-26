@@ -25,6 +25,32 @@ export function room(dt) {
   return covered;
 }
 
+// Where the design screen looks from to show the part you're changing: [around, up, zoom]. A thumb takes over from there.
+const BEST = {
+  seats: [1.05, 0.09, 0.95],
+  span: [0.62, 0.12, 0.98],
+  hp: [0.5, 0.07, 0.72],
+  fuel: [0.95, 0.12, 0.85],
+  frame: [2.3, 0.1, 0.9],
+  fat: [0.85, 0.045, 0.74],
+};
+export function showPart(part, now) {
+  const [orbit, tilt, zoom] = BEST[part] || BEST.span;
+  if (now || calm) Object.assign(lens, { orbit, tilt, zoom, to: null });
+  else lens.to = { orbit, tilt, zoom };
+}
+function drift(dt) {
+  if (!lens.to) return;
+  const k = 1 - Math.exp(-dt * 4);
+  let left = 0;
+  for (const what in lens.to) {
+    const gap = lens.to[what] - lens[what];
+    lens[what] += gap * k;
+    left = Math.max(left, Math.abs(gap));
+  }
+  if (left < 0.004) lens.to = null;
+}
+
 export function moveCamera(dt) {
   const W = innerWidth,
     H = innerHeight,
@@ -48,11 +74,12 @@ export function moveCamera(dt) {
     return aimAt(p, dt);
   }
   if (app.mode === 'bench') {
+    drift(dt);
     lens.orbit += lens.spinIdle * dt;
     const vis = wide ? 1 : (H - py) / H,
       d =
         (lens.zoom *
-          (wide ? 1.75 : 1.17) *
+          (wide ? 1.75 : 0.98) *
           Math.max(app.plane.span, app.plane.L) *
           (W < H ? (1.12 / Math.max(0.42, (W / H) * 1.05)) * 0.92 : 0.95)) /
         Math.sqrt(Math.max(0.5, vis * 1.35));

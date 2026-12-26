@@ -52,7 +52,7 @@ export const gravelColour = (main, dark, pale) => (x, z) => {
 export const asphaltColour = (main, len) => (x, z) => {
   const k = 0.5 + 0.5 * bumps(x / 60, z / 9) + 0.25 * bumps(x / 13, z / 4),
     rubber = Math.exp(-(((Math.abs(z) - 2.6) / 1.9) ** 2)) * (Math.exp(-(((x - 190) / 130) ** 2)) + Math.exp(-(((x - len + 190) / 130) ** 2)));
-  return blend(blend(main, '#6d7175', 0.35 * k).clone(), '#17191b', rubber * 0.6);
+  return blend(blend(main, '#92938f', 0.5 * k).clone(), '#26282a', rubber * 0.62);
 };
 
 // Paint on the ground: rectangles [along, across, colour, x, z, turn], all in one mesh
@@ -77,7 +77,7 @@ export function paintMesh(marks, material, map) {
       const X = (a * w) / 2,
         Z = (b * d) / 2;
       pos.push(x + X * k + Z * s, 0, z - X * s + Z * k);
-      col.push(c.r, c.g, c.b, 0.92);
+      col.push(c.r, c.g, c.b, 1.05);
       uv.push(at[0], at[1]);
     }
   }
