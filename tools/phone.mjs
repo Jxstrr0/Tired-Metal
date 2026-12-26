@@ -76,6 +76,9 @@ const KEY = 'tired-metal-1';
 const saved = (p, key = KEY) => p.evaluate((key) => JSON.parse(localStorage.getItem(key)), key);
 const at = (p) => p.evaluate(() => ({ view: TM.app.view, year: TM.app.game.year, planes: TM.app.game.planes.length }));
 const until = (p, fn, arg) => p.waitForFunction(fn, arg, { polling: 50 });
+// The jobs the game saves for a quiet moment. How long they take is up to the computer: about 9 seconds on one processor, and
+// over 30 on GitHub's, which has no graphics chip and runs three checks at once.
+const jobsDone = (p) => p.waitForFunction(() => allReady(), null, { polling: 50, timeout: 90000 });
 const ready = async (p) => {
   await until(p, () => window.TM && !document.querySelector('#boot'));
   await p.evaluate(() => TM.app.view === 'start' && document.querySelector('#on').click()); // carry on with the saved airline
@@ -255,7 +258,7 @@ const CHECKS = {
         await (await import('/src/load.js')).allLoaded(); // a picture coming in late would wake the view
         window.allReady = (await import('/src/play/ready.js')).allReady;
       });
-      await until(p, () => allReady());
+      await jobsDone(p);
       await p.tap('#go');
       await p.waitForTimeout(3200); // the thumb has been away long enough for the view to sleep
       // hurry to just before the panel comes up by itself, then let the page's own clock run
@@ -290,7 +293,7 @@ const CHECKS = {
     async (p) => {
       await p.evaluate(async () => (await import('/src/load.js')).allLoaded()); // a picture coming in wakes it, as it should
       await p.evaluate(async () => (window.allReady = (await import('/src/play/ready.js')).allReady));
-      await until(p, () => allReady()); // the jobs it saves for a quiet moment: these only start once the view is asleep
+      await jobsDone(p); // the jobs it saves for a quiet moment: these only start once the view is asleep
       await p.waitForTimeout(3500);
       assert.equal(await countFrames(p, 1000), 0, 'the map kept drawing');
       await p.mouse.move(100, 200);
