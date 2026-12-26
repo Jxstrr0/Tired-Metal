@@ -93,7 +93,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
   their skin by `hang()` (`view/plane/bits.js`), so they bend with the wing and cost no extra draw call. To change a part, edit its
   script in `tools/planes/` and run `python tools/planes/make.py` (`wear.py` for the dirt, chips and dents). Never edit the files they make. Jets are in a
   file of their own (`loadJets()`), because nobody can build one in the first years.
-- **The plane model** (`buildPlane(d, mk, tired, opts)`): `bend`, `stress`, `flaps`, `gearUp` and `spin` move it; `breakWing(i)` and
+- **The plane model** (`buildPlane(d, mk, tired, opts)`): `bend`, `stress`, `flaps`, `gearUp`, `spin`, `steer` (the controls) and `roll` (the wheels) move it; `breakWing(i)` and
   `breakBody()` hand you loose pieces to throw; `spots` are the places metal cracks. The map uses
   `buildLittlePlane` (`view/plane/little.js`), one shape per design. Everything built needs a `dispose()`.
 - **Ids are for ever.** Saves point at places, engines and tech by id.
@@ -184,6 +184,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 - In every flight `app.flight` has `pos` (at wheel height), `vel` (metres a second), `g`, `bank` and `head`, and `touch` and `touchAt` once it lands.
 - **Loose pieces** are `Body`s. `drop(part, shape, v, w)` (`play/wreck.js`) lets go of one, and `effectsTick` moves it until it lies still.
   Pieces only ever hit the ground, never each other. Scraps come from `chips()` and cost one draw call however many there are.
+- `f.stick` is where the pilot holds the controls. `fly()` sets it in the air and `hold()` on the ground, and `steer()` shows it on the wings and tail.
 - `slowly(0.25, 0.8)` (`play/flight.js`) is slow motion. Save it for something breaking.
 - The button at the top while a year goes by (`#hurry`, or a tap on the view) runs it three times as fast (`app.fast`, `FAST` in `screens/year.js`).
 - A take-off runs in quick time, 4 to 8 seconds however long the strip is.
@@ -202,7 +203,7 @@ people should be able to copy goes in `TEXT` and needs `user-select: text`.
   `setCalm(true | false | null)` (`util.js`). `calm` can change while you play, so read it when you need it and don't keep a copy.
 
 - **The 3D view sleeps** on the design screen and the map about 3 seconds after the last touch. If something there moves or
-  loads by itself, call `wakeView()` (`play/wake.js`). A new mode is drawn all the time unless `standingStill()` knows it.
+  loads by itself, call `wakeView()` (`play/wake.js`). A camera still on its way says `cameraMoves(true)` each frame. A new mode is drawn all the time unless `standingStill()` knows it.
 - So detail on a plane you're looking at is cheap. What costs is many separate pieces on screen at once: share geometry and
   materials, use `InstancedMesh`, merge what never moves. `tools/play.mjs` prints the cost and fails past its `BUDGET`.
 - Free what you replace: `dispose()` geometry, materials, pictures and `InstancedMesh`es, and set a canvas's width to 0.

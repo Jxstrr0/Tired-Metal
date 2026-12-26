@@ -134,7 +134,8 @@ export function wingSkin(m, side, low) {
   ];
 }
 
-// A flap or an aileron. Closed, it lies flush with the wing. follow: 1 for a flap, which slides out and tips down.
+// A flap or an aileron. Closed, it lies flush with the wing. follow: 1 for a flap, which slides out and tips down. An aileron
+// only tips, and has -1 in its place so the paint can tell (FLEX in paint.js).
 function flapPiece(m, side, s0, s1, follow) {
   const n = follow ? 8 : 6,
     cs = CH(9),
@@ -154,7 +155,7 @@ function flapPiece(m, side, s0, s1, follow) {
         under = o > 0 && c < lip + 0.008 ? 0.86 : 1; // clear of the skin over it
       P.push([q.x - c * q.c, q.y + (camber(c, k) + o * yt(c) * blunt * under * q.t) * q.c, side * q.z]);
       U.push([c, q.z]);
-      hinge.push(hx, hy - q.t * q.c * 0.3, follow);
+      hinge.push(hx, hy - q.t * q.c * 0.3, follow || -1);
     };
     for (let j = cs.length - 1; j >= 0; j--) pt(cs[j], 1);
     for (let j = 1; j < cs.length; j++) pt(cs[j], -1);
@@ -334,6 +335,7 @@ function wingPaint(p, braced) {
     uBm: m.b,
     uBend: 0,
     uFlap: 0,
+    uAileron: 0,
     uStress: 0,
     uBoot: m.jet ? 0 : 1,
     uFlapIn: flapIn,

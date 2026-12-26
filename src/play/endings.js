@@ -127,6 +127,7 @@ function overrun(dt, f) {
   f.legs.move(dt, { ahead: speed > 1 ? -2.5 : 0, rough: 0.012 * Math.min(1, speed / 9), lift: k < 0.12 ? 0.4 : 0 });
   bendWings(P, f, dt, k < 0.12 ? 0.4 : 0);
   P.spin(6, dt);
+  P.steer({ yaw: Math.sin(k * 9) });
   sound.engine(0.25 * (1 - k), 0.3);
   if (!calm && speed > 10 && Math.random() < dt * 40) puff(f.x - P.L * 0.2, 0.2, 0, 1.2, '#ffffff');
   const left = f.r.strip - f.x;
