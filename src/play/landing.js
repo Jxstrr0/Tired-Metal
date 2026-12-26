@@ -3,7 +3,7 @@
 import * as sound from '../sound.js';
 import { cut } from './cut.js';
 import { puff } from './effects.js';
-import { airborne, bendWings, fly, pose } from './physics/air.js';
+import { airborne, bendWings, fly, hold, pose } from './physics/air.js';
 import { Legs } from './physics/legs.js';
 import { showTestResult } from '../screens/test-flight.js';
 import { app, lens } from '../state.js';
@@ -90,6 +90,9 @@ export function rollOut(dt, f) {
   root.position.copy(f.pos);
   root.quaternion.identity();
   app.plane.spin(lerp(6, 14, fast), dt, f.cut ? [0] : []);
+  app.plane.roll(f.v, dt);
+  hold(f, dt, { pitch: 0.5 * fast, roll: -f.legs.bank * 12, yaw: Math.sin(f.x * 0.05) * 0.25 * fast });
+  app.plane.steer(f.stick);
   bendWings(app.plane, f, dt, lift);
   sound.engine(0.2 + 0.35 * clamp(brake / 12, 0, 1) * fast, fast * 0.4);
   if (f.r.soft && f.v > 8 && !calm && Math.random() < dt * 30) puff(f.x - app.plane.L * 0.2, 0.3, (Math.random() < 0.5 ? 1 : -1) * 2, 1, '#d3bd99');

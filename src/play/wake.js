@@ -13,6 +13,10 @@ export function wakeView(seconds = 3) {
   awakeUntil = Math.max(awakeUntil, performance.now() + seconds * 1000);
 }
 
+// The camera says whether it's still on its way somewhere. It says so every frame, so it holds however slow the frames are.
+let onItsWay = false;
+export const cameraMoves = (yes) => (onItsWay = yes);
+
 // Milliseconds since the last touch
 export const sinceTouch = () => performance.now() - touchedAt;
 
@@ -36,7 +40,7 @@ function standingStill() {
 export function drawRate(now = performance.now()) {
   const awake = now < awakeUntil;
   if (app.mode === 'start') return awake || now < touchedAt + 20000 ? 30 : 0; // the start page turns slowly for a while
-  if (standingStill()) return awake ? most : 0;
+  if (standingStill()) return awake || onItsWay ? most : 0;
   return app.mode === 'over' && !awake ? 30 : most;
 }
 

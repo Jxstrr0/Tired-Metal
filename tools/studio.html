@@ -46,6 +46,7 @@
       }
       if (s.gear != null) P.gearUp(s.gear);
       if (s.flaps != null) P.flaps(s.flaps);
+      if (s.steer) P.steer(s.steer);
       if (s.spin) P.spin(s.spin, 0.03);
       if (s.bend != null) P.bend(s.bend * P.span);
       if (s.stress) P.stress(s.stress);
