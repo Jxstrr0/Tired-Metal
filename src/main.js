@@ -1,4 +1,5 @@
 // Starts the game and runs its clock.
+import { washTick } from './play/wash.js';
 import { moveCamera } from './play/camera.js';
 import { effectsTick, puff, worldPos } from './play/effects.js';
 import { placeFleet } from './play/fleet.js';
@@ -7,6 +8,7 @@ import { draw } from './play/cut.js';
 import { hangar, hangarTick, tapHangar } from './play/hangar.js';
 import { run } from './play/pace.js';
 import { firstPicture, getReady } from './play/ready.js';
+import { smokeTick } from './play/smoke.js';
 import { camera, fitScreen, setPlane, strip } from './play/stage.js';
 import { leaveStart, start, startTick } from './play/start.js';
 import { glide, watchThumbs } from './play/thumb.js';
@@ -57,7 +59,11 @@ function frame(dt) {
   } else moveCamera(dt);
   const onMap = app.mode === 'map' || app.mode === 'year';
   if (onMap) stage.map.tick(dt, camera.position);
-  else strip.tick(dt, camera);
+  else {
+    washTick(dt);
+    smokeTick(dt, camera);
+    strip.tick(dt, camera);
+  }
   if (!TM.skip) draw(onMap ? stage.map.scene : strip.scene);
 }
 

@@ -6,7 +6,8 @@ import { castle } from './castle.js';
 import { croft, ferry, racks, turbine } from './crofts.js';
 import { bulb, curve, suburb } from './suburb.js';
 import { goldTower, hotel, pool } from './towers.js';
-import { TAU, between, boat, parked, peak, pick, rnd } from '../kit.js';
+import { airliner } from './airliner.js';
+import { TAU, between, boat, peak, pick, rnd } from '../kit.js';
 
 // ---- the places ----
 // end: what's waiting past the strip: 'trees', 'rock', 'sea', 'ice' or 'open'. play/endings.js uses it when a take-off goes wrong.
@@ -446,7 +447,7 @@ export const LOOKS = {
         for (const z of [-178, -132])
           for (const k of [-1, 1]) {
             b.box(17, 2.8, 2.8, '#b9bfc0', x + k * 15, z + 7, 4, k * 0.35);
-            parked(b, x + k * 45, z, 38, airlines[(i * 4 + (z > -150 ? 2 : 0) + (k > 0 ? 1 : 0)) % 6], k * -0.12 + (k > 0 ? Math.PI : 0));
+            airliner(b, x + k * 45, z, 38, airlines[(i * 4 + (z > -150 ? 2 : 0) + (k > 0 ? 1 : 0)) % 6], k * -0.12 + (k > 0 ? Math.PI : 0));
           }
         b.block(24, 9, 20, '#d9dcda', x, -94, { row: 'glass', first: 'metal', roof: '#a3a9ab', parapet: 0.4 });
       });
@@ -463,7 +464,7 @@ export const LOOKS = {
         b.box(56, 12.6, 0.4, '#141a1e', x, -69.9);
         for (const k of [-1, 1]) for (let i = 0; i < 2; i++) b.block(9.2, 12.6, 0.5, '#aeb7ba', x + k * (23.5 - i * 8.6), -69.2 + i * 0.7, { row: 'metal', first: 'metal', roof: '#8d9698' });
       }
-      parked(b, -22, -44, 34, '#2b7a55', Math.PI / 2 + 0.1);
+      airliner(b, -22, -44, 34, '#2b7a55', Math.PI / 2 + 0.1);
       for (let i = 0; i < 6; i++) tank(b, 760 + (i % 3) * 34, -196 - Math.floor(i / 3) * 32, 13, 13, i === 4 ? '#d9d5c8' : '#efeee8');
       // cars, all day long
       cars(b, 60, -312, 110, 2, { every: 5.6, gap: 12 });
@@ -710,7 +711,7 @@ export const LOOKS = {
       bridge(b, 480, -238, 480, -462, { arches: 2, high: 6, wide: 15, colour: '#8f9aa1' });
       // their own planes and the cars that brought them
       terminal(b, 128, -84, 78, '#23303c');
-      for (let i = 0; i < 7; i++) parked(b, 216 + i * 25, -58, 17, pick(['#23303c', '#a58a45', '#7a1f3d', '#2f5f86']), Math.PI / 2 + between(-0.05, 0.05));
+      for (let i = 0; i < 7; i++) airliner(b, 216 + i * 25, -58, 17, pick(['#23303c', '#a58a45', '#7a1f3d', '#2f5f86']), Math.PI / 2 + between(-0.05, 0.05));
       for (let i = 0; i < 9; i++) {
         b.box(6.4, 0.8, 1.9, '#15191d', 88 + i * 9, -66, 0.35);
         b.box(3.8, 0.6, 1.7, '#2a3238', 88 + i * 9, -66, 1.15);
@@ -792,8 +793,8 @@ export const LOOKS = {
       b.box(150, 0.7, 4, '#a98a60', 420, 222, -2.6);
       for (let i = 0; i < 16; i++) sailboat(b, 350 + i * 9.4, 222 + (i % 2 ? 10 : -10), between(8, 12), pick(['#fbf7ee', '#2f8fb0', '#d9574a']), Math.PI / 2, true);
       terminal(b, 150, -92, 66, '#2f8fb0');
-      parked(b, 226, -62, 40, '#f28a1e', Math.PI / 2 + 0.05);
-      parked(b, 272, -62, 40, '#22a6c9', Math.PI / 2 - 0.05);
+      airliner(b, 226, -62, 40, '#f28a1e', Math.PI / 2 + 0.05);
+      airliner(b, 272, -62, 40, '#22a6c9', Math.PI / 2 - 0.05);
     },
     paving(b) {
       b.flat(90, 24, '#a3a59f', 40, -40);
@@ -932,7 +933,7 @@ export const LOOKS = {
         for (let k = 0; k < 3; k++) b.box(3.4, 0.72, 0.1, pick(['#c23a2c', '#1c5fb8', '#f2c14e', '#2b7a55', '#ffffff', '#23303c']), x + 1.8, -160, 9.7 + k * 0.72);
       }
       const airlines = ['#2b8a5b', '#6a2c91', '#1c5fb8', '#c23a2c', '#d98a2b', '#23303c'];
-      airlines.forEach((c, i) => parked(b, 190 + i * 84, -106, 62, c, Math.PI / 2 + between(-0.03, 0.03)));
+      airlines.forEach((c, i) => airliner(b, 190 + i * 84, -106, 62, c, Math.PI / 2 + between(-0.03, 0.03)));
       b.add(new T.CylinderGeometry(3.4, 5, 44, 14, 1, true).translate(0, 22, 0), '#e6dfcd', 110, 0, -190);
       tower8(b, 110, 44, -190, 5, 7.6, 5, '#26343c');
       tower8(b, 110, 49, -190, 8.2, 7.4, 1, '#a5573c', 'metalRoof');

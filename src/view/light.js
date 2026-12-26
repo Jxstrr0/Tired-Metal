@@ -29,8 +29,9 @@ export function setUpRenderer(it) {
   renderer.toneMappingExposure = 1;
 }
 
-// Daylight for a scene: { sun, set(name, ground), aim(point, half) }
-export function daylight(scene, { shadows = 1024 } = {}) {
+// Daylight for a scene: { sun, set(name, ground), aim(point, half) }. own: true if its planes should mirror the place they're
+// at (light.around). Without it they mirror a plain bit of country, which every such scene shares.
+export function daylight(scene, { shadows = 1024, own = false } = {}) {
   const hemi = new T.HemisphereLight(),
     sun = new T.DirectionalLight();
   sun.castShadow = true;
@@ -39,7 +40,7 @@ export function daylight(scene, { shadows = 1024 } = {}) {
   sun.shadow.normalBias = 0.05;
   sun.position.copy(SUN_FROM);
   scene.fog = new T.Fog('#fff', 350, 2300);
-  const around = surroundings();
+  const around = own ? surroundings(512) : anywhere();
   scene.environment = around.picture;
   scene.add(hemi, sun, sun.target);
   // The same light for materials with their own shaders
@@ -101,7 +102,7 @@ export function lamplight(scene, size, bright = 1) {
   lamp.shadow.radius = 5;
   Object.assign(lamp.shadow.camera, { left: -size * 0.75, right: size * 0.75, top: size * 0.75, bottom: -size * 0.75, near: 1, far: size * 4 });
   scene.add(new T.HemisphereLight('#cfc3b4', '#6b5a48', 0.25 + 0.75 * bright), lamp, dusk);
-  scene.environment = surroundings().picture; // until reflect() brings something better
+  scene.environment = anywhere().picture; // until reflect() brings something better
   scene.environmentIntensity = 0.3 * bright;
   return {
     // Something better to mirror, once it's here
@@ -117,10 +118,11 @@ export function lamplight(scene, size, bright = 1) {
 // ---- what the shiny parts mirror ----
 // Everything around the plane, drawn into one small picture: this place's sky, trees along the horizon, the ground and the
 // strip. three.js blurs copies of it for rougher paint. It's only drawn again when the place or its weather changes.
-const WIDE = 512;
 const LAND = { top: '#4a86bf', low: '#cfdfe8', ground: '#5d6638', strip: '#6b655a', far: '#2a3626' };
-function surroundings() {
-  const film = new T.WebGLRenderTarget(WIDE, WIDE / 2, { type: T.HalfFloatType, depthBuffer: false, wrapS: T.RepeatWrapping });
+let plain;
+const anywhere = () => (plain ??= surroundings(256));
+function surroundings(wide) {
+  const film = new T.WebGLRenderTarget(wide, wide / 2, { type: T.HalfFloatType, depthBuffer: false, wrapS: T.RepeatWrapping });
   film.texture.mapping = T.EquirectangularReflectionMapping;
   const u = { tSky: { value: null }, uReady: { value: 0 }, uBright: { value: 1 } };
   for (const k in LAND) u[k] = { value: new T.Color(LAND[k]) };

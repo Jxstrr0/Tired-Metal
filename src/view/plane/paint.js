@@ -42,6 +42,7 @@ varying vec3 vP; varying vec3 vN; varying vec2 vU; varying float vOpen;
 uniform float uTired, uSkin, uR, uL, uSeed;
 uniform vec3 uC0, uC1, uC2, uBase;
 uniform sampler2D uWear, uDents;
+uniform float uWet, uTime;
 const float PAINT = .68; // even white paint soaks up about a third of the light, which leaves room for shape and shine
 float pRough, pMetal, pHeight, pOpen;
 float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -344,6 +345,16 @@ export function wearPictures() {
   return (wear ??= { uWear: get('plane-wear', '#807380'), uDents: get('plane-dents', '#999999') });
 }
 
+// Rain on the paint: wet is 0 or 1, and time makes the water run back along the plane. Every plane shares it.
+export const rain = { uWet: { value: 0 }, uTime: { value: 0 } };
+const WET = `if (uWet > 0.) { // water runs back in streaks, and what's under it looks darker and shinier
+  float across = (vP.y + vP.z) * 7., run = noise(vec2((vP.x + uTime * 7.) * .8, across)) * noise(vec2((vP.x + uTime * 11.) * 2.3, across * 2.7));
+  run = smoothstep(.2, .5, run);
+  diffuseColor.rgb *= 1. - .22 * uWet;
+  pRough = mix(pRough, .05 + .3 * run, uWet * .85);
+  pHeight += run * .0016 * uWet;
+}`;
+
 const pools = {};
 function build(kind) {
   const flexes = kind === 'wing',
@@ -363,7 +374,7 @@ function build(kind) {
   for (const k in U) u[k] = { value: U[k] };
   if (flexes) Object.assign(u, { uBend: { value: 0 }, uBm: { value: 1 }, uFlap: { value: 0 } });
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, u, wearPictures());
+    Object.assign(sh.uniforms, u, wearPictures(), rain);
     sh.vertexShader = sh.vertexShader
       .replace(
         '#include <common>',
@@ -381,7 +392,7 @@ function build(kind) {
         `${KINDS[kind].replace(/COCK_X|COCK_LO|COCK_HI|POST_A|POST_B|AZ_END/g, (k) => ({ COCK_X: '.60', COCK_LO: '.40', COCK_HI: '.72', POST_A: '.62', POST_B: '1.12', AZ_END: '1.62' })[k])}\nvoid main() {`,
       )
       .replace('uInk[INKS]', `uInk[${INK_COUNT}]`)
-      .replace('#include <color_fragment>', 'paint(diffuseColor.rgb); diffuseColor.rgb *= mix(PAINT, 1., pMetal);')
+      .replace('#include <color_fragment>', 'paint(diffuseColor.rgb); diffuseColor.rgb *= mix(PAINT, 1., pMetal);\n' + WET)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = pRough;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = pMetal;')
       .replace('#include <normal_fragment_maps>', 'normal = bumpy(normal, pHeight);')
