@@ -16,6 +16,7 @@ import { makeHangar } from '../view/hangar.js';
 export const hangar = {
   scene: null, // only there while you're in it
   p: null, // the plane from the fleet that's standing there
+  bright: false, // the lamps are up, so you don't need the torch
   spots: [],
   near: null, // where the camera is leaning in: { at, dir, view, start }
   scuffs: [], // spots with a harmless scratch, so not every mark is a crack
@@ -28,15 +29,16 @@ const eye = new THREE.Vector3(),
   look = new THREE.Vector3();
 
 // You walk in from the side that `facing` (a spot id) is on, and the camera glides from there.
-export function goToHangar(p, facing = 'R') {
+// `lamps` is how bright they burn. The factory turns them up.
+export function goToHangar(p, facing = 'R', lamps = 0.55) {
   cut();
   leaveHangar();
   setPlane(p.d, p.mk, p.tired, p.paint); // only a plane you sold has its own paint
-  hall = makeHangar(Math.max(app.plane.span, app.plane.L), { lamps: 0.55 }); // dim, so the torch matters
+  hall = makeHangar(Math.max(app.plane.span, app.plane.L), { lamps }); // dim, so the torch matters
   strip.indoors(true);
   hall.scene.add(app.plane.root);
   app.plane.root.rotation.set(0, 0, 0);
-  Object.assign(hangar, { scene: hall.scene, p, spots: app.plane.spots, near: null, scuffs: [], onTap: null });
+  Object.assign(hangar, { scene: hall.scene, p, bright: lamps >= 1, spots: app.plane.spots, near: null, scuffs: [], onTap: null });
   app.plane.root.updateWorldMatrix(true, true);
   targets = app.plane.pickables;
   lit = null;
@@ -216,7 +218,7 @@ export function hangarTick(dt) {
   torch.position.copy(eye).y += 0.3;
   torch.target.position.lerp(near || !lit ? look : lit, k);
   torch.angle = clamp(near ? 0.36 : 0.2, 0.1, 0.5);
-  torch.intensity = near ? 2.4 : 2;
+  torch.intensity = hangar.bright ? 0 : near ? 2.4 : 2;
 
   hall.show(camera);
 

@@ -2,6 +2,7 @@
 import * as sim from '../sim/index.js';
 import * as sound from '../sound.js';
 import { cut } from './cut.js';
+import { leaveHangar } from './hangar.js';
 import { camera } from './stage.js';
 import { app, stage } from '../state.js';
 import * as THREE from 'three';
@@ -15,6 +16,7 @@ export const FLIGHT_TIME = 4; // seconds on the map for one flight, which is hal
 
 export function goToMap() {
   cut();
+  leaveHangar();
   stage.map ??= makeMap();
   fleet.forEach((f) => f.P.dispose());
   say('');

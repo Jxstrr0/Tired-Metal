@@ -6,6 +6,7 @@ import * as sim from '../sim/index.js';
 import * as sound from '../sound.js';
 import { showPart } from '../play/camera.js';
 import { takeoff } from '../play/flight.js';
+import { leaveHangar } from '../play/hangar.js';
 import { changePicture } from '../play/portrait.js';
 import { goToStrip, setPlaneSoon, strip } from '../play/stage.js';
 import { save } from '../save.js';
@@ -254,6 +255,7 @@ export function showBench(msg) {
   tune();
   if (app.mode !== 'bench' || !app.plane) {
     app.mode = 'bench';
+    leaveHangar();
     goToStrip();
     showPart(app.part, true);
   }
@@ -349,12 +351,12 @@ export function isProven() {
   return hi - lo < 0.09 && outlook(sim.place(app.route)).every((c) => c.state !== 'maybe');
 }
 
-// The newest plane you bought, as a starting point for the next one.
-export const lastDesign = () => app.game.planes.at(-1)?.d || app.design;
+// The newest design you built, as a starting point for the next one.
+export const lastDesign = () => sim.shelf(app.game)[0]?.d || app.design;
 
 // Back to the drawing board with a plane you fly, or one you've started changing.
 // `brief` is what a customer wants from it, if one does. `at` is the place to design for, or else where that plane flies.
-// `from` is the design to start from, or else the newest one you fly.
+// `from` is the design to start from, or else your newest.
 export function redesign(msg, brief = null, at = brief?.place ?? app.game.planes.at(-1)?.route, from = lastDesign()) {
   const d = { ...sim.newest(app.game, from), brace: 0 };
   // an overhaul can leave odd numbers, so bring them back inside the sliders

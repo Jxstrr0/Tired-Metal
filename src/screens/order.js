@@ -7,6 +7,7 @@ import { goToHangar, leanIn, leaveHangar } from '../play/hangar.js';
 import { save } from '../save.js';
 import { showAirline } from './airline.js';
 import { redesign } from './bench.js';
+import { showFactory } from './factory.js';
 import { app } from '../state.js';
 import { onTap, show } from '../ui/sheet.js';
 import { money, plural, whole } from '../util.js';
@@ -14,12 +15,13 @@ import { money, plural, whole } from '../util.js';
 export function showOrder(id) {
   const { game } = app,
     o = game.orders.find((o) => o.id === id);
-  if (!o) return showAirline();
+  if (!o) return showFactory();
   const r = sim.place(o.place),
     who = sim.rivalOf(o),
     room = sim.showroom(game).map((p) => ({ p, ...sim.answers(o, p.d) })),
     good = room.filter((x) => x.ok).slice(0, 3),
     fail = room[0];
+  if (app.mode !== 'map') goToMap();
   showPlaces(o.place);
   show(
     'order',
@@ -41,9 +43,9 @@ export function showOrder(id) {
   });
   onTap('#no', () => {
     game.orders = game.orders.filter((x) => x !== o);
-    showAirline();
+    showFactory();
   });
-  onTap('#back', showAirline);
+  onTap('#back', showFactory);
   save();
 }
 const upper = (s) => s[0].toUpperCase() + s.slice(1);

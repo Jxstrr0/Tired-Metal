@@ -67,7 +67,7 @@ export const onTap = (sel, fn) =>
       }),
   );
 
-// The 'Airline' button at the top. main.js fills this in, so this file doesn't need to know the screens.
+// The 'Factory' button at the top of the design screen. main.js fills this in, so this file doesn't need to know the screens.
 export const home = { show() {} };
 
 // The same for the menu, which gets the name of the screen to come back to.
@@ -103,11 +103,11 @@ export function hurry(on) {
 
 export function paintHud() {
   if (app.mode === 'start') return (hud.innerHTML = ''); // the start page has its own title, and sound is in Settings
-  const still = app.view === 'air' || app.view === 'bench', // where you can stop and open the menu
+  const still = ['air', 'factory', 'bench'].includes(app.view), // where you can stop and open the menu
     when = `${Math.min(app.game.year, sim.END_YEAR)}`;
   hud.innerHTML =
     `<div class="plate">${app.view === 'intro' ? 'Tired Metal' : digits('when', when) + digits('cash', money(app.game.cash))}${app.view === 'year' ? '<span id="season">${app.flight.seasons[0]}</span>' : ''}</div>` +
-    (app.game.planes.length && app.view === 'bench' && !isBusy() ? '<button id="back">Airline</button>' : '') +
+    (app.game.planes.length && app.view === 'bench' && !isBusy() ? '<button id="back">Factory</button>' : '') +
     (app.view === 'year' ? `<button id="hurry" aria-label="Faster" aria-pressed="${app.fast}">${icon('fast')}</button>` : '') +
     (still
       ? `<button id="menu" aria-label="Menu">${icon('menu')}</button>`

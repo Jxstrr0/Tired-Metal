@@ -4,6 +4,7 @@ import * as sound from '../sound.js';
 import { goToMap } from '../play/fleet.js';
 import { save } from '../save.js';
 import { showAirline, signed } from './airline.js';
+import { showBuild } from './build.js';
 import { showKnownCrack } from './cracks.js';
 import { showFleet } from './fleet.js';
 import { showInspect } from './inspect.js';
@@ -20,9 +21,8 @@ export function showPlane(id, list = () => showFleet()) {
     p = game.planes.find((p) => p.id === id);
   if (!p) return list();
   const r = sim.routeOf(p),
-    s = sim.stats(p.d),
     book = sim.planeBooks(game).find((b) => b.p === p),
-    price = s.price,
+    design = sim.shelf(game).find((s) => s.mk === p.mk),
     crack = sim.hasKnownCrack(p),
     value = sim.saleValue(game, p),
     moves = couldGo(p);
@@ -40,10 +40,6 @@ export function showPlane(id, list = () => showFleet()) {
   ]
     .filter(Boolean)
     .join('');
-  const extras =
-    sim.roomLeft(game) > 0 && game.cash >= price
-      ? `<button class="opt" id="more">${priceTag(price)}Buy another one<small>It shares parts and training with this one.</small></button>`
-      : '';
   show(
     'plane',
     `<h1>${sim.planeName(p)}, ${p.d.seats} seats</h1><p>Built in ${p.built}. ${doing}${p.out ? ` It's in the hangar for ${months(p.out)}.` : ''}</p>${wearBar([p])}
@@ -53,7 +49,8 @@ export function showPlane(id, list = () => showFleet()) {
     ${moves.map((m) => `<button class="opt" data-to="${m.r.id}">Send it to ${m.r.name}<small>${signed(m.gain)} a year in all.${crack ? '' : ` Cracks in ${yearsText(m.years)} there.`}</small></button>`).join('')}
     ${p.standby ? '' : `<button class="opt" id="rest">Keep it on standby<small>${p.route ? `${signed(sim.moveGain(game, p, null))} a year in all. ` : ''}It covers for planes being fixed, and its metal rests.</small></button>`}
     <button class="opt" id="sell">Sell it<small>${money(value)}. ${game.loan > sim.loanLimit({ ...game, planes: game.planes.filter((q) => q !== p) }) ? 'The bank may want some of its loan back.' : 'New planes always cost more.'}</small></button>
-    ${extras ? `<h2 class="sub">In the shop, if you like</h2>${extras}` : ''}
+    <h2 class="sub">From the factory, if you like</h2>
+    <button class="opt" id="more">${priceTag(sim.drawnPrice(design.d))}Order another like it<small>It shares parts and training with this one.</small></button>
     <div class="row"><button id="back">Airline</button><button id="all">All planes</button></div>`,
   );
   onTap('[data-to]', (b) => {
@@ -69,14 +66,7 @@ export function showPlane(id, list = () => showFleet()) {
   onTap('#look', () => showInspect(p));
   onTap('#crack', () => showKnownCrack(p));
   onTap('#haul', () => showOverhaul(p, () => showPlane(id, list)));
-  onTap('#more', () => {
-    sim.buy(game, p.d, 1, p.mk);
-    const q = game.planes.at(-1);
-    sim.dispatch(game, [q]);
-    sound.good();
-    goToMap();
-    showPlane(q.id);
-  });
+  onTap('#more', () => showBuild({ again: design }));
   onTap('#sell', () => {
     sim.sell(game, p);
     sound.coin();

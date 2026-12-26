@@ -54,6 +54,19 @@ function upkeep(game, add) {
     );
 }
 
+// Airlines that want planes from you, for the factory: the same kind of item as in desk(). They used to be on that list.
+export const orderLines = (game) =>
+  (game.orders || []).map((o) => {
+    const p = showroom(game).find((p) => answers(o, p.d).ok);
+    return {
+      key: 'order' + o.id,
+      title: `${rivalOf(o).name} wants ${o.n} planes`,
+      words: `For ${place(o.place).name}: ${askWords(o)}. ${p ? `Your ${planeName(p)} would do.` : "You don't have one like that."}`,
+      go: ['order', o.id],
+      offer: true,
+    };
+  });
+
 // Each item is { key, rank, title, words, go: [screen, what], offer }, highest rank first. `offer` marks what you can turn down. Only the first one shows its words, so
 // a title has to make sense without them.
 export function desk(game, { max = 3 } = {}) {
@@ -105,17 +118,6 @@ export function desk(game, { max = 3 } = {}) {
       `${KINDS[o.kind].who} has a ${big ? 'big ' : ''}job for you`,
       `At ${place(o.place).name}, ${M(o.pay)} a year for ${o.years} years. ${state}`,
       ['deal', o.id],
-      true,
-    );
-  }
-  for (const o of game.orders || []) {
-    const p = showroom(game).find((p) => answers(o, p.d).ok);
-    add(
-      47,
-      'order' + o.id,
-      `${rivalOf(o).name} wants ${o.n} planes`,
-      `For ${place(o.place).name}: ${askWords(o)}. ${p ? `Your ${planeName(p)} would do.` : "You don't have one like that."}`,
-      ['order', o.id],
       true,
     );
   }

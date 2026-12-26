@@ -5,7 +5,7 @@ import { effectsTick, puff, worldPos } from './play/effects.js';
 import { placeFleet } from './play/fleet.js';
 import { drift, flightTick, inFlight, isFlying } from './play/flight.js';
 import { draw } from './play/cut.js';
-import { hangar, hangarTick, tapHangar } from './play/hangar.js';
+import { hangar, hangarTick, leaveHangar, tapHangar } from './play/hangar.js';
 import { run } from './play/pace.js';
 import { firstPicture, getReady } from './play/ready.js';
 import { smokeTick } from './play/smoke.js';
@@ -17,6 +17,7 @@ import { load } from './save.js';
 import { showAirline } from './screens/airline.js';
 import { showBench } from './screens/bench.js';
 import { showDeal } from './screens/deal.js';
+import { showFactory } from './screens/factory.js';
 import { showIntro } from './screens/intro.js';
 import { resume, showStart } from './screens/menu.js';
 import { showOrder } from './screens/order.js';
@@ -108,12 +109,14 @@ const TM = (window.TM = {
 // Go to the screen a saved game was on.
 function goTo(screen) {
   leaveStart();
+  leaveHangar();
   app.mode = '';
   if (screen === 'air') {
     strip.set(sim.place(app.route));
     setPlane();
     showAirline();
-  } else if (screen === 'bench') showBench();
+  } else if (screen === 'factory') showFactory();
+  else if (screen === 'bench') showBench();
   else showIntro();
 }
 
@@ -129,8 +132,11 @@ function open(screen) {
   else goTo(screen);
 }
 
-home.show = showAirline;
-menu.show = showStart;
+home.show = showFactory;
+menu.show = (screen) => {
+  leaveHangar();
+  showStart(screen);
+};
 resume.go = goTo;
 fitScreen();
 joinSite();
