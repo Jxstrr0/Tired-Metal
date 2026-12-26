@@ -9,7 +9,7 @@ import { $, say, tags } from '../ui/sheet.js';
 import { calm, clamp } from '../util.js';
 import { homeView, makeHangar } from '../view/hangar.js';
 import { cut } from './cut.js';
-import { camera, setPlane } from './stage.js';
+import { camera, setPlane, strip } from './stage.js';
 
 const DRIFT = 0.07; // radians, the slow walk from side to side
 const TURN = 0.5; // radians, how far a thumb can turn the view before it meets a wall
@@ -34,6 +34,7 @@ export function parkInHangar() {
   const p = app.game.planes.at(-1);
   setPlane(p?.d, p?.mk, p?.tired);
   hall = makeHangar(size());
+  strip.indoors(true);
   hall.scene.add(app.plane.root);
   start.scene = hall.scene;
   tags.innerHTML = '';
@@ -68,6 +69,7 @@ export function leaveStart() {
   cut();
   app.plane.root.removeFromParent();
   hall.dispose();
+  strip.indoors(false);
   hall = start.scene = null;
   Object.assign(lens, { orbit: 2.35, tilt: 0.2 }); // where the design screen looks from
 }

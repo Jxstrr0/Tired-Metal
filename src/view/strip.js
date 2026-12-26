@@ -32,7 +32,8 @@ export function makeStrip() {
     light = daylight(scene),
     storm = makeStorm();
   scene.add(sky.dome, dyn, storm.group);
-  picture('textures/world/sky-storm.webp', SKY); // storms don't wait
+  const stormSky = () => picture('textures/world/sky-storm.webp', SKY); // held, so storms don't wait
+  stormSky();
   let look = LOOKS.gravel,
     place = '',
     bad = false,
@@ -176,6 +177,10 @@ export function makeStrip() {
       }
       before.filter((t) => !held.has(t)).forEach(drop);
       dress();
+    },
+    // In the hangar there's no sky to see, so give back the storm's 4 MB until you're out again
+    indoors(yes) {
+      yes ? drop(stormSky()) : stormSky();
     },
     weather(stormy) {
       bad = stormy;
