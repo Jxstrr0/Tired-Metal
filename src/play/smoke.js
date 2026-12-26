@@ -129,6 +129,7 @@ varying vec2 vUv, vTurn; varying vec4 vInk; varying float vAge, vHigh;
 uniform sampler2D tBillows; uniform vec3 uSun, uSky, uSunFrom;
 #include <common>
 #include <fog_pars_fragment>
+vec3 grey(vec3 c) { return mix(c, vec3(dot(c, vec3(.333))), .65); } // smoke scatters light, so it takes on less of its colour
 void main() {
   vec4 b = texture2D(tBillows, vUv);
   // as it gets old it breaks into wisps
@@ -138,7 +139,7 @@ void main() {
   lean = vec2(lean.x * vTurn.x - lean.y * vTurn.y, lean.x * vTurn.y + lean.y * vTurn.x);
   vec3 n = normalize(vec3(lean, .9)), sun = normalize((viewMatrix * vec4(uSunFrom, 0.)).xyz);
   float lit = clamp(dot(n, sun) * .6 + .4, 0., 1.), up = clamp(dot(n, normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz)) * .5 + .5, 0., 1.);
-  gl_FragColor = vec4(vInk.rgb * RECIPROCAL_PI * (uSun * lit + mix(uSky, vec3(dot(uSky, vec3(.333))), .7) * (.45 + .75 * up)), a);
+  gl_FragColor = vec4(vInk.rgb * RECIPROCAL_PI * (grey(uSun) * lit + grey(uSky) * (.45 + .75 * up)), a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>

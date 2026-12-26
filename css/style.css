@@ -58,6 +58,10 @@ body {
   touch-action: none; /* the page never moves or zooms. What scrolls says so itself. See ui/gestures.js */
   overscroll-behavior: none;
 }
+html.indoors,
+.indoors body {
+  background: #1b0a14; /* the top of the start page */
+}
 canvas {
   position: fixed;
   inset: 0;

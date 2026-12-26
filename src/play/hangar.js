@@ -205,7 +205,7 @@ export function hangarTick(dt) {
 
   camera.aspect = W / H;
   camera.fov = W < H ? 50 : 40;
-  camera.near = 0.1; // close enough to lean right in
+  camera.near = clamp(eye.distanceTo(look) * 0.02, 0.1, 0.6); // close enough to lean right in
   camera.setViewOffset(W, H, wide ? -230 : 0, room(dt).bottom / 2, W, H);
   camera.position.copy(eye);
   camera.lookAt(look);

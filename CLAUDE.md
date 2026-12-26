@@ -56,6 +56,8 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `view/world/` | what airfields are made of: `places.js` how each one looks, `plan.js` where everything stands, `land.js` hills and ground, `buildings.js`, `trees.js`, `runway.js`, `water.js`, `sky.js` | the world thread |
 | `tools/world/`, `textures/world/` | the scripts that make the ground, shadows, skies, trees and walls in Blender, and the pictures they make | the world thread |
 | `view/world/grass.js` | tufts of grass that follow the camera; `wash` blows them flat behind a propeller | the visual pass |
+| `play/smoke.js`, `play/wash.js`, `view/billows.js` | every puff of smoke, dust and cloud (one draw call for the lot); what a plane does to the air and ground: dust, tire smoke, vapour, spray, lights | the visual pass |
+| `view/trail.js`, `view/glints.js`, `view/world/airliner.js` | thin white trails, points of light, parked airliners at the big airports | the visual pass |
 | `view/map.js`, `view/world/country.js`, `view/kit.js` | the route map, the country on it with a town for each place, shared 3D pieces | the world thread |
 | `view/world/town.js` | downtowns, rows of homes, bridges, terminals, for places and for the map | the world thread |
 | `view/world/towers.js`, `castle.js`, `suburb.js`, `crofts.js`, `birds.js` | office towers and hotels; Far Shore's castle; streets that bend and their homes; small island farms; gulls | the world thread |
@@ -271,6 +273,9 @@ small town at each place, in metres, with the pieces the real airfields use. The
 changing any of it: `node tools/world/map.mjs /tmp/plan && /tmp/bl/bin/python tools/world/map.py /tmp/plan map`, about a minute.
 
 ## The hangar
+
+**Never lay two surfaces at the same height** in here or anywhere else. A computer may draw it fine, and an iPhone shows flickering
+bars. Keep a real gap, cut the hidden one away, or give one of them `layer(n)` (`view/kit.js`). `yard` in `view/hangar.js` is an example.
 
 `tools/world/hangar.py` builds it, lights it and bakes that light into `textures/world/hangar*.webp` (about 3 minutes, or 1 with `quick`).
 Nothing in it is lit while you play except by the torch, so after moving something, run it again, then `node tools/world/still.mjs` for the

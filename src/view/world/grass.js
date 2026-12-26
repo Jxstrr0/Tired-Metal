@@ -5,8 +5,8 @@ import * as T from 'three';
 import { HERE } from '../../load.js';
 import { FAR } from './land.js';
 
-const MANY = 12000,
-  FIELD = 120; // metres across, the square of them that moves with you
+const MANY = 18000,
+  FIELD = 84; // metres across, the square of them that moves with you
 
 // A few tufts side by side, drawn once: how light each blade is, and where there's grass at all
 let blades;
@@ -54,7 +54,7 @@ function tufts() {
 }
 
 // colour, light: the ground's pictures. ground: the colour of its grass. len: the strip's length. tall: metres
-export function makeGrass({ colour, light, ground, len, tall = 0.42 }) {
+export function makeGrass({ colour, light, ground, len, tall = 0.46 }) {
   const own = new T.Color(ground),
     sum = own.r + own.g + own.b,
     u = {
@@ -93,7 +93,7 @@ vec2 map = mapAt(w);
 vInk = textureLod(tColour, map, 0.).rgb; vLit = textureLod(tLight, map, 0.).rgb;
 float total = max(.001, vInk.r + vInk.g + vInk.b), alike = 1. - smoothstep(.03, .075, distance(vInk.rg / total, uLike));
 float edge = abs(w.y) - 15.6 - 1.6 * aSpot.w, flat_ = step(-225., w.x) * step(w.x, uLen + 225.) * step(-245., w.y) * step(w.y, 66.);
-float mown = smoothstep(16., 46., abs(w.y)) * .62 + .38; // short beside the strip, rough past it
+float mown = smoothstep(16., 46., abs(w.y)) * .45 + .55; // short beside the strip, rough past it
 float size = here(tColour) * alike * step(0., max(edge, step(uLen + 1., w.x) + step(w.x, -60.) - .5)) * flat_ * (1. - vLit.b) * (1. - smoothstep(${(FIELD * 0.36).toFixed(1)}, ${(FIELD * 0.5).toFixed(1)}, distance(w, uAt)));
 size *= .55 + .75 * aSpot.w;
 vec3 eye = vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]); // from the scene toward you
@@ -102,7 +102,7 @@ vec2 wind = vec2(.8, .6) * (sin(uTime * 1.7 + w.x * .22 + w.y * .13) * .5 + sin(
 vec2 off = w - uWash.xy; // behind the propellers it lies down and shakes
 float blown = uWash.z * smoothstep(uWash.w * 1.3, uWash.w * .4, abs(off.y)) * smoothstep(6., -4., off.x) * smoothstep(-60., -8., off.x);
 wind = mix(wind, vec2(-1.25 + .25 * sin(uTime * 31. + w.x * 2.), .2 * sin(uTime * 23. + w.y * 3.)), blown);
-vec3 transformed = vec3(w.x, 0., w.y) + vec3(cos(turn), 0., sin(turn)) * position.x * 1.5 * step(.01, size);
+vec3 transformed = vec3(w.x, 0., w.y) + vec3(cos(turn), 0., sin(turn)) * position.x * 1.25 * step(.01, size);
 transformed += vec3(wind.x, 1. - .3 * length(wind), wind.y) * tip * high;
 transformed -= vec3(eye.x, 0., eye.z) * eye.y * tip * high * 1.2; // seen from above it leans back, so you see blades and not edges
 vTuft = vec2(uv.x + floor(aSpot.z * 7.) * .37, uv.y);`,

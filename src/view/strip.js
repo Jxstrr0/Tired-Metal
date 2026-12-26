@@ -198,8 +198,10 @@ export function makeStrip() {
       if (p) grass.wash.set(p.x, p.z, 1, half);
       else grass.wash.z = 0;
     },
-    // In the hangar there's no sky to see, so give back the storm's 4 MB until you're out again
+    // In the hangar there's no sky to see, so give back the storm's 4 MB until you're out again. The page behind goes dark
+    // too, because Safari colours the strip behind the clock to match it.
     indoors(yes) {
+      document.documentElement.classList.toggle('indoors', yes);
       yes ? drop(stormSky()) : stormSky();
     },
     weather(stormy) {
