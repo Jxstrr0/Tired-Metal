@@ -169,7 +169,7 @@ export function reachesTheEnd(f) {
   const grip = f.body.grip;
   loose(f, v.clone(), f.body.w.clone().add(vec(0, Math.random() - 0.5, -0.3))).grip = Math.max(grip, 0.7);
   chips(nose, vec(18, 5, 0), 20);
-  crunch(nose, vec(14, 8, 0), strip.end === 'rock' ? ROCK : LEAVES, '#9aa583');
+  crunch(nose, vec(14, 8, 0), strip.end === 'rock' ? ROCK : LEAVES, '#a89d88');
 }
 
 function crunch(at, v, colours, dust) {

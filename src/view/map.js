@@ -59,8 +59,8 @@ export const mapSteps = Object.keys(SLOW).map((name) => () => slow(name));
 // some grain for up close, and a shimmer on the water.
 function landMaterial(light) {
   const u = {
-    tMap: { value: file('map', { color: '#5f7f63', sharp: 8 }) },
-    tGrain: { value: file('tile-grass', { color: '#bcbcbc', repeat: true }) },
+    tMap: { value: file('map', { soft: true, color: '#5f7f63', sharp: 8 }) },
+    tGrain: { value: file('tile-grass', { soft: true, color: '#bcbcbc', repeat: true }) },
     tWaves: { value: file('tile-waves', { color: '#808080', data: true, repeat: true }) },
     uTime: { value: 0 },
     uSunFrom: light.uniforms.uSunFrom,
@@ -75,7 +75,18 @@ function landMaterial(light) {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
 varying vec3 vAt; uniform sampler2D tMap, tGrain, tWaves; uniform float uTime; uniform vec3 uSunFrom;
-${HERE}`)
+${HERE}
+// Shadows of clouds you can't see, drifting over the country. 0 in the sun, 1 in the shade. Soft blobs of two sizes
+float bump(vec2 p) {
+  vec2 i = floor(p), f = p - i;
+  f = f * f * (3. - 2. * f);
+  vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1., 0.), vec2(127.1, 311.7)), dot(i + vec2(0., 1.), vec2(127.1, 311.7)), dot(i + 1., vec2(127.1, 311.7)))) * 437.58);
+  return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
+}
+float shade(vec2 p) {
+  p += uTime * vec2(.5, .16);
+  return smoothstep(.51, .63, bump(p * .17) * .6 + bump(p * .42 + 7.) * .27 + bump(p * 1.1) * .13);
+}`)
       .replace(
         '#include <color_fragment>',
         `vec2 at = vec2((vAt.x - ${LAND.x[0]}.) / ${LAND.x[1] - LAND.x[0]}., (vAt.z - ${LAND.z[0]}.) / ${LAND.z[1] - LAND.z[0]}.);
@@ -84,7 +95,8 @@ float wet = smoothstep(.02, .07, paint.b - paint.r) * step(paint.r, .3); // blue
 vec3 grain = texture2D(tGrain, vAt.xz * .45).rgb * 2.;
 // until the picture is here: snow in the north, gold in the south
 vec3 plain = vAt.y > ${SEA + 0.01} ? mix(mix(vec3(.12, .19, .06), vec3(.7), smoothstep(-9., -14., vAt.z)), vec3(.35, .29, .1), smoothstep(14., 30., vAt.z)) : vec3(.03, .13, .2);
-diffuseColor.rgb = mix(plain, paint * mix(grain, vec3(1.), max(wet, .45)), here(tMap));`,
+diffuseColor.rgb = mix(plain, paint * mix(grain, vec3(1.), max(wet, .45)), here(tMap));
+diffuseColor.rgb *= 1. - vec3(.5, .46, .37) * shade(vAt.xz); // shade is a little blue`,
       )
       .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz);')
       .replace(
@@ -122,7 +134,7 @@ export function makeMap() {
     walls = buildingMaterial(file('sheet', { color: '#fff', repeat: true }), light, { tiny: true });
   scene.add(b.mesh(walls));
   const woods = treeCards(trees, 'north', light, {
-    colour: file('trees-north', { color: '#000', then: () => (woods.visible = true) }),
+    colour: file('trees-north', { soft: true, color: '#000', then: () => (woods.visible = true) }),
     turn: file('trees-north-turn', { color: '#8080ff', data: true }),
   });
   woods.material.uniforms.uTint.value.setScalar(1.35);

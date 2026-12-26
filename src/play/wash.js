@@ -174,7 +174,7 @@ function lamps(flying) {
       if (w.snapped || w.tk.parent !== w.w || !w.w.parent) continue;
       w.tk.getWorldPosition(at);
       glints.add(at, w.side > 0 ? '#1fff7a' : '#ff2a1c', 0.8 * day, dark ? 2.2 : 1.1);
-      glints.add(at, '#ffffff', flash * day, dark ? 5 : 2.4);
+      glints.add(at, '#ffffff', flash * day, dark ? 3.4 : 2.4);
     }
     if (app.plane.body.parent) {
       app.plane.body.localToWorld(at.set(0, m.r * 1.12, 0));
