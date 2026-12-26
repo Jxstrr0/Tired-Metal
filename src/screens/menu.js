@@ -32,7 +32,7 @@ export function showStart(screen = where) {
     <div id="doors">
       ${backupDue() ? '<button id="due">Back up your airline<small>Then a lost phone can\'t take it with it.</small></button>' : ''}
       <div class="band amber"><button class="big" id="on">${where ? `Continue<small>${summary(app.game)}</small>` : 'First flight'}</button></div>
-      ${underway(app.game) ? '<div class="band red"><button class="big" id="fresh">New airline</button></div>' : '<div class="band red thin"></div>'}
+      ${underway(app.game) || app.game.cash < sim.START_CASH ? '<div class="band red"><button class="big" id="fresh">New airline</button></div>' : '<div class="band red thin"></div>'}
       <div class="band maroon">
         <div class="trio"><button id="saves">Saves</button><button id="settings">Settings</button><button id="help">Help</button></div>
         <p class="foot">${thanks() ? thanks() + '<br>' : ''}A ${link('https://longlight.games/', 'Longlight Interactive')} game, made in Canada</p>
@@ -76,7 +76,7 @@ function showFresh() {
   show(
     'fresh',
     `<h1>Start a new airline?</h1><p>It's 1980 again, with $10M and one plane that can't clear the trees.</p>
-    <p>The airline you have now (${summary(app.game)}) is put aside. You can bring it back from Saves until you start another.</p>
+    <p>${underway(app.game) ? `The airline you have now (${summary(app.game)}) is put aside. You can bring it back from Saves until you start another.` : 'This one has no planes yet, so it goes.'}</p>
     <div class="row"><button id="back">Keep flying</button><button class="go" id="new">Start in 1980</button></div>`,
   );
   onTap('#back', () => showStart());

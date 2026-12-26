@@ -89,13 +89,15 @@ function choose(id, planes, all) {
     others = planes.length - 1,
     sisters =
       others === 1 ? 'Another plane of this design has one too.' : `${others} more of this design have one too.`,
+    purse = app.game.cash + sim.credit(app.game), // the most you can pay, borrowing included
+    dear = (j) => j.cost > purse + 0.005,
     full = jobs.some((j) => j.away) ? 'Your hangar is short of room, so another company does it for more.' : '';
   show(
     'crack',
     `<h1>${crackLength(g.crack)} crack at the ${sim.placeName(g.spot)}</h1>
     <p><b>${sim.planeName(p)}${p.route ? ` at ${sim.routeOf(p).name}` : ''}.</b> ${timeLeft(p, id)} ${blame(p, id)}</p>
     ${others ? `<p><b class="bad">${sisters}</b> ${full}</p><div class="tabs"><button data-all="1" class="${all ? 'on' : ''}">Fix all ${planes.length}</button><button data-all="" class="${all ? '' : 'on'}">Just this one</button></div>` : full && `<p>${full}</p>`}
-    ${jobs.map((j) => `<button class="opt" data-how="${j.how}">${j.name}, ${cheap(j.cost)}<small>${shopTime(j.out)}. ${note[j.how]}</small></button>`).join('')}
+    ${jobs.map((j) => `<button class="opt" data-how="${j.how}" ${dear(j) ? 'disabled' : ''}>${j.name}, ${cheap(j.cost)}<small>${shopTime(j.out)}. ${note[j.how]}${dear(j) ? " You can't pay for it, even with the bank's help." : ''}</small></button>`).join('')}
     <p style="margin:10px 0 0">${moral(p, id)}</p>
     <div class="row"><button id="fly">Keep flying</button><button class="go" id="bench">Redesign it</button></div>`,
   );
