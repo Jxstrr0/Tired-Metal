@@ -262,6 +262,7 @@ export function showBench(msg) {
     choices = choicesFor(app.part),
     pickRow = (c) =>
       `<div class="picks${c.options.length > 4 ? ' many' : ''}">${c.options.map((o, i) => `<button data-f="${c.field}" data-i="${i}" class="${app.design[c.field] === o.to ? 'on' : ''}">${o.name}</button>`).join('')}</div>`;
+  const down = app.view === 'bench' ? sheet.scrollTop : 0; // a choice repaints the screen, so stay where you were
   show(
     'bench',
     `${msg ? `<p class="note">${msg}</p>` : ''}<div class="tabs">${places()
@@ -278,6 +279,7 @@ export function showBench(msg) {
   );
   repaint();
   $('.tabs .on')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  sheet.scrollTop = down;
   let last = app.design[app.part];
   const change = (field, v) => {
     const d = { ...app.design, [field]: v };
@@ -322,7 +324,10 @@ export function showBench(msg) {
     showBench();
   });
   onTap('#test', () => takeoff({ ...app.design }, sim.place(app.route)));
-  onTap('#build', showBuild);
+  onTap('#build', () => {
+    app.trade = false; // selling the fleet is ticked afresh each time, never left armed
+    showBuild();
+  });
   save();
 }
 
