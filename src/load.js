@@ -55,8 +55,9 @@ let idle = []; // called once there's nothing left to do
 
 // color: what it looks like until it arrives. repeat: for tiling. data: true if it holds numbers, not colours.
 // keep: true for a picture that shiny things reflect: three.js has to see how big it is.
+// soft: true for a big one. It has a tiny copy, `<name>-soft.webp` (tools/world/soft.py), which comes first and is only blurry.
 // mipmaps: false saves a quarter of the memory, for a sky that's never far away.
-export function picture(path, { color = '#8a8f94', repeat = false, data = false, mipmaps = true, sharp = 4, keep = false, then } = {}) {
+export function picture(path, { color = '#8a8f94', repeat = false, data = false, mipmaps = true, sharp = 4, keep = false, soft = false, then } = {}) {
   const had = pictures.get(path);
   if (had) {
     if (then) had.bytes ? queueMicrotask(() => then(had.texture)) : had.then.push(then);
@@ -78,6 +79,7 @@ export function picture(path, { color = '#8a8f94', repeat = false, data = false,
   texture.needsUpdate = true;
   const p = { path, texture, plain, bytes: 0, tries: 0, keep, then: then ? [then] : [] };
   pictures.set(path, p);
+  if (soft) queue.push({ path: path.replace('.webp', '-soft.webp'), p, soft });
   queue.push({ path, p });
   next();
   return texture;
@@ -121,14 +123,16 @@ export function loadAgain() {
 const wanted = (p) => pictures.get(p.path) === p;
 
 function next() {
-  while (fetching && queue.length && downloading < AT_ONCE) {
-    const at = Math.max(0, queue.findIndex((job) => job.p)); // what's on screen first, then what might be
+  while (fetching && queue.length) {
+    const soft = queue.findIndex((job) => job.soft); // these are tiny, so they never wait for a place in the line
+    if (soft < 0 && downloading >= AT_ONCE) break;
+    const at = soft < 0 ? Math.max(0, queue.findIndex((job) => job.p)) : soft; // what's on screen first, then what might be
     download(queue.splice(at, 1)[0]);
   }
   if (playing && !unfinished && !queue.length) idle.splice(0).forEach((go) => go());
 }
 
-async function download({ path, p }) {
+async function download({ path, p, soft }) {
   downloading++;
   unfinished++;
   try {
@@ -136,11 +140,11 @@ async function download({ path, p }) {
     await played;
     if (p && wanted(p)) {
       const image = await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
-      await (turn = turn.then(() => put(p, image)));
+      await (turn = turn.then(() => put(p, image, soft)));
     }
   } catch {
     // No signal, most likely. The plain colour stays, and it tries again in a while.
-    if (p && ++p.tries < TRIES) setTimeout(() => (queue.push({ path, p }), next()), 5000 * p.tries);
+    if (p && !soft && ++p.tries < TRIES) setTimeout(() => (queue.push({ path, p }), next()), 5000 * p.tries);
   }
   unfinished--;
   next();
@@ -155,19 +159,19 @@ async function fetched(path) {
 }
 
 // Swap the plain colour for the picture, when nobody would notice a stutter.
-async function put(p, image) {
+async function put(p, image, soft) {
   while (host.busy()) await pause(250);
-  if (!wanted(p)) return image.close();
+  if (!wanted(p) || (soft && p.bytes)) return image.close(); // not needed any more
   const { texture } = p;
   texture.dispose(); // its size changes
   texture.image = image;
   texture.needsUpdate = true;
-  p.bytes = Math.round(image.width * image.height * 4 * (texture.generateMipmaps ? 4 / 3 : 1));
+  if (!soft) p.bytes = Math.round(image.width * image.height * 4 * (texture.generateMipmaps ? 4 / 3 : 1));
   if (host.upload(texture) && !p.keep) {
     texture.image = p.plain; // it's on the graphics chip now, so the phone needn't keep a second copy
     image.close();
   }
-  p.then.splice(0).forEach((go) => go(texture));
+  (soft ? p.then : p.then.splice(0)).forEach((go) => go(texture));
   host.wake();
   await pause(30); // a frame in between, so two never land in the same one
 }

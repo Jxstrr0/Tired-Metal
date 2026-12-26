@@ -1,6 +1,6 @@
 # Paints the route map's one big picture, textures/world/map.webp: the country from above, with its light and shadows in it.
 #   node tools/world/map.mjs <work folder>
-#   python tools/world/map.py <work folder> map [colour]      about a minute; colour alone skips baking the light again
+#   python tools/world/map.py <work folder> map [colour]      about a minute; colour alone skips baking the light again. Then run soft.py
 import json
 import os
 import sys

@@ -186,10 +186,11 @@ export const LOOKS = {
         b.gabled(12, 5, 9, ['#9c3f2f', '#c9c4b4', '#5f7f6a'][i], '#59544c', 1343 + i * 34, -560, { row: 'planks', gable: 'planks' });
       }
     },
+    // they meet edge to edge: two pieces of paving at the same height would flicker
     paving(b) {
       b.flat(200, 27, '#8d9092', 80, -43);
-      b.flat(22, 26, '#7d8184', 40, -24);
-      b.flat(22, 26, '#7d8184', 150, -24);
+      b.flat(22, 18.5, '#7d8184', 40, -20.25);
+      b.flat(22, 18.5, '#7d8184', 150, -20.25);
     },
   },
   point: {
@@ -259,7 +260,7 @@ export const LOOKS = {
     },
     paving(b) {
       b.flat(110, 25, '#8d9092', 34, -42);
-      b.flat(20, 26, '#7d8184', 30, -24);
+      b.flat(20, 18.5, '#7d8184', 30, -20.25);
     },
   },
   ice: {
@@ -552,7 +553,7 @@ export const LOOKS = {
     },
     paving(b) {
       b.flat(150, 24, '#8d9092', 60, -42);
-      b.flat(20, 26, '#7d8184', 40, -24);
+      b.flat(20, 19, '#7d8184', 40, -20.5);
     },
   },
   harbour: {
@@ -683,7 +684,7 @@ export const LOOKS = {
     },
     paving(b) {
       b.flat(150, 24, '#8d9092', 60, -42);
-      b.flat(20, 26, '#7d8184', 40, -24);
+      b.flat(20, 19, '#7d8184', 40, -20.5);
     },
   },
   money: {
