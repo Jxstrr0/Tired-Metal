@@ -1,4 +1,4 @@
-// All sound is made here from noise and simple waves: no files to download.
+// Every sound effect is made here from noise and simple waves: no files to download. The music is in music.js.
 // audio.js starts and stops it, and hands us `ac` and `out`. Each kind of engine is in sound/engines.js.
 import { ac, onStart, out, ready as ok } from './audio.js';
 import { makeEngine } from './sound/engines.js';

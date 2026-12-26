@@ -110,6 +110,7 @@ const SET = {
     if (v !== 'off') setPref('volume', v);
     sound.setOn(v !== 'off');
   },
+  music: (v) => setPref('music', v),
   graphics: (v) => setPref('graphics', v),
   motion: (v) => setPref('motion', v),
   counts: (v) => setPlayCounts(v === 'on'),
@@ -120,6 +121,7 @@ function showSettings() {
     'settings',
     `<div class="long"><h1>Settings</h1>
     ${setting('sound', 'Sound', 'It stays quiet when your phone is on silent.', { off: 'Off', low: 'Low', full: 'Full' }, sound.on ? prefs.volume : 'off')}
+    ${setting('music', 'Music', 'Quiet tunes in the hangar and over the map. Turn it off to play your own.', { off: 'Off', on: 'On' }, prefs.music)}
     ${setting('graphics', 'Graphics', GRAPHICS[prefs.graphics], { auto: 'Auto', sharp: 'Sharp', saver: 'Battery saver' }, prefs.graphics)}
     ${setting('motion', 'Shake and smoke', MOTION[prefs.motion], { phone: 'Auto', full: 'Full', less: 'Less' }, prefs.motion)}
     ${setting('counts', 'Play counts', 'Counts which parts of the game get played. No cookies, nothing about who you are, and never your save.', { off: 'Off', on: 'On' }, playCountsPref())}
@@ -128,7 +130,7 @@ function showSettings() {
       <p>${thanks() || link(SIGN_IN_URL, 'Longlight Supporter? Sign in')}</p>
       <p>${SUPPORT} · ${link('https://longlight.games/privacy.html', 'Privacy')}</p>
       <p>${link('https://longlight.games/', '<img src="icons/longlight.svg" alt="Longlight Interactive" width="150" height="48">')}</p>
-      <p>Tired Metal ${VERSION}<br>© 2026 Kelbo / Longlight Interactive<br>Made with three.js, Righteous and Outfit</p>
+      <p>Tired Metal ${VERSION}<br>© 2026 Kelbo / Longlight Interactive<br>Made with three.js, Righteous and Outfit<br>Music made with ElevenLabs</p>
     </div></div>
     <div class="row done"><button class="go" id="back">Done</button></div>`,
   );

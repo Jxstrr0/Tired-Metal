@@ -139,7 +139,7 @@ function downloads() {
     fs.readdirSync(path.join(root, folder), { recursive: true, withFileTypes: true })
       .filter((f) => f.isFile())
       .map((f) => path.join(f.parentPath, f.name));
-  const whole = ['src', 'css', 'fonts', 'vendor', 'models', 'textures'].filter((f) => fs.existsSync(path.join(root, f))).flatMap(files),
+  const whole = ['src', 'css', 'fonts', 'vendor', 'models', 'textures', 'music'].filter((f) => fs.existsSync(path.join(root, f))).flatMap(files),
     total = (list) => Math.round(list.reduce((sum, f) => sum + sent(f), 0));
   const kb = { first: total([...asked].filter((f) => !PICTURE.test(f))), whole: total(whole) };
   console.log(`to download: ${kb.first} KB before the first plane, ${kb.whole} KB for the whole game`);

@@ -1,17 +1,19 @@
 // What the player picked in Settings, kept in this browser. Each choice is handed to the part of the game it changes.
 // Sound off has its own key (audio.js), and so do play counts (site/analytics.js).
 import { setVolume } from './audio.js';
+import { setMusic } from './music.js';
 import { setQuality } from './play/pace.js';
 import { setCalm } from './util.js';
 
 const KEY = 'tired-metal-prefs';
 const APPLY = {
   volume: (v) => setVolume(v === 'low' ? 0.4 : 1), // 'low' or 'full'
+  music: (v) => setMusic(v === 'on'), // 'on' or 'off'
   graphics: setQuality, // 'auto', 'sharp' or 'saver'
   motion: (v) => setCalm(v === 'phone' ? null : v === 'less'), // 'phone' does what the phone's Reduce Motion says
 };
 
-export const prefs = { volume: 'full', graphics: 'auto', motion: 'phone' };
+export const prefs = { volume: 'full', music: 'on', graphics: 'auto', motion: 'phone' };
 try {
   Object.assign(prefs, JSON.parse(localStorage.getItem(KEY)));
 } catch {}
