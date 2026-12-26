@@ -48,7 +48,7 @@ export function makeStrip() {
 
   const file = (name, options) => picture(`textures/world/${name}.webp`, options),
     hold = (texture) => (SHARED.test(texture.name) || held.add(texture), texture);
-  const tile = (name) => hold(file('tile-' + name, { color: GREY, repeat: true }));
+  const tile = (name) => hold(file('tile-' + name, { soft: true, color: GREY, repeat: true }));
   // Something flat at height 0, in front of anything with a lower level
   const flat = (light, kind, level) => {
     const [name, size] = STRIPS[kind] || [kind, 6];
@@ -117,7 +117,7 @@ export function makeStrip() {
       this.heightAt = level ? (x, z) => Math.max(level, height(x, z)) : height;
       const kind = r.surface === 'ice' ? 'ice' : r.surface === 'gravel' || r.soft ? 'gravel' : 'paved',
         mine = (what, options) => hold(file(`${r.id}-${what}`, options)),
-        lit = look.pictures ? mine('light', { color: '#ff0', data: true, sharp: 1 }) : PLAIN;
+        lit = look.pictures ? mine('light', { soft: true, color: '#ff0', data: true, sharp: 1 }) : PLAIN;
 
       this.surface = kind;
 
@@ -128,6 +128,7 @@ export function makeStrip() {
         const m = groundMaterial({ tile: tile(look.tile || 'grass'), tile2: tile('rock'), size: 4.5, colour: PLAIN, light: lit });
         if (look.pictures)
           above = m.userData.u.tColour.value = mine('colour', {
+            soft: true,
             color: look.ground,
             sharp: 1,
             then: () => painted(),
@@ -172,7 +173,7 @@ export function makeStrip() {
       if (l.trees.length) {
         const kind = look.trees.sheet || 'north',
           woods = treeCards(l.trees, kind, light, {
-            colour: hold(file('trees-' + kind, { color: '#000', then: () => (woods.visible = true) })),
+            colour: hold(file('trees-' + kind, { soft: true, color: '#000', then: () => (woods.visible = true) })),
             turn: hold(file(`trees-${kind}-turn`, { color: '#8080ff', data: true })),
           });
         woods.visible = false; // nothing to show until their photos come

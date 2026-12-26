@@ -1,6 +1,7 @@
 # Makes a place's own two pictures: <id>-light (shadows and open sky, baked in Blender) and <id>-colour (the ground from above).
 #   node tools/world/plan.mjs <work folder> [ids]      writes down where everything is
 #   python tools/world/ground.py <work folder> <id>    bakes it, about half a minute
+#   python tools/world/soft.py                         then its tiny copies, for slow connections
 # Needs: pip install bpy numpy pillow scipy
 import json
 import os
