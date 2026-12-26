@@ -1,6 +1,7 @@
 // What needs you this year. The airline runs itself as you left it, so this list is short on
 // purpose: the three things most worth a decision, each with somewhere to go and do it.
 import { credit, short, strain } from './bank.js';
+import { FLIGHT } from './calendar.js';
 import { KINDS, standing } from './contracts.js';
 import { worry } from './finding.js';
 import { bestPlace, bother, forecast, roomLeft, saleValue, typeCosts, wearingOut } from './manage.js';
@@ -80,8 +81,10 @@ export function desk(game, { max = 3 } = {}) {
       ['bank'],
     );
 
+  // contracts are judged one flight at a time, so the next flight is what counts
+  const half = forecast(game, game.year, undefined, FLIGHT);
   for (const o of game.deals || []) {
-    const st = standing(game, o, fc),
+    const st = standing(game, o, half),
       r = place(o.place),
       now = game.year >= o.from;
     if (st.ok) continue;

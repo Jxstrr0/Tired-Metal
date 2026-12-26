@@ -122,3 +122,10 @@ test('a drilled crack that a storm could still finish stays on the list', () => 
   Object.assign(g, { crack: 4 });
   assert.equal(sim.worry(game, p).level, 0);
 });
+
+test('a year is two flights: what you expect counts each one', () => {
+  const o = { id: 'x', kind: 'clinic', place: 'river', key: 'limit', need: 1, pay: 2, fine: 2.4, from: 1988, until: 1992, strikes: 0 },
+    game = airline([plane('river', { d: { ...GOOD, frame: 1.4 }, out: 0.25 })], { deals: [o] });
+  const flights = sim.expected(game, sim.FLIGHT) + sim.expected({ ...game, planes: [{ ...game.planes[0], out: 0 }] }, sim.FLIGHT);
+  assert.ok(Math.abs(sim.expected(game) - flights) < 1e-9);
+});

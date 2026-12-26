@@ -41,6 +41,11 @@ export function flyYear(game) {
 
 // What a year should bring, if no storm breaks anything. Or just the next flight, when `part` is FLIGHT.
 export function expected(game, part = 1) {
+  // a whole year is flown in two halves, and a plane can be in the shop for only the first
+  if (part === 1) {
+    const later = { ...game, planes: game.planes.map((p) => ({ ...p, out: Math.max(0, (p.out || 0) - FLIGHT) })) };
+    return expected(game, FLIGHT) + expected(later, FLIGHT);
+  }
   const routes = forecast(game, game.year, undefined, part),
     costs = overheads(game, routes, part);
   const deals = (game.deals || [])
