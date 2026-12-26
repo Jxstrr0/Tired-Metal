@@ -5,7 +5,7 @@
 // whole family, so a new version is cheap and safe, and a clean sheet is dear and full of surprises.
 //
 //   family = { id, luck, base, first, last, off: { heavy, strong, thirst: { [engine]: k } }, know }
-//     base    the design you first tested or built. Later versions are measured against it.
+//     base    the design you first tested or built. Versions are measured against the first built, or this until then.
 //     first   the first one built, and last, the newest built       luck   decides how it turns out
 //     know    the same shape as off, but each is [low, high]: what you know so far
 //   design.fam is the family's id, and design.off is the truth that stats() reads.
@@ -71,7 +71,7 @@ export const familyOf = (S, d) => S.projects?.find((f) => f.id === d.fam);
 // Is this still the same plane, or a new one? Returns the reason it's new, or '' if it isn't.
 // Always measured from where the family started, so a plane can't creep into something else.
 export function whyNew(f, d) {
-  const a = f?.base;
+  const a = f?.first || f?.base; // once one is built, it's measured from that one, so it's always in its own family
   if (!a) return '';
   const give = f.first ? 1 : 2; // nothing's been built yet, so there's more room to change your mind
   const off = (k, most) => Math.abs(Math.log(d[k] / a[k])) > Math.log(most) * give;

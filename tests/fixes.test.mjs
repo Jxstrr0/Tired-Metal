@@ -45,3 +45,14 @@ test('the showroom judges the plane they will build, without your repair braces'
   assert.deepEqual(sim.theirYears(game, o, braced), sim.theirYears(game, o, GOOD));
   assert.deepEqual(sim.answers(o, braced), sim.answers(o, GOOD));
 });
+
+test('the plane you just built is in its own family, even after a long way from the first test', () => {
+  const game = airline([], { mk: 0 }),
+    first = sim.joinFamily(game, { ...GOOD }),
+    f = sim.familyOf(game, first);
+  sim.learnWeight(game, first);
+  const built = sim.joinFamily(game, { ...first, span: first.span * 1.3 });
+  assert.equal(built.fam, f.id);
+  sim.built(game, built);
+  assert.equal(sim.joinFamily(game, built, f).fam, f.id);
+});
