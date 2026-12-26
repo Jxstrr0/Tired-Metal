@@ -14,6 +14,7 @@ import { ageing, IDS, lasts, metal, rebuildJoint, wearYear } from './fatigue.js'
 import { fit } from './fit.js';
 import { place, PLACES } from './places.js';
 import { guess } from './project.js';
+import { AFTER_SALE, spend } from './spent.js';
 import { arrive, mostRivals, paintOf, RIVALS, rivalAt, weighted } from './rivals.js';
 
 const FIRST_YEAR = 1984,
@@ -179,7 +180,7 @@ const BILL = 0.25; // of the planes' price: new metal, and the flying they miss
 export const troubleBill = (x) => stats(x.d).price * x.n * BILL;
 export function answerFor(game, x, how) {
   const a = ANSWERS[how];
-  game.cash -= troubleBill(x) * a.pay;
+  spend(game, AFTER_SALE, troubleBill(x) * a.pay);
   game.name *= a.name;
   if (a.cross) game.cross = { ...game.cross, [x.who]: game.year + a.cross };
   if (how === 'none') x.over = true; // the promise is broken, so there's nothing left to keep

@@ -39,6 +39,8 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `sim/eras.js` | the span of years, fuel, crowds, fares, loans, news: `market(game, year)` | tech tree and eras |
 | `sim/economy.js` | one plane's year on one route, resale, worth | tech tree and eras |
 | `sim/manage.js` | who flies where, how hard, standby planes, hangars, the year's forecast | airline management |
+| `sim/books.js`, `sim/spent.js` | what each plane and the whole airline earn and cost in a year; what you spent on top of flying, this year and last | airline management |
+| `screens/fleet.js`, `screens/bank.js` | every plane on one list, lined up by route, earnings, costs or wear; where the money goes | airline management |
 | `sim/bank.js`, `sim/contracts.js` | the loan; jobs people pay for, each one a design brief | airline management |
 | `sim/rivals.js`, `screens/rival.js` | the other airlines: who comes where, and the share of the crowd each takes | rivals |
 | `sim/sales.js`, `screens/order.js` | rivals asking for planes, selling them your designs, and what happens if those crack | rivals |
@@ -159,6 +161,19 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
   `passport-kit.js` is the studio's own file: copy it again, don't edit it.
 - `update.js`: the "new version" notice. `sw.js` always tries the network first, so an old copy only shows when you're offline.
 - Kelbo's private play page is the same files without two lines of `index.html`: the page policy and the visit counter at the end.
+
+## Planes, routes and costs
+
+The player should be able to answer these at a glance: what planes do I have, where does each one fly, what does each earn and cost, and where does the
+money go? Planes and Money, one tap from the airline screen, answer them. Keep it that way.
+
+- **One sum for every figure.** `yearAhead(game)` (`sim/books.js`) is the whole airline, and what's `left` is the number on the Fly button. `planeBooks(game)`
+  is each plane, and adds up to the routes. Never work out earnings again on a screen. "What if this plane went there?" is `moveGain()`, which works
+  out the whole airline before and after. `placeValue()` is only a quick guide for sending planes out by themselves: it misses who covers for whom.
+- A new running cost: a line in `costs` in `yearAhead()`, and the same money in `pay()` (`sim/year.js`). If it has a why, add a line to `NOTES` (`screens/bank.js`).
+- **Taking money for anything else** goes through `spend(game, what, amount)` (`sim/spent.js`), so the Money screen can say where it went. Never `game.cash -=`.
+- One plane on a list is `planeRow(b)` (`screens/fleet.js`), and `mkNames(planes)` names several. Always say where a plane flies beside its name.
+- `showPlane(id, list)`: `list` goes back to the list it was picked from, lined up and scrolled as it was.
 
 ## Files, loading and first times
 

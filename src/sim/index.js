@@ -3,6 +3,7 @@
 export * from './airline.js';
 export * from './bank.js';
 export * from './calendar.js';
+export * from './books.js';
 export * from './career.js';
 export * from './contracts.js';
 export * from './design.js';
@@ -22,6 +23,7 @@ export * from './project.js';
 export * from './rivals.js';
 export * from './sales.js';
 export * from './repairs.js';
+export * from './spent.js';
 export * from './tech.js';
 export * from './wear.js';
 export * from './year.js';

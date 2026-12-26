@@ -1,0 +1,63 @@
+// Where a year's money comes from and where it goes, for the whole airline and for each plane. Every screen that says what
+// something earns or costs reads it here, so the numbers always add up to the one on the Fly button.
+import { interest } from './bank.js';
+import { standing } from './contracts.js';
+import { forecast, overheads, PARKED } from './manage.js';
+
+// What flying a plane costs, in the order the screens list it. `id` is the field on a plane's year (economy.js).
+export const RUNNING = [
+  { id: 'fuel', name: 'Fuel' },
+  { id: 'crew', name: 'Crews' },
+  { id: 'care', name: 'Upkeep' },
+  { id: 'fees', name: 'Airport fees' },
+];
+
+// One for each plane you own: { p, r (null on the ground), income, fuel, crew, care, fees, cost, profit }.
+// A plane on standby earns what it brings in while it steps in for others, and costs what it takes to keep it ready.
+export function planeBooks(game, routes = forecast(game)) {
+  const flying = new Map(routes.flatMap((t) => t.planes.map(([p, y]) => [p, { p, r: t.r, ...y }]))),
+    covers = routes.flatMap((t) => t.cover);
+  return game.planes.map((p) => {
+    if (flying.has(p)) return flying.get(p);
+    const b = { p, r: null, income: 0, fuel: 0, crew: 0, care: 0, fees: 0, cost: PARKED };
+    for (const c of covers.filter((c) => c.p === p)) {
+      for (const k of ['income', 'fuel', 'fees']) b[k] += c[k];
+      b.cost += c.fuel + c.fees;
+    }
+    return { ...b, profit: b.income - b.cost };
+  });
+}
+
+// The year as things stand, if no storm breaks anything, or `part` of one:
+//   { tickets, jobs (what contracts pay), costs: [{ id, name, amount }] biggest first, left }
+export function yearAhead(game, part = 1, routes = forecast(game, game.year, undefined, part)) {
+  const over = overheads(game, routes, part),
+    planes = planeBooks(game, routes),
+    total = (k) => planes.reduce((a, b) => a + b[k], 0),
+    deals = (game.deals || []).filter((o) => game.year >= o.from).map((o) => ({ o, ok: standing(game, o, routes).ok })),
+    tickets = total('income'),
+    jobs = deals.reduce((a, x) => a + (x.ok ? x.o.pay : 0), 0) * part;
+  const costs = [
+    ...RUNNING.map(({ id, name }) => ({ id, name, amount: total(id) })),
+    { id: 'office', name: 'Office', amount: over.office },
+    { id: 'types', name: 'Extra designs', amount: over.types },
+    { id: 'loan', name: 'Interest', amount: interest(game) * part },
+    { id: 'parked', name: 'Parked planes', amount: over.parked },
+    { id: 'fines', name: 'Missed contracts', amount: deals.reduce((a, x) => a + (x.ok ? 0 : x.o.fine), 0) * part },
+  ].sort((a, b) => b.amount - a.amount);
+  return { tickets, jobs, costs, left: tickets + jobs - costs.reduce((a, c) => a + c.amount, 0) };
+}
+
+// What a year should bring, or just the next flight, when `part` is FLIGHT
+export const expected = (game, part = 1) => yearAhead(game, part).left;
+
+// What the whole airline would gain in a year with this plane somewhere else. `id` is a place, or null for standby.
+// It works out the airline before and after, so planes that cover for each other, contracts and the office all count.
+export function moveGain(game, p, id) {
+  const { route } = p,
+    before = expected(game);
+  p.route = id;
+  const gain = expected(game) - before;
+  p.route = route;
+  return gain;
+}
