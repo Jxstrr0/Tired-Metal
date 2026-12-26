@@ -257,7 +257,7 @@ export class Builder {
 // colour, below that it keeps its own, and the lowest is glass, which mirrors the sky.
 // tiny: for the map, where a whole wall is a few dots and windows would wash its colour out.
 export function buildingMaterial(sheet, light, { top = '#5f93c4', low = '#cfe2ec', ground = '#7b8285', tiny = false } = {}) {
-  const m = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, defines: tiny ? { TINY: 1 } : {} }),
+  const m = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }),
     u = (m.userData.u = {
       tSheet: { value: sheet },
       uTop: { value: new T.Color(top) },
@@ -267,6 +267,7 @@ export function buildingMaterial(sheet, light, { top = '#5f93c4', low = '#cfe2ec
       uSky: light.uniforms.uSky,
       uSunFrom: light.uniforms.uSunFrom,
     });
+  m.defines = tiny ? { TINY: 1 } : {};
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader

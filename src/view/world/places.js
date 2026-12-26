@@ -166,7 +166,7 @@ export const LOOKS = {
       terminal(b, 128, -66, 62, '#2f5f86');
       cars(b, 102, -88, 22, 3);
       // downtown, tallest in the middle, across the river
-      downtown(b, CITY, (x, z) => 2.2 + 13 * Math.exp(-(((x - 640) / 190) ** 2) - ((z + 590) / 120) ** 2), { skip: ['0,3'] });
+      downtown(b, CITY, (x, z) => 2.2 + 13 * Math.exp(-(((x - 640) / 190) ** 2) - ((z + 590) / 120) ** 2), { skip: ['0,3'], shade: 45 });
       railwayHotel(b, 384, -466);
       bridge(b, 330, -255, 330, -418, { arches: 2 });
       bridge(b, 1010, -285, 1010, -455, { arches: 0, high: 6, colour: '#8d8f8c' });
@@ -469,7 +469,7 @@ export const LOOKS = {
       cars(b, 60, -312, 110, 2, { every: 5.6, gap: 12 });
       b.block(110, 12.8, 34, '#b7b5ad', 730, -300, { row: 'stoneWindows', roof: '#8b8d8c', parapet: 1 });
       // downtown over the river
-      downtown(b, CAPITAL, (x, z) => 2.4 + 40 * Math.exp(-(((x - 1130) / 170) ** 2) - ((z + 1000) / 120) ** 2) + 12 * Math.exp(-(((x - 1330) / 150) ** 2) - ((z + 880) / 110) ** 2), { empty: 0.1, towers: 16 });
+      downtown(b, CAPITAL, (x, z) => 2.4 + 40 * Math.exp(-(((x - 1130) / 170) ** 2) - ((z + 1000) / 120) ** 2) + 12 * Math.exp(-(((x - 1330) / 150) ** 2) - ((z + 880) / 110) ** 2), { empty: 0.1, towers: 16, shade: 45 });
       dome(b, 760, -790);
       bridge(b, 1500, -500, 1500, -700, { arches: 2, high: 6, wide: 16, colour: '#8a9aa3' });
       const paint = { walls: ['#e3ddcc', '#b9c4c8', '#b5705a', '#c9b98f', '#d8d3c7'], roofs: ['#4a4640', '#5d5148', '#6b4a3b', '#565c60'], every: 25 };
@@ -648,7 +648,7 @@ export const LOOKS = {
       [10, 500, -326, 500, -700, 380, -1500],
     ],
     lawns: 34,
-    fields: [[985, 262, 34, 30, 0, { colour: '#6f9145' }], [446, -176, 17, 17, 0.785, { colour: '#b08f66' }], [446, -178, 9.5, 9.5, 0.785, { colour: '#6f9145' }]],
+    fields: [[985, 262, 34, 30, 0, { colour: '#6f9145' }]],
     lots: [[118, -70, 62, 18]],
     aprons: [[118, -66, 60, 17]],
     build(b) {
@@ -660,6 +660,9 @@ export const LOOKS = {
         roofs: ['#6b4a3b', '#565c60', '#5d5148', '#4a4640', '#7a6a5c'],
       });
       // a ball field in the park, with trees around it
+      b.box(27, 0.6, 27, '#b8966c', 446, -166, -0.5, Math.PI / 4);
+      b.box(17, 0.6, 17, '#6f8c45', 446, -166, -0.44, Math.PI / 4);
+      for (const [x, z] of [[0, 13], [13, 0], [0, -13], [-13, 0]]) b.box(1, 0.1, 1, '#f4f2ea', 446 + x, -166 + z, 0.1, Math.PI / 4);
       for (let i = 0; i < 16; i++) b.tree(446 + 36 * Math.cos(i * 0.42 + 2.2), -166 + 44 * Math.sin(i * 0.42 + 2.2), between(7, 12), i % 2);
       for (const k of [-1, 1]) b.box(9, 1.6, 2, '#a9aeb0', 446 + k * 15, -139, 0, k * 0.785);
       cars(b, 62, -79, 38, 4, { gap: 8.2, empty: 0.06 });
@@ -702,7 +705,7 @@ export const LOOKS = {
     build(b) {
       // towers on the far bank, the tallest of them gold
       const tall = (x, z) => 6 + 44 * Math.exp(-(((x - 800) / 330) ** 2) - ((z + 640) / 170) ** 2);
-      downtown(b, WALL, tall, { empty: 0.16, towers: 12, skip: ['4,1'] });
+      downtown(b, WALL, tall, { empty: 0.16, towers: 12, shade: 45, skip: ['4,1'] });
       goldTower(b, WALL.x + 4 * 102, WALL.z + 76);
       bridge(b, 480, -238, 480, -462, { arches: 2, high: 6, wide: 15, colour: '#8f9aa1' });
       // their own planes and the cars that brought them

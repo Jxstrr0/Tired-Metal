@@ -33,9 +33,9 @@ const STYLES = [
   { row: 'glass', first: 'glass', walls: ['#7da3b8', '#8fb0ac', '#5f86a0', '#b09a6c'], most: 60, least: 7 },
 ];
 // tall(x, z): about how many storeys buildings have there. empty: the share of lots left as car parks. skip: blocks to leave out, 'c,r'.
-// towers: buildings this many storeys or taller are office towers.   glass: the colours of theirs.
-export function downtown(b, g, tall, { empty = 0.08, styles = STYLES, skip = [], towers = 99, glass } = {}) {
-  b.deep = 45;
+// towers: buildings this many storeys or taller are office towers.   glass: the colours of theirs.   shade: metres up it takes to get into the light.
+export function downtown(b, g, tall, { empty = 0.08, styles = STYLES, skip = [], towers = 99, glass, shade = 0 } = {}) {
+  b.deep = shade;
   const { cols, rows, lot = [88, 60] } = g;
   for (let c = 0; c < cols; c++)
     for (let r = 0; r < rows; r++) {
