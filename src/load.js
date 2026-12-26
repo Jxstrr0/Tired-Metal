@@ -140,7 +140,8 @@ async function download({ path, p, soft }) {
     await played;
     if (p && wanted(p)) {
       const image = await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
-      await (turn = turn.then(() => put(p, image, soft)));
+      if (soft) await put(p, image, soft);
+      else await (turn = turn.then(() => put(p, image)));
     }
   } catch {
     // No signal, most likely. The plain colour stays, and it tries again in a while.
