@@ -1,6 +1,7 @@
 // The camera while a plane is flying, landing or coming apart. It hangs on behind like somebody in another plane: it swings
 // round late, so a turn has weight, and it never gets pulled along by a bump. camera.js calls it, and does every other view.
-import { strip } from './stage.js';
+import { camera, strip } from './stage.js';
+import { cameraMoves } from './wake.js';
 import { app } from '../state.js';
 import * as THREE from 'three';
 import { clamp, lerp } from '../util.js';
@@ -68,8 +69,8 @@ const ONWARD = { storm: 'storm', landed: 'land', quit: 'out' };
 let eyeAt = vec(-20, 8, 20),
   lookAt = vec(0, 0, 0);
 
-// Moves `eye` and `look`, which belong to camera.js. snap: go straight there.
-export function chase(dt, eye, look, snap) {
+// Moves `eye` and `look`, which belong to camera.js. snap: go straight there. free: how much of the screen no panel covers.
+export function chase(dt, eye, look, snap, free) {
   const f = app.flight,
     { plane, mode } = app,
     size = Math.max(1, Math.max(plane.span, plane.L) / 26),
@@ -77,7 +78,7 @@ export function chase(dt, eye, look, snap) {
     p = f.rest ? f.rest.pos : vec(0, plane.H * 0.6, 0).add(f.pos || plane.root.position),
     c = FOLLOW;
   if (snap || c.f !== f) Object.assign(c, { f, head: f.head || 0, y: p.y });
-  if (!shot) return after(dt, f, p, size, eye, look, snap);
+  if (!shot) return after(dt, p, size, eye, look, snap, free);
   const ease = (speed) => (snap ? 1 : 1 - Math.exp(-dt * speed));
   c.head += (f.head - c.head) * ease(shot.turn ?? 4);
   // the plane bobs in the picture, not the whole world
@@ -93,14 +94,18 @@ export function chase(dt, eye, look, snap) {
 }
 const UP = vec(0, 1, 0);
 
-// It's over. Stay where you are and keep an eye on it, but never from right on top of the wreck.
-function after(dt, f, p, size, eye, look, snap) {
+// It's over. Stay on the side you are and keep an eye on it, far enough back that the whole wreck fits over the panel.
+function after(dt, p, size, eye, look, snap, free) {
   const k = snap ? 1 : 1 - Math.exp(-dt * 2.2),
+    half = Math.max(app.plane.span, app.plane.L) * 0.56, // of the wreck, with some room around it
+    metre = 2 * Math.tan((camera.fov / 2) * (Math.PI / 180)) / innerHeight, // how much each point shows, a metre away
+    fits = Math.max(half / (free.wide / 2), (half * 0.6) / (free.tall / 2)) / metre,
     away = vec(eye.x - p.x, 0, eye.z - p.z),
     far = away.length() || 1,
-    want = clamp(far, 32 * size, 48 * size);
+    want = Math.max(clamp(far, 32 * size, 48 * size), fits);
   away.multiplyScalar(want / far).add(p);
-  away.y = Math.max(p.y + 14 * size, strip.heightAt(away.x, away.z) + 5);
+  away.y = Math.max(p.y + want * 0.36, strip.heightAt(away.x, away.z) + 5);
+  if (eye.distanceTo(away) > 0.2) cameraMoves(true); // the wreck may lie still, but we're not there yet
   eye.lerp(away, k);
   look.lerp(vec(p.x, p.y + 0.5, p.z), k);
   eye.y = Math.max(strip.heightAt(eye.x, eye.z) + 1.6, eye.y);

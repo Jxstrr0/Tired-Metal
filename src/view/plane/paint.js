@@ -320,13 +320,28 @@ const KINDS = { body: BODY, wing: WING, tail: TAIL, pod: POD };
 
 // The bend and the flaps happen on the graphics chip too, so a flexing wing costs nothing extra.
 const FLEX = /* glsl */ `
-uniform float uBend, uBm, uFlap;
-attribute vec3 aHinge;                                                    // hinge x, hinge y, how much this point follows the flap
+uniform float uBend, uBm, uFlap, uAileron;
+attribute vec3 aHinge;                                                    // hinge x, hinge y, how much this point follows the flap, or -1 on the aileron
 vec3 flex(vec3 p, inout vec3 n){
   if (aHinge.z > 0.) { float a = -uFlap * aHinge.z, c = cos(a), s = sin(a); vec2 q = p.xy - aHinge.xy; p.xy = aHinge.xy + vec2(q.x * c + q.y * s, q.y * c - q.x * s) - vec2(uFlap * .28, uFlap * .05) * aHinge.z * max(.4, abs(q.x)); n.xy = vec2(n.x * c + n.y * s, n.y * c - n.x * s); }
+  else if (aHinge.z < 0.) { float c = cos(uAileron), s = sin(uAileron); vec2 q = p.xy - aHinge.xy; p.xy = aHinge.xy + vec2(q.x * c + q.y * s, q.y * c - q.x * s); n.xy = vec2(n.x * c + n.y * s, n.y * c - n.x * s); }
   float sd = p.z < 0. ? -1. : 1., t = min(abs(p.z) / uBm, 1.), up = uBend * t * t * (1.25 - .25 * t), k = uBend / uBm * (2.5 * t - .75 * t * t);
   p.z -= sd * k * p.y * .8 + sd * k * up * .3; p.y += up;
   n = normalize(vec3(n.x, n.y + 0., n.z) + vec3(0., 0., -sd * k * n.y) + vec3(0., sd * k * n.z, 0.));
+  return p;
+}
+`;
+
+// The rudder and the elevators swing on their hinges. Both turn the same way round: back edge up, or to the right.
+const SWING = /* glsl */ `
+uniform float uSwing, uFin;
+attribute vec3 aHinge;                                                    // hinge x, hinge y, 1 if this point swings
+vec3 flex(vec3 p, inout vec3 n){
+  if (aHinge.z < .5) return p;
+  float c = cos(uSwing), s = sin(uSwing);
+  mat2 turn = mat2(c, -s, s, c);
+  if (uFin > .5) { p.xz = turn * (p.xz - vec2(aHinge.x, 0.)) + vec2(aHinge.x, 0.); n.xz = turn * n.xz; }
+  else { p.xy = turn * (p.xy - aHinge.xy) + aHinge.xy; n.xy = turn * n.xy; }
   return p;
 }
 `;
@@ -358,6 +373,7 @@ const WET = `if (uWet > 0.) { // water runs back in streaks, and what's under it
 const pools = {};
 function build(kind) {
   const flexes = kind === 'wing',
+    moves = flexes ? FLEX : kind === 'tail' ? SWING : '',
     U = {
       uTired: 0,
       uSkin: 0,
@@ -372,19 +388,19 @@ function build(kind) {
   const m = new T.MeshStandardMaterial(),
     u = (m.userData.u = {});
   for (const k in U) u[k] = { value: U[k] };
-  if (flexes) Object.assign(u, { uBend: { value: 0 }, uBm: { value: 1 }, uFlap: { value: 0 } });
+  if (flexes) Object.assign(u, { uBend: { value: 0 }, uBm: { value: 1 }, uFlap: { value: 0 }, uAileron: { value: 0 } });
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u, wearPictures(), rain);
     sh.vertexShader = sh.vertexShader
       .replace(
         '#include <common>',
-        `#include <common>\nvarying vec3 vP; varying vec3 vN; varying vec2 vU; varying float vOpen; attribute float aShade;\n${flexes ? FLEX : ''}`,
+        `#include <common>\nvarying vec3 vP; varying vec3 vN; varying vec2 vU; varying float vOpen; attribute float aShade;\n${moves}`,
       )
       .replace(
         '#include <beginnormal_vertex>',
-        `#include <beginnormal_vertex>\nvN = normal; vU = uv; vP = position; vOpen = 1. - aShade;\n${flexes ? 'vec3 flexed = flex(position, objectNormal);' : ''}`,
+        `#include <beginnormal_vertex>\nvN = normal; vU = uv; vP = position; vOpen = 1. - aShade;\n${moves ? 'vec3 flexed = flex(position, objectNormal);' : ''}`,
       )
-      .replace('#include <begin_vertex>', flexes ? 'vec3 transformed = flexed;' : '#include <begin_vertex>');
+      .replace('#include <begin_vertex>', moves ? 'vec3 transformed = flexed;' : '#include <begin_vertex>');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\n${COMMON}`)
       .replace(

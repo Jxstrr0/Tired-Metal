@@ -27,6 +27,7 @@ export function airborne(f, { v } = {}) {
     tips: [new Spring(h.flap, 0.13), new Spring(h.flap, 0.13)], // the wings: right, left
     vel: new THREE.Vector3(),
     q: new THREE.Quaternion(),
+    stick: { pitch: 0, roll: 0, yaw: 0 }, // where the pilot holds the controls, each -1 to 1
   });
 }
 
@@ -38,11 +39,17 @@ export function airborne(f, { v } = {}) {
 export function fly(f, dt, { g = 1, bank = 0, gust = 0, yaw = 0, power = 1, shove = 0, rush = 1 }) {
   const { h } = f;
   f.g = f.pull.chase(g, dt) + gust;
+  const short = g - f.g; // how much more pull the pilot wants than the wings are giving
   const wish = clamp((bank - f.bank) * 2.6, -h.roll, h.roll),
     was = f.roll;
   f.roll = lerp(f.roll, wish, 1 - Math.exp(-dt * (2.2 + 4 * h.roll))) + shove * dt;
   f.bank += f.roll * dt;
   f.yaw = f.swing.chase(yaw, dt);
+  hold(f, dt, {
+    pitch: 0.1 + (0.75 * (g - 1)) / Math.max(1, f.s.limit - 1) + short * 0.5,
+    roll: ((wish - f.roll) / h.roll) * 0.9,
+    yaw: -f.yaw * 3.2, // straight again
+  });
 
   // Past the end of the wings' grip, more pulling doesn't turn it any tighter
   const v = f.vfly;
@@ -65,9 +72,15 @@ export function fly(f, dt, { g = 1, bank = 0, gust = 0, yaw = 0, power = 1, shov
   f.twist = (f.roll - was) / Math.max(dt, 0.001);
 }
 
+// Move the stick and the pedals. Nobody's hands are instant.
+export function hold(f, dt, want) {
+  for (const k in f.stick) f.stick[k] = lerp(f.stick[k], clamp(want[k] || 0, -1, 1), 1 - Math.exp(-dt * 9));
+}
+
 // Put the 3D plane where the flight says, turning about its middle rather than its wheels.
 export function pose(plane, f) {
   const { root } = plane;
+  plane.steer(f.stick);
   plane.plane.position.y = plane.H;
   plane.plane.rotation.set(0, 0, 0);
   root.quaternion.copy(f.q);

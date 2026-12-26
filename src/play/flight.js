@@ -7,7 +7,7 @@ import { cut } from './cut.js';
 import { chute, chutes, clearBits, puff, worldPos } from './effects.js';
 import { ENDINGS, iceBreaks, meetsRidge, reachesTheEnd } from './endings.js';
 import { coming, rollOut } from './landing.js';
-import { airborne, bendWings, fly, pose } from './physics/air.js';
+import { airborne, bendWings, fly, hold, pose } from './physics/air.js';
 import { Legs } from './physics/legs.js';
 import { ground, setPlane, strip } from './stage.js';
 import { storm } from './storm.js';
@@ -90,6 +90,9 @@ function roll(dt, f) {
     rough: (r.soft ? 0.075 : r.surface === 'ice' ? 0.02 : 0.012) * Math.min(1, f.v / 9),
   });
   app.plane.spin(8 + 12 * go, dt);
+  app.plane.roll(f.v, dt);
+  hold(f, dt, { pitch: up ? 0.8 : 0, roll: -f.legs.bank * 12, yaw: Math.sin(f.x * 0.045) * 0.22 * fraction });
+  app.plane.steer(f.stick);
   sound.engine(lerp(0.45, 1, go), (f.x / r.strip) * 0.5);
   bendWings(app.plane, f, dt, lift, f.legs.wheels.slice(0, 2).map((w) => (r.soft ? w.bump * 2.5 : 0)));
   f.pos.set(f.x, 0, 0);
