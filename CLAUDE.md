@@ -235,6 +235,7 @@ airliner's side. The same three stripes, amber, red and maroon, are the edge of 
 2. A look in `LOOKS` (`view/world/places.js`), and a small town in `TOWNS` (`view/world/country.js`). `build(b)` puts up the buildings with a
    `Builder` (`view/world/buildings.js`), so they stay one mesh. Everything within about 230 m of the strip stands on flat ground. Whole
    towns, bridges, ships, lighthouses and castles are ready-made in `town.js` and `places.js`. The fields of a look are explained at the top.
+   `field` gives its hangar and tower their own shape and colours, or `hangar: false` leaves them out.
    Land of its own (an island, a ridge, tables of rock) is `land.shape`; `land.frozen` is flat ice. A place may cost 25 draw calls and
    120,000 triangles. A wall is one `quad` however tall it is: the building material repeats a row of `sheet.webp` for each storey (`ROWS` in
    `buildings.js`), so put detail in shapes. `b.prism` and `b.drum` make a tower on any floor plan, and `b.tree` plants one tree.
