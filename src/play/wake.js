@@ -1,6 +1,6 @@
 // Whether the 3D view needs drawing. When nothing moves it sleeps, which keeps the phone cool.
 import { app } from '../state.js';
-import { bits, chutes } from './effects.js';
+import { bits, chutes, scrapsRest } from './effects.js';
 
 let awakeUntil = 0;
 let touchedAt = 0;
@@ -24,11 +24,12 @@ for (const touch of ['pointerdown', 'pointermove', 'pointerup', 'click', 'input'
   addEventListener(touch, touched, { capture: true, passive: true });
 document.addEventListener('visibilitychange', () => wakeView());
 
-// The design screen, the map and the hangar stand still. So does a crash, once the pieces and the pilots are down.
+// The design screen, the map and the hangar stand still. So does the end of a
+// flight, once the plane has stopped and the pieces and the pilots are down.
 function standingStill() {
   if (['bench', 'map', 'hangar'].includes(app.mode)) return true;
-  const crashed = app.mode === 'over' && app.view === 'result' && app.flight.result !== 'landed';
-  return crashed && bits.every((b) => b.still) && chutes.every((c) => c.down);
+  const over = app.mode === 'over' && app.view === 'result' && (app.flight.result !== 'landed' || app.flight.parked);
+  return over && (app.flight.body?.still ?? true) && scrapsRest() && bits.every((b) => b.still) && chutes.every((c) => c.down);
 }
 
 // How often to draw: 60 times a second in the air, 30 when only the scenery drifts, 0 to sleep.

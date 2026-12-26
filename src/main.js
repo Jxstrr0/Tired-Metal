@@ -2,7 +2,7 @@
 import { moveCamera } from './play/camera.js';
 import { effectsTick, puff, worldPos } from './play/effects.js';
 import { placeFleet } from './play/fleet.js';
-import { flightTick, isFlying } from './play/flight.js';
+import { drift, flightTick, inFlight, isFlying } from './play/flight.js';
 import { draw } from './play/cut.js';
 import { hangar, hangarTick, tapHangar } from './play/hangar.js';
 import { run } from './play/pace.js';
@@ -35,17 +35,18 @@ import { ENGINE_LOOK } from './view/plane/shape.js';
 // Move the world on by dt seconds, then draw it.
 function frame(dt) {
   glide(dt);
+  const slowed = isFlying(app.mode) || app.mode === 'over' ? inFlight(dt) : dt; // slow motion, while something breaks
   if (app.mode === 'map') {
     app.clock += dt;
     placeFleet(dt, false);
   } else if (app.mode === 'year') yearTick(dt);
-  else if (app.mode === 'over') overTick(dt);
-  else if (isFlying(app.mode)) flightTick(dt);
+  else if (app.mode === 'over') overTick(slowed);
+  else if (isFlying(app.mode)) flightTick(slowed);
 
   const f = app.flight;
   if (f.smoke && f.torn && (app.mode === 'storm' || app.mode === 'over') && !calm && app.plane.wings[0])
     puff(...worldPos(app.plane.wings[0].w).toArray(), 0.7, '#4b4f55');
-  effectsTick(dt);
+  effectsTick(slowed);
   if (app.mode === 'start') {
     startTick(dt);
     if (!TM.skip) draw(start.scene);
@@ -62,22 +63,14 @@ function frame(dt) {
 
 // The flight is over: a moment to look at it, then the screen that says what happened.
 function overTick(dt) {
-  const f = app.flight,
-    aloft = f.result === 'storm' || f.result === 'landed' || f.result === 'quit';
+  const f = app.flight;
   app.clock += dt;
-  sound.engine(aloft ? 0.4 : 0);
-  if (aloft) {
-    f.pos.x += Math.cos(f.head) * 6 * dt;
-    app.plane.root.position.copy(f.pos);
-    app.plane.root.rotation.x *= 1 - dt * 2;
-    app.plane.spin(20, dt);
-    app.plane.bend(app.design.span * 0.016);
-  }
+  drift(dt);
   if (['result', 'stormdone', 'quit'].includes(app.view)) return;
   if (f.result === 'storm') {
     if (app.clock > 0.3) showStormResult();
   } else if (f.result === 'quit') showQuitResult();
-  else if (app.clock > 1.5) showTestResult();
+  else if (app.clock > 1.7) showTestResult();
 }
 
 watchThumbs((x, y) => (app.mode === 'hangar' ? tapHangar(x, y) : tapMap(x, y)));

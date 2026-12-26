@@ -5,6 +5,7 @@ import * as sound from '../sound.js';
 import { overshoots } from '../play/endings.js';
 import { save } from '../save.js';
 import { cutEngine } from '../play/flight.js';
+import { comeIn } from '../play/landing.js';
 import { showBench } from './bench.js';
 import { bindFixes, findFixes, fixButtons } from './lesson.js';
 import { track } from '../site/analytics.js';
@@ -53,10 +54,7 @@ export function showPull() {
   h.onkeyup = () => (f.hold = false);
   onTap('#land', () => {
     if (overshoots(f)) return;
-    sound.good();
-    app.mode = 'over';
-    f.result = 'landed';
-    showTestResult();
+    comeIn(f);
   });
 }
 
