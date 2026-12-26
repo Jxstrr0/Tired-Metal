@@ -2,6 +2,10 @@
 import * as T from 'three';
 import { crests, rough, smooth } from './land.js';
 import { bridge, cars, cathedral, church, clockTower, crane, dome, downtown, farm, fisher, freighter, homes, lighthouse, lotOf, sailboat, streetsOf, tank, terminal, terrace, waterTower } from './town.js';
+import { castle } from './castle.js';
+import { croft, ferry, racks, turbine } from './crofts.js';
+import { bulb, curve, suburb } from './suburb.js';
+import { goldTower, hotel, pool } from './towers.js';
 import { TAU, between, boat, parked, peak, pick, rnd } from '../kit.js';
 
 // ---- the places ----
@@ -11,7 +15,9 @@ import { TAU, between, boat, parked, peak, pick, rnd } from '../kit.js';
 // kind: its colours, in KINDS in tools/world/ground.py.   photo: its sky.   storm: 'snow' or 'dust', if not rain.
 // trees: { sheet, cards: which pictures in it (trees.js), many, tall, gaps, above, below, keep(x, z, len) }.   tidy: no weeds in the asphalt.
 // streets, paths: [how wide, x, z, x, z...].   lots, yards, aprons: [x, z, half as long, half as wide].
-// water: { deep, shallow } colours, for places by the sea.
+// water: { deep, shallow } colours, for places by the sea.   wild: [x, z, how far around] where nobody farms.
+// fields: [x, z, half along, half across, turn, { colour, rows: how plain its rows are }], painted.   lawns: how far gardens reach from a street.
+// gulls: [x, y, z, how wide they circle, how many].
 const NORTH = {
   haze: [350, 2300],
   sky: ['#4a86bf', '#cfdfe8'],
@@ -26,6 +32,39 @@ const NORTH = {
 const CAPITAL = { x: 800, z: -1160, cols: 7, rows: 5, lot: [88, 62], street: 16 };
 // Exchange's towers, on the far bank
 const WALL = { x: 392, z: -712, cols: 9, rows: 4, lot: [88, 62], street: 14 };
+// Twin Forks' streets of homes: two loops on each side of the strip, and short ends off them
+const SUBURB = [
+  curve([180, -92, 166, -170, 205, -265, 330, -318, 500, -326, 650, -326, 780, -308, 842, -236, 838, -92]),
+  curve([500, -92, 512, -160, 494, -240, 500, -326]),
+  curve([300, -92, 262, -150, 280, -222, 380, -250, 494, -240]),
+  curve([494, -240, 620, -252, 730, -226, 762, -160, 742, -92]),
+  curve([392, -92, 384, -130, 390, -164]),
+  bulb(391, -175),
+  curve([628, -92, 636, -130, 630, -164]),
+  bulb(629, -175),
+  curve([1012, 132, 900, 140, 760, 162, 600, 142, 420, 160, 260, 136, 165, 190, 176, 285, 280, 334, 420, 322, 560, 340, 720, 318, 880, 336, 1003, 326]),
+  curve([420, 160, 436, 240, 420, 322]),
+  curve([700, 154, 684, 240, 720, 318]),
+  curve([560, 145, 552, 190, 560, 226]),
+  bulb(561, 237),
+  curve([280, 334, 296, 290, 288, 246]),
+  bulb(287, 235),
+  curve([850, 332, 836, 280, 830, 240]),
+  bulb(829, 229),
+].map((p) => [7, ...p]);
+// Gull Island's small farms: [x, z, turn, fields], each field [x, z, half along, half across, turn, what grows there]
+const HAY = { colour: '#a3a052', rows: 0.05 },
+  OATS = { colour: '#b9a55a', rows: 0.07 },
+  KALE = { colour: '#4f6b38', rows: 0.12 },
+  GREEN = { colour: '#6f9145', graze: 9 };
+const CROFTS = [
+  [70, -236, 0.1, [[36, -284, 30, 22, 0.1, GREEN], [100, -290, 28, 20, 0.05, HAY], [22, -214, 20, 15, 0.12, KALE]]],
+  [196, -238, -0.15, [[212, -308, 32, 20, -0.12, HAY], [150, -218, 18, 13, -0.1, GREEN]]],
+  [470, -262, 0.2, [[456, -304, 34, 20, 0.15, GREEN], [524, -290, 24, 16, 0.2, OATS]]],
+  [664, -262, -0.1, [[720, -278, 30, 18, -0.15, GREEN], [612, -260, 22, 14, 0, HAY]]],
+  [-40, -180, 0.5, [[-90, -160, 26, 18, 0.45, GREEN], [-76, -222, 24, 16, 0.4, OATS]]],
+  [812, -238, 0.35, [[850, -280, 26, 18, 0.3, HAY]]],
+];
 // Old Harbour's streets run along the water, on three sides of it
 const OLD_STREETS = [
   [8, -130, -350, 1330, -350],
@@ -127,7 +166,7 @@ export const LOOKS = {
       terminal(b, 128, -66, 62, '#2f5f86');
       cars(b, 102, -88, 22, 3);
       // downtown, tallest in the middle, across the river
-      downtown(b, CITY, (x, z) => 2.2 + 13 * Math.exp(-(((x - 640) / 190) ** 2) - ((z + 590) / 120) ** 2), { skip: ['0,3'] });
+      downtown(b, CITY, (x, z) => 2.2 + 13 * Math.exp(-(((x - 640) / 190) ** 2) - ((z + 590) / 120) ** 2), { skip: ['0,3'], shade: 45 });
       railwayHotel(b, 384, -466);
       bridge(b, 330, -255, 330, -418, { arches: 2 });
       bridge(b, 1010, -285, 1010, -455, { arches: 0, high: 6, colour: '#8d8f8c' });
@@ -430,7 +469,7 @@ export const LOOKS = {
       cars(b, 60, -312, 110, 2, { every: 5.6, gap: 12 });
       b.block(110, 12.8, 34, '#b7b5ad', 730, -300, { row: 'stoneWindows', roof: '#8b8d8c', parapet: 1 });
       // downtown over the river
-      downtown(b, CAPITAL, (x, z) => 2.4 + 40 * Math.exp(-(((x - 1130) / 170) ** 2) - ((z + 1000) / 120) ** 2) + 12 * Math.exp(-(((x - 1330) / 150) ** 2) - ((z + 880) / 110) ** 2), { empty: 0.1 });
+      downtown(b, CAPITAL, (x, z) => 2.4 + 40 * Math.exp(-(((x - 1130) / 170) ** 2) - ((z + 1000) / 120) ** 2) + 12 * Math.exp(-(((x - 1330) / 150) ** 2) - ((z + 880) / 110) ** 2), { empty: 0.1, towers: 16, shade: 45 });
       dome(b, 760, -790);
       bridge(b, 1500, -500, 1500, -700, { arches: 2, high: 6, wide: 16, colour: '#8a9aa3' });
       const paint = { walls: ['#e3ddcc', '#b9c4c8', '#b5705a', '#c9b98f', '#d8d3c7'], roofs: ['#4a4640', '#5d5148', '#6b4a3b', '#565c60'], every: 25 };
@@ -472,7 +511,9 @@ export const LOOKS = {
       },
     },
     trees: { many: 0.3, tall: [3, 7], gaps: 0.3, above: 3 },
-    paths: [[5, 940, -236, 860, -170, 700, -128]],
+    paths: [[5, 940, -236, 860, -170, 700, -128], [5, 402, -448, 392, -390, 330, -300, 372, -215, 400, -152], [4, 330, -300, 200, -268, 60, -262], [4, 372, -215, 540, -232, 700, -236, 860, -170]],
+    fields: CROFTS.flatMap((c) => c[3]).concat([[800, -92, 34, 21, 0, { colour: '#5f8a3c' }]]),
+    gulls: [[430, 8, -520, 120, 14], [940, 30, -330, 160, 14], [1500, 40, -520, 200, 16], [100, 20, 170, 140, 8]],
     streets: [[7, 60, -84, 170, -100, 620, -100, 700, -128], [6, 170, -100, 190, -152, 600, -152, 620, -100]],
     lots: [[110, -72, 40, 11]],
     build(b, len) {
@@ -482,8 +523,21 @@ export const LOOKS = {
       homes(b, 640, -108, 710, -130, { ...paint, gap: 0 });
       church(b, 420, -196, '#f3f1ea', '#4b5058', 0);
       lighthouse(b, len - 10, -262);
+      for (const c of CROFTS) croft(b, ...c);
+      for (const k of [-1, 1]) {
+        // a goal: two posts and a bar
+        for (const j of [-3.6, 3.6]) b.bar([800 + k * 32, 0, -92 + j], [800 + k * 32, 2.4, -92 + j], 0.14, '#f4f4ee');
+        b.bar([800 + k * 32, 2.4, -95.6], [800 + k * 32, 2.4, -88.4], 0.14, '#f4f4ee');
+      }
+      for (let i = 0; i < 3; i++) turbine(b, 560 + i * 78, -338 - (i % 2) * 8, 34, i * 0.7);
+      racks(b, 424, -412, 0.1, 4);
+      // boathouses on legs along the harbour
+      const red = { walls: ['#a8352a', '#b8432f', '#8f3a2c', '#e6e1d4', '#c98f3a'], roofs: ['#4b5058', '#5b5f60'], up: 3.4, every: 14, back: 0, size: [6.4, 3, 9.6], pitch: 1, gap: 0.06, chimney: 0, sides: [1], row: 'planks', first: 'doors', gable: 'planks' };
+      homes(b, 196, -491, 384, -491, red);
+      homes(b, 474, -482, 560, -482, red);
+      ferry(b, 506, -526, 0.12, 52);
       // the fishing harbour at the foot of the slope: a breakwater, a pier, boats and drying sheds
-      const quay = [330, -492];
+      const quay = [400, -500];
       for (let i = 0; i < 46; i++) boulder(b, quay[0] - 130 + i * 5.6, quay[1] - 72 - 26 * Math.sin((i / 45) * Math.PI), between(3, 6), pick(['#8b8781', '#6f6c68', '#9b978f']));
       const pier = (x, z, w, d) => {
         b.box(w, 1, d, '#8a6d49', x, z, 2.2);
@@ -589,20 +643,28 @@ export const LOOKS = {
     trees: { sheet: 'leafy', cards: [0, 1], tall: [7, 14], many: 0.6, gaps: 0.1, keep: clearOf([[40, 240, -110, -30], [130, 860, -400, -100], [130, 860, 90, 330]]) },
     streets: [
       [10, -1600, -96, 40, -92, 900, -92, 1240, -200],
-      ...[-150, -206, -262, -318].map((z) => [7, 160, z, 840, z]),
-      ...[160, 500, 840].map((x) => [7, x, -92, x, -318]),
+      ...SUBURB,
       [10, 840, -92, 1010, 120, 1000, 1500, 1150, 4200],
-      ...[150, 206, 262].map((z) => [7, 160, z, 1006, z]),
-      [7, 160, 150, 160, 262],
-      [10, 500, -318, 500, -700, 380, -1500],
+      [10, 500, -326, 500, -700, 380, -1500],
     ],
+    lawns: 34,
+    fields: [[985, 262, 34, 30, 0, { colour: '#6f9145' }]],
     lots: [[118, -70, 62, 18]],
     aprons: [[118, -66, 60, 17]],
     build(b) {
-      // street after street of the same house, and a car park that fills up every morning
-      const paint = { walls: ['#e9e2d0', '#c9d0d1', '#d9c29c', '#b7c4ba', '#cbb0a0', '#a9b7c2'], roofs: ['#6b4a3b', '#565c60', '#5d5148', '#4a4640'], every: 19, back: 12.5, gap: 0.03 };
-      for (const z of [-150, -206, -262, -318]) homes(b, 172, z, 830, z, paint);
-      for (const z of [150, 206, 262]) homes(b, 172, z, 990, z, { ...paint, every: 21 });
+      // street after street of homes, and a car park that fills up every morning
+      suburb(b, SUBURB, {
+        all: LOOKS.commons.streets,
+        avoid: [[905, -250, 24], [905, -160, 26], [928, 190, 48], [985, 262, 46], [118, -70, 66], [206, -62, 36], [960, -70, 60]],
+        walls: ['#e9e2d0', '#c9d0d1', '#d9c29c', '#b7c4ba', '#cbb0a0', '#a9b7c2', '#f0ede4', '#a5583f', '#8f9f8c'],
+        roofs: ['#6b4a3b', '#565c60', '#5d5148', '#4a4640', '#7a6a5c'],
+      });
+      // a ball field in the park, with trees around it
+      b.box(27, 0.6, 27, '#b8966c', 446, -166, -0.5, Math.PI / 4);
+      b.box(17, 0.6, 17, '#6f8c45', 446, -166, -0.44, Math.PI / 4);
+      for (const [x, z] of [[0, 13], [13, 0], [0, -13], [-13, 0]]) b.box(1, 0.1, 1, '#f4f2ea', 446 + x, -166 + z, 0.1, Math.PI / 4);
+      for (let i = 0; i < 16; i++) b.tree(446 + 36 * Math.cos(i * 0.42 + 2.2), -166 + 44 * Math.sin(i * 0.42 + 2.2), between(7, 12), i % 2);
+      for (const k of [-1, 1]) b.box(9, 1.6, 2, '#a9aeb0', 446 + k * 15, -139, 0, k * 0.785);
       cars(b, 62, -79, 38, 4, { gap: 8.2, empty: 0.06 });
       terminal(b, 206, -62, 34, '#2f7a5c', { floors: 1 });
       waterTower(b, 905, -250, '#d9e0df', '#a33a2c');
@@ -627,7 +689,7 @@ export const LOOKS = {
     ...NORTH,
     kind: 'town',
     pictures: true,
-    photo: 'clear',
+    photo: 'wispy',
     sky: ['#3f83c0', '#e3e2d6'],
     fog: '#d3dadb',
     haze: [600, 4200],
@@ -641,17 +703,10 @@ export const LOOKS = {
     lots: [lotOf(WALL), [210, -120, 200, 26]],
     aprons: [[250, -56, 190, 26]],
     build(b) {
-      // glass towers on the far bank, the tallest of them gold
-      const glass = [
-        { row: 'mirror', first: 'glass', walls: ['#8fbdd6', '#6b9dbd', '#a9cfe0', '#5a8bad', '#d9bd7a', '#b8dbe6'], most: 99 },
-        { row: 'mirror', first: 'glass', walls: ['#7fb0cc', '#c4dfe9', '#8fd0c8'], most: 99 },
-        { row: 'office', first: 'glass', walls: ['#dfe3e2', '#cfd8dc', '#c9b993'], most: 40 },
-      ];
-      downtown(b, WALL, (x, z) => 5 + 44 * Math.exp(-(((x - 800) / 330) ** 2) - ((z + 640) / 170) ** 2), { empty: 0.16, styles: glass, skip: ['4,1'] });
-      const X = WALL.x + 4 * 102,
-        Z = WALL.z + 76;
-      [[54, 0, 122], [44, 122, 112], [32, 234, 74], [20, 308, 34]].forEach(([w, y, h]) => b.block(w, h, w * 0.86, '#ffc94f', X, Z, { y, row: 'mirror', first: 'glass', roof: '#a88a45', parapet: 1.5 }));
-      b.bar([X, 340, Z], [X, 402, Z], 1.6, '#e6cf95', [X, 0, Z]);
+      // towers on the far bank, the tallest of them gold
+      const tall = (x, z) => 6 + 44 * Math.exp(-(((x - 800) / 330) ** 2) - ((z + 640) / 170) ** 2);
+      downtown(b, WALL, tall, { empty: 0.16, towers: 12, shade: 45, skip: ['4,1'] });
+      goldTower(b, WALL.x + 4 * 102, WALL.z + 76);
       bridge(b, 480, -238, 480, -462, { arches: 2, high: 6, wide: 15, colour: '#8f9aa1' });
       // their own planes and the cars that brought them
       terminal(b, 128, -84, 78, '#23303c');
@@ -679,6 +734,7 @@ export const LOOKS = {
     ...NORTH,
     kind: 'beach',
     pictures: true,
+    light: { bounce: '#cdbf98' },
     photo: 'puffy',
     sky: ['#2f86c8', '#d8ecef'],
     fog: '#cfe4e8',
@@ -708,21 +764,12 @@ export const LOOKS = {
     aprons: [[150, -66, 150, 22]],
     build(b, len) {
       // hotels along the beach, no two the same
-      const glass = '#7fb6c4';
+      const kinds = [1, 3, 0, 2, 4, 3, 1, 0, 4, 2, 3, 0, 1, 4, 2];
       for (let i = 0; i < 15; i++) {
         const x = 110 + i * 101 + between(-8, 8),
-          z = -214 + between(-5, 5),
-          floors = Math.round(between(8, 22)),
-          h = floors * 3.2,
-          wide = pick([38.4, 44.8, 51.2]),
-          colour = pick(['#fbf7ee', '#f7cfbc', '#f6e2b4', '#c4e2dd', '#fbf7ee', '#f3d6d6']);
-        b.block(wide, h, 15, colour, x, z, { row: 'stoneWindows', first: 'glass', roof: '#dcd8cc', parapet: 1, start: i });
-        for (let f = 1; f < floors; f++) for (const k of [-1, 1]) b.box(wide - 3, 0.9, 1.8, '#ffffff', x, z + k * 8.3, f * 3.2 - 0.2); // balconies
-        b.block(9, h + 5, 16.6, pick([glass, '#f28a5e', '#4fa9b8', '#fbf7ee']), x + pick([-1, 1]) * (wide / 2 - 8), z, { row: 'plaster', roof: '#dcd8cc' });
-        b.block(wide * 0.8, 5, 17, '#fbf7ee', x, z + 17, { row: 'glass', first: 'glass', roof: '#e9e4d6', parapet: 0.6 });
-        // its pool
-        b.box(20, 0.5, 9, '#f4efe2', x, z - 20);
-        b.box(17, 0.3, 6.4, '#3cc0d6', x, z - 20, 0.35);
+          z = -210 + between(-5, 5);
+        hotel(b, x, z, kinds[i], Math.round(between(9, 23)), pick(['#fbf7ee', '#f7dccb', '#f8ebc9', '#d3e8e4', '#fbf7ee', '#f5dfdf']), pick(['#2f8fa8', '#e8825a', '#4fa9b8', '#e0a63a', '#c9587a']));
+        pool(b, x + between(-6, 6), z - 34, between(16, 26), between(7, 11));
       }
       // the beach: rows of umbrellas, each with towels
       for (let i = 0; i < 260; i++) {
@@ -839,6 +886,7 @@ export const LOOKS = {
     ...NORTH,
     kind: 'coast',
     pictures: true,
+    wild: [[1330, -620, 330], [650, -520, 760]],
     photo: 'fair',
     sky: ['#4a8abc', '#dfe7e6'],
     fog: '#d0dcde',
@@ -1100,22 +1148,3 @@ function wheel(b, x, y, z, r) {
   for (const k of [-1, 1]) for (const s of [-1, 1]) b.bar([x + s * 12, y, z + k * 4], [x, Y, z + k * 2], 0.9, '#d9574a', f);
 }
 // Walls, corner towers and a keep, on whatever rock is under it
-function castle(b, x, z) {
-  const stone = '#c4b497',
-    y = b.height(x, z) - 6,
-    side = { row: 'brick', roof: '#a99b82', parapet: 1.4 };
-  for (const [w, d, dx, dz] of [[88, 5, 0, -36], [88, 5, 0, 36], [5, 72, -44, 0], [5, 72, 44, 0]]) b.block(w, 19, d, stone, x + dx, z + dz, { ...side, y: y - b.height(x + dx, z + dz) });
-  for (const [dx, dz, r, h] of [[-44, -36, 7, 28], [44, -36, 7, 28], [-44, 36, 7, 28], [44, 36, 7, 28], [-12, 36, 5, 25], [12, 36, 5, 25]]) {
-    const f = y - b.height(x + dx, z + dz);
-    b.add(new T.CylinderGeometry(r, r * 1.08, h, 12, 1, true).translate(0, h / 2 + f, 0), stone, x + dx, 0, z + dz);
-    b.add(new T.CylinderGeometry(r * 1.12, r * 1.12, 3, 12).translate(0, h + 1 + f, 0), '#d2c4a8', x + dx, 0, z + dz);
-    b.add(new T.ConeGeometry(r * 1.16, r * 1.7, 12).translate(0, h + 2.5 + r * 0.85 + f, 0), '#6b6a70', x + dx, 0, z + dz);
-  }
-  const f = y - b.height(x, z);
-  b.block(34, 40, 26, stone, x - 4, z - 8, { ...side, y: f, parapet: 2 });
-  for (const k of [-1, 1]) for (let i = 0; i < 9; i++) b.box(1.6, 3.4, 0.4, '#2b2d30', x - 14 + (i % 3) * 10, z - 8 + k * 13.1, y + 17 + Math.floor(i / 3) * 8 - b.height(x - 14 + (i % 3) * 10, z - 8 + k * 13.1));
-  b.block(12, 54, 12, '#cfc0a2', x - 14, z - 14, { ...side, y: f, parapet: 2 });
-  b.gabled(40, 15, 14, '#cbbd9f', '#a5573c', x + 12, z + 18, { y: f, row: 'stoneWindows', first: 'stoneWindows', gable: 'brick', roofRow: 'tiles', pitch: 0.9 });
-  b.bar([x - 14, y + 54, z - 14], [x - 14, y + 68, z - 14], 0.4, '#e9e9e2', [0, 0, 0]);
-  b.box(8, 4, 0.3, '#c23a2c', x - 9.8, z - 14, y + 63.5 - b.height(x, z));
-}

@@ -206,6 +206,7 @@ export function country() {
     TOWNS[p.id]?.(b);
     for (let i = 0; i < b.pos.length; i += 3) all.pos.push(b.pos[i] * METRE + x, b.pos[i + 1] * METRE + FLOOR, b.pos[i + 2] * METRE + z);
     for (const v of b.uv) all.uv.push(v);
+    for (const v of b.row) all.row.push(v);
     for (const v of b.col) all.col.push(v);
   }
   const trees = [];

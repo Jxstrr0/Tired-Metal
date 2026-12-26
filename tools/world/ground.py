@@ -81,7 +81,10 @@ def colour():
     c = mix(c, k['dry'], smooth(0.56, 0.74, noise(130, 4, 4)) * 0.8)
     c = mix(c, k['wet'], smooth(0.62, 0.78, noise(260, 4, 6)) * 0.7)
     if look.get('kind') in ('farms', 'coast'):
-        c = farms(c, smooth(0.5, 0.2, wood))
+        tame = smooth(0.5, 0.2, wood)
+        for x, z, r in look.get('wild', []):  # nobody farms here
+            tame = tame * smooth(r, r * 1.3, np.hypot(X - x, Z - z) + (mid - 0.5) * r * 0.4)
+        c = farms(c, tame)
     # under the trees, then far off where the forest is only a picture
     c = mix(c, mix(np.broadcast_to(k['forest'][0], c.shape), k['forest'][1], small), wood * 0.85)
     off = np.hypot(np.maximum(0, np.abs(X - LEN / 2) - LEN / 2), Z)
@@ -89,7 +92,7 @@ def colour():
     speck = np.clip(0.5 + (speck - ndimage.gaussian_filter(speck, 1.2)) * 1.1, 0, 1)
     c = mix(c, mix(np.broadcast_to(k['canopy'][0], c.shape), k['canopy'][1], speck), wood * smooth(230, 800, off) * 0.95)
     # bare rock where it's steep, and here and there in the open
-    slabs = smooth(0.7, 0.8, noise(60, 5, 3)) * smooth(60, 200, off) * (1 - wood * 0.7)
+    slabs = smooth(0.7, 0.8, noise(60, 5, 3)) * smooth(60, 200, off) * (1 - wood * 0.7) * ('sand' not in k)
     rocky = np.clip(smooth(0.42, 0.8, steep + 0.25 * (mid - 0.5)) + slabs, 0, 1)
     stone = mix(np.broadcast_to(k['rock'][0], c.shape), k['rock'][1], small)
     if 'bands' in k:  # cliffs of the desert, in layers, one for every few metres up
@@ -107,13 +110,23 @@ def colour():
         by_water = ndimage.maximum_filter((over < -1).astype('f4'), 25)
         c = mix(c, k['shore'], smooth(0.5, -0.5, wet) * by_water)
         c = mix(c, k['deep'], smooth(-1.1, -3.2, wet))
+        if look.get('sea'):  # sand and stones are darker where the waves have been
+            c = c * (1 - 0.2 * smooth(-0.6, -1.1, over + (small - 0.5) * 0.4) * by_water)[..., None]
     if look.get('snowAt'):  # on the hilltops, and drifts that last all summer
         drifts = smooth(0.66, 0.74, noise(75, 4, 7, along=2.6)) * smooth(60, 260, off) * smooth(0.5, 1.5, high)
         c = mix(c, hexa('#eef3f5'), np.maximum(drifts, smooth(-25, 25, high - look['snowAt'] + (mid - 0.5) * 90)))
     if look['land'].get('frozen'):
         c = bay(c, small, mid)
-    # what people have done to it: mown sides, tracks and yards
+    # what people have done to it: gardens, small fields, mown sides, tracks and yards
     ragged = (small - 0.5) * 7 + (mid - 0.5) * 5
+    if look.get('lawns'):  # greener along the streets, and no two gardens quite the same
+        lawn = mix(np.broadcast_to(hexa('#66803f'), c.shape), hexa('#87924f'), noise(26, 2, 4))
+        c = mix(c, lawn, smooth(4, -6, road_edge('streets', '') - look['lawns'] + ragged) * (wood < 0.1) * 0.9)
+    for x, z, a, b, turn, *how in look.get('fields', []):
+        u, v = (X - x) * np.cos(turn) - (Z - z) * np.sin(turn), (X - x) * np.sin(turn) + (Z - z) * np.cos(turn)
+        inside = np.minimum(a - np.abs(u), b - np.abs(v)) + ragged * 0.12
+        rows = 1 + how[0].get('rows', 0) * np.sin(v * 1.1)
+        c = mix(c, hexa(how[0]['colour']) * (rows * (0.9 + 0.2 * mid))[..., None], smooth(-0.6, 1.2, inside) * 0.85)
     mown = smooth(6, -4, np.abs(Z) - 43 + ragged * 1.3 + (big - 0.5) * 14) * smooth(4, -6, np.maximum(-95 - X, X - LEN - 62) + ragged * 2)
     stripes = 0.5 + 0.5 * np.tanh(3 * np.sin(Z * np.pi / 4.5))
     c = mix(c, mix(np.broadcast_to(k['mown'], c.shape), k['mown'] * 0.88, stripes * 0.35 + mid * 0.8), mown * 0.8)
@@ -258,15 +271,23 @@ def bake():
     return out
 
 
+# By the sea, the colours' see-through channel says how deep the water is, for water.js: 0.55 is the shore, and every
+# metre down is 0.1 more. It's never 0, or the colour there would be lost.
+def deep(c):
+    if not look.get('sea'):
+        return c
+    return np.concatenate([c, np.clip(0.55 - 0.1 * (high + look['sea']), 0.1, 1)[..., None]], -1)
+
+
 def save(a, name, q):
     f = os.path.join(OUT, f'{ID}-{name}.webp')
-    Image.fromarray(np.clip(a * 255 + 0.5, 0, 255).astype('uint8')).save(f, quality=q, method=6)
+    Image.fromarray(np.clip(a * 255 + 0.5, 0, 255).astype('uint8')).save(f, quality=q, method=6, alpha_quality=80)
     print(name, os.path.getsize(f) // 1024, 'KB')
 
 
 if __name__ == '__main__':
     c, rocky = colour()
-    save(c, 'colour', 80)
+    save(deep(c), 'colour', 80)
     if 'colour' in sys.argv[3:]:  # only the ground's colour, for trying things out
         sys.exit()
     sun, sky = bake()

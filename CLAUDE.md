@@ -57,6 +57,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `tools/world/`, `textures/world/` | the scripts that make the ground, shadows, skies, trees and walls in Blender, and the pictures they make | the world thread |
 | `view/map.js`, `view/world/country.js`, `view/kit.js` | the route map, the country on it with a town for each place, shared 3D pieces | the world thread |
 | `view/world/town.js` | downtowns, rows of homes, bridges, terminals, for places and for the map | the world thread |
+| `view/world/towers.js`, `castle.js`, `suburb.js`, `crofts.js`, `birds.js` | office towers and hotels; Far Shore's castle; streets that bend and their homes; small island farms; gulls | the world thread |
 | `view/light.js` | the light everywhere: sun, sky light, fog, tone mapping, reflections. Nothing else makes its own | the world thread |
 | `view/hangar.js` | the hangar, for looking planes over and behind the start page | the world thread |
 | `view/cracks.js`, `play/hangar.js` | cracks and patches on the plane, and walking around it in the hangar | metal fatigue |
@@ -212,7 +213,9 @@ airliner's side. The same three stripes, amber, red and maroon, are the edge of 
    `Builder` (`view/world/buildings.js`), so they stay one mesh. Everything within about 230 m of the strip stands on flat ground. Whole
    towns, bridges, ships, lighthouses and castles are ready-made in `town.js` and `places.js`. The fields of a look are explained at the top.
    Land of its own (an island, a ridge, tables of rock) is `land.shape`; `land.frozen` is flat ice. A place may cost 25 draw calls and
-   120,000 triangles.
+   120,000 triangles. A wall is one `quad` however tall it is: the building material repeats a row of `sheet.webp` for each storey (`ROWS` in
+   `buildings.js`), so put detail in shapes. `b.prism` and `b.drum` make a tower on any floor plan, and `b.tree` plants one tree.
+   By the sea, the water reads its depth from the see-through channel of `<id>-colour`, so waves and foam follow the shore after a bake.
 3. Bake its ground and shadows (below).
 4. No plane that's best at one place should be best at another.
 
