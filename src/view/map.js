@@ -17,7 +17,7 @@ const file = (name, options) => picture(`textures/world/${name}.webp`, options);
 
 // The land: close together where there's something to see, and flat where there's water
 const STEP = 0.72;
-function landMesh(material) {
+function landShape() {
   const [x0, x1] = LAND.x,
     [z0, z1] = LAND.z,
     nx = Math.round((x1 - x0) / STEP),
@@ -46,10 +46,14 @@ function landMesh(material) {
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
   g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
   g.setIndex(index);
-  const m = new T.Mesh(g, material);
-  m.receiveShadow = true;
-  return m;
+  return g;
 }
+
+// The slow parts, so play/ready.js can work them out one at a time, and a tap never waits for both
+const SLOW = { land: landShape, country };
+const made = {};
+const slow = (name) => (made[name] ??= SLOW[name]());
+export const mapSteps = Object.keys(SLOW).map((name) => () => slow(name));
 
 // The picture has the light in it already, so all of it is lit as if it lay flat. Only the shadows of planes are added,
 // some grain for up close, and a shimmer on the water.
@@ -104,7 +108,9 @@ export function makeMap() {
   const light = daylight(scene);
   light.set('day', { fog: '#a9cbd8' });
   const land = landMaterial(light);
-  scene.add(landMesh(land));
+  const ground = new T.Mesh(slow('land'), land);
+  ground.receiveShadow = true;
+  scene.add(ground);
   // open water, out past the edge of the picture
   const sea = new T.Mesh(new T.PlaneGeometry(500, 500).rotateX(-Math.PI / 2), land);
   sea.position.y = SEA - 0.001;
@@ -112,7 +118,7 @@ export function makeMap() {
   sea.renderOrder = 1;
   scene.add(sea);
   // towns, strips and trees
-  const { b, trees } = country(),
+  const { b, trees } = slow('country'),
     walls = buildingMaterial(file('sheet', { color: '#fff', repeat: true }), light, { tiny: true });
   scene.add(b.mesh(walls));
   const woods = treeCards(trees, 'north', light, {

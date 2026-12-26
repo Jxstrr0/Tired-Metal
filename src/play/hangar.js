@@ -4,7 +4,7 @@ import * as sim from '../sim/index.js';
 import * as sound from '../sound.js';
 import { room } from './camera.js';
 import { cut } from './cut.js';
-import { camera, setPlane } from './stage.js';
+import { camera, setPlane, strip } from './stage.js';
 import { wakeView } from './wake.js';
 import { app, lens } from '../state.js';
 import * as THREE from 'three';
@@ -33,6 +33,7 @@ export function goToHangar(p, facing = 'R') {
   leaveHangar();
   setPlane(p.d, p.mk, p.tired, p.paint); // only a plane you sold has its own paint
   hall = makeHangar(Math.max(app.plane.span, app.plane.L), { lamps: 0.55 }); // dim, so the torch matters
+  strip.indoors(true);
   hall.scene.add(app.plane.root);
   app.plane.root.rotation.set(0, 0, 0);
   Object.assign(hangar, { scene: hall.scene, p, spots: app.plane.spots, near: null, scuffs: [], onTap: null });
@@ -58,6 +59,7 @@ export function leaveHangar() {
   soon = null;
   app.plane.root.removeFromParent();
   hall.dispose();
+  strip.indoors(false);
   hall = marks = hangar.scene = hangar.p = null;
   camera.near = 0.3;
 }

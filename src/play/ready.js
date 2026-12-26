@@ -4,7 +4,7 @@ import { app, stage } from '../state.js';
 import * as THREE from 'three';
 import { fetchHangar } from '../view/hangar.js';
 import { place } from '../sim/places.js';
-import { makeMap } from '../view/map.js';
+import { makeMap, mapSteps } from '../view/map.js';
 import { buildLittlePlane } from '../view/plane/little.js';
 import { loadJets } from '../view/plane/models.js';
 import { warmEffects } from './effects.js';
@@ -59,6 +59,7 @@ const jobs = [
   readyStrip,
   () => loadJets(),
   () => translate(warmEffects(), strip.scene),
+  ...mapSteps,
   () => (stage.map ??= makeMap()),
   () => {
     const plane = buildLittlePlane(app.design);
