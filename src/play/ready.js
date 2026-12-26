@@ -4,10 +4,11 @@ import { app, stage } from '../state.js';
 import * as THREE from 'three';
 import { fetchHangar } from '../view/hangar.js';
 import { place } from '../sim/places.js';
-import { makeMap } from '../view/map.js';
+import { makeMap, mapSteps } from '../view/map.js';
 import { buildLittlePlane } from '../view/plane/little.js';
 import { loadJets } from '../view/plane/models.js';
 import { warmEffects } from './effects.js';
+import { allTaken, pictureOf } from './portrait.js';
 import { camera, renderer, strip } from './stage.js';
 import { start } from './start.js';
 import { drawRate, isQuiet, wakeView } from './wake.js';
@@ -59,23 +60,30 @@ const jobs = [
   readyStrip,
   () => loadJets(),
   () => translate(warmEffects(), strip.scene),
+  ...mapSteps,
   () => (stage.map ??= makeMap()),
   () => {
     const plane = buildLittlePlane(app.design);
     stage.map.scene.add(plane.root);
     return translate(stage.map.scene).then(() => plane.dispose());
   },
+  () => app.game.planes.slice(0, 20).forEach(pictureOf), // side-on, for the lists. They take turns by themselves
   () => fetchHangar(),
 ];
 // Where the next flight may be: the place you're designing for, then wherever your planes go
 const likely = () => [...new Set([app.route, ...app.game.planes.map((p) => p.route)])].map(place).filter(Boolean);
+
+// True once there's nothing left to do, side-on pictures too. From then on, a view where nothing moves costs nothing.
+let done = false;
+export const allReady = () => done && allTaken();
+
 export function getReady() {
   startLoading();
   setTimeout(async function check() {
     if (isQuiet() || app.mode === 'start') {
       if (jobs.length) await jobs.shift()();
-      else if (!strip.ahead(likely())) return setTimeout(check, 3000);
+      else done = !strip.ahead(likely());
     }
-    setTimeout(check, 400);
+    setTimeout(check, done ? 3000 : 400);
   }, 100);
 }

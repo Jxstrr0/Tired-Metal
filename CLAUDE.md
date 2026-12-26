@@ -62,6 +62,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `view/cracks.js`, `play/hangar.js` | cracks and patches on the plane, and walking around it in the hangar | metal fatigue |
 | `play/` | the stage, camera, effects, flights, how a place can end one (`endings.js`), the fleet on the map | flights: plane engineering; endings: routes and airfields |
 | `screens/` | one file per screen | whoever owns the subject |
+| `css/style.css`, `css/airline.css`, `ui/icons.js`, `ui/stripes.js`, `play/portrait.js` | the look: colours, type, buttons, icons, stripes and bars, side-on pictures of planes | the interface thread |
 | `ui/sheet.js`, `state.js`, `main.js` | the page, what's going on now, the start | the build thread |
 | `screens/menu.js`, `screens/saves.js`, `css/menu.css` | the start page, Settings, Help, and the Saves screen | start page and settings |
 | `play/start.js` | the start page's view: your newest plane parked in the hangar, with its own camera. Call `leaveStart()` before going anywhere else | start page and settings |
@@ -178,6 +179,30 @@ people should be able to copy goes in `TEXT` and needs `user-select: text`.
   materials, use `InstancedMesh`, merge what never moves. `tools/play.mjs` prints the cost and fails past its `BUDGET`.
 - Free what you replace: `dispose()` geometry, materials, pictures and `InstancedMesh`es, and set a canvas's width to 0.
 - `sound.js` must make its lasting sounds inside `onStart()`, because iOS can take the sound away and it starts over.
+
+## The look of the page
+
+Kelbo picked "Cheatline" (25 Dec 2026): the page is painted like the airline's own planes. A cheatline is the band of stripes along an
+airliner's side. The same three stripes, amber, red and maroon, are the edge of every panel, the big buttons, the bars and the charts.
+
+- **Stripes start at the left edge of the screen and end round.** They do a job: a button, a bar, or a plane's way along a line. Never
+  just decoration. A list, a card or a box with a border isn't part of this look.
+- Use the variables at the top of `css/style.css`, never a new colour. `--title` (Righteous) is for titles, money, big numbers and the main
+  button. `--text` (Outfit) is for everything else.
+- One red stripe (`go`) on a screen: the thing you most likely want next. A choice with a line under it is a pale stripe (`opt`). Any other
+  button is an outline with round ends and needs no class. The one that's picked (`on`) is solid maroon.
+- Words are dark maroon on white. Red words (`bad`) are bad news and amber ones (`maybe`) mean not sure. The stripes on the airline screen
+  (`need`) are only for things that need the player this year, and only the first shows its small line.
+- Bars are in `ui/stripes.js`: `checkBar` (how close to a limit), `trail` (a plane trailing its own three colours along a line), `wearBar`,
+  `pullBar` (in the air) and `slider`, where the plane is the handle: call `follow(input)` as it moves. Always put the number or words beside one.
+- `side(p)` is a side-on picture of a plane. `play/portrait.js` takes it with the game's own renderer when nobody is touching the phone,
+  so it appears a moment later. Leave room for it.
+- `show()` puts the three stripes along the top of the panel: up to the right over a plane, up to the left over the map. A screen that fills
+  the page goes in `PAGES` (`ui/sheet.js`). `covers()` is how much of the view the panel takes, stripes included.
+- `turnTo(id, words)` (`ui/sheet.js`) rolls the year and the money. Never set their text yourself.
+- The start page draws its own three stripes (`.band` in `css/menu.css`), which widen into its buttons. The loading screen uses the same ones,
+  lying low, and `rise()` (`screens/menu.js`) lifts them into place. The crack in the title is cut to fit Righteous's letters.
+- Check new words at 360 px wide. A new icon is one path in `ui/icons.js`, and always has words beside it or an `aria-label`.
 
 ## Adding a place
 

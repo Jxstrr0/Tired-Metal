@@ -223,11 +223,37 @@ const CHECKS = {
       assert.deepEqual(found, { early: 0, view: 'intro', onStrip: true });
     },
   ],
+  'the start page over the heaviest place stays inside the picture limit, and the storm sky comes back outdoors': [
+    { local: { [KEY]: airline(1990) } },
+    async (p) => {
+      const got = await p.evaluate(async () => {
+        const { allLoaded, pictureMemory } = await import('/src/load.js');
+        const { goToStrip } = await import('/src/play/stage.js');
+        const { menu } = await import('/src/ui/sheet.js');
+        const storm = () => pictureMemory('textures/world/sky-storm.webp') > 0;
+        TM.app.route = 'mesa';
+        TM.app.mode = 'bench';
+        goToStrip();
+        menu.show();
+        await new Promise((go) => setTimeout(go, 1500)); // the hall's pictures are asked for
+        await allLoaded();
+        const inside = { most: pictureMemory(), storm: storm() };
+        document.querySelector('#on').click();
+        await allLoaded();
+        return { ...inside, after: storm() };
+      });
+      console.log(`      ${Math.round(got.most / 1024)} KB of pictures`);
+      assert.ok(got.most / 1024 <= 90000 && got.most > 6e7, `${got.most} bytes`);
+      assert.deepEqual([got.storm, got.after], [false, true]);
+    },
+  ],
   'the view sleeps when nothing moves, and wakes to a touch': [
     { local: { [KEY]: airline(1990) } },
     async (p) => {
       await p.evaluate(async () => (await import('/src/load.js')).allLoaded()); // a picture coming in wakes it, as it should
-      await p.waitForTimeout(4500);
+      await p.evaluate(async () => (window.allReady = (await import('/src/play/ready.js')).allReady));
+      await until(p, () => allReady()); // the jobs it saves for a quiet moment: these only start once the view is asleep
+      await p.waitForTimeout(3500);
       assert.equal(await countFrames(p, 1000), 0, 'the map kept drawing');
       await p.mouse.move(100, 200);
       assert.ok((await countFrames(p, 3000)) > 0, 'a touch did not wake it'); // the first frame is slow without a graphics chip

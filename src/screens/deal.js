@@ -27,7 +27,7 @@ export function showDeal(id) {
     <p class="lead">${verdict(o, state, signed)}</p>
     ${signed ? '' : full ? `<p>You already have ${sim.MAX_DEALS} contracts. That's all the office can handle.</p>` : `<button class="opt go" id="sign">Sign it<small>It starts next year. Miss two years and they walk away.</small></button>`}
     <button class="opt" id="des">Design a plane for it<small>Opens the bench at ${r.name}.</small></button>
-    <div class="row"><button class="alt" id="back">${signed ? 'Back' : 'Decide later'}</button>${signed ? `<button class="alt" id="go">See ${r.name}</button>` : '<button class="alt" id="no">Turn it down</button>'}</div>`,
+    <div class="row"><button id="back">${signed ? 'Back' : 'Decide later'}</button>${signed ? `<button id="go">See ${r.name}</button>` : '<button id="no">Turn it down</button>'}</div>`,
   );
   onTap('#sign', () => {
     sim.sign(game, o);
