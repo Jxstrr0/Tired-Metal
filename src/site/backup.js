@@ -66,7 +66,8 @@ function plain(x, depth = 0) {
   if (typeof x === 'string') return x.length <= 200 && !/[<>&"`]/.test(x) && !(x in {}); // 'constructor' is in every table
   if (typeof x !== 'object' || x === null) return true;
   if (depth > 12) return false;
-  return Object.entries(x).every(([k, v]) => /^[\w-]{1,60}$/.test(k) && k !== '__proto__' && plain(v, depth + 1));
+  // a space too: the spring flight's books are kept under names like "Parked planes"
+  return Object.entries(x).every(([k, v]) => /^[\w -]{1,60}$/.test(k) && k !== '__proto__' && plain(v, depth + 1));
 }
 
 // Reads a pasted code. Returns { text }, the save as it was, or { problem }, in words for the player.

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fromCode, toCode } from '../src/site/backup.js';
+import { fly } from '../src/sim/index.js';
 import { play, STYLES } from '../tools/balance.mjs';
 
 const game = play(STYLES.casual, 5, false, 1990).game,
@@ -28,4 +29,13 @@ test('a code that was cut short, changed or made by something else says so', asy
 test('a code with page code hidden in it is turned away', async () => {
   for (const bad of [{ mk: '<img src=x>' }, { a: { b: ['x" onload="y'] } }, JSON.parse('{"__proto__":{"x":1}}'), { '<b>': 1 }, { deck: 'constructor' }])
     assert.ok((await fromCode(await toCode(JSON.stringify(bad)))).problem);
+});
+
+test('a code made between the spring and fall flights can be read back', async () => {
+  globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} });
+  const game = play(STYLES.casual, 5, false, 1986).game;
+  fly(game);
+  assert.ok(game.spring, 'the spring flight has been flown');
+  const mid = JSON.stringify({ game, design: game.planes[0]?.d });
+  assert.equal((await fromCode(await toCode(mid))).text, mid);
 });
