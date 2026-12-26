@@ -144,7 +144,6 @@ export const LOOKS = {
   },
   river: {
     ...NORTH,
-    field: { hall: 'gable', wall: '#d8ccaa', top: '#6d777a', trim: '#2f6b52', row: 'siding' },
     kind: 'town',
     pictures: true,
     photo: 'puffy',
@@ -197,7 +196,6 @@ export const LOOKS = {
   point: {
     storm: 'snow',
     ...NORTH,
-    field: { hall: 'twin', top: '#b9c0c1', trim: '#e0a02c', office: '#d9dedd' },
     kind: 'tundra',
     pictures: true,
     photo: 'wispy',
@@ -268,7 +266,6 @@ export const LOOKS = {
   ice: {
     storm: 'snow',
     ...NORTH,
-    field: { top: '#c9d1d5', trim: '#e2672a', office: '#cfd8dc', tall: 2 },
     kind: 'ice',
     pictures: true,
     photo: 'clear',
@@ -339,7 +336,6 @@ export const LOOKS = {
   },
   ridge: {
     ...NORTH,
-    field: { hall: 'gable', wall: '#8a6a48', top: '#4b6656', trim: '#e9e3d2', office: '#a07c55', row: 'planks' },
     kind: 'alpine',
     pictures: true,
     photo: 'fair',
@@ -489,7 +485,6 @@ export const LOOKS = {
   },
   isle: {
     ...NORTH,
-    field: { hall: 'gable', wall: '#eeeadf', top: '#8d4a3e', trim: '#2f5f86', office: '#f2eee4', row: 'siding' },
     kind: 'island',
     pictures: true,
     photo: 'wispy',
@@ -631,7 +626,6 @@ export const LOOKS = {
   },
   commons: {
     ...NORTH,
-    field: { hall: 'flat', wall: '#cfd4d2', top: '#8d9698', trim: '#2f5f86', tall: 4 },
     kind: 'farms',
     pictures: true,
     photo: 'puffy',
@@ -695,7 +689,6 @@ export const LOOKS = {
   },
   money: {
     ...NORTH,
-    field: { hall: 'flat', wall: '#b88a74', top: '#7d8486', trim: '#e0b23c', office: '#d8cdb6', row: 'brick', tall: 6 },
     kind: 'town',
     pictures: true,
     photo: 'wispy',
@@ -741,7 +734,6 @@ export const LOOKS = {
   },
   sandbar: {
     ...NORTH,
-    field: { top: '#e4e6e2', wall: '#dfe3df', trim: '#2b8f94', office: '#fbf4e4', tall: 2 },
     kind: 'beach',
     pictures: true,
     light: { bounce: '#cdbf98' },
@@ -811,7 +803,6 @@ export const LOOKS = {
   },
   mesa: {
     ...NORTH,
-    field: { hall: 'flat', wall: '#d8ab80', top: '#c79a70', trim: '#8f3f2a', office: '#e0b78e', row: 'plaster' },
     storm: 'dust',
     kind: 'desert',
     pictures: true,
@@ -968,25 +959,48 @@ export function clearOf(boxes) {
     !boxes.some(([a, b, c, d]) => x > a && x < b && z > c && z < d) && !(x > -45 && x < 115 && z < 0 && z > -92);
 }
 
-// Every small field: the hangar behind the plane, an office, the tower, fuel and a windsock.
-// A look's `field` makes it that place's own: hall is the hangar's shape ('arch', 'twin', 'gable' or 'flat'), then its
-// colours, and tall is how many metres to add to the tower.
+// Every small field: the hangar behind the plane, an office, the tower, fuel and a windsock
 export function airfield(b, look, r) {
-  const { hall = 'arch', trim = look.roof, wall = '#98a3a8', top = '#aab3b7', office = '#e6e1d3', tall = 0, row = 'metal' } = look.field || {},
+  const trim = look.roof,
     dirt = r.soft;
-  if (hall === 'twin') for (const x of [-7, 11]) hangar(b, { x, half: 8.6, high: 8.2, shape: 'arch', door: 5.4, lintel: 5.6, trim, wall, top, row });
-  else hangar(b, { x: 2, half: 17, high: { arch: 13.26, gable: 13.4, flat: 11.2 }[hall], shape: hall, door: 12.2, lintel: hall === 'gable' ? 8.2 : 8.6, trim, wall, top, row });
+  // the hangar, its big doors half open
+  b.arch(17, 34, 2, -60, Math.PI / 2, '#aab3b7', 'metalRoof', 0.78);
+  const X = 2,
+    Z = -42.9;
+  for (let i = 0; i < 12; i++) {
+    // the wall around the door, cut to the curve of the roof
+    const x0 = -17 + (i * 34) / 12,
+      x1 = x0 + 34 / 12,
+      top = (x) => Math.sqrt(Math.max(0, 1 - (x / 17) ** 2)) * 17 * 0.78,
+      over = Math.abs(x0 + 17 / 12) < 12.2 ? 8.6 : -1;
+    for (const [z, d] of [
+      [Z, 1],
+      [-77, 0],
+    ]) {
+      const low = d ? over : -1;
+      if (Math.max(top(x0), top(x1)) > low)
+        b.quad([X + x0, low, z], [X + x1, low, z], [X + x1, Math.max(low, top(x1)), z], [X + x0, Math.max(low, top(x0)), z], '#98a3a8', 'metal', x0 + 17, x1 + 17, { v1: Math.min(1, (13 - low) / 4) });
+    }
+  }
+  for (let i = 0; i < 6; i++) {
+    // door leaves, slid open to the sides, with a dark inside behind them
+    const open = i === 2 || i === 3;
+    if (open) continue;
+    b.block(4.05, 8.6, 0.25, trim, X - 10 + i * 4.05 - 0.1, Z - 0.35 - (i % 2) * 0.3, { row: 'metal', roof: trim });
+  }
+  b.box(9, 8.6, 0.1, '#101418', X, Z - 5);
+  b.box(25, 0.9, 0.5, trim, X, Z + 0.1, 8.6);
+  for (const k of [-1, 1]) b.box(0.5, 9.4, 0.5, '#e4e2d8', X + k * 12.4, Z + 0.1);
   // the office, with the tower on its shoulder
-  b.block(15, 3.4, 8, office, 38, -47, { row: 'doors', roof: '#5d6266', roofRow: 'metalRoof', start: 1, parapet: 0.35 });
+  b.block(15, 3.4, 8, '#e6e1d3', 38, -47, { row: 'doors', roof: '#5d6266', roofRow: 'metalRoof', start: 1, parapet: 0.35 });
   b.box(15.6, 0.35, 8.6, trim, 38, -47, 3.55);
-  const up = 8.4 + tall; // where the tower's cab starts
-  b.block(4.2, up, 4.2, office, 48.6, -48, { row: 'siding', roof: '#5d6266' });
-  b.block(5.4, 0.3, 5.4, '#d9d5c8', 48.6, -48, { y: up });
-  tower8(b, 48.6, up + 0.3, -48, 2.5, 2.9, 2.5, '#26343c');
-  tower8(b, 48.6, up + 2.8, -48, 3.4, 3.2, 0.45, trim, 'metalRoof');
-  b.bar([48.6, up + 3.2, -48], [48.6, up + 8.1, -48], 0.1, '#d8d8d2', [48.6, 0, -48]);
-  b.bar([49.8, up + 3.2, -47], [49.8, up + 5, -47], 0.07, '#d8d8d2', [48.6, 0, -48]);
-  for (const k of [-1, 1]) b.bar([48.6 + 2.6 * k, up + 1.2, -45.4], [48.6 - 2.6 * k, up + 1.2, -45.4], 0.07, '#e8e6de', [48.6, 0, -48]);
+  b.block(4.2, 8.4, 4.2, '#e6e1d3', 48.6, -48, { row: 'siding', roof: '#5d6266' });
+  b.block(5.4, 0.3, 5.4, '#d9d5c8', 48.6, -48, { y: 8.4 });
+  tower8(b, 48.6, 8.7, -48, 2.5, 2.9, 2.5, '#26343c');
+  tower8(b, 48.6, 11.2, -48, 3.4, 3.2, 0.45, trim, 'metalRoof');
+  b.bar([48.6, 11.6, -48], [48.6, 16.5, -48], 0.1, '#d8d8d2', [48.6, 0, -48]);
+  b.bar([49.8, 11.6, -47], [49.8, 13.4, -47], 0.07, '#d8d8d2', [48.6, 0, -48]);
+  for (const k of [-1, 1]) b.bar([48.6 + 2.6 * k, 9.6, -45.4], [48.6 - 2.6 * k, 9.6, -45.4], 0.07, '#e8e6de', [48.6, 0, -48]);
   if (!r.noFuel) {
     // fuel, where there is any
     const tank = new T.CylinderGeometry(1.5, 1.5, 7, 16).rotateZ(Math.PI / 2);
@@ -1008,67 +1022,6 @@ export function airfield(b, look, r) {
   // a baggage cart and some freight by the doors
   b.box(2.6, 0.5, 1.3, '#d0a52c', 20, -38, 0.35, 0.3);
   for (let i = 0; i < 5; i++) b.box(0.9, 0.8, 0.9, pick(['#8a6b44', '#9c7b50', '#6f7f86']), 16.5 + (i % 3) * 1.05, -40 + Math.floor(i / 3), 0, rnd() * 0.3);
-}
-// A hangar with its big doors half open. x: its middle, half: half as wide, high: how tall in the middle, door: half as wide
-// as the doorway, lintel: how high the doors go
-function hangar(b, { x: X, half, high, shape, door, lintel, trim, wall, top, row }) {
-  const Z = -42.9,
-    BACK = -77,
-    eaves = high - half * 0.3; // of a pitched roof
-  if (shape === 'arch') {
-    b.arch(half, 34.2, X, -59.95, Math.PI / 2, top, 'metalRoof', high / half); // a finger past its end walls
-    // the ends, cut to the very corners of that roof, with room for the door in front
-    const corners = Array.from({ length: 15 }, (_, i) => [-Math.cos((i / 14) * Math.PI) * half, Math.sin((i / 14) * Math.PI) * high]);
-    for (const x of [-door, door]) {
-      const i = corners.findIndex((c) => c[0] > x),
-        [[x0, y0], [x1, y1]] = [corners[i - 1], corners[i]];
-      corners.splice(i, 0, [x, y0 + ((y1 - y0) * (x - x0)) / (x1 - x0)]);
-    }
-    for (let i = 1; i < corners.length; i++) {
-      const [[x0, y0], [x1, y1]] = [corners[i - 1], corners[i]],
-        over = Math.abs(x0 + x1) / 2 < door ? lintel : 0;
-      for (const [z, low] of [
-        [Z, over],
-        [BACK, 0],
-      ])
-        b.quad([X + x0, low, z], [X + x1, low, z], [X + x1, Math.max(low, y1), z], [X + x0, Math.max(low, y0), z], wall, row, x0 + half, x1 + half, { v1: Math.min(1, (13 - low) / 4) });
-    }
-  } else {
-    const pitched = shape === 'gable',
-      side = pitched ? eaves : high,
-      windows = { siding: 'sidingWindows', metal: 'metalWindows', brick: 'brickWindows' }[row] || row; // up high, along the sides
-    b.wall(X + half, Z, X + half, BACK, 0, side, wall, windows, { first: row, eaves: pitched });
-    b.wall(X - half, BACK, X - half, Z, 0, side, wall, windows, { first: row, eaves: pitched });
-    b.wall(X + half, BACK, X - half, BACK, 0, side, wall, row);
-    for (const k of [-1, 1]) b.wall(X + (k < 0 ? -half : door), Z, X + (k < 0 ? -door : half), Z, 0, side, wall, row);
-    if (side > lintel) b.quad([X - door, lintel, Z], [X + door, lintel, Z], [X + door, side, Z], [X - door, side, Z], wall, row, 0, door * 2, { v1: (side - lintel) / 3.2 });
-    if (pitched) {
-      const out = 0.7, // how far the roof sticks out
-        ends = [Z + out, BACK - out];
-      for (const z of [Z, BACK]) b.quad([X - half, eaves, z], [X + half, eaves, z], [X, high, z], [X, high, z], wall, row, 0, half * 2, { v1: (high - eaves) / 3.2 });
-      for (const k of [-1, 1]) {
-        const x = X + k * (half + out),
-          y = eaves - out * 0.3 + 0.1,
-          z = k > 0 ? ends : [...ends].reverse();
-        b.quad([x, y, z[0]], [x, y, z[1]], [X, high + 0.1, z[1]], [X, high + 0.1, z[0]], top, 'metalRoof', 0, 34, { v1: 5.5, low: 0.94 });
-        for (const e of ends) b.quad([x, y - 0.45, e], [X, high - 0.35, e], [X, high + 0.12, e], [x, y + 0.02, e], trim, 'plaster', 0, 2); // the edge of the roof
-      }
-    } else {
-      b.quad([X - half, high, Z], [X + half, high, Z], [X + half, high, BACK], [X - half, high, BACK], top, 'metalRoof', 0, 34, { v1: 10 });
-      b.box(half * 2 + 0.5, 1.5, 0.5, trim, X, Z + 0.15, high - 0.7); // a painted band along the top
-    }
-  }
-  const leaf = door / 3;
-  for (let i = 0; i < 6; i++) {
-    // door leaves, slid open to the sides
-    const open = i === 2 || i === 3;
-    if (open) continue;
-    b.block(leaf - 0.02, lintel, 0.25, trim, X + (i - 2.5) * leaf, Z - 0.35 - (i % 2) * 0.3, { row: 'metal', roof: trim });
-  }
-  // the dark inside, a little lighter by the floor
-  b.quad([X - door, 0, Z - 1.1], [X + door, 0, Z - 1.1], [X + door, lintel, Z - 1.1], [X - door, lintel, Z - 1.1], '#2c2e2f', 'plaster', 0, 9, { high: 0.3 });
-  b.box(door * 2 + 0.6, 0.9, 0.5, trim, X, Z + 0.1, lintel);
-  for (const k of [-1, 1]) b.box(0.5, lintel + 0.8, 0.5, '#e4e2d8', X + k * (door + 0.2), Z + 0.1);
 }
 // Eight-sided walls that lean out: a tower's windows, and its roof
 function tower8(b, x, y, z, r0, r1, h, colour, row = 'glass') {

@@ -1,4 +1,4 @@
-// The workshop: the tech tree, and putting new parts on old planes. Owned by the tech tree and eras work.
+// The shop: everything you can buy but never have to. The tech tree, hangars, and new parts for old planes. Owned by the tech tree and eras work.
 import * as sim from '../sim/index.js';
 import * as sound from '../sound.js';
 import { goToMap } from '../play/fleet.js';
@@ -7,18 +7,32 @@ import { showAirline } from './airline.js';
 import { redesign } from './bench.js';
 import { app } from '../state.js';
 import { $, onTap, show } from '../ui/sheet.js';
+import { priceTag } from '../ui/stripes.js';
 import { money, plural } from '../util.js';
 
 let branch = 'engines';
 
-// True when there's something in the workshop you could buy right now
-export const canBuyTech = (game) =>
-  sim.tree().some((t) => sim.techState(game, t) === 'ready' && sim.techCost(t, game.year) <= game.cash);
+let fresh = []; // the ids that came in since the last visit
+
+// Walk into the shop: it opens at the newest thing, and that's the last you hear of it on the airline screen.
+export function showShop() {
+  const { game } = app,
+    items = sim.newInShop(game);
+  fresh = items.map((t) => t.id);
+  branch = items.at(-1)?.branch ?? branch;
+  game.seen.shop = game.year;
+  save();
+  showTech();
+}
+
+// A bigger hangar. The fleet screen sells it too, because that's where you see it's full.
+export const hangarForSale = (game) =>
+  `<button class="opt" id="hangar" ${game.cash < sim.hangarCost(game) ? 'disabled' : ''}>${priceTag(sim.hangarCost(game))}Another hangar<small>Room for ${sim.PER_HANGAR} more planes, even your biggest, and your own crew can work on ${sim.BAYS} more a year.</small></button>`;
 
 // What an item says under its name, for each state it can be in
 const LINES = {
   owned: (t) => `✓ Yours. ${t.what}`,
-  ready: (t) => `${money(sim.techCost(t, app.game.year))}. ${t.what}`,
+  ready: (t) => t.what,
   needs: (t) =>
     `Needs ${t.needs.filter((id) => !sim.has(app.game, id)).map((id) => sim.tech(id).name)} first. ${t.what}`,
   later: (t) => `Expected about ${t.year}. ${t.what}`,
@@ -29,14 +43,14 @@ export function showTech(msg) {
     items = sim.tree(branch).filter((t) => t.year <= game.year + 12);
   show(
     'tech',
-    `<h1>Workshop</h1>${msg ? `<p>${msg}</p>` : ''}<div class="tabs">${sim.BRANCHES.map((b) => `<button data-b="${b.id}" class="${b.id === branch ? 'on' : ''}">${b.name}</button>`).join('')}</div>${items
+    `<h1>Shop</h1><p>${msg || "It's all your choice. Nothing here sells out, and new inventions get cheaper if you wait."}</p><div class="tabs">${sim.BRANCHES.map((b) => `<button data-b="${b.id}" class="${b.id === branch ? 'on' : ''}">${b.name}${fresh.some((id) => sim.tech(id).branch === b.id) ? '<i>New</i>' : ''}</button>`).join('')}</div>${items
       .map((t) => {
         const state = sim.techState(game, t);
-        return `<button class="opt tech ${state}" data-t="${t.id}" ${state === 'ready' ? '' : 'disabled'}>${t.name}<small>${LINES[state](t)}</small></button>`;
+        return `<button class="opt tech ${state}" data-t="${t.id}" ${state === 'ready' ? '' : 'disabled'}>${state === 'ready' ? priceTag(sim.techCost(t, game.year)) : ''}${t.name}${fresh.includes(t.id) && state === 'ready' ? '<i class="fresh">New</i>' : ''}<small>${LINES[state](t)}</small></button>`;
       })
       .join(
         '',
-      )}${game.planes.some((p) => sim.refits(game, p.d).length) ? '<button class="opt" id="old">Put new parts on old planes<small>Cheaper than a new plane, if the frame has room.</small></button>' : ''}<div class="row"><button class="go" id="a">Back to the airline</button></div>`,
+      )}${branch === 'hangar' ? hangarForSale(game) : ''}${game.planes.some((p) => sim.refits(game, p.d).length) ? '<h2 class="sub">For planes you own</h2><button class="opt" id="old">Put new parts on old planes<small>Cheaper than a new plane, if the frame has room.</small></button>' : ''}<div class="row"><button class="go" id="a">Back to the airline</button></div>`,
   );
   $('.tabs .on').scrollIntoView({ block: 'nearest', inline: 'center' });
   onTap('[data-b]', (b) => {
@@ -44,12 +58,18 @@ export function showTech(msg) {
     showTech();
   });
   onTap('[data-t]', (b) => showItem(sim.tech(b.dataset.t)));
+  onTap('#hangar', () => {
+    sim.buyHangar(game);
+    sound.good();
+    save();
+    showTech('Your new hangar is ready.');
+  });
   onTap('#old', () => showRefits());
   onTap('#a', showAirline);
 }
 
 // One item: what it gives, what it costs you, and whether waiting would be cheaper.
-function showItem(t, back = showTech) {
+function showItem(t) {
   const { game } = app,
     cost = sim.techCost(t, game.year),
     later = sim.techCost(t, game.year + 5),
@@ -65,7 +85,7 @@ function showItem(t, back = showTech) {
     save();
     bought(t);
   });
-  onTap('#a', () => back());
+  onTap('#a', () => showTech());
 }
 
 // Something new is yours: fit it to an old plane, draw a new one around it, or leave it for later.
@@ -74,7 +94,7 @@ function bought(t) {
   if (!t.gives && !t.seats) return showTech(`${t.name}: yours.`);
   show(
     'bought',
-    `<h1>${t.name}: yours</h1><p>${t.seats ? `You can now draw planes with up to ${t.seats} seats.` : 'New planes can have it from now on.'}</p>${groups.length ? '<button class="opt" id="fit">Fit it to a plane you own<small>See what it costs, and how long it takes.</small></button>' : ''}<button class="opt" id="draw">Design a new plane with it</button><button class="opt" id="a">Back to the workshop</button>`,
+    `<h1>${t.name}: yours</h1><p>${t.seats ? `You can now draw planes with up to ${t.seats} seats.` : 'New planes can have it from now on.'}</p>${groups.length ? '<button class="opt" id="fit">Fit it to a plane you own<small>See what it costs, and how long it takes.</small></button>' : ''}<button class="opt" id="draw">Design a new plane with it</button><button class="opt" id="a">Back to the shop</button>`,
   );
   onTap('#fit', () => showRefits(groups.length === 1 ? groups[0].mk : undefined));
   onTap('#draw', () => redesign());
@@ -105,25 +125,25 @@ export function showRefits(mk) {
   if (!group) {
     show(
       'refits',
-      `<h1>Which plane?</h1>${groups.map((g) => `<button class="opt" data-g="${g.mk}" ${g.refits.length ? '' : 'disabled'}>${title(g)}<small>${sim.engineOf(g.d).name}. ${g.refits.length ? ROOM[sim.roomLevel(g.d)] : 'Nothing new fits it'}.</small></button>`).join('')}<div class="row"><button id="a">Back to the workshop</button></div>`,
+      `<h1>Which plane?</h1>${groups.map((g) => `<button class="opt" data-g="${g.mk}" ${g.refits.length ? '' : 'disabled'}>${title(g)}<small>${sim.engineOf(g.d).name}. ${g.refits.length ? ROOM[sim.roomLevel(g.d)] : 'Nothing new fits it'}.</small></button>`).join('')}<div class="row"><button id="a">Back to the shop</button></div>`,
     );
     onTap('[data-g]', (b) => showRefits(+b.dataset.g));
     onTap('#a', () => showTech());
     return;
   }
-  // planned work past what your hangar has room for goes to another shop, which charges more
+  // planned work past what your hangar has room for goes to another company, which charges more
   const { free } = sim.shop(app.game),
     n = group.planes.length,
     bill = (f) => f.cost * (Math.min(n, free) + 1.5 * Math.max(0, n - free));
   show(
     'refits',
-    `<h1>${title(group)}</h1><p>${ROOM[sim.roomLevel(group.d)]}.${sim.roomLevel(group.d) ? ' Every new part uses some up.' : ''}${n > free ? ' Your hangar is full this year, so another shop does some of it for half as much again.' : ''}</p>${group.refits
+    `<h1>${title(group)}</h1><p>${ROOM[sim.roomLevel(group.d)]}.${sim.roomLevel(group.d) ? ' Every new part uses some up.' : ''}${n > free ? ' Your hangar is full this year, so another company does some of it for half as much again.' : ''}</p>${group.refits
       .map((f, i) => {
         const cost = bill(f),
           power = f.d.hp < group.d.hp ? ` Turned down to ${Math.round((f.d.hp / group.d.hp) * 100)}% power.` : '';
-        return `<button class="opt" data-f="${i}" ${cost > app.game.cash ? 'disabled' : ''}>${f.name}<small>${money(cost)}. ${HOW[f.level]}, about ${plural(Math.max(1, Math.round(f.out * 52)), 'week')} in the shop.${power}</small></button>`;
+        return `<button class="opt" data-f="${i}" ${cost > app.game.cash ? 'disabled' : ''}>${priceTag(cost)}${f.name}<small>${HOW[f.level]}, about ${plural(Math.max(1, Math.round(f.out * 52)), 'week')} in the hangar.${power}</small></button>`;
       })
-      .join('')}<div class="row"><button id="a">Back to the workshop</button></div>`,
+      .join('')}<div class="row"><button id="a">Back to the shop</button></div>`,
   );
   onTap('[data-f]', (b) => {
     const f = group.refits[+b.dataset.f];
@@ -137,27 +157,20 @@ export function showRefits(mk) {
 }
 
 // ---- the start of a year ----
-// One card for everything that changed: the news, and what you can now buy. Returns false in a quiet year.
+// One card when something changed for everybody. It never sells anything: what's new waits in the shop, so a year that only
+// brought something new to buy has no card. Returns false in a quiet year.
 export function showNews(game) {
   const id = 'news' + game.year;
   if (game.seen[id]) return false;
   const { news } = sim.market(game),
-    fresh = game.year > sim.START_YEAR ? sim.newThisYear(game) : [],
-    hint = sim.outlook(game),
-    offer = hint.startsWith('Oil') && !(game.lock?.until > game.year) ? sim.lockOffer(game) : null;
-  if (!news.length && !fresh.length && !hint) return false;
-  const again = () => showNews(game),
-    head = news[0]?.title || (fresh.length ? 'new in the shops' : 'word going around');
+    hint = sim.outlook(game);
+  if (!news.length && !hint) return false;
+  const inShop = sim.newInShop(game).map((t) => t.name),
+    canLock = hint.startsWith('Oil') && !(game.lock?.until > game.year);
   show(
     'news',
-    `<h1>${game.year}: ${head}</h1>${news.map((n, i) => `<p>${i ? `<b>${n.title}.</b> ` : ''}${n.text}</p>`).join('')}${hint ? `<p>${hint}</p>` : ''}${fresh.map((t) => `<button class="opt" data-t="${t.id}">${t.name}, ${money(sim.techCost(t, game.year))}<small>${t.what}</small></button>`).join('')}${offer ? `<button class="opt" id="lock">Buy three years of fuel ahead<small>Free to sign. You pay 12% over today’s price until ${offer.until}, whatever happens.</small></button>` : ''}<div class="row"><button class="go" id="a">On with ${game.year}</button></div>`,
+    `<h1>${game.year}: ${news[0]?.title || 'word going around'}</h1>${news.map((n, i) => `<p>${i ? `<b>${n.title}.</b> ` : ''}${n.text}</p>`).join('')}${hint ? `<p>${hint}${canLock ? ' The Money screen can fix your fuel price for three years, if you like.' : ''}</p>` : ''}${inShop.length ? `<p class="aside">New in the shop, whenever you want it: ${inShop.join(', ')}.</p>` : ''}<div class="row"><button class="go" id="a">On with ${game.year}</button></div>`,
   );
-  onTap('[data-t]', (b) => showItem(sim.tech(b.dataset.t), again));
-  onTap('#lock', () => {
-    game.lock = offer;
-    save();
-    again();
-  });
   onTap('#a', () => {
     game.seen[id] = 1;
     showAirline();

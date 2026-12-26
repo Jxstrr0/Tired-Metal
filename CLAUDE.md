@@ -225,7 +225,10 @@ airliner's side. The same three stripes, amber, red and maroon, are the edge of 
 - One red stripe (`go`) on a screen: the thing you most likely want next. A choice with a line under it is a pale stripe (`opt`). Any other
   button is an outline with round ends and needs no class. The one that's picked (`on`) is solid maroon.
 - Words are dark maroon on white. Red words (`bad`) are bad news and amber ones (`maybe`) mean not sure. The stripes on the airline screen
-  (`need`) are only for things that need the player this year, and only the first shows its small line.
+  (`need`) are only for things that need the player this year, and only the first shows its small line. One you can turn down (`offer`) is pale.
+- **Buying is never mixed with upkeep** (Kelbo, 26 Dec 2026). What you can do without is in the Shop, or under a heading "In the shop, if you like",
+  and wears its price as a tag (`priceTag`, `ui/stripes.js`). Repairs and bills never do. Nothing for sale pops up by itself: the January card only
+  names what's new, and the Shop button says New until you've been in (`newInShop`). A plane being fixed is "in the hangar", never "in the shop".
 - Bars are in `ui/stripes.js`: `checkBar` (how close to a limit), `trail` (a plane trailing its own three colours along a line), `wearBar`,
   `pullBar` (in the air) and `slider`, where the plane is the handle: call `follow(input)` as it moves. Always put the number or words beside one.
 - `side(p)` is a side-on picture of a plane. `play/portrait.js` takes it with the game's own renderer when nobody is touching the phone,
@@ -247,7 +250,6 @@ airliner's side. The same three stripes, amber, red and maroon, are the edge of 
 2. A look in `LOOKS` (`view/world/places.js`), and a small town in `TOWNS` (`view/world/country.js`). `build(b)` puts up the buildings with a
    `Builder` (`view/world/buildings.js`), so they stay one mesh. Everything within about 230 m of the strip stands on flat ground. Whole
    towns, bridges, ships, lighthouses and castles are ready-made in `town.js` and `places.js`. The fields of a look are explained at the top.
-   `field` gives its hangar and tower their own shape and colours, or `hangar: false` leaves them out.
    Land of its own (an island, a ridge, tables of rock) is `land.shape`; `land.frozen` is flat ice. A place may cost 25 draw calls and
    120,000 triangles. A wall is one `quad` however tall it is: the building material repeats a row of `sheet.webp` for each storey (`ROWS` in
    `buildings.js`), so put detail in shapes. `b.prism` and `b.drum` make a tower on any floor plan, and `b.tree` plants one tree.
