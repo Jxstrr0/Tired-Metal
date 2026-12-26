@@ -1,10 +1,12 @@
 // Contracts: someone wants a job done for a few years, and says what the plane must be able to do.
 // Each one is a design brief. You can sign before you own a plane that fits; it starts next year.
+// From 2000 an airline that's doing well also gets big jobs: rare, worth a good share of a year's profit, and always more
+// than any plane it owns can do.
 import { roll } from './airline.js';
 import { credit } from './bank.js';
 import { completeDesign, stats } from './design.js';
 import { limits } from './tech.js';
-import { demand } from './eras.js';
+import { demand, END_YEAR } from './eras.js';
 import { lasts } from './fatigue.js';
 import { fit } from './fit.js';
 import { forecast } from './manage.js';
@@ -85,7 +87,54 @@ export const KINDS = {
     say: (v) => `A plane that does ${v} km/h`,
     why: 'They want to be home for supper.',
   },
+  // The big jobs. They ask for two things in one plane: `key`, and `also`, which goes up in steps of `alsoStep`
+  // from `least` to `most`.
+  rescue: {
+    who: 'The rescue service',
+    tag: 'clinic',
+    big: true,
+    key: 'seats',
+    also: 'limit',
+    alsoStep: 0.05,
+    sure: true,
+    say: (v, also) => `${v} seats, and wings good for ${also.toFixed(2)} times the worst storm`,
+    why: 'When everyone else turns back, they still have to go.',
+  },
+  minelife: {
+    who: 'The mining company',
+    tag: 'mine',
+    big: true,
+    key: 'seats',
+    also: 'lasts',
+    alsoStep: 1,
+    least: 10, // years
+    most: 30,
+    say: (v, also) => `${v} seats, in metal good for ${also} years`,
+    why: 'They want one plane that lasts as long as the mine does.',
+  },
+  tours: {
+    who: 'The tour company',
+    tag: 'lodge',
+    big: true,
+    key: 'seats',
+    also: 'kmh',
+    alsoStep: 10,
+    say: (v, also) => `${v} seats, at ${also} km/h`,
+    why: 'They sell the whole trip, and nobody wants to spend it on a plane.',
+  },
+  league: {
+    who: 'The hockey league',
+    tag: 'town',
+    big: true,
+    key: 'seats',
+    also: 'kmh',
+    alsoStep: 10,
+    say: (v, also) => `${v} seats, at ${also} km/h`,
+    why: 'Two teams, one plane, and a game tomorrow night.',
+  },
 };
+// What a job asks for, in words
+export const jobWords = (o) => KINDS[o.kind].say(o.need, o.also?.need);
 const MISS = 0.12; // the share of a year's flights a "can't miss" customer forgives
 
 // Look at designs you could really build for this place, so nobody asks for the impossible.
@@ -110,6 +159,7 @@ export function makeOffer(game) {
   const spots = [];
   for (const r of openPlaces(game))
     for (const k in KINDS) {
+      if (KINDS[k].big) continue;
       if (r.people && !r.people.includes(KINDS[k].tag)) continue;
       if (!taken.has(r.id + k)) spots.push([r, k]);
     }
@@ -141,9 +191,68 @@ export function makeOffer(game) {
     made: game.year,
   };
 }
+// ---- big jobs ----
+const BIG = {
+  from: 2000,
+  profit: 8, // only for an airline that makes at least this much a year ($ millions)
+  share: 0.15, // of that profit, what the job pays a year
+  every: 3, // years between them, at least
+  years: 5, // how long one runs
+};
+const isBig = (o) => !!KINDS[o.kind].big;
+// What the airline has been making a year lately
+const lately = (game) => {
+  const years = (game.log || []).slice(-3);
+  return years.reduce((a, y) => a + y.net, 0) / Math.max(1, years.length);
+};
+// Two things at once, from a plane you could really build and pay for, and no plane you own does both.
+export function makeBigOffer(game) {
+  const profit = lately(game),
+    late = game.year + 1 + BIG.years > END_YEAR; // it stays open for two years, and still has to finish in time
+  if (game.year < BIG.from || late || profit < BIG.profit) return null;
+  const spots = openPlaces(game).flatMap((r) =>
+    Object.keys(KINDS)
+      .filter((k) => KINDS[k].big && r.people?.includes(KINDS[k].tag))
+      .map((k) => [r, k]),
+  );
+  for (let i = 0; i < 3 && spots.length; i++) {
+    const [[r, kind]] = spots.splice(Math.floor(roll(game) * spots.length), 1),
+      K = KINDS[kind],
+      hard = roll(game),
+      all = possible(game, r, 900)
+        .map((x) => ({ seats: x.d.seats, v: SCORE[K.also](x.d, x.s, r) }))
+        .sort((a, b) => a.v - b.v);
+    if (all.length < 8) continue;
+    // About as good as most of what you could build at one thing, and nearly as many seats as anything that good can have.
+    // If you own something that does both, ask for more seats, up to the most there are.
+    const at = Math.min(K.most || Infinity, all[Math.floor(all.length * (0.4 + 0.3 * hard))].v),
+      need = Math.floor(at / K.alsoStep + 1e-6) * K.alsoStep,
+      seats = all
+        .filter((x) => x.v >= need)
+        .map((x) => x.seats)
+        .sort((a, b) => a - b),
+      pay = nice(profit * BIG.share * (0.8 + 0.4 * hard), 0.1);
+    if (need < (K.least || 0)) continue;
+    for (let n = Math.floor(seats.length * (0.75 + 0.15 * hard)); n < seats.length; n++) {
+      const o = {
+        ...{ id: `${game.year}-${kind}-${r.id}`, kind, place: r.id, key: K.key, need: Math.floor(seats[n] / 2) * 2 },
+        ...{ also: { key: K.also, need }, pay, fine: nice(pay * 0.6, 0.1), years: BIG.years, made: game.year },
+      };
+      if (!game.planes.some((p) => suits(o, p.d).ok)) return o;
+    }
+  }
+  return null;
+}
+function newBigOffer(game) {
+  if (game.offers.some(isBig) || game.year - (game.bigJob || 0) < BIG.every || roll(game) > 0.5) return;
+  const o = makeBigOffer(game);
+  if (!o) return;
+  game.offers.push(o);
+  game.bigJob = game.year;
+}
 // Once a year: old offers lapse and maybe a new one or two arrive. A good name brings more.
 export function newOffers(game) {
-  game.offers = (game.offers || []).filter((o) => o.made >= game.year);
+  game.offers = (game.offers || []).filter((o) => o.made + (isBig(o) ? 1 : 0) >= game.year);
   if (game.offersFor === game.year) return game.offers;
   game.offersFor = game.year;
   if (!game.planes.length) return game.offers;
@@ -152,6 +261,7 @@ export function newOffers(game) {
       const o = makeOffer(game);
       if (o) game.offers.push(o);
     }
+  if (game.year >= BIG.from) newBigOffer(game);
   return game.offers;
 }
 export const MAX_DEALS = 3;
@@ -167,8 +277,9 @@ export function suits(o, d, s = stats(d)) {
     f = fit(d, r, s);
   if (!f.ok) return { ok: false, off: null };
   if (SHARED.includes(o.key)) return { ok: true, off: 0 };
-  const v = SCORE[o.key](d, s, r);
-  return { ok: v >= o.need - 1e-6, v, off: o.need - v };
+  const v = SCORE[o.key](d, s, r),
+    also = !o.also || SCORE[o.also.key](d, s, r) >= o.also.need - 1e-6;
+  return { ok: also && v >= o.need - 1e-6, v, off: o.need - v };
 }
 // How a signed contract, or an offer you're thinking about, stands with the fleet as it is
 export function standing(game, o, fc = forecast(game)) {
@@ -214,7 +325,10 @@ export function settleDeals(game, fc, part = 1, yearEnds = true) {
   return out;
 }
 // What the design screen should aim for
-export const brief = (o) => ({ place: o.place, asks: [{ key: o.key, min: o.need, words: KINDS[o.kind].say(o.need) }] });
+export const brief = (o) => ({
+  place: o.place,
+  asks: [{ key: o.key, min: o.need, words: jobWords(o) }, ...(o.also ? [{ key: o.also.key, min: o.also.need, words: '' }] : [])],
+});
 // A brief as extra checks for likely() in project.js. Seats and trips a day depend on the whole fleet, so they're left out.
 export const askChecks = (b) => (d, s) =>
   b.asks

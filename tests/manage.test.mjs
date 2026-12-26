@@ -166,6 +166,68 @@ test('the desk is quiet when all is well, and never longer than three', () => {
   assert.equal(d.length, 3);
   assert.equal(d[0].key, 'short');
 });
+test('planes that need work share one line, so there is room for other news', () => {
+  const worn = (route) => {
+      const p = plane(route);
+      sim.metal(p).wing.worn = 0.98;
+      return p;
+    },
+    game = airline([worn('river'), worn('gravel'), worn('river')], { cash: 50 }),
+    upkeep = (game) => sim.desk(game, { max: 99 }).filter((n) => /^(metal|worn)/.test(n.key));
+  assert.equal(sim.wearingOut(game).length, 3);
+  assert.deepEqual(upkeep(game).map((n) => n.go[0]), ['upkeep']);
+  // your own hangar has room for two, and the third costs half as much again
+  const planes = sim.wearingOut(game).map((x) => x.p),
+    bill = sim.newMetalBill(game, planes);
+  assert.equal(bill.away, 1);
+  sim.newMetalForAll(game, planes);
+  assert.ok(Math.abs(50 - game.cash - bill.cost) < 1e-9, 'it costs what the button said');
+  assert.equal(upkeep(game).length, 0, 'and then the line goes away');
+  // one on its own still goes straight to the plane
+  assert.equal(upkeep(airline([worn('river'), plane('river')]))[0].go[0], 'plane');
+});
+
+// An airline doing well late in the game, with only small planes
+const rich = (more = {}) =>
+  airline([plane('river'), plane('gravel')], {
+    ...{ year: 2006, cash: 80, tech: ['jet1', 'mid'], log: [2003, 2004, 2005].map((year) => ({ year, net: 30, people: 1e6 })) },
+    ...more,
+  });
+test('a big job asks for two things at once, more than you have and never more than you could build', () => {
+  let made = 0;
+  for (let seed = 1; seed < 40; seed++) {
+    const game = rich({ seed: seed * 991 }),
+      o = sim.makeBigOffer(game);
+    if (!o) continue;
+    made++;
+    assert.ok(o.need > 0 && o.also.need > 0, JSON.stringify(o));
+    assert.ok(o.pay >= 30 * 0.1 && o.pay <= 30 * 0.2, 'a good share of a year');
+    assert.ok(!game.planes.some((p) => sim.suits(o, p.d).ok), 'not one you have');
+    assert.ok(sim.possible(game, sim.place(o.place), 6000).some((x) => sim.suits(o, x.d, x.s).ok), 'nothing can do ' + JSON.stringify(o));
+    assert.equal(sim.brief(o).asks.length, 2);
+    assert.doesNotMatch(sim.jobWords(o), /undefined|NaN/);
+  }
+  assert.ok(made > 25, `only ${made}`);
+});
+test('big jobs leave alone a small airline, the early years and the last ones', () => {
+  const poor = [2003, 2004, 2005].map((year) => ({ year, net: 3, people: 1e5 }));
+  for (let seed = 1; seed < 20; seed++)
+    for (const more of [{ log: poor }, { year: 1995 }, { year: 2021 }]) assert.equal(sim.makeBigOffer(rich({ seed: seed * 991, ...more })), null);
+});
+test('a big job stays open for two years, and one is plenty', () => {
+  const game = rich();
+  for (let i = 0; i < 12 && !game.offers.some((o) => sim.KINDS[o.kind].big); i++) sim.newOffers(Object.assign(game, { offersFor: 0 }));
+  const big = () => game.offers.filter((o) => sim.KINDS[o.kind].big);
+  assert.equal(big().length, 1);
+  const [o] = big();
+  game.year++;
+  sim.newOffers(game);
+  assert.deepEqual(big(), [o]);
+  game.year++;
+  sim.newOffers(game);
+  assert.ok(!big().includes(o));
+});
+
 test('old saves without any of the new fields still work', () => {
   const game = { year: 1990, cash: 3, planes: [plane('river')], name: 1, seed: 3 };
   sim.settle(game);

@@ -278,6 +278,40 @@ async function lastYears() {
   must((await view()) === 'bench' && (await year()) === 1980, 'play again should start over');
 }
 
+// A good airline in 2006: a big job on the list, and one line for every plane that's wearing out.
+async function laterYears() {
+  const { game } = simulate(STYLES.both, 101, false, 2006);
+  await openGame(() => (window.requestAnimationFrame = () => 1));
+  await page.evaluate((game) => {
+    const { sim, app } = TM;
+    Object.assign(app.game, game, { cash: 90, offers: [] });
+    app.game.seen['news' + game.year] = 1;
+    for (const p of app.game.planes) Object.values(sim.metal(p)).forEach((g) => Object.assign(g, { crack: 0, worn: 0 }));
+    app.game.planes.slice(0, 5).forEach((p) => (sim.metal(p).wing.worn = p.tired = 0.97));
+    for (let o; !app.game.offers.length;) if ((o = sim.makeBigOffer(app.game))) app.game.offers.push(o);
+    TM.home();
+  }, game);
+  await run(0.3);
+  await picture('later-airline');
+  const open = async (screen, want = screen) => {
+    const i = await page.evaluate((screen) => TM.sim.desk(TM.app.game).findIndex((n) => n.go[0] === screen), screen);
+    await tap(`[data-need="${i}"]`);
+    await run(0.3);
+    must((await view()) === want, `the list should open ${want}, not ${await view()}`);
+  };
+  await open('upkeep');
+  await picture('later-upkeep');
+  await tap('#all');
+  await run(0.3);
+  must((await view()) === 'air', 'with everything brought in, there is nothing left to list');
+  await open('deal');
+  await picture('later-big-job');
+  await tap('#des');
+  await run(1);
+  must((await view()) === 'bench', 'a big job should open the design screen');
+  await picture('later-design');
+}
+
 // Running the airline: open every screen of it, and change something on each.
 async function manage() {
   await openGame(() => (window.requestAnimationFrame = () => 1));
@@ -542,6 +576,7 @@ async function touch() {
 try {
   await play();
   await lastYears();
+  await laterYears();
   await manage();
   await touch();
 } catch (e) {

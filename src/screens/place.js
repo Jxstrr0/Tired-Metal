@@ -34,7 +34,7 @@ export function showPlace(id) {
       .slice(0, 3)
       .map((a) => `<span>${a.text}</span>`)
       .join('')}</p>
-    ${deals.map((o) => `<p class="ask">${sim.KINDS[o.kind].who} pays ${money(o.pay)} a year until ${o.until} for ${lower(sim.KINDS[o.kind].say(o.need))}</p>`).join('')}
+    ${deals.map((o) => `<p class="ask">${sim.KINDS[o.kind].who} pays ${money(o.pay)} a year until ${o.until} for ${lower(sim.jobWords(o))}</p>`).join('')}
     ${rivalButton(t)}
     ${here.length ? paces(id, here) : ''}
     ${here.map((p) => `<button class="place one" data-plane="${p.id}">${side(p)}<b>${sim.planeName(p)}</b><small>${wearWords([p])}${sim.hasKnownCrack(p) ? '' : `, cracks in ${yearsText(sim.yearsLeft(game, p))}`}</small></button>`).join('')}
