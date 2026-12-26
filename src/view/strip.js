@@ -3,6 +3,7 @@
 import * as T from 'three';
 import { drop, picture } from '../load.js';
 import { daylight } from './light.js';
+import { gulls } from './world/birds.js';
 import { buildingMaterial } from './world/buildings.js';
 import { bumps, groundMaterial, landMesh } from './world/land.js';
 import { LOOKS } from './world/places.js';
@@ -37,6 +38,7 @@ export function makeStrip() {
     place = '',
     bad = false,
     water = null,
+    birds = null,
     shown = '', // the sky's picture
     day = null, // { name, texture }: the sky this place has when there's no storm
     flashed = null; // which way the last lightning was
@@ -111,11 +113,12 @@ export function makeStrip() {
         lit = look.pictures ? mine('light', { color: '#ff0', data: true, sharp: 1 }) : PLAIN;
 
       // the land
-      let painted = () => {}; // once the ground's own picture is here
+      let above = PLAIN, // its colours. By the sea they also hold how deep the water is
+        painted = () => {}; // once the ground's own picture is here
       {
         const m = groundMaterial({ tile: tile(look.tile || 'grass'), tile2: tile('rock'), size: 4.5, colour: PLAIN, light: lit });
         if (look.pictures)
-          m.userData.u.tColour.value = mine('colour', {
+          above = m.userData.u.tColour.value = mine('colour', {
             color: look.ground,
             sharp: 1,
             then: () => painted(),
@@ -163,13 +166,14 @@ export function makeStrip() {
         if (look.trees.tint) woods.material.uniforms.uTint.value.set(look.trees.tint);
         dyn.add(woods);
       }
+      if ((birds = look.gulls ? gulls(look.gulls, light) : null)) dyn.add(birds);
       water = null;
       if (level) {
-        water = waterMaterial(file('tile-waves', { color: '#808080', data: true, repeat: true }), light, look.water);
+        water = waterMaterial(file('tile-waves', { color: '#808080', data: true, repeat: true }), light, { ...look.water, above });
         const g = look.sea ? seaOver(l.land.geometry, level) : new T.CircleGeometry(5200, 40).rotateX(-Math.PI / 2),
           m = new T.Mesh(g, water);
         m.position.set(look.sea ? 0 : len / 2, level, 0);
-        add(m, 4);
+        add(m, look.sea ? -1 : 4); // the sea is see-through at its edge, so it comes after the land but before any smoke
       }
       before.filter((t) => !held.has(t)).forEach(drop);
       dress();
@@ -195,6 +199,10 @@ export function makeStrip() {
     },
     tick(dt, eye) {
       if (water) water.uniforms.uTime.value += dt;
+      if (birds) {
+        birds.material.uniforms.uTime.value += dt;
+        birds.visible = !bad; // they sit storms out
+      }
       if (!bad) return;
       storm.tick(dt, eye);
       if (!flashed) return;

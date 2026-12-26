@@ -18,7 +18,7 @@ export const ROWS = [
   'glass',
   'mirror',
   'shingles',
-  'metalRoof',
+  'castle',
   'tiles',
   'doors',
   'planks',
@@ -26,9 +26,12 @@ export const ROWS = [
 const STOREY = 3.2,
   WIDE = 25.6,
   BAY = 3.2,
-  PAD = 5 / 2048;
+  PAD = 5 / 2048,
+  TALL = 1 / 16 - 2 * PAD; // how much of the sheet a storey takes
+const TAU = Math.PI * 2;
 let paint = new T.Color();
 const known = {}; // colours already read from their names, which is slow
+const rowOf = (name) => Math.max(0, ROWS.indexOf(name === 'metalRoof' ? 'metal' : name));
 const colourOf = (name) => (known[name] ??= new T.Color(name));
 
 // Collects walls and roofs. Land height is added under each thing by itself, so nothing floats or sinks.
@@ -37,38 +40,42 @@ export class Builder {
     this.height = height;
     this.pos = [];
     this.uv = [];
+    this.row = [];
     this.col = [];
+    this.round = []; // [first corner, last corner, x, z]: what's a tube around (x, z), so it's shaded smoothly
+    this.planted = []; // trees that go with the buildings, six numbers each, see treeCards()
+    this.deep = 0; // in a big city, how many metres up it takes to get out of the other buildings' shade
   }
-  // Four corners, bottom left, bottom right, top right, top left. u runs along the bottom in metres, v in storeys (0 to 1).
-  // low and high: how much light the bottom and top edges get.
+  // Four corners, bottom left, bottom right, top right, top left. u runs along the bottom in metres, v up in storeys, as
+  // many as you like. low and high: how much light the bottom and top edges get.
   quad(a, b, c, d, colour, row, u0, u1, { v0 = 0, v1 = 1, low = 1, high = 1 } = {}) {
-    const r = Math.max(0, ROWS.indexOf(row)),
-      tall = 1 / 16 - 2 * PAD,
-      foot = (r + 1) / 16 - PAD,
-      V0 = foot - v0 * tall,
-      V1 = foot - v1 * tall,
-      U0 = u0 / WIDE,
-      U1 = u1 / WIDE;
+    const U0 = u0 / WIDE,
+      U1 = u1 / WIDE,
+      r = rowOf(row);
     this.pos.push(...a, ...b, ...c, ...a, ...c, ...d);
-    this.uv.push(U0, V0, U1, V0, U1, V1, U0, V0, U1, V1, U0, V1);
+    this.uv.push(U0, v0, U1, v0, U1, v1, U0, v0, U1, v1, U0, v1);
+    this.row.push(r, r, r, r, r, r);
     const { r: R, g: G, b: B } = colourOf(colour);
     for (const k of [low, low, high, low, high, high]) this.col.push(R * k, G * k, B * k);
   }
-  // A wall from (x0, z0) to (x1, z1), seen from its right-hand side, stacked up storey by storey.
-  wall(x0, z0, x1, z1, y0, y1, colour, row, { first = row, start = 0, ground = true, eaves = false } = {}) {
+  // A wall from (x0, z0) to (x1, z1), seen from its right-hand side. foot: metres of plain wall under it, for ground that slopes.
+  wall(x0, z0, x1, z1, y0, y1, colour, row, { first = row, start = 0, ground = true, eaves = false, foot = 0 } = {}) {
     const wide = Math.hypot(x1 - x0, z1 - z0),
       snug = Math.max(1, Math.round(wide / BAY)) * BAY, // never cut a window in half
       n = Math.max(1, Math.round((y1 - y0) / STOREY)),
-      step = (y1 - y0) / n;
-    for (let i = 0; i < n; i++) {
-      const lo = y0 + i * step,
-        hi = lo + step,
-        shift = (start + (i ? (i * 5) % 8 : 0)) * BAY;
-      this.quad([x0, lo, z0], [x1, lo, z1], [x1, hi, z1], [x0, hi, z0], colour, i ? row : first, shift, shift + snug, {
-        low: i === 0 && ground ? 0.62 : 1,
-        high: i === n - 1 && eaves ? 0.72 : 1,
-      });
-    }
+      u = start * BAY,
+      sun = (y) => (this.deep ? 0.5 + 0.5 * Math.min(1, (y - y0) / this.deep) : 1);
+    const part = (from, to, name, low, high) => {
+      const lo = y0 + ((y1 - y0) * from) / n,
+        hi = y0 + ((y1 - y0) * to) / n;
+      this.quad([x0, lo, z0], [x1, lo, z1], [x1, hi, z1], [x0, hi, z0], colour, name, u, u + snug, { v0: from, v1: to, low: low * sun(lo), high: high * sun(hi) });
+    };
+    if (foot) this.quad([x0, y0 - foot, z0], [x1, y0 - foot, z1], [x1, y0, z1], [x0, y0, z0], '#8f8b83', 'plaster', 0, wide, { v1: foot / STOREY, low: 0.6, high: 0.75 });
+    const base = ground || first !== row ? 1 : 0,
+      top = eaves && n - base > 1 ? n - 1 : n;
+    if (base) part(0, 1, first, ground ? 0.62 : 1, eaves && n === 1 ? 0.72 : 1);
+    if (top > base) part(base, top, row, 1, eaves && top === n ? 0.72 : 1);
+    if (top < n) part(top, n, row, 1, 0.72);
   }
   // A block with four walls and a flat roof. turn: radians.
   block(w, h, d, colour, x, z, { y = 0, turn = 0, row = 'plaster', first, roof = '#8b8d8c', roofRow = 'plaster', start = 0, parapet = 0 } = {}) {
@@ -81,10 +88,11 @@ export class Builder {
     for (let i = 0; i < 4; i++) {
       const p = c[i],
         q = c[(i + 1) % 4];
-      this.wall(p[0], p[2], q[0], q[2], lo - (y ? 0 : 1.2), hi + parapet, colour, row, { first, start: start + i * 3, ground: !y });
+      this.wall(p[0], p[2], q[0], q[2], lo, hi, colour, row, { first, start: start + i * 3, ground: !y, foot: y ? 0 : 1.2 });
+      if (parapet) this.quad([p[0], hi, p[2]], [q[0], hi, q[2]], [q[0], hi + parapet, q[2]], [p[0], hi + parapet, p[2]], colour, 'plaster', 0, w, { v1: parapet / STOREY });
     }
     const t = (p) => [p[0], hi, p[2]];
-    this.quad(t(c[0]), t(c[1]), t(c[2]), t(c[3]), roof, roofRow, 0, Math.min(w, WIDE), { v1: Math.min(1, d / STOREY) });
+    this.quad(t(c[0]), t(c[1]), t(c[2]), t(c[3]), roof, roofRow, 0, w, { v1: d / STOREY });
     return this;
   }
   // Turns a spot measured from the middle of something into one in the world: at(along, across, up)
@@ -103,7 +111,7 @@ export class Builder {
     const go = (a, b, c2, d2) => {
       const p = at(a, b),
         q = at(c2, d2);
-      this.wall(p[0], p[2], q[0], q[2], p[1] - 1.2, p[1] + h, colour, row, { first, start, eaves: true });
+      this.wall(p[0], p[2], q[0], q[2], p[1], p[1] + h, colour, row, { first, start, eaves: true, foot: y ? 0 : 1.2 });
     };
     go(-W, D, W, D);
     go(W, D, W, -D);
@@ -116,17 +124,9 @@ export class Builder {
         t = at(k * W, 0, h + up);
       this.quad(a, b, t, t, colour, gable, 0, d, { high: 0.85 });
       const long = Math.hypot(D + over, up + over * pitch),
-        n = Math.max(1, Math.round(long / STOREY));
-      for (let i = 0; i < n; i++) {
-        const f = (q) => {
-          const across = (D + over) * (1 - q);
-          return [across * k, h + up * 1.0 - across * pitch + 0.12];
-        };
-        const [b0, h0] = f(i / n),
-          [b1, h1] = f((i + 1) / n),
-          e = (W + over) * k;
-        this.quad(at(-e, b0, h0), at(e, b0, h0), at(e, b1, h1), at(-e, b1, h1), roof, roofRow, 0, Math.min(25.6, w + over * 2), { low: 0.92 });
-      }
+        E0 = (W + over) * k,
+        low = h - over * pitch + 0.12;
+      this.quad(at(-E0, (D + over) * k, low), at(E0, (D + over) * k, low), at(E0, 0, h + up + 0.12), at(-E0, 0, h + up + 0.12), roof, roofRow, 0, w + over * 2, { v1: long / STOREY, low: 0.92 });
       // the roof's edge, so it has some thickness
       const e = (W + over) * k,
         b0 = (D + over) * k,
@@ -163,18 +163,48 @@ export class Builder {
     }
     return this;
   }
+  // A tree in a garden or a street. card: which one in the place's sheet (trees.js)
+  tree(x, z, tall, card = 0, shade = 1) {
+    this.planted.push(x, this.height(x, z) - 0.2, z, tall, card, shade);
+    return this;
+  }
+  // A tower on any floor plan: corners are [x, z] from (x, z), going around so their outsides are on the right.
+  // cap: the colour of a flat top, or null for none.   lean: how much narrower the top is, 1 for straight.
+  prism(corners, h, colour, x, z, { y = 0, turn = 0, row = 'plaster', first, cap = '#8b8d8c', start = 0, lean = 1, foot = y ? 0 : 1.2, ground = !y, smooth = false } = {}) {
+    const at = this.spot(x, z, turn, y),
+      n = corners.length,
+      from = this.pos.length / 3,
+      top = corners.map(([a, b]) => at(a * lean, b * lean, h));
+    let along = start;
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n,
+        p = at(...corners[i]),
+        q = at(...corners[j]);
+      if (lean === 1) this.wall(p[0], p[2], q[0], q[2], p[1], p[1] + h, colour, row, { first, start: along, ground, foot });
+      else this.quad(p, q, top[j], top[i], colour, row, 0, Math.hypot(p[0] - q[0], p[2] - q[2]), { v1: h / STOREY, low: ground ? 0.7 : 1 });
+      along += Math.max(1, Math.round(Math.hypot(p[0] - q[0], p[2] - q[2]) / BAY));
+    }
+    if (smooth) this.round.push([from, this.pos.length / 3, x, z]);
+    if (cap) for (let i = 1; i + 1 < n; i += 2) this.quad(top[0], top[i], top[i + 1], top[Math.min(i + 2, n - 1)], cap, 'plaster', 0, 3);
+    return this;
+  }
+  // A round tower: its sides are walls, `sides` of them
+  drum(r, h, colour, x, z, { sides = 14, ...more } = {}) {
+    const ring = Array.from({ length: sides }, (_, i) => [Math.cos((i / sides) * -TAU) * r, Math.sin((i / sides) * -TAU) * r]);
+    return this.prism(ring, h, colour, x, z, { smooth: true, ...more });
+  }
   // Any shape, painted one colour. For poles, wheels, rocks.
   add(geo, colour, x = 0, y = 0, z = 0, turn = 0, row = 'plaster') {
     const g = geo.index ? geo.toNonIndexed() : geo,
       p = g.attributes.position,
       at = this.spot(x, z, turn, y),
-      r = ROWS.indexOf(row),
-      v = (r + 0.5) / 16;
+      r = rowOf(row);
     if (typeof colour !== 'function') paint = colourOf(colour);
     for (let i = 0; i < p.count; i++) {
       this.pos.push(...at(p.getX(i), p.getZ(i), p.getY(i)));
       if (i % 3 === 0 && typeof colour === 'function') paint = colourOf(colour(...this.pos.slice(-3)));
-      this.uv.push(0.031 + (p.getX(i) + p.getZ(i)) / WIDE, v - ((p.getY(i) % 1) * 0.5) / 16 / 3.2);
+      this.uv.push(0.031 + (p.getX(i) + p.getZ(i)) / WIDE, 0.5 + ((p.getY(i) % 1) * 0.5) / STOREY);
+      this.row.push(r);
       this.col.push(paint.r, paint.g, paint.b);
     }
     g.dispose();
@@ -206,7 +236,17 @@ export class Builder {
     g.setAttribute('position', new T.Float32BufferAttribute(this.pos, 3));
     g.setAttribute('uv', new T.Float32BufferAttribute(this.uv, 2));
     g.setAttribute('color', new T.Float32BufferAttribute(this.col, 3));
+    g.setAttribute('aRow', new T.Uint8BufferAttribute(this.row, 1));
     g.computeVertexNormals();
+    const nor = g.attributes.normal;
+    for (const [from, to, x, z] of this.round)
+      for (let i = from; i < to; i++) {
+        const a = this.pos[i * 3] - x,
+          c = this.pos[i * 3 + 2] - z,
+          up = nor.getY(i),
+          k = Math.sqrt(1 - up * up) / (Math.hypot(a, c) || 1);
+        nor.setXYZ(i, a * k, up, c * k);
+      }
     const m = new T.Mesh(g, material);
     m.receiveShadow = true;
     return m;
@@ -216,41 +256,80 @@ export class Builder {
 // One material for every building. The sheet's see-through channel says how much paint shows: 1 takes the wall's
 // colour, below that it keeps its own, and the lowest is glass, which mirrors the sky.
 // tiny: for the map, where a whole wall is a few dots and windows would wash its colour out.
-export function buildingMaterial(sheet, light, { top = '#5f93c4', low = '#cfe2ec', tiny = false } = {}) {
+export function buildingMaterial(sheet, light, { top = '#5f93c4', low = '#cfe2ec', ground = '#7b8285', tiny = false } = {}) {
   const m = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }),
     u = (m.userData.u = {
       tSheet: { value: sheet },
       uTop: { value: new T.Color(top) },
       uLow: { value: new T.Color(low) },
+      uGround: { value: new T.Color(ground) },
+      uSun: light.uniforms.uSun,
       uSky: light.uniforms.uSky,
+      uSunFrom: light.uniforms.uSunFrom,
     });
+  m.defines = tiny ? { TINY: 1 } : {};
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vUv;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvUv = uv;');
+      .replace('#include <common>', '#include <common>\nattribute float aRow; varying vec2 vUv; varying vec3 vAt; flat varying float vRow;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvUv = uv; vRow = aRow; vAt = position;');
     sh.fragmentShader = sh.fragmentShader
-      .replace(
-        '#include <common>',
-        '#include <common>\nvarying vec2 vUv; uniform sampler2D tSheet; uniform vec3 uTop, uLow, uSky; float glass;\n' + HERE,
-      )
-      .replace(
-        '#include <color_fragment>',
-        `vec4 s = texture2D(tSheet, vUv);
-float painted = smoothstep(.62, .95, s.a); glass = here(tSheet) * (1. - smoothstep(.3, .5, s.a));
-diffuseColor.rgb = mix(vColor, s.rgb * mix(vec3(max(vColor.r, max(vColor.g, vColor.b)) * .3 + .7), vColor * 1.25, painted), here(tSheet));
-${tiny ? 'diffuseColor.rgb = mix(vColor, vColor * (.55 + s.g * .9), here(tSheet)); glass = 0.;' : ''}`,
-      )
-      .replace(
-        '#include <opaque_fragment>',
-        `if (glass > .01) {
-  vec3 away = inverseTransformDirection(reflect(-normalize(vViewPosition), normal), viewMatrix);
-  float f = .12 + .88 * pow(1. - max(0., dot(normalize(vViewPosition), normal)), 4.);
-  outgoingLight += glass * f * mix(uLow, uTop, smoothstep(-.05, .5, away.y)) * uSky.b * .45 * step(-.05, away.y);
-}
-#include <opaque_fragment>`,
-      );
+      .replace('void main() {', HERE + WALLS + 'void main() {')
+      .replace('#include <color_fragment>', 'wallColour(diffuseColor.rgb);')
+      .replace('#include <opaque_fragment>', '#ifndef TINY\nif (glass > .01) mirror(outgoingLight, normal);\n#endif\n#include <opaque_fragment>');
   };
   m.customProgramCacheKey = () => 'building' + tiny;
   return m;
 }
+const WALLS = `
+varying vec2 vUv; varying vec3 vAt; flat varying float vRow;
+uniform sampler2D tSheet; uniform vec3 uTop, uLow, uGround, uSky, uSun, uSunFrom;
+float glass, plain; vec2 pane;
+float luck(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+// smooth blotches, 0 to 1
+float blot(vec3 p) {
+  vec3 i = floor(p), f = p - i; f *= f * (3. - 2. * f);
+  vec2 e = vec2(0., 1.);
+  return mix(mix(mix(luck(i), luck(i + e.yxx), f.x), mix(luck(i + e.xyx), luck(i + e.yyx), f.x), f.y),
+    mix(mix(luck(i + e.xxy), luck(i + e.yxy), f.x), mix(luck(i + e.xyy), luck(i + e.yyy), f.x), f.y), f.z);
+}
+void wallColour(inout vec3 c) {
+  // which storey this is, and where in it. Every storey starts somewhere else along the row, so windows don't line up in patterns
+  float v = vUv.y - .0001, storey = floor(v);
+  vec2 along = vec2(vUv.x, -vUv.y * ${TALL}), dx = dFdx(along), dy = dFdy(along);
+  vec4 s = textureGrad(tSheet, vec2(vUv.x + storey * .625, (vRow + 1.) / 16. - ${PAD} - (v - storey) * ${TALL}), dx, dy);
+  // far off, a row melts into its own average, before its neighbours in the sheet can show and before it can shimmer
+  vec2 px = max(abs(dx), abs(dy)) * vec2(1024., 2048.);
+  plain = smoothstep(2.2, 5.2, log2(max(px.x + px.y, 1.) * .6));
+  s = mix(s, textureLod(tSheet, vec2(.5, (vRow + .5) / 16.), 7.), plain * .85);
+  float painted = smoothstep(.62, .95, s.a), ready = here(tSheet);
+  glass = ready * (1. - smoothstep(.3, .5, s.a));
+  pane = vec2(floor(vUv.x * 16.), storey);
+#ifdef TINY
+  c = mix(vColor, vColor * (.55 + s.g * .9), ready);
+#else
+  if (vRow == 10.) painted = 1.; // mirror glass is tinted
+  // weather: no wall is one colour all over, and rain leaves streaks
+  float worn = .8 + .22 * blot(vAt * .11) + .12 * blot(vAt * vec3(.9, .14, .9)) + .06 * blot(vAt * 1.7);
+  c = mix(vColor, s.rgb * mix(vec3(max(vColor.r, max(vColor.g, vColor.b)) * .3 + .7), vColor * 1.25, painted), ready) * mix(worn, 1., glass);
+#endif
+}
+// What a window sees: the sky with some clouds, the city across the street, and the ground
+vec3 sees(vec3 d) {
+  vec2 p = d.xz / (abs(d.y) + .22);
+  float cloud = smoothstep(.45, .8, blot(vec3(p * 1.1, 1.)) * .65 + blot(vec3(p * 2.9, 5.)) * .35);
+  vec3 sky = mix(mix(uLow, uTop, smoothstep(0., .55, d.y)), vec3(1.05), cloud * .75);
+  return mix(uGround * .55, sky, smoothstep(-.03, .05, d.y));
+}
+void mirror(inout vec3 light, vec3 normal) {
+  vec3 n = inverseTransformDirection(normal, viewMatrix), look = inverseTransformDirection(-normalize(vViewPosition), viewMatrix);
+  // no two panes sit quite flat
+  vec2 tilt = vec2(luck(vec3(pane, 3.)), luck(vec3(pane, 7.))) - .5;
+  n = normalize(n + (1. - plain) * .035 * vec3(tilt.x, tilt.y, -tilt.x));
+  vec3 r = reflect(look, n);
+  bool coated = vRow == 10.;
+  float f = mix(coated ? .5 : .13, 1., pow(1. - max(0., dot(-look, n)), 4.));
+  vec3 tint = coated ? mix(vColor * 1.15, vec3(1.), f * f * .5) : vec3(1.);
+  light = light * (coated ? .3 : 1.) + glass * f * tint * (sees(r) * uSky.b * .5 + uSun * .35 * pow(max(0., dot(r, uSunFrom)), 60.));
+}
+`;
