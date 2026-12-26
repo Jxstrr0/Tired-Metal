@@ -846,6 +846,7 @@ p b.bad {
   line-height: 1.25;
   z-index: 4;
 }
+body:has(#big:not(:empty)) #notice[data-calm], /* the big words in a flight go in the same place */
 #notice[hidden] {
   display: none;
 }
