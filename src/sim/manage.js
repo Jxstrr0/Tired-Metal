@@ -7,6 +7,7 @@ import { stats } from './design.js';
 import { fit } from './fit.js';
 import { rivalAt, service, taken } from './rivals.js';
 import { openPlaces, place, PLACES, trips, turnout } from './places.js';
+import { FIXING, GROUND, spend } from './spent.js';
 
 // ---- how hard you fly a place ----
 // Flat out carries more people, but it means overtime for the crews and no time to look after
@@ -45,7 +46,7 @@ export const roomLeft = (game) => fleetRoom(game) - game.planes.length;
 // Each hangar costs more than the last, and it has to be big enough for your biggest plane.
 export const hangarCost = (game) => 1 + 0.07 * hangars(game) * Math.max(20, ...game.planes.map((p) => p.d.seats));
 export function buyHangar(game) {
-  game.cash -= hangarCost(game);
+  spend(game, GROUND, hangarCost(game));
   game.hangars = hangars(game) + 1;
 }
 // Planned work fits in your own hangar until the bays are full. After that another shop does it
@@ -55,9 +56,10 @@ export function shop(game) {
     free = Math.max(0, hangars(game) * BAYS - busy);
   return { free, k: free ? 1 : 1.5 };
 }
-export function sendToShop(game, p, cost, out) {
+// `what` is the line it's written down under (spent.js).
+export function sendToShop(game, p, cost, out, what = FIXING) {
   const k = shop(game).k;
-  game.cash -= cost * k;
+  spend(game, what, cost * k);
   p.out = Math.min(0.9, (p.out || 0) + out);
   p.shop = game.year;
   return cost * k;
@@ -87,7 +89,7 @@ export function typeCosts(game) {
 // One line for each place:
 //   { r, want, rival (share of the crowd another airline takes, already out of want), carried, room (seats a day), income, profit, missed (people a day), planes: [[plane, its year]], cover }
 // Planes in the shop miss part of the year, and a parked plane that can fly the same trip steps
-// in for them. Each time it does is a line in `cover`: { p, for, share (of the year), won (money) }.
+// in for them. Each time it does is a line in `cover`: { p, for, share (of the year), won (money), and the income, fuel and fees it comes from }.
 // `part` is how much of a year to work out: 1, or FLIGHT for just the next flight. Money, people carried in all and missed
 // people are for that long. Everything else is a day's worth, so it stays the same.
 export function forecast(game, year = game.year, places = PLACES, part = 1) {
@@ -106,10 +108,11 @@ export function forecast(game, year = game.year, places = PLACES, part = 1) {
     const t = { r, want, rival, carried: 0, room: 0, income: 0, profit: 0, missed: 0, planes: [], cover: [] };
     let left = want;
     for (const [i, p] of flying.entries()) {
-      const y = planeYear({ ...p, out: away(p) }, r, year, left, daily[i], m),
-        extra = (y.crew + y.care) * (pace.crew - 1);
-      y.cost += extra;
-      y.profit -= extra;
+      const y = planeYear({ ...p, out: away(p) }, r, year, left, daily[i], m);
+      y.crew *= pace.crew;
+      y.care *= pace.crew;
+      y.cost = y.fuel + y.fees + y.crew + y.care;
+      y.profit = y.income - y.cost;
       for (const k of ADD_UP) y[k] *= part;
       left -= y.carried;
       t.carried += y.carried;
@@ -122,13 +125,14 @@ export function forecast(game, year = game.year, places = PLACES, part = 1) {
         const share = Math.min(gap, s.time);
         if (share < 0.02 || !fit(s.p.d, r).ok) continue;
         const c = planeYear({ ...s.p, out: 0 }, r, year, y.carried, daily[i], m),
-          won = (c.income - c.fuel - c.fees) * share * part;
+          time = share * part,
+          won = (c.income - c.fuel - c.fees) * time;
         if (won <= 0) continue;
         gap -= share * Math.min(1, c.room / y.carried);
         s.time -= share;
-        t.income += c.income * share * part;
+        t.income += c.income * time;
         t.profit += won;
-        t.cover.push({ p: s.p, for: p, share, won });
+        t.cover.push({ p: s.p, for: p, share, won, income: c.income * time, fuel: c.fuel * time, fees: c.fees * time });
       }
       t.missed += Math.max(0, gap) * y.carried * part;
     }
@@ -228,6 +232,6 @@ export function prospects(game, lines = forecast(game)) {
     .slice(0, 3);
 }
 export function openPlace(game, r) {
-  game.cash -= r.setup;
+  spend(game, GROUND, r.setup);
   game.open.push(r.id);
 }

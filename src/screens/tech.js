@@ -5,6 +5,7 @@ import { goToMap } from '../play/fleet.js';
 import { save } from '../save.js';
 import { showAirline } from './airline.js';
 import { redesign } from './bench.js';
+import { mkNames } from './fleet.js';
 import { app } from '../state.js';
 import { $, onTap, show } from '../ui/sheet.js';
 import { priceTag } from '../ui/stripes.js';
@@ -117,7 +118,11 @@ const ROOM = [
   'Plenty of room left in this frame',
 ];
 const HOW = ['A tight squeeze', 'Fits with some bracing', 'Bolts right on'];
-const title = (g) => `${plural(g.planes.length, 'plane')}, ${g.d.seats} seats, built ${g.planes[0].built}`;
+// Which planes these are, and where they fly
+function title(g) {
+  const at = [...new Set(g.planes.map((p) => (p.route ? sim.routeOf(p).name : p.standby ? 'standby' : 'parked')))];
+  return `${mkNames(g.planes)}, ${at.length > 2 ? `${at.length} places` : at.join(' and ')}`;
+}
 
 export function showRefits(mk) {
   const groups = fleetGroups(),
@@ -125,7 +130,7 @@ export function showRefits(mk) {
   if (!group) {
     show(
       'refits',
-      `<h1>Which plane?</h1>${groups.map((g) => `<button class="opt" data-g="${g.mk}" ${g.refits.length ? '' : 'disabled'}>${title(g)}<small>${sim.engineOf(g.d).name}. ${g.refits.length ? ROOM[sim.roomLevel(g.d)] : 'Nothing new fits it'}.</small></button>`).join('')}<div class="row"><button id="a">Back to the shop</button></div>`,
+      `<h1>Which plane?</h1>${groups.map((g) => `<button class="opt" data-g="${g.mk}" ${g.refits.length ? '' : 'disabled'}>${title(g)}<small>${g.d.seats} seats, built ${g.planes[0].built}. ${sim.engineOf(g.d).name}. ${g.refits.length ? ROOM[sim.roomLevel(g.d)] : 'Nothing new fits it'}.</small></button>`).join('')}<div class="row"><button id="a">Back to the shop</button></div>`,
     );
     onTap('[data-g]', (b) => showRefits(+b.dataset.g));
     onTap('#a', () => showTech());
