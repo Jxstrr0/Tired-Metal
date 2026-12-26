@@ -18,10 +18,11 @@ keeps the pieces looking like one game. It goes away when the pass is done.
 
 ## Releases
 
-The build thread merges the shared branch into `main` when what's in it looks finished on every screen, in this order:
+The build thread merges the shared branch into `main` when what's in it looks finished on every screen. So far:
 
-1. **The 3D:** planes, places, map and hangar, with the start page, in the white look.
-2. **The new interface**, Cheatline, on every screen, once Kelbo has seen pictures of it from the real game.
+1. **0.2.0.0, the 3D:** planes, places, map and hangar, with the start page.
+2. **0.3.0.0, the new interface:** Cheatline, on every screen.
+3. **0.3.1.0:** a second art pass on Exchange, Far Shore, Sandbar, Gull Island and Twin Forks. Trees arrive sooner after a quick tap.
 
 Before each release: every place a player can reach has its new look, the whole game played at 360 x 640 and 390 x 760, every picture looked
 at, the rules tests, `tools/phone.mjs`, and a look at speed by the speed thread.
