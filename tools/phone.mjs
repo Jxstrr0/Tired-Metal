@@ -202,11 +202,11 @@ const CHECKS = {
       const pick = (set, v) => p.evaluate(([set, v]) => document.querySelector(`[data-set="${set}"][data-v="${v}"]`).click(), [set, v]);
       const open = () => p.evaluate(() => { document.querySelector('#menu').click(); document.querySelector('#settings').click(); });
       await open();
-      for (const [set, v] of [['sound', 'low'], ['graphics', 'saver'], ['motion', 'less'], ['counts', 'off']]) await pick(set, v);
+      for (const [set, v] of [['sound', 'low'], ['music', 'off'], ['graphics', 'saver'], ['motion', 'less'], ['counts', 'off']]) await pick(set, v);
       await p.reload();
       await ready(p);
       await open();
-      assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('.set .on')].map((b) => b.dataset.v)), ['low', 'saver', 'less', 'off']);
+      assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('.set .on')].map((b) => b.dataset.v)), ['low', 'off', 'saver', 'less', 'off']);
       assert.equal(await p.evaluate(async () => (await import('/src/util.js')).calm), true);
     },
   ],
