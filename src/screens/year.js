@@ -32,6 +32,7 @@ export function startFlight() {
   app.view = 'year';
   app.clock = 0;
   app.report = null;
+  picked = null;
   app.flight.cash = app.game.cash;
   app.flight.run = sim.expected(app.game, sim.FLIGHT); // what the cash counter climbs by
   app.flight.seasons = SEASONS[sim.flightName(app.game)];
@@ -84,14 +85,18 @@ function settle() {
 function onward() {
   const down = app.report.quits.find((q) => q.down && !q.shown);
   if (down) return startQuit(down);
+  const next = picked;
+  picked = null;
+  if (next && sim.isFall(app.game)) return next.change(); // after the spring flight, straight to the drawing board
   if (app.mode !== 'map') goToMap();
+  if (next) return showReport(next); // after the fall one the year's report comes first, and the new version waits on its button
   landed();
 }
-// After the fall flight the year's report comes first, and the new version waits on its button.
+// A new version picked on a result card, as { words, change }. It waits until everything on this flight has been shown.
+let picked = null;
 function versionLater(change, fix) {
-  if (sim.isFall(app.game)) return change();
-  if (app.mode !== 'map') goToMap();
-  showReport({ words: fix.title, change });
+  picked = { words: fix.title, change };
+  onward();
 }
 const over = () => app.game.year > sim.lastYear(app.game); // after the last flight there's nothing left to build
 
