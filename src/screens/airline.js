@@ -14,6 +14,7 @@ import { showPlace } from './place.js';
 import { showPlane } from './plane.js';
 import { rankLine, showRanks } from './ranks.js';
 import { showRival } from './rival.js';
+import { freshLine, showShop } from './tech.js';
 import { showUpkeep } from './upkeep.js';
 import { warning } from './why.js';
 import { halfway, startFlight } from './year.js';
@@ -62,6 +63,7 @@ export function showAirline() {
     ${grounded.length ? groundRow(grounded) : ''}
     ${step ? '' : goalLine()}
     ${first ? '' : rankLine()}
+    ${freshLine()}
     ${others.map(emptyRow).join('')}
     <div class="bar"><button id="fleet">${icon('plane')}Planes</button><button id="bank">${icon('money')}Money</button><button class="go" id="yr">${sim.short(game) ? 'Pay the bills' : `Fly ${sim.flightName(game)}<small>${signed(next)} a year</small>`}</button></div>`,
   );
@@ -71,6 +73,7 @@ export function showAirline() {
   });
   bindSides();
   onTap('#goal', showGoals);
+  onTap('#fresh', () => showShop());
   onTap('#rank', () => showRanks());
   onTap('#step', () => GO[step.go[0]](step.go[1]));
   onTap('[data-place]', (b) => showPlace(b.dataset.place));

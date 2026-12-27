@@ -41,11 +41,12 @@ export function showRival(id) {
     { name, what } = sim.rivalOf(c.s),
     mine = c.yours.daily > 0,
     sale = game.sold.find((x) => x.id === c.s.sold),
+    engine = sim.rivalEngine(c.s, Math.max(game.year, c.s.from)),
     harder = mine && flatOut(id, c);
   showPlaces(id);
   show(
     'rival',
-    `<h1>${name} at ${r.name}</h1><p>${what}${sale ? ` It flies your Mk ${sale.mk} here.` : ''}</p>
+    `<h1>${name} at ${r.name}</h1><p>${what}${sale ? ` It flies your Mk ${sale.mk} here.` : engine ? ` Its planes here have the ${sim.ENGINES[engine].name}.` : ''}</p>
     <p class="ask">${c.coming ? `Starts in ${c.s.from}, and could take` : 'Takes'} ${sim.inTen(c.share)} people</p>
     ${mine ? `<ul class="lines"><li><span>Speed</span><b class="${c.slower ? 'neg' : ''}">${whole(c.yours.kmh)} to its ${whole(c.theirs.kmh)} km/h</b></li><li><span>Round trips a day</span><b class="${c.fewer ? 'neg' : ''}">${c.yours.daily.toFixed(1)} to its ${c.theirs.daily.toFixed(1)}</b></li></ul>` : ''}
     <p class="lead">${outlook(c, mine)}</p>

@@ -5,7 +5,7 @@
 //   reaches the wings), crew (cockpit pay), shop (upkeep). design.js turns these into a plane.
 
 // pull: thrust. burn: kg per hp an hour. kg and price: per hp. noise: dB against a T-80. top: km/h.
-// until: the year rivals make it look old. soft: false can't use gravel. reach: the farthest it goes, whatever the tanks
+// until: the last year it's up to date. next: what the other airlines fly instead from that year on (current.js). soft: false can't use gravel. reach: the farthest it goes, whatever the tanks
 // hold. up: extra hours of fuel each flight burns getting up high, so short hops suit props. legs: the fan is so wide it
 // needs tall ones. gen: refits only go up.
 // store: what it runs on, when that isn't kerosene. 'cell' is batteries and 'cold' is hydrogen (STORES, below).
@@ -23,6 +23,7 @@ export const ENGINES = {
     noise: 4,
     top: 460,
     until: 1984,
+    next: ['t80'],
     shop: 1.4,
   },
   t80: {
@@ -36,6 +37,7 @@ export const ENGINES = {
     noise: 0,
     top: 620,
     until: 1992,
+    next: ['q90'],
   },
   q90: {
     name: 'Q-90 quiet turboprop',
@@ -48,6 +50,7 @@ export const ENGINES = {
     noise: -5,
     top: 640,
     until: 2032,
+    next: ['cell', 'hydro'],
   },
   hybrid: {
     name: 'H-5 hybrid',
@@ -60,6 +63,7 @@ export const ENGINES = {
     noise: -9,
     top: 560,
     until: 2036,
+    next: ['cell', 'hydro'],
     reach: 700,
   },
   jet1: {
@@ -74,6 +78,7 @@ export const ENGINES = {
     noise: 3,
     top: 860,
     until: 1996,
+    next: ['fan2'],
     shop: 1.1,
     soft: false,
   },
@@ -89,6 +94,7 @@ export const ENGINES = {
     noise: -4,
     top: 880,
     until: 2006,
+    next: ['fan3'],
     soft: false,
   },
   fan3: {
@@ -103,6 +109,7 @@ export const ENGINES = {
     noise: -8,
     top: 880,
     until: 2018,
+    next: ['gear4'],
     soft: false,
     legs: true,
   },
@@ -118,6 +125,7 @@ export const ENGINES = {
     noise: -12,
     top: 880,
     until: 2038,
+    next: ['open'],
     shop: 1.45,
     soft: false,
     legs: true,
@@ -136,6 +144,7 @@ export const ENGINES = {
     noise: -14,
     top: 520,
     until: 2042,
+    next: ['solid'],
     shop: 0.5,
     strain: { tank: 1.12 },
   },

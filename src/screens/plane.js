@@ -36,6 +36,8 @@ export function showPlane(id, list = () => showFleet()) {
     : p.standby
       ? 'On standby. It steps in when another plane is in the hangar.'
       : 'Parked, with nothing to do.';
+  const old = sim.goesOld(p.d.engine ?? sim.BASIC.engine, game.year),
+    engines = old ? ` Its engines ${old.now ? `have been out of date since ${old.from}, so its seats sell for ${Math.round((1 - sim.fashion(p.d, game.year)) * 100)}% less` : `go out of date in ${old.from}`}.` : '';
   // What the metal needs comes first. What's only for sale has a heading of its own at the end, so the two never mix.
   const care = [
     ...cracks.map(
@@ -50,7 +52,7 @@ export function showPlane(id, list = () => showFleet()) {
   nameToo(...moves.map((m) => m.r.id));
   show(
     'plane',
-    `<h1>${sim.planeName(p)}, ${p.d.seats} seats</h1><p>Built in ${p.built}. ${doing}${p.out ? ` It's in the hangar for ${months(p.out)}.` : ''}</p>${wearBar([p])}
+    `<h1>${sim.planeName(p)}, ${p.d.seats} seats</h1><p>Built in ${p.built}. ${doing}${engines}${p.out ? ` It's in the hangar for ${months(p.out)}.` : ''}</p>${wearBar([p])}
     ${book.income ? yearOf(book) : ''}
     <h2 class="sub">Look after it</h2>${care}
     <h2 class="sub">Move it or let it go</h2>

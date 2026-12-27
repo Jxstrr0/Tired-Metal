@@ -55,11 +55,13 @@ const parts = (slot) => ({
       .filter((to) => slot !== 'engine' || !sim.outgrown(app.game, to, app.design.engine))
       .map((to) => {
         const t = sim.TECH.find((t) => t.gives?.includes(`${slot}:${to}`)),
-          part = sim.SLOTS[slot][to];
+          part = sim.SLOTS[slot][to],
+          old = slot === 'engine' && sim.goesOld(to, app.game.year),
+          what = t ? `${t.what} ${t.catch}` : BASICS[to];
         return {
           to,
           name: SHORT[to] || (typeof to === 'number' ? (to ? part.name : NOT[slot]) : part.name),
-          what: t ? `${t.what} ${t.catch}` : BASICS[to],
+          what: old ? `${what ?? ''} Out of date ${old.now ? 'since' : 'from'} ${old.from}, so its seats ${old.now ? 'sell' : 'will sell'} for less.`.trim() : what,
         };
       }),
 });

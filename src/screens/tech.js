@@ -16,12 +16,13 @@ let branch = 'engines';
 
 let fresh = []; // the ids that came in since the last visit
 
-// Walk into the shop: it opens at the newest thing, and that's the last you hear of it on the switch between the two sides.
-export function showShop() {
+// Walk into the shop: it opens at the newest thing, or at the shelf you ask for, and that's the last you hear of it on the switch
+// between the two sides.
+export function showShop(at) {
   const { game } = app,
     items = sim.newInShop(game);
   fresh = items.map((t) => t.id);
-  branch = items.at(-1)?.branch ?? branch;
+  branch = at ?? items.at(-1)?.branch ?? branch;
   game.seen.shop = game.year;
   save();
   showTech();
@@ -40,6 +41,18 @@ const LINES = {
   later: (t) => `Expected about ${t.year}. ${t.what}`,
 };
 
+// Where an item stands with the other airlines, after its line. Only engines go out of date; anything else just gets common, and cheap.
+function standing(t) {
+  const { year } = app.game,
+    id = sim.engineFrom(t),
+    old = id && sim.goesOld(id, year),
+    since = id && sim.currentSince(id);
+  if (t.year > year) return '';
+  if (old) return old.now ? ` <b>Out of date since ${old.from}.</b>` : ` <b>Out of date from ${old.from}.</b>`;
+  if (since) return since > year ? ` Other airlines should fly it from about ${since}.` : ` <b>Current:</b> other airlines have flown it since ${since}.`;
+  return !id && sim.techState(app.game, t) === 'ready' && sim.cheapest(t, year) ? " Common by now, so it won't get any cheaper." : '';
+}
+
 export function showTech(msg) {
   const { game } = app,
     items = sim.tree(branch).filter((t) => t.year <= game.year + 12);
@@ -48,7 +61,7 @@ export function showTech(msg) {
     `<h1>Shop</h1><p>${msg || "It's all your choice. Nothing here sells out, and new inventions get cheaper if you wait."}</p><div class="tabs">${sim.BRANCHES.map((b) => `<button data-b="${b.id}" class="${b.id === branch ? 'on' : ''}">${b.name}${fresh.some((id) => sim.tech(id).branch === b.id) ? '<i>New</i>' : ''}</button>`).join('')}</div>${items
       .map((t) => {
         const state = sim.techState(game, t);
-        return `<button class="opt tech ${state}" data-t="${t.id}" ${state === 'ready' ? '' : 'disabled'}>${state === 'ready' ? priceTag(sim.techCost(t, game.year)) : ''}${t.name}${fresh.includes(t.id) && state === 'ready' ? '<i class="fresh">New</i>' : ''}<small>${LINES[state](t)}</small></button>`;
+        return `<button class="opt tech ${state}" data-t="${t.id}" ${state === 'ready' ? '' : 'disabled'}>${state === 'ready' ? priceTag(sim.techCost(t, game.year)) : ''}${t.name}${fresh.includes(t.id) && state === 'ready' ? '<i class="fresh">New</i>' : ''}<small>${LINES[state](t)}${standing(t)}</small></button>`;
       })
       .join(
         '',
@@ -143,23 +156,62 @@ export function showRefits(mk) {
 }
 
 // ---- the start of a year ----
-// One card when something changed for everybody. It never sells anything: what's new waits in the shop, so a year that only
-// brought something new to buy has no card. Returns false in a quiet year.
+// One card, however much happened: the news, an engine the other airlines fly now, and an engine that's new. Engines are here because
+// old ones cost you money in the end. Anything else that's new only gets a line on the airline screen (freshLine), and the card never
+// sells anything. Returns false in a quiet year.
 export function showNews(game) {
   const id = 'news' + game.year;
   if (game.seen[id]) return false;
   const { news } = sim.market(game),
-    hint = sim.outlook(game);
-  if (!news.length && !hint) return false;
-  const inShop = sim.newInShop(game).map((t) => t.name),
+    hint = sim.outlook(game),
+    current = sim.nowCurrent(game),
+    engines = sim.newEngines(game.year);
+  if (!news.length && !hint && !current.length && !engines.length) return false;
+  const title = news[0]?.title || (current.length ? 'engines move on' : engines.length ? 'a new engine' : 'word going around'),
+    inShop = sim.newInShop(game).filter((t) => !engines.includes(t)).map((t) => t.name),
     canLock = hint.startsWith('Oil') && !(game.lock?.until > game.year);
   show(
     'news',
-    `<h1>${game.year}: ${news[0]?.title || 'word going around'}</h1>${news.map((n, i) => `<p>${i ? `<b>${n.title}.</b> ` : ''}${n.text}</p>`).join('')}${hint ? `<p>${hint}${canLock ? ' The Money screen can fix your fuel price for a while, if you like.' : ''}</p>` : ''}${inShop.length ? `<p class="aside">New in the shop, whenever you want it: ${inShop.join(', ')}.</p>` : ''}<div class="row"><button class="go" id="a">On with ${game.year}</button></div>`,
+    `<h1>${game.year}: ${title}</h1>${news.map((n, i) => `<p>${i ? `<b>${n.title}.</b> ` : ''}${n.text}</p>`).join('')}${hint ? `<p>${hint}${canLock ? ' The Money screen can fix your fuel price for a while, if you like.' : ''}</p>` : ''}${current.length ? `<h2 class="sub">Now current</h2>${current.map(currentWords).join('')}` : ''}${engines.length ? `<h2 class="sub">Now available</h2>${engines.map(availableWords).join('')}` : ''}${inShop.length ? `<p class="aside">${engines.length ? 'Also new' : 'New'} in the shop, whenever you want it: ${inShop.join(', ')}.</p>` : ''}<div class="row">${current.length || engines.length ? '<button id="look">Engines</button>' : ''}<button class="go" id="a">On with ${game.year}</button></div>`,
   );
-  onTap('#a', () => {
+  const leave = (to) => () => {
     game.seen[id] = 1;
-    showAirline();
-  });
+    to();
+  };
+  onTap('#a', leave(showAirline));
+  onTap('#look', leave(() => showShop('engines')));
   return true;
+}
+
+const and = (words) => words.join(', ').replace(/, ([^,]+)$/, ' and $1');
+
+// "Now available": what it is, that it can wait, and when the others will have it
+function availableWords(t) {
+  const { game } = app,
+    since = sim.currentSince(sim.engineFrom(t)),
+    needs = (t.needs || []).filter((id) => !sim.has(game, id)).map((id) => `the ${sim.tech(id).name}`);
+  return `<p><b>${t.name}.</b> ${t.what} It's in the Shop for ${money(sim.techCost(t, game.year))}${needs.length ? `, once you own ${and(needs)}` : ''}, and gets cheaper if you wait.${since ? ` Other airlines should fly it from about ${since}.` : ''}</p>`;
+}
+
+// "Now current": who flies it, which of your planes are behind, what that will cost, and whether they can catch up
+function currentWords({ old, next, behind, loses, fits, rivals }) {
+  const { game } = app,
+    many = next.length > 1,
+    it = many ? 'them' : 'it',
+    one = behind.length === 1,
+    who = rivals.map((s) => `${sim.rivalOf(s).name} at ${sim.place(s.place).name}`);
+  const intro = `<b>${and(next.map((id) => sim.ENGINES[id].name))}.</b> The other airlines fly ${it} now${who.length ? `, like ${and(who.slice(0, 2))}` : ''}.`;
+  if (!behind.length) return `<p>${intro} So do you, so you're up to date.</p>`;
+  const cost = `From ${game.year + 1} ${one ? 'its' : 'their'} seats sell for 4% less, then 8%, and in time 20%.${loses >= 0.05 ? ` That's about ${money(loses)} in the first year.` : ''}`;
+  const catchUp = !fits
+    ? `${one ? "It can't" : "They can't"} take ${many ? 'either' : 'one'}, so catching up means a new plane.`
+    : `An overhaul can put the new one in${fits < behind.length ? ` ${fits} of them` : ''}${next.some((id) => sim.choices(game, 'engine').includes(id)) ? '' : ', once you own it'}.`;
+  return `<p>${intro}</p><p>Your ${sim.mkNames(behind)} still ${one ? 'has' : 'have'} the ${sim.ENGINES[old].name}. ${cost}</p><p>${catchUp} There's no hurry.</p>`;
+}
+
+// What came out this year, as one quiet line on the airline screen until you've been in the shop
+export function freshLine() {
+  const { game } = app,
+    items = sim.newInShop(game).filter((t) => t.year === game.year);
+  return items.length ? `<button class="goal" id="fresh"><span><small>Now available</small><b>${and(items.map((t) => t.name))}</b></span><small>In the Shop, if you like</small></button>` : '';
 }
