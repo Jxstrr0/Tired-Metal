@@ -31,7 +31,7 @@ export function showStart(screen = where) {
     `<div class="title"><h1>Tired Metal</h1><p>Run an airline. Design its planes. Keep them in one piece.</p></div>
     <div id="doors">
       ${backupDue() ? '<button id="due">Back up your airline<small>Then a lost phone can\'t take it with it.</small></button>' : ''}
-      <div class="band amber"><button class="big" id="on">${where ? `Continue<small>${summary(app.game)}</small>` : `First flight<small>It's ${app.game.year}. You have $${sim.START_CASH}M and an airline to build.</small>`}</button></div>
+      <div class="band amber"><button class="big" id="on">${where ? `Continue<small>${summary(app.game)}</small>` : `First flight<small>It's ${app.game.year}, and you have $${sim.START_CASH}M</small>`}</button></div>
       ${underway(app.game) || app.game.cash < sim.START_CASH ? '<div class="band red"><button class="big" id="fresh">New airline</button></div>' : '<div class="band red thin"></div>'}
       <div class="band maroon">
         <div class="trio"><button id="saves">Saves</button><button id="settings">Settings</button><button id="help">Help</button></div>

@@ -16,7 +16,7 @@ const open = async (w, h, before, scale = 1) => { const p = await browser.newPag
   p.setDefaultTimeout(120000); p.on('pageerror', (e) => console.log('PAGEERROR', e.message));
   await p.route(/cloudflareinsights/, (r) => r.abort()); if (before) await p.addInitScript(before);
   await p.goto(`http://localhost:${server.address().port}/`); return p; };
-for (const [w, h] of [[375, 553], [390, 664], [390, 844], [440, 763], [844, 390], [1280, 800]]) {
+for (const [w, h] of [[375, 553], [390, 664], [390, 844], [440, 763], [360, 560], [844, 390], [1280, 800]]) {
   const p = await open(w, h); const t = Date.now();
   await p.waitForFunction(() => window.TM && !document.querySelector('#boot'), null, { polling: 100 });
   await p.waitForFunction(() => document.querySelector('#still').classList.contains('gone'), null, { polling: 100 }).catch(() => {});
@@ -26,7 +26,7 @@ for (const [w, h] of [[375, 553], [390, 664], [390, 844], [440, 763], [844, 390]
   await p.close(); }
 { const p = await open(390, 664, () => { HTMLCanvasElement.prototype.getContext = () => null; }); await p.waitForFunction(() => document.querySelector('#bootmsg button')); await p.waitForTimeout(300);
   await p.screenshot({ path: `${out}/${tag}-no3d-390x664.jpg`, type: 'jpeg', quality: 80 }); await p.close(); }
-if (tag === 'new') {
+if (tag === 'storms') {
   const { game } = simulate(STYLES.both, 101, false, 1995);
   for (const type of ['torn', 'held', 'failed', 'body'])
     for (const season of ['spring', 'fall'])

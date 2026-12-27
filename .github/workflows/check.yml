@@ -56,7 +56,4 @@ jobs:
       - run: |
           npm install --no-save --no-package-lock --ignore-scripts playwright-core@1.66.1
           node tools/tmp-look.mjs /tmp/look new
-          git fetch --depth 1 origin main
-          git checkout FETCH_HEAD -- src css index.html
-          node tools/tmp-look.mjs /tmp/look old
           cd /tmp/look && for f in *.jpg; do echo "PIC $f $(base64 -w0 $f)"; done

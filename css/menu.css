@@ -39,8 +39,8 @@
 @media (max-height: 700px) {
   .title p {
     margin-top: 6px;
-    max-width: 310px;
     font-size: 15px;
+    text-shadow: 0 0 6px #1b0512, 0 1px 3px #1b0512; /* it crosses the yellow crane in the hangar */
   }
 }
 @media (max-height: 500px) {
