@@ -197,6 +197,37 @@ test('one phone is still never asked after many copies and a reopen', async () =
   assert.equal(await onlineNow(phone.O.online.code), 2000);
 });
 
+// the looks work, the sends don't: the copy that's online must stay one this phone knows
+const failToSend = async (tab) => {
+  for (let year = 1991; year <= 1996; year++) {
+    landing = () => {
+      throw TypeError('no way up');
+    };
+    await tab.fly(year);
+    assert.ok(tab.O.online.failed);
+  }
+};
+
+test('one phone is still never asked after six sends fail and a reopen', async () => {
+  const phone = await open();
+  await phone.turnOn(1990);
+  await failToSend(phone);
+  const again = await open(phone.kept);
+  await again.fly(1997);
+  assert.equal(again.asked, 0);
+  assert.equal(await onlineNow(phone.O.online.code), 1997);
+});
+
+test("a second tab's copy is still known after six sends fail in the first", async () => {
+  const one = await open();
+  await one.turnOn(1990);
+  await (await open(one.kept)).fly(1989); // letters the first tab never sent
+  await failToSend(one);
+  await one.fly(1997);
+  assert.equal(one.asked, 0);
+  assert.equal(await onlineNow(one.O.online.code), 1997);
+});
+
 test('putting the page away looks first too', async () => {
   const { old, fresh, code } = await twoPhones();
   signal = false; // so the copies are still on their way when the page goes
@@ -331,7 +362,10 @@ test("a second tab is not another device, and the tab that's behind doesn't undo
   assert.equal(one.asked, 0);
   // and the same with both on their way at once
   await settle();
-  meanwhile(one, () => two.fly(1993));
+  meanwhile(one, async () => {
+    await new Promise((done) => realTimeout(done, 2)); // so it's plainly the later copy, not one made the same millisecond
+    await two.fly(1993);
+  });
   await one.fly(1994);
   assert.equal(await onlineNow(code), 1993);
   assert.equal(one.asked + two.asked, 0);
