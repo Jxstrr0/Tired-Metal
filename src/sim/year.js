@@ -2,12 +2,13 @@
 // Something that happens on every flight is a step in fly(). Something that happens once a year goes in endYear().
 //
 //   game.spring   what this year's first flight brought, until the second one is flown:
-//                 { year, lines: { what: money }, routes: { a place's id: its profit }, people }
+//                 { year, lines: { what: money }, routes: { a place's id: its profit }, people, places (change.js) }
 import { roll } from './airline.js';
 import { interest, overdraft, settle } from './bank.js';
 import { expected } from './books.js';
 import { awayFor, FLIGHT, isFall } from './calendar.js';
 import { remember } from './career.js';
+import { addFacts, facts, keepYear } from './change.js';
 import { sizesYear } from './companies.js';
 import { newOffers, settleDeals, standing } from './contracts.js';
 import { stats } from './design.js';
@@ -28,10 +29,11 @@ export function fly(game) {
   const routes = forecast(game, game.year, undefined, FLIGHT);
   const report = pay(game, routes, ev, quits);
   for (const p of game.planes) if (p.route != null) learnService(game, p.d, p.worst); // flying teaches, too
-  const people = remember(game, routes);
+  const people = remember(game, routes),
+    places = facts(game, routes, FLIGHT);
   age(game, ev);
-  if (isFall(game)) endYear(game, report, people);
-  else endSpring(game, report, people);
+  if (isFall(game)) endYear(game, report, people, places);
+  else endSpring(game, report, people, places);
   return report;
 }
 
@@ -125,17 +127,18 @@ function age(game, ev) {
 }
 
 // Halfway. The money's in, and there's a stop before the second flight.
-function endSpring(game, report, people) {
+function endSpring(game, report, people, places) {
   overdraft(game);
   game.spring = {
     year: game.year,
     lines: Object.fromEntries(report.lines.map((l) => [l.what, l.amount])),
     routes: Object.fromEntries(report.routes.filter((t) => t.planes.length).map((t) => [t.r.id, t.profit])),
     people,
+    places,
   };
 }
 
-function endYear(game, report, people) {
+function endYear(game, report, people, places) {
   const { spring } = game;
   for (const l of report.lines) l.amount += spring.lines[l.what] || 0;
   for (const t of report.routes) {
@@ -143,6 +146,8 @@ function endYear(game, report, people) {
     t.profit += spring.routes[t.r.id] || 0;
   }
   report.net = total(report.lines);
+  if (spring.places) keepYear(game, game.year, report.lines, addFacts(spring.places, places));
+  else game.flew = [];
   game.spring = null;
   report.rivals = [...rivalsYear(game, report.routes), ...salesYear(game)];
   game.name = Math.min(1, game.name + 0.04); // people slowly forgive

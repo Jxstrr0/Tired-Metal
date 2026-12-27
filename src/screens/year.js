@@ -6,7 +6,7 @@ import { clearBits } from '../play/effects.js';
 import { fleet, FLIGHT_TIME, goToMap, placeFleet } from '../play/fleet.js';
 import { setPlane, strip } from '../play/stage.js';
 import { save } from '../save.js';
-import { showAirline } from './airline.js';
+import { showAirline, signed } from './airline.js';
 import { redesign } from './bench.js';
 import { betterVersions, bindVersions } from './cracks.js';
 import { bindFixes, findFixes, fixButtons } from './lesson.js';
@@ -14,6 +14,7 @@ import { rankReport } from './ranks.js';
 import { cutEngine } from '../play/flight.js';
 import { airborne } from '../play/physics/air.js';
 import { track } from '../site/analytics.js';
+import { whatChanged } from './why.js';
 import { app, lens } from '../state.js';
 import * as THREE from 'three';
 import { pullBar, shareBar, side, stripe } from '../ui/stripes.js';
@@ -268,13 +269,14 @@ export function showReport(next) {
     );
   if (empty) tips.push(`You flew a lot of empty seats to ${empty.x.r.name}. A smaller plane would do.`);
   tips.push(...rivalTips(r.rivals.filter((n) => n.type === 'grew' || n.type === 'new')));
+  const changed = whatChanged(app.game);
   if (un && tips.length < 2) tips.push(`Nobody flies ${un.r.name} yet.`);
   show(
     'report',
     `<p class="made">In ${y} you ${r.net >= 0 ? 'made' : 'lost'}</p><h1 class="sum${r.net < 0 ? ' bad' : ''}">${money(Math.abs(r.net))}</h1>${against(r)}
     ${reached(r)}
-    ${best(r) ? side(best(r)) : ''}${earned(r)}${costs(r)}${tips
-      .slice(0, 2)
+    ${best(r) ? side(best(r)) : ''}${earned(r)}${costs(r)}${changed}${tips
+      .slice(0, changed ? 1 : 2)
       .map((x) => `<p>${x}</p>`)
       .join('')}
     ${rankReport()}
@@ -289,6 +291,9 @@ export function showReport(next) {
   save();
 }
 
+// What made the biggest difference to a year, where the line's own name isn't enough
+const MAIN = { Routes: 'Mostly the routes', Repairs: 'Mostly repairs', 'Engine failures': 'Mostly engine failures', Contracts: 'Mostly contracts' };
+
 // This year beside the ones before it
 function against(r) {
   const before = app.game.log.slice(0, -1);
@@ -296,7 +301,8 @@ function against(r) {
   const change = r.net - before.at(-1).net,
     record = r.net > 0 && before.every((y) => r.net > y.net);
   const words = record ? 'Your best year yet' : tiny(change) ? `The same as ${r.year - 1}` : `${money(Math.abs(change))} ${change > 0 ? 'more' : 'less'} than ${r.year - 1}`;
-  return `<p class="against">${words}</p>`;
+  const main = sim.mainChange(app.game);
+  return `<p class="against">${words}${main && !tiny(change) ? `<small>${MAIN[main.what] ?? main.what}: ${signed(main.change)}</small>` : ''}</p>`;
 }
 
 // What you got to this year, for the first time
@@ -315,8 +321,8 @@ function earned(r) {
       .filter((x) => x.profit >= 0)
       .sort((a, b) => b.profit - a.profit),
     top = Math.max(0.1, list[0]?.profit);
-  const bar = ({ r, profit }, i) => `<li>${stripe({ name: r.name, v: profit / top, i, of: list.length, words: money(profit) })}</li>`;
-  return list.length ? `<ul class="earned" style="--tall:${list.length > 9 ? 30 : 36}px">${list.map(bar).join('')}</ul>` : '';
+  const bar = ({ r, profit, planes }, i) => `<li>${stripe({ name: `<span class="at">${r.name}<i>${planes.length ? sim.mkNames(planes.map(([p]) => p), 3) : ''}</i></span>`, v: profit / top, i, of: list.length, words: money(profit) })}</li>`;
+  return list.length ? `<ul class="earned" style="--tall:${list.length > 9 ? 36 : 40}px">${list.map(bar).join('')}</ul>` : '';
 }
 
 // Where the rest went, and anything else that came in

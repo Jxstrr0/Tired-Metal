@@ -8,13 +8,14 @@ import { showNextCard } from './cards.js';
 import { showDeal } from './deal.js';
 import { showEnd } from './end.js';
 import { bindSides, showModel, sides } from './factory.js';
-import { mkNames, showFleet } from './fleet.js';
+import { showFleet } from './fleet.js';
 import { goalLine, showGoals, stepLine } from './goals.js';
 import { showPlace } from './place.js';
 import { showPlane } from './plane.js';
 import { rankLine, showRanks } from './ranks.js';
 import { showRival } from './rival.js';
 import { showUpkeep } from './upkeep.js';
+import { warning } from './why.js';
 import { halfway, startFlight } from './year.js';
 import { app } from '../state.js';
 import { trail, wearWords } from '../ui/stripes.js';
@@ -50,15 +51,17 @@ export function showAirline() {
   const others = sim.prospects(game, lines);
   const next = sim.expected(game);
   const step = sim.nextStep(game);
+  const changed = sim.isFall(game) ? {} : sim.ahead(game, lines); // beside last year
   const first = game.mk && !game.log.length && !sim.isFall(game);
   show(
     'air',
     `${sides('air')}${first ? `<p class="lead">Your planes are on the routes that suit them. Tap a route to change it. You have until ${sim.lastYear(game)} to build the biggest airline of all.</p>` : halfway()}
     ${needs.length ? `<div class="needs">${needs.map((n, i) => `<button class="need ${n.offer ? 'offer' : n.rank >= 60 ? 'now' : ''}" data-need="${i}">${n.title}${i ? '' : `<small>${n.words}</small>`}</button>`).join('')}</div>` : ''}
-    ${step ? stepLine(step) : goalLine()}
-    ${first ? '' : rankLine()}
-    ${flown.map(flownRow).join('')}
+    ${step ? stepLine(step) : ''}
+    ${flown.map((t) => flownRow(t, changed[t.r.id])).join('')}
     ${grounded.length ? groundRow(grounded) : ''}
+    ${step ? '' : goalLine()}
+    ${first ? '' : rankLine()}
     ${others.map(emptyRow).join('')}
     <div class="bar"><button id="fleet">${icon('plane')}Planes</button><button id="bank">${icon('money')}Money</button><button class="go" id="yr">${sim.short(game) ? 'Pay the bills' : `Fly ${sim.flightName(game)}<small>${signed(next)} a year</small>`}</button></div>`,
   );
@@ -79,8 +82,8 @@ export function showAirline() {
 
 export const signed = (v) => (v < 0 ? '' : '+') + money(v);
 
-// A route you fly: which planes, what it makes, and how many of the people who want to go you carry
-function flownRow(t) {
+// A route you fly: which planes, what it makes, how many of the people who want to go you carry, and why it makes less than last year
+function flownRow(t, change) {
   const pace = sim.paceAt(app.game, t.r.id),
     deal = (app.game.deals || []).find((o) => o.place === t.r.id),
     left = t.want - t.carried,
@@ -93,7 +96,7 @@ function flownRow(t) {
     deal ? 'contract' : '',
     t.rival ? `against ${sim.rivalOf(sim.rivalAt(app.game, t.r.id)).name}` : '',
   ];
-  return `<button class="place" data-place="${t.r.id}"><b>${t.r.name} <i>${mkNames(planes)}</i></b><b class="${t.profit < 0 ? 'bad' : ''}">${signed(t.profit)}</b><small>${facts.filter(Boolean).join(', ')}</small>${trail(t.carried / t.want, planes)}</button>`;
+  return `<button class="place" data-place="${t.r.id}"><b>${t.r.name}</b><b class="${t.profit < 0 ? 'bad' : ''}">${signed(t.profit)}</b><small><i>${sim.mkNames(planes)}</i></small><small>${facts.filter(Boolean).join(', ')}</small>${warning(change)}${trail(t.carried / t.want, planes)}</button>`;
 }
 
 // Planes that aren't on a route, so none of them is ever out of sight
@@ -101,7 +104,7 @@ function groundRow(books) {
   const standby = books.filter((b) => b.p.standby).length,
     title = standby === books.length ? 'On standby' : standby ? 'Standby and parked' : 'Parked';
   const covering = books.some((b) => b.income);
-  return `<button class="place ground" id="ground"><b>${title} <i>${mkNames(books.map((b) => b.p))}</i></b><b>${signed(books.reduce((a, b) => a + b.profit, 0))}</b><small>${covering ? 'Stepping in while others are in the hangar' : 'At home, not flying'}</small></button>`;
+  return `<button class="place ground" id="ground"><b>${title} <i>${sim.mkNames(books.map((b) => b.p))}</i></b><b>${signed(books.reduce((a, b) => a + b.profit, 0))}</b><small>${covering ? 'Stepping in while others are in the hangar' : 'At home, not flying'}</small></button>`;
 }
 
 // Somewhere you could fly
