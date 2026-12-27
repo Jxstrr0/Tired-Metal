@@ -49,7 +49,8 @@ function sentHere() {
 function keep() {
   try {
     const { code, on, last, owed } = online,
-      ours = [...new Set([...online.ours, ...sentHere()].reverse())].reverse().slice(-6); // each one's latest place, so the newest stay
+      // each one's latest place, and this tab's newest goes last of all, so it's never the one cut
+      ours = [...new Set([...online.ours, ...sentHere(), ...online.ours.slice(-1)].reverse())].reverse().slice(-6);
     localStorage.setItem(KEY, JSON.stringify({ code, on, last, ours, owed }));
   } catch {}
 }

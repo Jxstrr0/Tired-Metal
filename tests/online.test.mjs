@@ -185,6 +185,18 @@ test('one phone by itself is never asked, even when an answer got lost', async (
   assert.deepEqual(log, [], 'opening the game sends nothing when nothing is owed');
 });
 
+test('one phone is still never asked after many copies and a reopen', async () => {
+  const phone = await open();
+  await phone.turnOn(1990);
+  for (let year = 1991; year <= 1998; year++) await phone.fly(year);
+  const again = await open(phone.kept);
+  await again.fly(1999);
+  assert.equal(await onlineNow(phone.O.online.code), 1999);
+  assert.equal(again.asked, 0);
+  await (await open(phone.kept)).fly(2000);
+  assert.equal(await onlineNow(phone.O.online.code), 2000);
+});
+
 test('putting the page away looks first too', async () => {
   const { old, fresh, code } = await twoPhones();
   signal = false; // so the copies are still on their way when the page goes
