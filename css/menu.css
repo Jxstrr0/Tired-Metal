@@ -35,9 +35,17 @@
   font-size: 16px;
   line-height: 1.3;
 }
+/* Most phones have less than 700 px left between Safari's bars. It still has to say what the game is, on two short lines */
 @media (max-height: 700px) {
   .title p {
-    display: none; /* the plane needs the room more */
+    margin-top: 6px;
+    font-size: 15px;
+    text-shadow: 0 0 6px #1b0512, 0 1px 3px #1b0512; /* it crosses the yellow crane in the hangar */
+  }
+}
+@media (max-height: 500px) {
+  .title p {
+    display: none; /* on its side, the plane needs the room more */
   }
 }
 
@@ -208,8 +216,10 @@
 #bootmsg button {
   display: block;
   min-height: 44px;
-  margin: 10px auto 0;
+  margin: 12px 0 0;
   padding: 0 24px;
+  color: #fff; /* it stands on maroon, and a plain button is maroon too */
+  box-shadow: inset 0 0 0 2px #fff;
   font: inherit;
 }
 @keyframes roll {
