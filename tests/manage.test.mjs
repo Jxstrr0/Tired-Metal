@@ -212,7 +212,7 @@ test('a big job asks for two things at once, more than you have and never more t
 test('big jobs leave alone a small airline, the early years and the last ones', () => {
   const poor = [2003, 2004, 2005].map((year) => ({ year, net: 3, people: 1e5 }));
   for (let seed = 1; seed < 20; seed++)
-    for (const more of [{ log: poor }, { year: 1995 }, { year: 2021 }]) assert.equal(sim.makeBigOffer(rich({ seed: seed * 991, ...more })), null);
+    for (const more of [{ log: poor }, { year: 1995 }, { year: sim.END_YEAR - 4 }]) assert.equal(sim.makeBigOffer(rich({ seed: seed * 991, ...more })), null);
 });
 test('a big job stays open for two years, and one is plenty', () => {
   const game = rich();

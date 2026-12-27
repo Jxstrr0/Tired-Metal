@@ -612,7 +612,7 @@ are as of this snapshot.
 
 - **Status:** "In development", Level 2 (Supporters, on the Workbench) since 25 December 2026 (Kelbo); 0.3.0.0. Repo made the same week. Its page asks search engines to skip it (`noindex`) until it's for everyone. Address `https://tiredmetal.longlight.games/` (DNS line in longlight-assets). The idea is its `HANDOFF.md`; how it's built is its `CLAUDE.md`.
 - **Pitch:** run an airline and design the planes it flies. Every place asks for something different (a short runway, a long trip, thin ice), and every storm and every year wears the metal out. Test fly a design, build it, fly a year at a time, and look the planes over yourself for cracks: drill, patch, rebuild, or design the problem out.
-- **Setting and tone:** Northern Canada first, then south, 1980 to 2025. Invented places and airlines. Light: pilots parachute, damaged planes get down, nobody dies.
+- **Setting and tone:** Northern Canada first, then south, 1980 to 2050. Invented places and airlines. Light: pilots parachute, damaged planes get down, nobody dies.
 - **Look:** "Cheatline" (Kelbo's pick, 25 December 2026): the amber, red and maroon stripes painted along an airliner are the edge of every panel, the buttons and the bars, over bright, detailed daylight. Dark maroon words on white. Righteous for titles and money, Outfit for the rest, self-hosted. Planes wear 1980s regional-airline stripes, a new set of colours for each model.
 - **Stack:** plain HTML, CSS and ES modules, no build and no packages; three.js in `vendor/`. Pages from `main`'s root. Tests with `node --test`, a whole play-through in Chrome (`tools/play.mjs`) and a balance bot (`tools/balance.mjs`), all in the Check workflow. A page-policy meta tag, `src/version.js`, and `publish-release.yml` for the studio site.
 - **Rules worth knowing:** `src/sim/` is pure (no drawing, no page) and uses `roll(game)`, never `Math.random()`. Everything shared with this site is in `src/site/` and only runs at the live address. The 3D view sleeps when nothing moves, to keep the phone cool.
@@ -642,7 +642,7 @@ noted, so a repeated name reads as a mistake.
 | Northmark, a Canadian-style province ($), capital Carrow on the Sallow River; towns Pellam, Greyhorn, Duckwater, Merrin | On the Record |
 | The Tamarack Coast ($): Starlite Motel, Hotel Marlow, Stillwater Lodge, Larch Ridge Resort, The Grand Tamarack; Maggie Hale | Late Checkout |
 | Tallgrass, an invented western province: Esker Plains, Coldspring Foothills, Fireweed Basin; Sundog Drilling Ltd.; operators Gullwing Petroleum, Red Coulee Resources, Copperline Gas; later regions Ossara Dunes (Ossara National Oil), Skarholt Offshore, Grey Banks, Frostbank | Flare Stack |
-| An invented Northern Canada ($), 1980 to 2025: Gravel Lake, Rivertown, North Point, Icebound, High Notch, Capital City, Gull Island, Old Harbour, Twin Forks, Exchange, Sandbar, Copper Mesa, Far Shore; rival airlines Plainsong Air, Nickel Air, Hotfoot | Tired Metal |
+| An invented Northern Canada ($), 1980 to 2050: Gravel Lake, Rivertown, North Point, Icebound, High Notch, Capital City, Gull Island, Old Harbour, Twin Forks, Exchange, Sandbar, Copper Mesa, Far Shore; rival airlines Plainsong Air, Nickel Air, Hotfoot | Tired Metal |
 
 **Names used in more than one game** (already clashing; avoid adding more):
 

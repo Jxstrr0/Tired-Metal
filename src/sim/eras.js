@@ -3,7 +3,7 @@
 //
 // To change the span, change these two years. Everything here works for any year, even past the last one.
 export const START_YEAR = 1980;
-export const END_YEAR = 2025; // the last year you fly
+export const END_YEAR = 2050; // the last year that counts
 export const START_CASH = 10; // all money in the game is in millions of dollars
 
 // The price of fuel in each year named; the years between are filled in.
@@ -87,6 +87,8 @@ const WARS = [
 const GROWTH = 0.03,
   FARE = 0.995,
   LATER = [7, 11]; // people a year, fares a year, years between slumps once history runs out
+const QUIET = 0.15; // past END_YEAR the world settles down: crowds, fares and airport fees move this much as fast
+const yearsOn = (year) => Math.min(year, END_YEAR) - START_YEAR + QUIET * Math.max(0, year - END_YEAR);
 
 // A steady random number from the game's own seed, so asking twice gives the same answer.
 function dice(seed, n) {
@@ -136,8 +138,8 @@ export const fuelPrice = (year, game) => {
 // People and fares against the opening year, `usual`, the speed people expect, and
 // `landing`, dollars an airport charges for each tonne that lands. grow is for places filling up faster (above 1) or slower.
 export function market(game, year = game.year, grow = 1) {
-  const people = (1 + GROWTH * grow) ** (year - START_YEAR);
-  let fare = FARE ** (year - START_YEAR);
+  const people = (1 + GROWTH * grow) ** yearsOn(year);
+  let fare = FARE ** yearsOn(year);
   let slump = 1; // the share of the usual crowd still flying, 1 in a normal year
   const news = [];
   for (const e of slumps(game, year)) {
@@ -179,7 +181,7 @@ export function market(game, year = game.year, grow = 1) {
     news,
     loan: loanRate(year),
     usual: line(USUAL, year),
-    landing: 10 * 1.02 ** (year - START_YEAR),
+    landing: 10 * 1.02 ** yearsOn(year),
   };
 }
 // What the bank charges a year: steep in the early 80s, almost free in the 2010s
