@@ -269,7 +269,7 @@ async function years(tag = '') {
 
 // The last years of an airline that went well, so the late planes and the good ending get looked at too.
 async function lastYears() {
-  const { game } = simulate(STYLES.both, 101, false, 2021);
+  const { game } = simulate(STYLES.both, 101, false, 2047);
   await openGame(() => (window.requestAnimationFrame = () => 1));
   await page.evaluate((game) => {
     Object.assign(TM.app.game, game);
@@ -277,11 +277,22 @@ async function lastYears() {
   }, game);
   await run(0.5);
   await years('late-');
-  must((await year()) === 2026, 'a good airline should get to fly 2025');
-  must((await page.locator('.years rect').count()) === 46, 'the ending should have a bar for each year');
+  must((await year()) === 2051, 'a good airline should get to fly 2050');
+  must((await page.locator('.sizes polyline').count()) === 4, 'the ending should have a line for each airline');
   await tap('.hall button');
   await run(0.5);
   await picture('late-first-plane');
+  await tap('#on');
+  for (let i = 0; i < 9 && (await view()) !== 'air'; i++) await tap('#sheet button'); // the new year's cards
+  must((await view()) === 'air', 'keep playing should go back to the airline');
+  await tap('#rank');
+  await run(0.3);
+  await picture('late-ranks');
+  await page.evaluate(() => {
+    TM.app.game.year = 2101;
+    TM.home();
+  });
+  must((await view()) === 'end' && !(await page.locator('#on').count()), '2100 should be the end for good');
   await tap('#again');
   must((await view()) === 'bench' && (await year()) === 1980, 'play again should start over');
 }

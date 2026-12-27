@@ -3,7 +3,9 @@
 //
 // To change the span, change these two years. Everything here works for any year, even past the last one.
 export const START_YEAR = 1980;
-export const END_YEAR = 2025; // the last year you fly
+export const END_YEAR = 2050; // the last year that counts: then you see how big your airline got next to the others
+export const LAST_YEAR = 2100; // how far you can play on after that
+export const lastYear = (game) => (game?.on ? LAST_YEAR : END_YEAR); // the last year this airline flies
 export const START_CASH = 10; // all money in the game is in millions of dollars
 
 // The price of fuel in each year named; the years between are filled in.
@@ -89,7 +91,7 @@ const GROWTH = 0.03,
   LATER = [7, 11]; // people a year, fares a year, years between slumps once history runs out
 
 // A steady random number from the game's own seed, so asking twice gives the same answer.
-function dice(seed, n) {
+export function dice(seed, n) {
   let x = Math.imul((seed || 0) ^ Math.imul(n + 1, 0x9e3779b1), 0x85ebca6b);
   x ^= x >>> 13;
   x = Math.imul(x, 0xc2b2ae35);
@@ -198,7 +200,7 @@ const LOAN = [
 export const loanRate = (year) => line(LOAN, year);
 // A hint a year ahead. It's right about the direction, never the size.
 export function outlook(game, year = game.year) {
-  if (year >= END_YEAR) return ''; // there's no next year to be ready for
+  if (year >= lastYear(game)) return ''; // there's no next year to be ready for
   const up = fuelPrice(year + 1, game) / fuelPrice(year, game),
     next = market({ ...game, lock: null }, year + 1).news.find((n) => n.kind === 'slump');
   return next
@@ -210,7 +212,7 @@ export function outlook(game, year = game.year) {
         : '';
 }
 // Buy fuel ahead: three years at a bit over today's price, whatever happens.
-export const lockOffer = (game, year = game.year) => ({ price: fuelPrice(year, game) * 1.12, until: Math.min(year + 3, END_YEAR + 1) });
+export const lockOffer = (game, year = game.year) => ({ price: fuelPrice(year, game) * 1.12, until: Math.min(year + 3, lastYear(game) + 1) });
 
 // People a day who want to fly a route, each way. A place with `grow` fills up faster (above 1) or slower than the rest.
 export const demand = (r, year, game) => r.want * market(game, year, r.grow || 1).people * (game?.name ?? 1);

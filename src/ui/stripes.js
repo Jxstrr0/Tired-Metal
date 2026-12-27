@@ -18,12 +18,13 @@ export const checkBar = ({ from, to, limit, was }) =>
 export const shareBar = (v) => `<span class="gauge" style="--v:${pc(v)};--w:${pc(v)}"></span>`;
 
 // One of a list of bars from the edge of the screen, `v` as long as the longest, with its name and what it comes to. It's
-// number `i` of `of`: the stripes' own colours run down the list, amber to maroon.
+// number `i` of `of`: the stripes' own colours run down the list, amber to maroon. Or give it a `color` of its own.
 const PAINT = ['#f6a01a', '#ef7f1a', '#dd5215', '#d93a16', '#bf2f1d', '#a92629', '#8b1c31', '#6d1539'];
-export function stripe({ name, v, i, of, words, more = '' }) {
+const pale = (hex) => parseInt(hex.slice(1, 3), 16) + 2 * parseInt(hex.slice(3, 5), 16) > 420; // too light for white words
+export function stripe({ name, v, i, of, words, more = '', color }) {
   const [on, after] = v > 0.6 ? [name, ''] : ['', `<span>${name}</span>`], // a short bar has its name beside it
     paint = Math.round((i * (PAINT.length - 1)) / Math.max(PAINT.length - 1, of - 1));
-  return `<u style="--v:${v.toFixed(3)};background:${PAINT[paint]};color:${paint < 2 ? 'var(--ink)' : '#fff'}">${on}</u>${after}<b>${words}</b>${more}`;
+  return `<u style="--v:${v.toFixed(3)};background:${color || PAINT[paint]};color:${(color ? pale(color) : paint < 2) ? 'var(--ink)' : '#fff'}">${on}</u>${after}<b>${words}</b>${more}`;
 }
 
 // The price on something you can buy but don't need. Repairs and bills never wear one

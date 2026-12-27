@@ -69,7 +69,7 @@ function rise() {
 // An airline in one line: "1994, 6 planes, $12.4M"
 export const summary = (game) =>
   underway(game)
-    ? `${Math.min(game.year, sim.END_YEAR)}, ${plural(game.planes.length, 'plane')}, ${money(game.cash)}`
+    ? `${Math.min(game.year, sim.lastYear(game))}, ${plural(game.planes.length, 'plane')}, ${money(game.cash)}`
     : `${game.year}, and your first plane is still on the drawing board`;
 
 function showFresh() {
@@ -153,7 +153,7 @@ const TOPICS = [
   ['Test it before you build it', "The pale end of a bar means you're not sure yet. Test flights turn guesses into numbers, and only cost you a test plane if you break one."],
   ['Fly twice a year', 'Every year has a spring flight and a fall flight, and you can fix, move or buy planes before each. Tap a place on the map to send planes there and set how hard they work. The further a plane is along its line, the more of the crowd it carries. Tap the map while they fly to hurry them along.'],
   ['Watch the metal', 'Every storm wears a plane out, and cracks grow until somebody finds them. A break in the stripes behind a plane is a crack you know about. Look your planes over, then drill, patch or rebuild. If the same joint keeps cracking, change the design.'],
-  ['Beat the calendar', `You have until ${sim.END_YEAR} to build the best airline you can. Tap your next goal, above your routes, to see them all.`],
+  ['Be the biggest', `At the end of ${sim.END_YEAR}, every airline is ranked by its size: money, planes, places, people carried and planes sold. Tap Biggest airlines, above your routes, to see where you stand and what would help. Afterwards you can play on.`],
 ];
 
 function showHelp() {

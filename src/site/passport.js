@@ -26,7 +26,7 @@ export function stampFields(game, best, had) {
   return {
     game: 'tiredmetal',
     ver: VERSION,
-    headline: finished ? `Flew all the way to ${sim.END_YEAR}` : `Running an airline in ${Math.min(game.year, sim.END_YEAR)}`,
+    headline: finished ? `Flew all the way to ${sim.END_YEAR}` : `Running an airline in ${game.year}`,
     stats: stats.filter((s) => s.value > 0),
     flags: everFinished ? ['career_complete'] : [],
   };

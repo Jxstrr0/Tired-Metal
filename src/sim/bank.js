@@ -1,6 +1,6 @@
 // The bank. It lends against the planes, so worn-out metal means less money.
 import { cheapestPlane } from './cheapest.js';
-import { END_YEAR, loanRate } from './eras.js';
+import { lastYear, loanRate } from './eras.js';
 import { fleetValue, saleValue } from './manage.js';
 
 const LENDS = 0.6, // share of what the fleet would sell for
@@ -53,7 +53,7 @@ export const broke = (game, design) => noWayBack(game, design) || (short(game) >
 export function noWayBack(game, design) {
   const purse = game.cash + credit(game);
   // past the last year it has reached the real ending instead
-  return !game.planes.length && game.year <= END_YEAR && cheapestPlane(game, design, purse) > purse;
+  return !game.planes.length && game.year <= lastYear(game) && cheapestPlane(game, design, purse) > purse;
 }
 // Would selling this plane end it all?
 export const lastHope = (game, p, design) =>

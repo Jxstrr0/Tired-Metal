@@ -67,11 +67,3 @@ test('goals change nothing about how the airline does', () => {
   for (const goal of sim.GOALS) b.goals[goal.id] = 1980;
   for (let i = 0; i < 5; i++) assert.equal(sim.flyYear(a).net, sim.flyYear(b).net);
 });
-
-test('an airline is always called something, and the next thing up is always worth more', () => {
-  for (const value of [-5, 0, 10, 24.9, 25, 80, 200, 900]) {
-    assert.ok(sim.rankOf(value).name);
-    const next = sim.nextRank(value);
-    assert.ok(!next || next.least > value);
-  }
-});

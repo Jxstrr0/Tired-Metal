@@ -5,11 +5,12 @@ import * as sound from '../sound.js';
 import { clearBits } from '../play/effects.js';
 import { fleet, FLIGHT_TIME, goToMap, placeFleet } from '../play/fleet.js';
 import { setPlane, strip } from '../play/stage.js';
-import { bestWorth, save } from '../save.js';
+import { save } from '../save.js';
 import { showAirline } from './airline.js';
 import { redesign } from './bench.js';
 import { betterVersions, bindVersions } from './cracks.js';
 import { bindFixes, findFixes, fixButtons } from './lesson.js';
+import { rankReport } from './ranks.js';
 import { cutEngine } from '../play/flight.js';
 import { airborne } from '../play/physics/air.js';
 import { track } from '../site/analytics.js';
@@ -91,7 +92,7 @@ function versionLater(change, fix) {
   if (app.mode !== 'map') goToMap();
   showReport({ words: fix.title, change });
 }
-const over = () => app.game.year > sim.END_YEAR; // after the last flight there's nothing left to build
+const over = () => app.game.year > sim.lastYear(app.game); // after the last flight there's nothing left to build
 
 // The line on the airline screen between the two flights: how the year is going, and anything you didn't see happen
 export function halfway() {
@@ -250,6 +251,7 @@ export function showReport(next) {
       tips.push(
         `${sim.KINDS[x.o.kind].who} at ${sim.place(x.o.place).name} ${x.lost ? 'gave up on you' : "isn't happy"}. ${x.why}.`,
       );
+  for (const who of sim.overtaken(app.game).passedBy) tips.push(`${sim.nameOf(who)} is bigger than you now.`);
   tips.push(...rivalTips(r.rivals.filter((n) => n.type === 'left' || n.type === 'kept')));
   if (r.ev[0]?.type === 'failed')
     tips.push('Cracks only grow. Fix them early, or design the next plane so they never start.');
@@ -275,12 +277,12 @@ export function showReport(next) {
       .slice(0, 2)
       .map((x) => `<p>${x}</p>`)
       .join('')}
-    ${worthLine()}
-    <div class="row"><button class="go" id="nx">${app.game.year > sim.END_YEAR ? 'See how you did' : 'On to ' + app.game.year}</button><button id="re">${next ? next.words : 'Redesign'}</button></div>`,
+    ${rankReport()}
+    <div class="row"><button class="go" id="nx">${over() ? 'See how you did' : 'On to ' + app.game.year}</button><button id="re">${next ? next.words : 'Redesign'}</button></div>`,
   );
-  if (app.game.year > sim.END_YEAR) $('#re').remove();
+  if (over()) $('#re').remove();
   track('year_flown', { year: y, planes: app.game.planes.length, places: r.routes.filter((x) => x.planes.length).length, made_money: r.net >= 0 });
-  if (r.goals.length) sound.fanfare();
+  if (r.goals.length || sim.overtaken(app.game).passed.length) sound.fanfare();
   else sound.tally(r.net >= 0);
   onTap('#nx', showAirline);
   onTap('#re', () => (next ? next.change() : redesign()));
@@ -298,16 +300,10 @@ function against(r) {
 }
 
 // What you got to this year, for the first time
-const reached = (r) => r.goals.map((g) => `<p class="won">${icon('flag')}${g.won}</p>`).join('');
-
-// What the airline is worth, and how far it is to the next thing people would call it. Past the last one, your best to beat.
-function worthLine() {
-  const worth = sim.worth(app.game),
-    next = sim.nextRank(worth),
-    top = bestWorth(-Infinity),
-    aim = next ? [next.least, `${money(next.least).replace('.0', '')} makes it ${next.next}`] : top > worth && [top, `Your best airline ended at ${money(top)}`];
-  return `<div class="worth"><b>Your airline is worth ${money(worth)}</b>${aim ? `${shareBar(worth / aim[0])}<small>${aim[1]}</small>` : ''}</div>`;
-}
+const reached = (r) =>
+  [...r.goals.map((g) => g.won), ...sim.overtaken(app.game).passed.map((who) => `You're bigger than ${sim.nameOf(who)}`)]
+    .map((words) => `<p class="won">${icon('flag')}${words}</p>`)
+    .join('');
 
 // The plane that flies your best route
 const best = (r) => flownRoutes(r).filter((x) => x.planes.length).sort((a, b) => b.profit - a.profit)[0]?.planes[0][0];

@@ -5,10 +5,16 @@ import * as sim from '../sim/index.js';
 import { app } from '../state.js';
 import { showCracks } from './cracks.js';
 import { showComplaint } from './inspect.js';
+import { showLonger } from './ranks.js';
 import { showTrouble } from './order.js';
 import { showNews } from './tech.js';
 
 export const CARDS = [
+  function longer(game) {
+    const old = game.seen.longer === false; // an airline from when the game ended in 2025
+    if (old) showLonger();
+    return old;
+  },
   function cracks(game) {
     const crack = sim.nextCrack(game);
     if (crack) showCracks(crack.id, crack.planes);
