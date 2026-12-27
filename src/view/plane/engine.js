@@ -17,8 +17,8 @@ function bladeShape(kind, R, hub, far) {
     : curve([0, 0.15, 0.4, 0.7, 0.9, 1], [0.07, 0.1, 0.2, 0.19, 0.115, 0.03]);
   const back = paddle ? () => 0 : curve([0, 0.35, 0.7, 1], [0, -0.035, 0.01, 0.17]); // curved blades sweep back at the tip
   // the doubled steps near the end keep the painted tip's edges sharp
-  const round = far ? 5 : 10;
-  for (const v of far ? [0, 0.3, 0.6, 0.86, 0.901, 1] : [0, 0.06, 0.14, 0.24, 0.36, 0.48, 0.6, 0.7, 0.8, 0.859, 0.861, 0.899, 0.901, 0.95, 0.98, 1]) {
+  const round = far ? 4 : 10;
+  for (const v of far ? [0, 0.4, 0.86, 0.901, 1] : [0, 0.06, 0.14, 0.24, 0.36, 0.48, 0.6, 0.7, 0.8, 0.859, 0.861, 0.899, 0.901, 0.95, 0.98, 1]) {
     const y = v < 0.8 ? lerp(hub, R * 0.8, v / 0.8) : R * v,
       u = (y - hub) / (R - hub),
       c = chord(u) * R,
@@ -98,7 +98,7 @@ export function propellerShapes(p) {
     });
   const nose = p.kit();
   if (model) nose.put(part('spinner_' + look.blades), { inks, scale: er });
-  else nose.add(turned(cone, 24), { color: m.colors[0], rough: 0.22 });
+  else nose.add(turned(cone, p.far ? 8 : 24), { color: m.colors[0], rough: 0.22 });
   return [kit.geometry(), nose.geometry(), discShape(pr, look.blades)];
 }
 function discShape(R, blades) {

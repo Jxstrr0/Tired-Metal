@@ -308,7 +308,7 @@ function wingTip(p, side, R) {
     at = tank ? [x + R * 4.4, 0, R * 0.2 * side] : [x + chord * 0.33, 0, chord * 0.04 * side],
     light = !far && part('tip_light');
   if (light) kit.put(light, { inks: inks({ lamp: [colour, 0, 0.08] }), at, scale: (tank ? 0.16 : 0.17) * m.size });
-  else kit.add(new T.SphereGeometry(0.06 * m.size, 10, 8), { color: colour, rough: 0.1, at, scale: [1.7, 0.8, 0.8] });
+  else kit.add(new T.SphereGeometry(0.06 * m.size, ...(far ? [5, 4] : [10, 8])), { color: colour, rough: 0.1, at, scale: [1.7, 0.8, 0.8] });
   if (tank && !far && part('tank')) {
     // the same tank as under the wing, all in the airline's colour
     const own = inks({ main: [main, 0, 0.24], paint: [main, 0, 0.24], lamp: [colour, 0, 0.08] });
@@ -352,7 +352,7 @@ function strut(p, side) {
   const bar = (k) => {
     const kit = new Kit();
     if (!p.far && part('brace')) kit.put(part('brace'), { inks: p.ink, at: [0, -0.5, 0] });
-    else kit.add(new T.CylinderGeometry(0.5, 0.5, 1, 14), { color: '#eceae4', rough: 0.3 });
+    else kit.add(new T.CylinderGeometry(0.5, 0.5, 1, p.far ? 5 : 14), { color: '#eceae4', rough: 0.3 });
     const mesh = p.small(kit);
     group.add(mesh);
     return (from, to) => {
