@@ -4,6 +4,7 @@ import * as sim from '../sim/index.js';
 import * as sound from '../sound.js';
 import { showAirline, signed } from './airline.js';
 import { showBank } from './bank.js';
+import { payFor } from './end.js';
 import { showFactory } from './factory.js';
 import { months, showPlane } from './plane.js';
 import { hangarForSale } from './tech.js';
@@ -79,11 +80,16 @@ export function showFleet({ cost, at = 0 } = {}) {
     const at = sheet.scrollTop;
     showPlane(+b.dataset.plane, () => showFleet({ cost, at }));
   });
-  onTap('#hangar', () => {
-    sim.buyHangar(game);
-    sound.good();
-    showFleet();
-  });
+  onTap('#hangar', () =>
+    payFor(
+      sim.buyHangar,
+      () => {
+        sound.good();
+        showFleet();
+      },
+      showFleet,
+    ),
+  );
   onTap('#back', kind ? () => showBank() : showAirline);
   onTap('#des', showFactory);
 }

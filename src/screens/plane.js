@@ -1,7 +1,7 @@
 // One plane: look after it, overhaul it, move it, rest it, buy another, or let it go.
 import * as sim from '../sim/index.js';
 import * as sound from '../sound.js';
-import { goToMap } from '../play/fleet.js';
+import { goToMap, nameToo } from '../play/fleet.js';
 import { save } from '../save.js';
 import { showAirline, signed } from './airline.js';
 import { showBuild } from './build.js';
@@ -47,6 +47,7 @@ export function showPlane(id, list = () => showFleet()) {
   ]
     .filter(Boolean)
     .join('');
+  nameToo(...moves.map((m) => m.r.id));
   show(
     'plane',
     `<h1>${sim.planeName(p)}, ${p.d.seats} seats</h1><p>Built in ${p.built}. ${doing}${p.out ? ` It's in the hangar for ${months(p.out)}.` : ''}</p>${wearBar([p])}

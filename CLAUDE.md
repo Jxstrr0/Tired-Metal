@@ -41,7 +41,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `sim/manage.js` | who flies where, how hard, standby planes, hangars, the year's forecast | airline management |
 | `sim/books.js`, `sim/spent.js` | what each plane and the whole airline earn and cost in a year; what you spent on top of flying, this year and last | airline management |
 | `screens/fleet.js`, `screens/bank.js` | every plane on one list, lined up by route, earnings, costs or wear; where the money goes | airline management |
-| `sim/cheapest.js` | the cheapest plane you could still build. No planes and less than that, bank credit included, is going broke: `broke()` in `sim/bank.js` (Kelbo, 26 December 2026) | airline management |
+| `sim/cheapest.js` | the cheapest plane you could still build. No planes and less than that, bank credit included, is going broke: `broke()` in `sim/bank.js` (Kelbo, 26 December 2026). A new way to pay with no planes goes through `payFor()` (`screens/end.js`), which asks first when it would end the airline | airline management |
 | `sim/bank.js`, `sim/contracts.js` | the loan; jobs people pay for, each one a design brief | airline management |
 | `sim/overhaul.js`, `screens/overhaul.js` | one visit to the hangar for a plane you own: new metal, new parts, or both | airline management |
 | `sim/shelf.js`, `screens/factory.js` | every design you've built; the factory, one design's page, and the switch between the two sides | plane engineering |
@@ -322,7 +322,8 @@ airliner's side. The same three stripes, amber, red and maroon, are the edge of 
 4. No plane that's best at one place should be best at another.
 
 Screens list `openPlaces(game)`, never all of `PLACES`. On the map, `show(ids, served)` frames places, `pick(x, y, ...)`
-turns a tap into a place's id, and `drag` moves the view.
+turns a tap into a place's id, and `drag` moves the view. On a phone held sideways only
+places you fly to are named, plus one you tapped (Kelbo, 26 December 2026). A screen about another place calls `nameToo(id)` (`play/fleet.js`).
 
 **Storms** (`view/world/storm.js`) are rain, snow or dust, by the look's `storm`. **Trees** are photographs on flat cards, one sheet of them a
 place: `north`, `leafy`, `palm` or `desert`. All but the firs are grown by `tools/world/trees.py`. **A shader that shows a picture** should

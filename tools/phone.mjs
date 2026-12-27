@@ -98,7 +98,87 @@ const countFrames = (p, ms) =>
     return renderer.info.render.frame - first;
   }, ms);
 
+// The names on the map right now, and whether any two cover each other
+const names = (p) =>
+  p.evaluate(() => {
+    for (let i = 0; i < 90; i++) TM.frame(1 / 30);
+    const up = [...document.querySelectorAll('.tag')].filter((t) => t.style.visibility !== 'hidden'),
+      boxes = up.map((t) => t.getBoundingClientRect());
+    const cover = boxes.some((a, i) => boxes.some((b, j) => j > i && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1));
+    return { ids: up.map((t) => t.dataset.place).sort(), cover };
+  });
+// An airline that sold its last plane, with this much money
+const planeless = (cash) => ({
+  ...airline(1990),
+  game: { ...airline(1990).game, cash, planes: [], hall: [{ mk: 1, d: D, from: 1988, to: 1989, people: 9000, route: 'gravel' }] },
+  screen: 'air',
+});
+
 const CHECKS = {
+  'sideways, the map names only the places you fly to, and one you tap': [
+    { local: { [KEY]: airline(1990) } },
+    async (p) => {
+      const upright = await names(p);
+      assert.ok(upright.ids.length > 2);
+      await p.setViewportSize({ width: 740, height: 360 }); // turned while the map is up
+      assert.deepEqual((await names(p)).ids, ['gravel', 'home']);
+      const other = upright.ids.find((id) => id !== 'gravel' && id !== 'home');
+      await p.evaluate((id) => document.querySelector(`button[data-place="${id}"]`).click(), other);
+      assert.ok((await names(p)).ids.includes(other));
+      await p.evaluate(() => document.querySelector('#back').click());
+      assert.deepEqual((await names(p)).ids, ['gravel', 'home']);
+      await p.setViewportSize({ width: 390, height: 760 });
+      assert.deepEqual((await names(p)).ids, upright.ids);
+      // with nothing flying yet, the places worth a try keep their names
+      await p.setViewportSize({ width: 740, height: 360 });
+      await p.evaluate(() => { TM.app.game.planes[0].route = null; TM.home(); });
+      assert.ok((await names(p)).ids.length > 2);
+      // flying everywhere on the smallest phone
+      await p.setViewportSize({ width: 640, height: 360 });
+      await p.evaluate(() => {
+        const { game } = TM.app, [one] = game.planes;
+        game.year = 2020;
+        game.seen.news2020 = 1;
+        game.planes = TM.sim.PLACES.map((r, i) => ({ ...structuredClone(one), id: i + 1, route: r.id, built: 2019 }));
+        TM.home();
+      });
+      const full = await names(p);
+      assert.equal(full.cover, false);
+      assert.ok(full.ids.includes('home') && full.ids.length > 6, full.ids.join());
+    },
+  ],
+  'with no planes, a payment that would end the airline asks first': [
+    { local: { [KEY]: planeless(3) } },
+    async (p) => {
+      const go = (sel) => p.evaluate((sel) => document.querySelector(sel).click(), sel);
+      await go('#fleet');
+      await go('#hangar');
+      assert.equal((await at(p)).view, 'ask');
+      assert.equal(await p.evaluate(() => TM.app.game.cash), 3);
+      await go('#keep');
+      assert.equal((await at(p)).view, 'fleet');
+      await go('#hangar');
+      await go('#pay');
+      assert.ok((await p.evaluate(() => TM.app.game.cash)) < 1);
+      await go('#back');
+      assert.equal((await at(p)).view, 'end');
+      // and a loan paid back with the slider
+      await p.evaluate(() => { Object.assign(TM.app.game, { cash: 3, loan: 2 }); TM.home(); });
+      await go('#bank');
+      const slide = (v) => p.evaluate((v) => { const s = document.querySelector('#loan'); s.value = v; s.oninput(); s.onchange(); }, v);
+      await slide(1.9);
+      assert.equal((await at(p)).view, 'bank');
+      await slide(0);
+      assert.equal((await at(p)).view, 'ask');
+      const money = () => p.evaluate(() => [TM.app.game.cash, TM.app.game.loan].map((v) => +v.toFixed(3)));
+      assert.deepEqual(await money(), [2.9, 1.9]);
+      await go('#keep');
+      assert.equal((await at(p)).view, 'bank');
+      await slide(0);
+      await go('#pay');
+      assert.deepEqual([(await at(p)).view, ...(await money())], ['end', 1, 0]);
+    },
+  ],
   'a save from the first test still opens': [
     { local: { [KEY]: airline(1990) } },
     async (p) => assert.deepEqual(await at(p), { view: 'air', year: 1990, planes: 1 }),

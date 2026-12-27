@@ -5,6 +5,7 @@ import { goToMap, showPlaces } from '../play/fleet.js';
 import { save } from '../save.js';
 import { showAirline, signed } from './airline.js';
 import { redesign, routeStatus } from './bench.js';
+import { payFor } from './end.js';
 import { planeRow } from './fleet.js';
 import { breaksWords, showPlane } from './plane.js';
 import { rivalButton, showRival } from './rival.js';
@@ -60,11 +61,16 @@ export function showPlace(id) {
     );
     showPlace(id);
   });
-  onTap('#open', () => {
-    sim.openPlace(game, r);
-    sound.good();
-    showPlace(id);
-  });
+  onTap('#open', () =>
+    payFor(
+      (g) => sim.openPlace(g, r),
+      () => {
+        sound.good();
+        showPlace(id);
+      },
+      () => showPlace(id),
+    ),
+  );
   onTap('#back', showAirline);
   onTap('#des', () => redesign('', null, id));
   save();

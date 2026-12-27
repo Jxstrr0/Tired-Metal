@@ -1,6 +1,7 @@
 // One contract: what they want, what it pays, and whether you have a plane for it.
 import * as sim from '../sim/index.js';
 import * as sound from '../sound.js';
+import { nameToo } from '../play/fleet.js';
 import { save } from '../save.js';
 import { showAirline } from './airline.js';
 import { redesign } from './bench.js';
@@ -27,6 +28,7 @@ export function showDeal(id) {
       : full
         ? `<p>You already have ${sim.MAX_DEALS} contracts. That's all the office can handle.</p>`
         : `<button class="opt ${newPlane ? '' : 'go'}" id="sign">Sign it<small>It starts next year. Miss two years and they walk away.</small></button>`;
+  nameToo(o.place);
   show(
     'deal',
     `<h1>${kind.who} at ${r.name}</h1><p>${kind.why}${kind.sure ? ' They need you to show up, even with a plane in the hangar.' : ''}</p>
