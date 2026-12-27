@@ -36,8 +36,8 @@ const yours = (game) => ({
 // planes, people: how many it has for its money.  swing: how much its luck comes and goes.
 const FIRMS = {
   tamarack: { since: 1970, base: 40, rise: 0.75, planes: 1.3, people: 4.5, swing: 0.35 },
-  nickel: { since: 1985, base: 50, rise: 1, planes: 1.4, people: 7, swing: 0.55 },
-  sundog: { since: 1990, base: 42, rise: 1.2, planes: 0.9, people: 4, swing: 0.65 },
+  nickel: { since: 1985, base: 56, rise: 1.13, planes: 1.4, people: 7, swing: 0.55 },
+  sundog: { since: 1990, base: 36, rise: 1.5, planes: 0.9, people: 4, swing: 0.65 },
 };
 const PULL = 0.15, // how much of the way to where it should be it gets in a year
   SHOCK = 0.3, // how much of a slump comes out of what it's worth
