@@ -6,7 +6,7 @@ import { roll } from './airline.js';
 import { credit } from './bank.js';
 import { completeDesign, stats } from './design.js';
 import { limits } from './tech.js';
-import { demand, END_YEAR } from './eras.js';
+import { demand, lastYear } from './eras.js';
 import { lasts } from './fatigue.js';
 import { fit } from './fit.js';
 import { forecast } from './manage.js';
@@ -208,7 +208,7 @@ const lately = (game) => {
 // Two things at once, from a plane you could really build and pay for, and no plane you own does both.
 export function makeBigOffer(game) {
   const profit = lately(game),
-    late = game.year + 1 + BIG.years > END_YEAR; // it stays open for two years, and still has to finish in time
+    late = game.year + 1 + BIG.years > lastYear(game); // it stays open for two years, and still has to finish in time
   if (game.year < BIG.from || late || profit < BIG.profit) return null;
   const spots = openPlaces(game).flatMap((r) =>
     Object.keys(KINDS)
@@ -253,7 +253,7 @@ function newBigOffer(game) {
 // Once a year: old offers lapse and maybe a new one or two arrive. A good name brings more.
 export function newOffers(game) {
   game.offers = (game.offers || []).filter((o) => o.made + (isBig(o) ? 1 : 0) >= game.year);
-  if (game.year >= END_YEAR) return (game.offers = []); // it would start after the last flight
+  if (game.year >= lastYear(game)) return (game.offers = []); // it would start after the last flight
   if (game.offersFor === game.year) return game.offers;
   game.offersFor = game.year;
   if (!game.planes.length) return game.offers;

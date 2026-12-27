@@ -21,6 +21,7 @@
 //   offers, deals     contracts you could sign, and ones you did (see contracts.js)
 //   bigJob            the last year somebody came with a big one
 //   rivals, quiet     which other airline flies where (rivals.js)
+//   firms, sizes, on   how big the other airlines are, everyone's size year by year, and playing on past the ending (companies.js)
 //   orders, sold, cross, asked   planes other airlines want from you, and ones you sold them (sales.js)
 //   projects          families of planes and what you know about each, home: the one you're redesigning,
 //   sheet, tested     a clean sheet you haven't built yet, and the last tested one set aside. See project.js.
@@ -29,6 +30,7 @@
 //   spent             what went on repairs, new planes and the shop this year and last. See spent.js.
 //   hall              every design you've built, for the ending and the factory's shelf. See career.js and shelf.js.
 import { goodSpring, when } from './calendar.js';
+import { catchUp, goodSizes } from './companies.js';
 import { completeDesign, stats } from './design.js';
 import { metal } from './fatigue.js';
 import { START_CASH, START_YEAR } from './eras.js';
@@ -59,6 +61,9 @@ export const newGame = () => ({
   bigJob: 0,
   rivals: [],
   quiet: {},
+  firms: {},
+  sizes: [],
+  on: false,
   orders: [],
   sold: [],
   cross: {},
@@ -88,6 +93,9 @@ export function completeGame(old) {
   if (!game.mk && !game.log.length) game.cash = Math.max(game.cash, START_CASH); // from when test planes cost money before you had a real one
   game.planes.forEach(metal); // so a game that was only looked at still matches its save
   if (!old.goals && game.log.length) reachGoals(game, null, 1); // from before goals: already done, but nobody wrote down when
+  if (!goodSizes(game)) game.firms = {};
+  if (!old.firms && game.log.length) game.seen = { ...game.seen, longer: false }; // a card says what's new about the ending
+  catchUp(game); // from before sizes were kept
   return game;
 }
 

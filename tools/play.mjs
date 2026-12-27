@@ -7,7 +7,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { gzipSync } from 'node:zlib';
 import { play as simulate, STYLES } from './balance.mjs';
-import { END_YEAR, START_YEAR } from '../src/sim/index.js';
+import { END_YEAR } from '../src/sim/index.js';
 
 const root = path.resolve(import.meta.dirname, '..');
 const [, , out = '/tmp/tired-metal', width = 390, height = 760] = process.argv;
@@ -280,10 +280,21 @@ async function lastYears() {
   await run(0.5);
   await years('late-');
   must((await year()) === END_YEAR + 1, 'a good airline should get to fly the last year');
-  must((await page.locator('.years rect').count()) === END_YEAR - START_YEAR + 1, 'the ending should have a bar for each year');
+  must((await page.locator('.sizes polyline').count()) === 4, 'the ending should have a line for each airline');
   await tap('.hall button');
   await run(0.5);
   await picture('late-first-plane');
+  await tap('#on');
+  for (let i = 0; i < 9 && (await view()) !== 'air'; i++) await tap('#sheet button'); // the new year's cards
+  must((await view()) === 'air', 'keep playing should go back to the airline');
+  await tap('#rank');
+  await run(0.3);
+  await picture('late-ranks');
+  await page.evaluate(() => {
+    TM.app.game.year = TM.sim.LAST_YEAR + 1;
+    TM.home();
+  });
+  must((await view()) === 'end' && !(await page.locator('#on').count()), 'the last year should be the end for good');
   await tap('#again');
   must((await view()) === 'bench' && (await year()) === 1980, 'play again should start over');
 }

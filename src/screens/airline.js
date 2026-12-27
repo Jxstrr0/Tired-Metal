@@ -12,6 +12,7 @@ import { mkNames, showFleet } from './fleet.js';
 import { goalLine, showGoals, stepLine } from './goals.js';
 import { showPlace } from './place.js';
 import { showPlane } from './plane.js';
+import { rankLine, showRanks } from './ranks.js';
 import { showRival } from './rival.js';
 import { showUpkeep } from './upkeep.js';
 import { halfway, startFlight } from './year.js';
@@ -36,7 +37,7 @@ const GO = {
 export function showAirline() {
   const game = app.game;
   if (sim.broke(game, app.design)) return showEnd(true);
-  if (game.year > sim.END_YEAR) return showEnd();
+  if (game.year > sim.lastYear(game)) return showEnd();
   if (app.mode !== 'map') goToMap(); // out of the factory, if that's where you were
   else showPlaces();
   save(); // before any card: the flight that landed is kept, even if the game is closed on the card
@@ -52,9 +53,10 @@ export function showAirline() {
   const first = game.mk && !game.log.length && !sim.isFall(game);
   show(
     'air',
-    `${sides('air')}${first ? `<p class="lead">Your planes are on the routes that suit them. Tap a route to change it. You have until ${sim.END_YEAR} to build the best airline you can.</p>` : halfway()}
+    `${sides('air')}${first ? `<p class="lead">Your planes are on the routes that suit them. Tap a route to change it. You have until ${sim.lastYear(game)} to build the biggest airline of all.</p>` : halfway()}
     ${needs.length ? `<div class="needs">${needs.map((n, i) => `<button class="need ${n.offer ? 'offer' : n.rank >= 60 ? 'now' : ''}" data-need="${i}">${n.title}${i ? '' : `<small>${n.words}</small>`}</button>`).join('')}</div>` : ''}
     ${step ? stepLine(step) : goalLine()}
+    ${first ? '' : rankLine()}
     ${flown.map(flownRow).join('')}
     ${grounded.length ? groundRow(grounded) : ''}
     ${others.map(emptyRow).join('')}
@@ -66,6 +68,7 @@ export function showAirline() {
   });
   bindSides();
   onTap('#goal', showGoals);
+  onTap('#rank', () => showRanks());
   onTap('#step', () => GO[step.go[0]](step.go[1]));
   onTap('[data-place]', (b) => showPlace(b.dataset.place));
   onTap('#fleet, #ground', () => showFleet());

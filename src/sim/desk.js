@@ -3,7 +3,7 @@
 import { credit, short, strain } from './bank.js';
 import { FLIGHT } from './calendar.js';
 import { KINDS, standing } from './contracts.js';
-import { END_YEAR } from './eras.js';
+import { lastYear } from './eras.js';
 import { worry } from './finding.js';
 import { bestPlace, bother, forecast, roomLeft, saleValue, typeCosts, wearingOut } from './manage.js';
 import { place } from './places.js';
@@ -112,7 +112,7 @@ export function desk(game, { max = 3 } = {}) {
       o.id,
     ]);
   }
-  for (const o of game.year < END_YEAR ? game.offers || [] : []) {
+  for (const o of game.year < lastYear(game) ? game.offers || [] : []) {
     const { big } = KINDS[o.kind],
       st = standing(game, o, fc),
       state = st.ok ? 'You already do it.' : st.have.length ? `${st.why}.` : "You'd need a new plane for it, so it's up to you.";

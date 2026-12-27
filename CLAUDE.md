@@ -45,8 +45,9 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `sim/overhaul.js`, `screens/overhaul.js` | one visit to the hangar for a plane you own: new metal, new parts, or both | airline management |
 | `sim/shelf.js`, `screens/factory.js` | every design you've built; the factory, one design's page, and the switch between the two sides | plane engineering |
 | `sim/rivals.js`, `screens/rival.js` | the other airlines: who comes where, and the share of the crowd each takes | rivals |
+| `sim/companies.js`, `screens/ranks.js` | how big every airline is and who's the biggest: the score, the rivals as companies, the ranking, the size graph | the ending |
 | `sim/sales.js`, `screens/order.js` | rivals asking for planes, selling them your designs, and what happens if those crack | rivals |
-| `sim/goals.js`, `screens/goals.js` | what to aim for next, what's been reached, and what an airline is called by its worth | the build thread; any subject can add a goal |
+| `sim/goals.js`, `screens/goals.js` | what to aim for next, what's been reached | the build thread; any subject can add a goal |
 | `sim/step.js` | the next step for an airline with one or two planes, and what it takes to start at a place | airline management |
 | `sim/desk.js`, `screens/upkeep.js` | the three things that most need the player this year; every plane that needs work, in one place | airline management; any subject can add a line |
 | `sim/wear.js`, `sim/fatigue.js` | storms; the six joints that crack, why, and how fast | metal fatigue |
@@ -111,6 +112,19 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
   the first one brought, and is null before it. `p.out` is in years, so ask `awayFor(p)` how much of a flight a plane misses. News, offers,
   rivals, goals and the report come once a year, after the fall flight. The stop in summer has no report and no news card.
 - Random things in the rules use `roll(game)`, never `Math.random()`, so a reload doesn't change your luck.
+
+## The ending: who's the biggest
+
+Kelbo (27 Dec 2026): "like stellaris where it's just the size of your company at the end", in 2050.
+
+- **Size** is points for five things, in `SIZE_PARTS` (`sim/companies.js`): worth, planes flying, places, people last year, planes sold to others. Worth is
+  about half. Keep it that short: the player should be able to say what makes it up. There's no part for safety, because a bad name already costs people.
+- `yourRank(game)` is where you stand now, `game.sizes` is everyone's size at the end of each year, and `finalRank(game)` is how 2050 came out.
+- **Rivals as companies** are a layer of their own. All that's saved is what each is worth (`game.firms`), and the rest follows from it. They grow with
+  the crowds in `market()`, with luck from `dice()`. They never use `roll()` and never take money from the player: only `rivals.js` does that.
+  A rival that gives up on one of your places shrinks. Tune them in `FIRMS`, against `rankIn()` for airlines `tools/balance.mjs` played.
+- `END_YEAR` is the last year that counts. "Keep playing" sets `game.on`, and then it goes to `LAST_YEAR`. Ask `lastYear(game)` for the last flight.
+- An older save gets its rivals worked out from 1980 (`catchUp()`), and its own past sizes are a guess, drawn as dots.
 
 ## Adding things without getting in each other's way
 

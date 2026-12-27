@@ -8,6 +8,7 @@ import { interest, overdraft, settle } from './bank.js';
 import { expected } from './books.js';
 import { awayFor, FLIGHT, isFall } from './calendar.js';
 import { remember } from './career.js';
+import { sizesYear } from './companies.js';
 import { newOffers, settleDeals, standing } from './contracts.js';
 import { stats } from './design.js';
 import { engineTrouble } from './engine-out.js';
@@ -148,6 +149,7 @@ function endYear(game, report, people) {
   game.log.push({ year: game.year, net: report.net, people: Math.round(people + spring.people) });
   game.year++;
   report.called = settle(game); // the bank may want some of its money back
+  sizesYear(game, report.rivals);
   newOffers(game);
   newOrders(game);
   report.goals = reachGoals(game, report, report.year);

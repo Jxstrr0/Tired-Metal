@@ -563,31 +563,44 @@ div.sink > b {
   flex: none;
 }
 
-/* The ending: a bar for each year, and a row of every plane you designed */
-.years {
-  margin: 4px 0 14px;
+/* Everyone's size over the years, a line for each airline. Yours is the thick one. */
+.sizes {
+  margin: 10px 0 14px;
 }
-.years svg {
+.sizes svg {
   display: block;
   width: 100%;
+  overflow: visible;
 }
-.years rect {
-  fill: var(--maroon);
+.sizes polyline {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
 }
-.years rect.lost {
-  fill: var(--red);
+.sizes .you {
+  stroke-width: 4.5;
 }
-.years figcaption {
+.sizes .guess {
+  stroke-dasharray: 0.1 7;
+}
+.sizes figcaption {
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  margin-top: 7px;
+  margin-top: 5px;
   font-size: 13.5px;
   color: var(--soft);
 }
-.years figcaption span {
-  text-wrap: balance;
+/* What your size is made of */
+.points small {
+  display: block;
 }
+.sink[aria-pressed='true'] {
+  background: linear-gradient(90deg, transparent 40%, var(--pale));
+}
+
+/* The ending: your best planes, and the rest in a row */
 .hall {
   display: flex;
   gap: 7px;

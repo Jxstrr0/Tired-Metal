@@ -90,15 +90,3 @@ export function nextGoal(game) {
   const left = GOALS.filter((goal) => !game.goals[goal.id] && !reached(goal, game) && (!goal.when || goal.when(game))).slice(0, 3);
   return left.reduce((a, b) => (!a || progress(game, b).share > progress(game, a).share ? b : a), null);
 }
-
-// What an airline is called, by what it's worth. The ending uses these, and the report shows how far off the next one is.
-export const RANKS = [
-  { least: -Infinity, name: 'It survived, just.' },
-  { least: 10, name: 'It made it, and not every airline does.' },
-  { least: 25, name: 'A solid little airline.', next: 'a solid little airline' },
-  { least: 80, name: "That's a serious airline.", next: 'a serious airline' },
-  { least: 200, name: 'One of the great airlines.', next: 'one of the great airlines' },
-  { least: 350, name: 'One for the history books.', next: 'one for the history books' },
-];
-export const rankOf = (value) => RANKS.findLast((r) => value >= r.least);
-export const nextRank = (value) => RANKS.find((r) => r.next && value < r.least) || null;
