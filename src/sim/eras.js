@@ -186,7 +186,7 @@ function slumps(game, year) {
 export const fuelPrice = (year, game) => {
   const past = FUEL.at(-1)[0],
     base = year <= past ? line(FUEL, year) : FUEL.at(-1)[1] + 0.3 * Math.sin((year - past) * 1.1);
-  return game?.era ? base * (0.9 + dice(game.era, year + 7000) * 0.2) : base;
+  return game?.era ? base * (0.96 + dice(game.era, year + 7000) * 0.08) : base;
 };
 // People and fares against the opening year, `usual`, the speed people expect, and
 // `landing`, dollars an airport charges for each tonne that lands. grow is for places filling up faster (above 1) or slower.

@@ -57,7 +57,7 @@ export function showPlaces(look) {
   if (look && ![...flown, ...others].some((r) => r.id === look)) others.push(sim.place(look));
   const hurt = new Set(game.planes.filter((p) => p.route && sim.hasKnownCrack(p)).map((p) => p.route)); // these are in red
   const all = [...flown, ...others].map((r) => r.id).join(),
-    key = `${all}/${flown.length}/${look || ''}/${game.rivals.map((s) => s.place + (s.from <= game.year)).join()}/${[...hurt].join()}`;
+    key = `${all}/${flown.length}/${look || ''}/${game.rivals.map((s) => s.place + (s.from <= game.year)).join()}/${[...hurt].join()}/${game.planes.map((p) => p.id + (p.route || '')).join()}`;
   if (tags.innerHTML && tags.dataset.key === key) return;
   tags.dataset.key = key;
   stage.map.show(
@@ -66,7 +66,7 @@ export function showPlaces(look) {
     look && [look],
   );
   tags.innerHTML = [...flown, ...others, sim.HOME]
-    .map((r) => `<div class="tag ${r.id === 'home' ? 'home' : hurt.has(r.id) ? 'hurt' : ''}" data-place="${r.id}" ${flown.length && others.includes(r) ? 'data-other' : ''}>${dot(r)}${r.name}</div>`)
+    .map((r) => `<div class="tag ${r.id === 'home' ? 'home' : hurt.has(r.id) ? 'hurt' : ''}" data-place="${r.id}" ${flown.length && others.includes(r) ? 'data-other' : ''}>${dot(r)}${r.name}${here(r)}</div>`)
     .join('');
 }
 
@@ -74,6 +74,12 @@ export function showPlaces(look) {
 // 26 December 2026). These are named as well: the one you tapped, and the ones the screen is about.
 let named = [];
 export const nameToo = (...ids) => (named = ids);
+
+// Which of your planes fly there, under the name of a place
+function here(r) {
+  const planes = app.game.planes.filter((p) => p.route === r.id);
+  return planes.length ? `<small>${sim.mkNames(planes, 2)}</small>` : '';
+}
 
 // A spot of a rival's colour on the name of a place it flies to
 function dot(r) {
@@ -120,8 +126,8 @@ export function placeFleet(dt, going) {
 }
 
 // Hang each name over its place, and leave out the ones a panel is covering. Where two would overlap, the later one steps aside, and stays there while it's clear.
-// With the phone sideways there can be too little room for even the places you fly to, so a name with nowhere to go is left out until you tap its place.
-const ASIDE = [0, -26, 52, 78, -52];
+// Home, or a place you don't fly to, is left out when there's no room. With the phone sideways there can be too little for even the ones you do, so any name can be, until you tap its place.
+const ASIDE = [0, -26, -42, 42, 68, 94, -68];
 const v = new THREE.Vector3();
 function placeTags() {
   const taken = [],
@@ -135,19 +141,20 @@ function placeTags() {
     v.set(c[0], 2.6, c[1] - 1.2).project(camera);
     e.half ??= e.offsetWidth / 2;
     const x = clamp(((v.x + 1) / 2) * innerWidth, side + e.half + 6, innerWidth - e.half - 6),
-      y = Math.max(((1 - v.y) / 2) * innerHeight, 90),
+      top = 63 + (e.tall ??= e.offsetHeight), // clear of the money at the top
+      y = Math.max(((1 - v.y) / 2) * innerHeight, top),
       hidden =
         (few && 'other' in e.dataset && !named.includes(e.dataset.place)) || Math.abs(v.x) > 1 || ((1 - v.y) / 2) * innerHeight < 58 || y > floor - climbs(x - e.half) - 6,
       clear = (dy) =>
-        y + dy >= 90 && !taken.some((t) => Math.abs(t.x - x) < t.half + e.half + 4 && Math.abs(t.y - y - dy) < 26);
+        y + dy >= top && y + dy <= Math.max(y, floor - climbs(x - e.half) - 6) && !taken.some((t) => Math.abs(t.x - x) < t.half + e.half + 4 && t.y > y + dy - e.tall + 1 && y + dy > t.y - t.tall + 1);
     e.style.visibility = hidden ? 'hidden' : '';
     if (hidden) continue;
-    if (e.aside == null || !clear(e.aside)) e.aside = ASIDE.find(clear) ?? (few ? null : 0);
+    if (e.aside == null || !clear(e.aside)) e.aside = ASIDE.find(clear) ?? (few || 'other' in e.dataset || e.dataset.place === 'home' ? null : 0);
     if (e.aside == null) {
       e.style.visibility = 'hidden';
       continue;
     }
-    taken.push({ x, y: y + e.aside, half: e.half });
+    taken.push({ x, y: y + e.aside, half: e.half, tall: e.tall });
     e.style.left = x + 'px';
     e.style.top = y + e.aside + 'px';
   }

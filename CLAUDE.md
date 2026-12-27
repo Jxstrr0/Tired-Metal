@@ -40,6 +40,8 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `sim/manage.js` | who flies where, how hard, standby planes, hangars, the year's forecast | airline management |
 | `sim/books.js`, `sim/spent.js` | what each plane and the whole airline earn and cost in a year; what you spent on top of flying, this year and last | airline management |
 | `screens/fleet.js`, `screens/bank.js` | every plane on one list, lined up by route, earnings, costs or wear; where the money goes | airline management |
+| `sim/change.js`, `screens/why.js` | why a route makes more or less than last year: the sums, and the words | airline management |
+| `sim/names.js` | what planes are called | airline management |
 | `sim/cheapest.js` | the cheapest plane you could still build. No planes and less than that, bank credit included, is going broke: `broke()` in `sim/bank.js` (Kelbo, 26 December 2026). A new way to pay with no planes goes through `payFor()` (`screens/end.js`), which asks first when it would end the airline | airline management |
 | `sim/bank.js`, `sim/contracts.js` | the loan; jobs people pay for, each one a design brief | airline management |
 | `sim/overhaul.js`, `screens/overhaul.js` | one visit to the hangar for a plane you own: new metal, new parts, or both | airline management |
@@ -236,7 +238,14 @@ money go? Planes and Money, one tap from the airline screen, answer them. Keep i
 - **A new place is a chance, not a tease** (Kelbo, same day). Each empty place says which plane of yours can go, or what a small new one costs in all (`startAt()`).
   Building a plane for a place that isn't open yet opens it on the same bill. After adding a place, check that `PLAIN` in `sim/step.js` has a small plane that can fly there, if one should.
 - `creditFor(game, d)` (`sim/bank.js`) is what the bank lends toward one more plane. Up to three planes and no loan, it counts the new plane too.
-- One plane on a list is `planeRow(b)` (`screens/fleet.js`), and `mkNames(planes)` names several. Always say where a plane flies beside its name.
+- **Every plane has a name of its own** (Kelbo, 27 Dec 2026: "still some confusion over what plane is on what route"). `designName()` is "Mk 3", a design.
+  `planeName(p)` is "Mk 3B", one plane, and its letter (`p.tail`) never changes. The map, each route, and the year's bars all say which planes fly where.
+- **A change always comes with its reason** (same day: "why some randomly make money then lose money the next years"). `game.flew` keeps the last two years, place by
+  place. `changes(game)` compares them for the report and `ahead(game, routes)` compares the year to come with the last one. Something new that moves a
+  route's profit needs a number in `facts()`, a reason in `compare()`, and words in `screens/why.js`, with what helps.
+- Measured (`tools/newcomer.mjs`): planes in the hangar cause most bad years, then fuel, then old engines. So nothing drops all at once without news: fuel wobbles
+  4% a year at most on top of its real history, old engines lose 4% of their fares a year, and planes on one route share its people evenly (`forecast()`).
+- One plane on a list is `planeRow(b)` (`screens/fleet.js`), and `mkNames(planes)` (`sim/names.js`) names several. Always say where a plane flies beside its name.
 - `showPlane(id, list)`: `list` goes back to the list it was picked from, lined up and scrolled as it was.
 
 ## Files, loading and first times

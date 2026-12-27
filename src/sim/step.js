@@ -4,9 +4,9 @@
 import { creditFor, short } from './bank.js';
 import { expected, moveGain } from './books.js';
 import { completeDesign } from './design.js';
-import { planeName } from './desk.js';
 import { fit } from './fit.js';
 import { canOpen, yearsLeft } from './manage.js';
+import { designName, planeName } from './names.js';
 import { isOpen, PLACES } from './places.js';
 import { drawnPrice, reach } from './project.js';
 import { shelf } from './shelf.js';
@@ -61,7 +61,7 @@ function another(game, places) {
   const { s, r, cost, gain } = best;
   return {
     title: `Buy a ${game.planes.length > 1 ? 'third' : 'second'} plane`,
-    words: `Another ${planeName(s)}${setup(game, r) ? `, and opening ${r.name},` : ''} costs ${M(cost)}. It would make about ${M(gain)} a year at ${r.name}. ${howFar(game, cost, s.d)}`,
+    words: `Another ${designName(s)}${setup(game, r) ? `, and opening ${r.name},` : ''} costs ${M(cost)}. It would make about ${M(gain)} a year at ${r.name}. ${howFar(game, cost, s.d)}`,
     share: Math.min(1, Math.max(0, game.cash) / cost),
     go: isOpen(game, r) ? ['model', s.mk] : ['place', r.id],
   };

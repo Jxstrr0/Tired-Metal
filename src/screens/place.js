@@ -9,6 +9,7 @@ import { payFor } from './end.js';
 import { planeRow } from './fleet.js';
 import { breaksWords, showPlane } from './plane.js';
 import { rivalButton, showRival } from './rival.js';
+import { story } from './why.js';
 import { app } from '../state.js';
 import { wearWords } from '../ui/stripes.js';
 import { onTap, show } from '../ui/sheet.js';
@@ -41,6 +42,7 @@ export function showPlace(id) {
       .join('')}</p>
     ${deals.map((o) => `<p class="ask">${sim.KINDS[o.kind].who} pays ${money(o.pay)} a year until ${o.until} for ${lower(sim.jobWords(o))}</p>`).join('')}
     ${rivalButton(t)}
+    ${here.length && !sim.isFall(game) ? story(sim.ahead(game, [t])[id], game.year - 1) : ''}
     ${here.length ? paces(id, here) : ''}
     ${books.map((b) => planeRow(b, { words: sim.hasKnownCrack(b.p) ? wearWords([b.p]) : `Cracks in ${yearsText(sim.yearsLeft(game, b.p))}` })).join('')}
     ${open ? '' : later ? `<p class="lead">You can't fly here until ${r.opens}.</p>` : `${start.p ? '' : `<p class="lead">${whyNot(r, start.cost)}</p>`}<button class="opt ${start.p ? 'go' : ''}" id="open" ${game.cash < r.setup ? 'disabled' : ''}>Open it<small>${money(r.setup)} for a counter, fuel and a crew. It stays open for good.</small></button>`}

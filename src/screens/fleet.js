@@ -15,14 +15,6 @@ import { money, plural } from '../util.js';
 
 const where = (b) => b.r?.name ?? (b.p.standby ? 'standby' : 'parked');
 
-// The planes at one place, by name: "Mk 4 and 6", "2 of Mk 1", or how many when there are too many to say
-export function mkNames(planes) {
-  const kinds = [...new Set(planes.map((p) => p.mk || 1))].sort((a, b) => a - b);
-  if (kinds.length === 1) return planes.length > 1 ? `${planes.length} of ${sim.planeName(planes[0])}` : sim.planeName(planes[0]);
-  if (kinds.length > 3 || kinds.length < planes.length) return plural(planes.length, 'plane');
-  return `Mk\u00a0${kinds.join(', ').replace(/, (\d+)$/, ' and $1')}`;
-}
-
 // One plane as a row you can tap: its picture and how worn it is, its name, and what it makes in a year. `b` is from planeBooks().
 export function planeRow(b, { name = sim.planeName(b.p), words, big = b.profit, small = `costs ${money(b.cost)}` } = {}) {
   return `<button class="place one" data-plane="${b.p.id}"><span class="look">${side(b.p)}${wearSpot(b.p)}</span><b>${name}</b><b class="${big < 0 ? 'bad' : ''}">${signed(big)}</b><small>${words}</small><small>${small}</small></button>`;

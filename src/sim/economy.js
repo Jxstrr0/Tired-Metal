@@ -9,10 +9,11 @@ const DAYS = 330; // flying days in a year
 // How old a plane feels, in years. A refit takes some off.
 export const age = (p, year) => Math.max(0, year - p.built - (p.young || 0));
 
-// Once rivals fly newer engines, a loud old plane has to sell cheaper seats, and cheaper again every year.
+// Once rivals fly newer engines, a loud old plane has to sell cheaper seats: 4% off, then 8%, and so on down to a fifth. Never all at once, or
+// a good route turns bad overnight and nobody can see why.
 export function fashion(d, year) {
   const late = year - engineOf(d).until;
-  return late > 0 ? Math.max(0.8, 0.9 - 0.01 * late) : 1;
+  return late > 0 ? Math.max(0.8, 1 - 0.04 * late, 0.9 - 0.01 * late) : 1;
 }
 
 // One plane's year on a route that still has `left` people a day waiting each way, flying `daily` round trips a day
