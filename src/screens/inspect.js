@@ -18,7 +18,7 @@ import { save } from '../save.js';
 import { showAirline } from './airline.js';
 import { showCracks } from './cracks.js';
 import { app, lens } from '../state.js';
-import { onTap, say, show } from '../ui/sheet.js';
+import { onTap, say, sheet, show } from '../ui/sheet.js';
 import { money, plural } from '../util.js';
 import { axes } from '../view/cracks.js';
 
@@ -103,6 +103,8 @@ function walk() {
   );
   onTap('#done', finish);
   onTap('#crew', () => {
+    if (crewLooked) return; // paid already: the screen stays up for a moment after they find something
+    crewLooked = true;
     sim.spend(app.game, sim.FIXING, price);
     begin();
     theyLook();
@@ -154,6 +156,7 @@ function found(ids) {
   const cards = ids.map((id) => [id, [p, ...sim.markFound(app.game, p, id)]]);
   hits += ids.length;
   save(); // a find stays found
+  for (const b of sheet.querySelectorAll('button')) b.disabled = true; // until the card about it comes
   showMarks();
   const next = () => {
     say('');
@@ -169,7 +172,6 @@ function theyLook() {
   const ids = sim.mechanicsSee(app.game, p);
   looks = 0;
   hangar.onTap = null;
-  crewLooked = true;
   ids.length ? found(ids) : finish();
 }
 

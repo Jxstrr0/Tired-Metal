@@ -77,7 +77,7 @@ export const TECH = [
     needs: ['fan3'],
     gives: ['engine:gear4'],
     risk: 0.8,
-    what: 'The least fuel of any jet.',
+    what: 'Less fuel than any jet before it.',
     catch: 'The gearbox needs a lot of fixing.',
   },
   {

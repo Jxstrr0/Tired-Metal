@@ -257,6 +257,8 @@ money go? Planes and Money, one tap from the airline screen, answer them. Keep i
 - **A change always comes with its reason** (same day: "why some randomly make money then lose money the next years"). `game.flew` keeps the last two years, place by
   place. `changes(game)` compares them for the report and `ahead(game, routes)` compares the year to come with the last one. Something new that moves a
   route's profit needs a number in `facts()`, a reason in `compare()`, and words in `screens/why.js`, with what helps.
+- The report always lists the biggest changes in dollars. Planes get the credit by how much of each year they flew (`here`, `built` and `away` in `facts()`), and
+  a new plane still at the factory (`p.making`, `beingBuilt(p)`) isn't "in the hangar". In fall, `ahead()` is what spring brought and a forecast of the rest.
 - Measured (`tools/newcomer.mjs`): planes in the hangar cause most bad years, then fuel, then old engines. So nothing drops all at once without news: fuel wobbles
   4% a year at most on top of its real history, old engines lose 4% of their fares a year, and planes on one route share its people evenly (`forecast()`).
 - One plane on a list is `planeRow(b)` (`screens/fleet.js`), and `mkNames(planes)` (`sim/names.js`) names several. Always say where a plane flies beside its name.
