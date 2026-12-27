@@ -24,7 +24,7 @@ export const names = (rs) =>
 // `again` is a design from the shelf (sim/shelf.js), when you're ordering more of it. Without one it's what's on the drawing board.
 export function showBuild({ again, picked = new Set() } = {}) {
   const { game } = app;
-  if (sim.broke(game)) return showEnd(true); // no planes, and not enough for even the smallest
+  if (sim.broke(game, app.design)) return showEnd(true); // no planes, and not enough for even the smallest
   const design = again?.d ?? app.design,
     price = sim.drawnPrice(design),
     all = (n) => sim.unitPrice(game, design, n) * n,
@@ -41,6 +41,8 @@ export function showBuild({ again, picked = new Set() } = {}) {
   const gap = price - purse,
     lend = max < 1 && gap > 0 && !picked.size && sim.roomLeft(game) > 0 && gap <= sim.creditFor(game, design) ? gap : 0;
   const extras = pays ? ` with ${work ? 'the engineering and ' : ''}opening ${opening.name}` : work ? ' with the engineering' : '';
+  const fly = game.planes.length > 0, // with none, waiting brings no money in
+    wait = again ? (fly ? `Fly another year first${lend ? ', or borrow the rest' : ''}.` : '') : `Make it cheaper${fly ? ', or fly another year first' : ''}${lend ? ', or borrow the rest' : ''}.`;
   const why =
     (again && sim.blocked(game, design)) ||
     (!sure.length && !maybe.length
@@ -48,7 +50,7 @@ export function showBuild({ again, picked = new Set() } = {}) {
       : sim.roomLeft(game) + picked.size < 1
         ? 'Your hangar is full. Sell a plane, trade one in, or build another hangar.'
         : max < 1
-          ? `One costs ${money(price + work + pays)}${extras} and you have ${money(game.cash + gain)}${picked.size ? ' with the trade-in' : ''}. ${game.planes.length ? `${again ? 'Fly' : 'Make it cheaper, or fly'} another year first${lend ? ', or borrow the rest' : ''}` : 'Make it cheaper'}.`
+          ? `One costs ${money(price + work + pays)}${extras} and you have ${money(game.cash + gain)}${picked.size ? ' with the trade-in' : ''}. ${wait}`
           : '');
   const where = [
     sure.length && `It can fly to ${names(sure)}.`,

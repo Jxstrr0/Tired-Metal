@@ -34,6 +34,8 @@ export function show(v, html, m) {
   sheet.scrollTop = 0;
   if (moved && !calm) arrive(was);
   paintHud();
+  const notice = $('#notice[data-calm]');
+  if (notice) notice.hidden = !notice.dataset.calm.split(' ').includes(v); // never over a flight or a report
 }
 const PAGES = ['start', 'report']; // these fill the screen, so there's no edge for the stripes to run along
 
@@ -107,7 +109,7 @@ export function paintHud() {
     when = `${Math.min(app.game.year, sim.END_YEAR)}`;
   hud.innerHTML =
     `<div class="plate">${app.view === 'intro' ? 'Tired Metal' : digits('when', when) + digits('cash', money(app.game.cash))}${app.view === 'year' ? '<span id="season">${app.flight.seasons[0]}</span>' : ''}</div>` +
-    (app.game.planes.length && app.view === 'bench' && !isBusy() ? '<button id="back">Factory</button>' : '') +
+    ((app.game.mk || app.game.planes.length) && app.view === 'bench' && !isBusy() ? '<button id="back">Factory</button>' : '') +
     (app.view === 'year' ? `<button id="hurry" aria-label="Faster" aria-pressed="${app.fast}">${icon('fast')}</button>` : '') +
     (still
       ? `<button id="menu" aria-label="Menu">${icon('menu')}</button>`

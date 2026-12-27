@@ -23,7 +23,7 @@
 //   rivals, quiet     which other airline flies where (rivals.js)
 //   orders, sold, cross, asked   planes other airlines want from you, and ones you sold them (sales.js)
 //   projects          families of planes and what you know about each, home: the one you're redesigning,
-//   sheet             a clean sheet you haven't built yet. See project.js.
+//   sheet, tested     a clean sheet you haven't built yet, and the last tested one set aside. See project.js.
 //   log               { year, net, people } for each year flown       seed   for the dice
 //   goals             what you've reached: { a goal's id: the year }. See goals.js.
 //   spent             what went on repairs, new planes and the shop this year and last. See spent.js.
@@ -66,6 +66,7 @@ export const newGame = () => ({
   projects: [],
   home: null,
   sheet: null,
+  tested: null,
   log: [],
   hall: [],
   goals: {},
@@ -102,7 +103,7 @@ export function buy(game, d, n, mk) {
     spend(game, BUYING, price);
     game.planes.push({
       id: game.nextId++,
-      d: { ...d },
+      d: { ...d, brace: 0, grown: 0 }, // braces and a filled frame belong to the plane that was repaired or refitted
       mk,
       built: game.year,
       route: null,

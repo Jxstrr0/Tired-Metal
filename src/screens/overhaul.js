@@ -68,13 +68,13 @@ function choose(o) {
   const notes = [
     total.away &&
       `Your hangar is full this year, so another company does ${total.n === 1 ? 'it' : `${total.away} of them`} for half as much again.`,
-    total.stuck && `<b class="bad">It couldn't fly to ${sim.routeOf(p).name} after that.</b>`,
+    total.lost.length && `<b class="bad">It couldn't fly to ${total.lost.join(' or ')} after that.</b>`,
   ].filter(Boolean);
   const down = sheet.scrollTop,
     again = app.view === 'haul';
   show(
     'haul',
-    `<h1>Overhaul ${sim.planeName(p)}</h1><p>It stays your plane${p.route ? ', and it goes back to the same route' : ''}. Pick what you want done.</p>${wearBar([p])}
+    `<h1>Overhaul ${sim.planeName(p)}</h1><p>It stays your plane${p.route && !total.lost.length ? ', and it goes back to the same route' : ''}. Pick what you want done.</p>${wearBar([p])}
     <h2 class="sub">Worn metal</h2>${metalRow}
     <h2 class="sub">New parts, if you like</h2>
     ${offers.length ? `<p>${ROOM[sim.roomLevel(p.d)]}</p>` : '<p>No newer part you own fits it. They come from the shop.</p>'}

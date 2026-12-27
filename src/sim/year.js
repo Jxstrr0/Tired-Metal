@@ -8,7 +8,7 @@ import { interest, overdraft, settle } from './bank.js';
 import { expected } from './books.js';
 import { awayFor, FLIGHT, isFall } from './calendar.js';
 import { remember } from './career.js';
-import { newOffers, settleDeals } from './contracts.js';
+import { newOffers, settleDeals, standing } from './contracts.js';
 import { stats } from './design.js';
 import { engineTrouble } from './engine-out.js';
 import { ageing, JOINTS, rebuildJoint, wearYear, wornMost } from './fatigue.js';
@@ -39,6 +39,19 @@ export function flyYear(game) {
   const spring = isFall(game) ? null : fly(game),
     report = fly(game);
   return { ...report, ev: [...(spring?.ev || []), ...report.ev] };
+}
+
+// The airline with one plane changed: `how` is what to set on it, such as { route }, or null to sell it
+const changed = (game, p, how) => ({
+  ...game,
+  planes: how ? game.planes.map((q) => (q === p ? { ...q, ...how } : q)) : game.planes.filter((q) => q !== p),
+});
+// What that does to the whole airline's year, contracts and all
+export const changeBy = (game, p, how) => expected(changed(game, p, how)) - expected(game);
+// Contracts you're keeping now that it would break
+export function breaks(game, p, how) {
+  const after = changed(game, p, how);
+  return (game.deals || []).filter((o) => standing(game, o).ok && !standing(after, o).ok);
 }
 
 // The same year with a fifth of the people gone, to see if the airline could take a slump

@@ -17,10 +17,12 @@ async function openPage(request) {
   offline = false;
   try {
     if (!kept) return await newest(request);
-    return await Promise.race([
+    const answer = await Promise.race([
       newest(request),
       new Promise((_, giveUp) => setTimeout(giveUp, PATIENCE, Error('too slow'))),
     ]);
+    if (!answer.ok) throw Error(answer.status); // a busy server: the copy is better than its error page
+    return answer;
   } catch (e) {
     if (!kept) throw e;
     offline = true;
@@ -32,7 +34,8 @@ async function getFile(request) {
   const kept = await copyOf(request);
   if (offline && kept) return kept;
   try {
-    return await newest(request);
+    const answer = await newest(request);
+    return answer.ok || !kept ? answer : kept;
   } catch (e) {
     if (kept) return kept;
     throw e;

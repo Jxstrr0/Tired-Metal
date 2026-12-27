@@ -1,8 +1,24 @@
 // Runs before the game: if it can't start, say why instead of showing an empty page.
-window.onerror = (message) => {
+const stuck = (words) => {
   const line = document.getElementById('bootmsg');
   if (!line) return;
-  line.textContent = /webgl/i.test(message)
-    ? "This browser couldn't start 3D graphics. Your airline is safe. Close some tabs or restart the phone, then try again."
-    : 'It did not load: ' + message;
+  const again = document.createElement('button');
+  again.textContent = 'Try again';
+  again.onclick = () => location.reload();
+  line.textContent = words;
+  line.append(again);
 };
+window.onerror = (message) =>
+  stuck(
+    /webgl/i.test(message)
+      ? "This browser couldn't start 3D graphics. Your airline is safe. Close some tabs or restart the phone, then try again."
+      : /SyntaxError|does not provide/i.test(message) // old and new files mixed, after an update on a poor signal
+        ? 'Part of the game is out of date. Your airline is safe. Try again with a good signal.'
+        : 'It did not load: ' + message,
+  );
+// A file that never came is only reported on the script that asked for it
+addEventListener(
+  'error',
+  (e) => e.target?.type === 'module' && stuck("Part of the game didn't arrive. Your airline is safe. Check your signal."),
+  true,
+);

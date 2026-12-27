@@ -16,7 +16,8 @@ export function showDeal(id) {
   if (!o) return showAirline();
   const kind = sim.KINDS[o.kind],
     r = sim.place(o.place),
-    state = sim.standing(game, o),
+    // a signed one is judged on the next flight, an offer on a year
+    state = sim.standing(game, o, signed ? sim.forecast(game, game.year, undefined, sim.FLIGHT) : undefined),
     full = game.deals.length >= sim.MAX_DEALS,
     last = signed ? o.until : game.year + o.years,
     newPlane = !signed && kind.big && !state.have.length; // a big job starts on the design screen, before you promise anything

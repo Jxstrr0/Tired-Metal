@@ -23,18 +23,25 @@ export function showPlane(id, list = () => showFleet()) {
   const r = sim.routeOf(p),
     book = sim.planeBooks(game).find((b) => b.p === p),
     design = sim.shelf(game).find((s) => s.mk === p.mk),
-    crack = sim.hasKnownCrack(p),
+    urgent = sim.worry(game, p).id, // the one the words are about
+    cracks = sim.IDS.filter((id) => sim.metal(p)[id].crack && sim.metal(p)[id].found).sort((a, b) => (b === urgent) - (a === urgent)),
+    crack = cracks[0],
     value = sim.saleValue(game, p),
     moves = couldGo(p);
 
-  const doing = r
+  const doing = r && !sim.fit(p.d, r).ok
+    ? `It can't fly to ${r.name} any more. Send it somewhere else, or rest it.`
+    : r
     ? `It ${book.profit < 0 ? 'loses' : 'makes'} about ${money(Math.abs(book.profit))} a year at ${r.name}${crack ? '' : `, and the metal should crack in ${yearsText(sim.yearsLeft(game, p))} there`}.`
     : p.standby
       ? 'On standby. It steps in when another plane is in the hangar.'
       : 'Parked, with nothing to do.';
   // What the metal needs comes first. What's only for sale has a heading of its own at the end, so the two never mix.
   const care = [
-    crack && `<button class="opt" id="crack">Look at the crack<small>${sim.worry(game, p).words}</small></button>`,
+    ...cracks.map(
+      (id, i) =>
+        `<button class="opt" ${i ? '' : 'id="crack"'} data-crack="${id}">Look at the ${i ? 'other crack' : 'crack'}<small>${i ? `At the ${sim.JOINTS[id].name}.` : sim.worry(game, p).words}</small></button>`,
+    ),
     p.looked !== sim.when(game) && `<button class="opt" id="look">Look it over yourself<small>${lookWords(p)}</small></button>`,
     `<button class="opt" id="haul">Overhaul it<small>${overhaulWords(p)}</small></button>`,
   ]
@@ -46,9 +53,9 @@ export function showPlane(id, list = () => showFleet()) {
     ${book.income ? yearOf(book) : ''}
     <h2 class="sub">Look after it</h2>${care}
     <h2 class="sub">Move it or let it go</h2>
-    ${moves.map((m) => `<button class="opt" data-to="${m.r.id}">Send it to ${m.r.name}<small>${signed(m.gain)} a year in all.${crack ? '' : ` Cracks in ${yearsText(m.years)} there.`}</small></button>`).join('')}
+    ${moves.map((m) => `<button class="opt" data-to="${m.r.id}">Send it to ${m.r.name}<small>${signed(m.gain)} a year in all.${crack ? '' : ` Cracks in ${yearsText(m.years)} there.`}${breaksWords(m.lost)}</small></button>`).join('')}
     ${p.standby ? '' : `<button class="opt" id="rest">Keep it on standby<small>${p.route ? `${signed(sim.moveGain(game, p, null))} a year in all. ` : ''}It covers for planes being fixed, and its metal rests.</small></button>`}
-    <button class="opt" id="sell">Sell it<small>${money(value)}. ${game.loan > sim.loanLimit({ ...game, planes: game.planes.filter((q) => q !== p) }) ? 'The bank may want some of its loan back.' : 'New planes always cost more.'}</small></button>
+    <button class="opt" id="sell">Sell it<small>${money(value)}.${breaksWords(sim.breaks(game, p, null))}${lastWords(p) || (game.loan > sim.loanLimit({ ...game, planes: game.planes.filter((q) => q !== p) }) ? ' The bank may want some of its loan back.' : ' New planes always cost more.')}</small></button>
     <h2 class="sub">From the factory, if you like</h2>
     <button class="opt" id="more">${priceTag(sim.drawnPrice(design.d))}Order another like it<small>It shares parts and training with this one.</small></button>
     <div class="row"><button id="back">Airline</button><button id="all">All planes</button></div>`,
@@ -64,7 +71,7 @@ export function showPlane(id, list = () => showFleet()) {
     showPlane(id, list);
   });
   onTap('#look', () => showInspect(p));
-  onTap('#crack', () => showKnownCrack(p));
+  onTap('[data-crack]', (b) => showKnownCrack(p, b.dataset.crack));
   onTap('#haul', () => showOverhaul(p, () => showPlane(id, list)));
   onTap('#more', () => showBuild({ again: design }));
   onTap('#sell', () => {
@@ -95,13 +102,21 @@ export const months = (share) => {
   return n === 1 ? 'a month' : `${n} months`;
 };
 
+// A warning for a button that would cost you a contract
+export const breaksWords = (deals) =>
+  deals.length ? ` It breaks your contract with ${deals.map((o) => sim.KINDS[o.kind].who.toLowerCase()).join(' and ')}.` : '';
+
+// A warning for selling the last one, when that wouldn't buy another
+export const lastWords = (p) =>
+  sim.lastHope(app.game, p, app.design) ? " It's your last plane and this won't pay for a new one, so your airline ends here." : '';
+
 // The two best other places for this plane, by what the whole airline would gain
 function couldGo(p) {
   const { game } = app;
   return sim
     .openPlaces(game)
     .filter((r) => r.id !== p.route && sim.fit(p.d, r).ok)
-    .map((r) => ({ r, years: sim.yearsLeft(game, p, r), gain: sim.moveGain(game, p, r.id) }))
+    .map((r) => ({ r, years: sim.yearsLeft(game, p, r), gain: sim.moveGain(game, p, r.id), lost: sim.breaks(game, p, { route: r.id }) }))
     .sort((a, b) => b.gain - a.gain)
     .slice(0, 2);
 }

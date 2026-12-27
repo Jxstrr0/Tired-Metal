@@ -5,6 +5,7 @@ export * from './bank.js';
 export * from './calendar.js';
 export * from './books.js';
 export * from './career.js';
+export * from './cheapest.js';
 export * from './contracts.js';
 export * from './design.js';
 export * from './desk.js';

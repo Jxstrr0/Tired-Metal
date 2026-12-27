@@ -152,6 +152,7 @@ function knock(hit) {
 function found(ids) {
   const cards = ids.map((id) => [id, [p, ...sim.markFound(app.game, p, id)]]);
   hits += ids.length;
+  save(); // a find stays found
   showMarks();
   const next = () => {
     say('');

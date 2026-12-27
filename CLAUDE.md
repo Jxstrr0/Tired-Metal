@@ -41,6 +41,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `sim/manage.js` | who flies where, how hard, standby planes, hangars, the year's forecast | airline management |
 | `sim/books.js`, `sim/spent.js` | what each plane and the whole airline earn and cost in a year; what you spent on top of flying, this year and last | airline management |
 | `screens/fleet.js`, `screens/bank.js` | every plane on one list, lined up by route, earnings, costs or wear; where the money goes | airline management |
+| `sim/cheapest.js` | the cheapest plane you could still build. No planes and less than that, bank credit included, is going broke: `broke()` in `sim/bank.js` (Kelbo, 26 December 2026) | airline management |
 | `sim/bank.js`, `sim/contracts.js` | the loan; jobs people pay for, each one a design brief | airline management |
 | `sim/overhaul.js`, `screens/overhaul.js` | one visit to the hangar for a plane you own: new metal, new parts, or both | airline management |
 | `sim/shelf.js`, `screens/factory.js` | every design you've built; the factory, one design's page, and the switch between the two sides | plane engineering |
@@ -152,7 +153,9 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
   design, with a default, and it's saved by itself.
 - `startOver()` and `restore()` put the airline they replace aside under `tired-metal-1-replaced`, and Saves can bring it back.
 - The Saves screen makes a backup code (`site/backup.js`, starts `TM1:`) and keeps an online backup if the player turns it on
-  (`site/online.js`). Reading a code checks its shape strictly: anyone can write one, so nothing in it is ever run or shown raw.
+  (`site/online.js`). Two devices can share a cloud code, so it looks before each send and knows its own copies by their check letters
+  (`online.ours`). Another device's copy is never replaced without asking: it sets `online.other`, and Saves asks which to keep. Reading a code checks its shape strictly: anyone can write one, so nothing in it is ever run or shown raw.
+  The service only answers 30 looks in ten minutes, so timed sends are 25 s apart or more; a tap or leaving the page sends at once.
 - Every key this game stores starts with `tired-metal-`. Never clear anything outside that.
 - Never rename the save key, and never delete a default: old airlines need them.
 

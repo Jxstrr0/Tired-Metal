@@ -11,6 +11,7 @@ import { changePicture } from '../play/portrait.js';
 import { goToStrip, setPlaneSoon, strip } from '../play/stage.js';
 import { save } from '../save.js';
 import { showBuild } from './build.js';
+import { showEnd } from './end.js';
 import { catchOf, findFixes, knownChecks } from './lesson.js';
 import { app } from '../state.js';
 import { checkBar, follow, slider } from '../ui/stripes.js';
@@ -44,7 +45,7 @@ const parts = (slot) => ({
     sim
       .choices(app.game, slot)
       .filter((to) => !sim.blocked(app.game, { ...app.design, [slot]: to }))
-      .filter((to) => slot !== 'engine' || !outgrown(to))
+      .filter((to) => slot !== 'engine' || !sim.outgrown(app.game, to, app.design.engine))
       .map((to) => {
         const t = sim.TECH.find((t) => t.gives?.includes(`${slot}:${to}`)),
           part = sim.SLOTS[slot][to];
@@ -71,14 +72,6 @@ const SHORT = {
   lithium: 'Lithium',
   bonded: 'Bonded',
 };
-// Rivals have moved on from this engine, and you own a newer one of the same kind
-function outgrown(id) {
-  const old = sim.ENGINES[id],
-    own = sim.choices(app.game, 'engine').map((k) => sim.ENGINES[k]);
-  return (
-    id !== app.design.engine && old.until < app.game.year && own.some((e) => e.kind === old.kind && e.gen > old.gen)
-  );
-}
 const NOT = { flaps: 'Plain flaps', radar: 'No radar', sensors: 'No sensors' };
 const BASICS = {
   piston: 'Cheap to buy. Slow, thirsty and often being fixed.',
@@ -130,7 +123,7 @@ export const routeStatus = (d, r) => {
 // How to read each check out. `big` gets the check and its number or range as text; `small` says what the place asks.
 const g1 = (v) => v.toFixed(1);
 const GAUGES = {
-  tires: { big: () => 'Wrong tires', small: () => 'for gravel' },
+  tires: { big: (c) => (c.gulps ? 'Engines' : 'Wrong tires'), small: (c) => (c.gulps ? 'swallow gravel' : 'for gravel') },
   runway: { say: whole, big: (c, v) => `${v} m`, small: (c) => `to lift off, of ${whole(c.limit)}` },
   stop: { say: whole, big: (c, v) => `${v} m`, small: (c) => `to stop on ice, of ${whole(c.limit)}` },
   range: {
@@ -253,6 +246,7 @@ const aboutChoice = (choices) =>
 
 export function showBench(msg) {
   tune();
+  if (sim.noWayBack(app.game, app.design)) return showEnd(true);
   if (app.mode !== 'bench' || !app.plane) {
     app.mode = 'bench';
     leaveHangar();
@@ -264,6 +258,7 @@ export function showBench(msg) {
     choices = choicesFor(app.part),
     pickRow = (c) =>
       `<div class="picks${c.options.length > 4 ? ' many' : ''}">${c.options.map((o, i) => `<button data-f="${c.field}" data-i="${i}" class="${app.design[c.field] === o.to ? 'on' : ''}">${o.name}</button>`).join('')}</div>`;
+  const down = app.view === 'bench' ? sheet.scrollTop : 0; // a choice repaints the screen, so stay where you were
   show(
     'bench',
     `${msg ? `<p class="note">${msg}</p>` : ''}<div class="tabs">${places()
@@ -280,6 +275,7 @@ export function showBench(msg) {
   );
   repaint();
   $('.tabs .on')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  sheet.scrollTop = down;
   let last = app.design[app.part];
   const change = (field, v) => {
     const d = { ...app.design, [field]: v };
@@ -358,7 +354,7 @@ export const lastDesign = () => sim.shelf(app.game)[0]?.d || app.design;
 // `brief` is what a customer wants from it, if one does. `at` is the place to design for, or else where that plane flies.
 // `from` is the design to start from, or else your newest.
 export function redesign(msg, brief = null, at = brief?.place ?? app.game.planes.at(-1)?.route, from = lastDesign()) {
-  const d = { ...sim.newest(app.game, from), brace: 0 };
+  const d = sim.newest(app.game, from);
   // an overhaul can leave odd numbers, so bring them back inside the sliders
   for (const [k, [min, max]] of Object.entries(sim.limits(app.game, d))) d[k] = clamp(d[k], min, max);
   app.game.home = sim.familyOf(app.game, from)?.id ?? null;

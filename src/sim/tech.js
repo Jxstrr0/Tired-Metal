@@ -9,6 +9,8 @@ import { age } from './economy.js';
 import { START_YEAR } from './eras.js';
 import { sendToShop, shop } from './manage.js';
 import { BASIC, engineOf, ENGINES, SLOTS, WINGS } from './parts.js';
+import { fit } from './fit.js';
+import { place } from './places.js';
 import { trueTo } from './project.js';
 import { NEW_TECH, PARTS, spend } from './spent.js';
 
@@ -345,6 +347,13 @@ export function choices(game, slot) {
     .map((g) => g.slice(slot.length + 1));
   return [...FREE[slot], ...own.map((v) => (['flaps', 'radar', 'sensors'].includes(slot) ? +v : v))];
 }
+// Rivals have moved on from this engine, and you own a newer one of the same kind. It isn't offered any more, unless it's the one on (`now`).
+// With no planes left every engine is offered: the oldest may be all you can pay for, and one tap mustn't take it away (sim/cheapest.js).
+export function outgrown(game, id, now) {
+  if (!game.planes.length) return false;
+  const old = ENGINES[id];
+  return id !== now && old.until < game.year && choices(game, 'engine').some((k) => ENGINES[k].kind === old.kind && ENGINES[k].gen > old.gen);
+}
 // Why a design can't be built yet, or '' if it can
 export function blocked(game, d) {
   for (const slot in FREE)
@@ -420,8 +429,14 @@ export const refits = (game, d, price = stats(d).price) =>
 export function doRefit(game, planes, slot, to) {
   for (const p of planes) {
     const f = refit(game, p.d, slot, to, stats(p.d).price);
-    if (f.ok && game.cash >= f.cost * shop(game).k) fitPart(game, p, { slot, ...f });
+    if (!f.ok || game.cash < f.cost * shop(game).k) continue;
+    fitPart(game, p, { slot, ...f });
+    parkIfStuck(p);
   }
+}
+// New parts can leave it unable to fly its route any more. Then it's parked, so "Needs you" says so.
+export function parkIfStuck(p) {
+  if (p.route && !fit(p.d, place(p.route)).ok) p.route = null;
 }
 // One part on one plane. `f` is what refit() said about it, with its slot.
 export function fitPart(game, p, f, k) {
@@ -436,5 +451,5 @@ export function newest(game, d) {
       (id) => ENGINES[id].kind === mine.kind && !ENGINES[id].reach && ENGINES[id].gen > mine.gen,
     );
   const deck = (d.deck ?? BASIC.deck) === 'dials' && has(game, 'glass') ? 'glass' : d.deck;
-  return { ...d, deck, engine: better.sort((a, b) => ENGINES[b].gen - ENGINES[a].gen)[0] || d.engine };
+  return { ...d, brace: 0, grown: 0, deck, engine: better.sort((a, b) => ENGINES[b].gen - ENGINES[a].gen)[0] || d.engine };
 }

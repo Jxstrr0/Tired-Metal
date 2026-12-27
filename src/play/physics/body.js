@@ -143,7 +143,8 @@ export class Body {
     this.w.multiplyScalar(1 - Math.min(1, dt * 2.5)); // soft ground
     const quiet = this.v.lengthSq() < 0.5 && this.w.lengthSq() < 0.12;
     this.rest = quiet ? this.rest + dt : 0;
-    if (this.rest > 0.35) this.still = true;
+    this.down = (this.down || 0) + dt;
+    if (this.rest > 0.35 || this.down > 20) this.still = true; // a piece that creeps for ever would keep the view awake
   }
 
   // The farthest any of it gets from its middle

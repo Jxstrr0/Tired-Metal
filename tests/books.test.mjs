@@ -30,6 +30,7 @@ test('the planes add up to the routes, and every cost to what is left', () => {
   // the same sum as the money that really comes in, before any storm
   const over = sim.overheads(game, sim.forecast(game));
   near(sim.expected(game), sim.routeProfit(game) - over.office - over.parked - over.types - sim.interest(game) + 0.8 - 1 + sim.grant(sim.forecast(game)), 'the year ahead');
+  near(sim.yearAhead(game).help, sim.grant(sim.forecast(game)), 'the grant, for the Money screen');
 });
 test('moving a plane says what the whole airline gains, even when it was covering for another', () => {
   const game = airline([plane('river', { out: 0.5 }), plane(null, { standby: true })]),
@@ -47,8 +48,8 @@ test('money spent is written down for this year and the last', () => {
   sim.buy(game, GOOD, 1, 1);
   const had = game.cash;
   sim.sendToShop(game, game.planes[0], 1, 0.1);
-  sim.openPlace(game, sim.place('money'));
-  near(had - game.cash, 1 + sim.place('money').setup, 'the cash');
+  sim.openPlace(game, sim.place('ridge'));
+  near(had - game.cash, 1 + sim.place('ridge').setup, 'the cash');
   assert.deepEqual(sim.spentIn(game, 1988).map((l) => l.what).sort(), [sim.FIXING, sim.GROUND, sim.BUYING].sort());
   game.year = 1990;
   sim.spend(game, sim.FIXING, 1);

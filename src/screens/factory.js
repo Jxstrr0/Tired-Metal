@@ -6,6 +6,7 @@ import { save } from '../save.js';
 import { showAirline } from './airline.js';
 import { redesign, showBench } from './bench.js';
 import { names, showBuild } from './build.js';
+import { showEnd } from './end.js';
 import { showFleet } from './fleet.js';
 import { showOrder } from './order.js';
 import { showPlane } from './plane.js';
@@ -29,6 +30,7 @@ export const bindSides = () => onTap('[data-side]:not(.on)', (b) => (b.dataset.s
 
 // ---- the factory ----
 export function showFactory() {
+  if (sim.noWayBack(app.game, app.design)) return showEnd(true);
   const { game } = app,
     orders = sim.orderLines(game),
     shelf = sim.shelf(game),

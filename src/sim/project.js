@@ -5,7 +5,7 @@
 // whole family, so a new version is cheap and safe, and a clean sheet is dear and full of surprises.
 //
 //   family = { id, luck, base, first, last, off: { heavy, strong, thirst: { [engine]: k } }, know }
-//     base    the design you first tested or built. Later versions are measured against it.
+//     base    the design you first tested or built. Versions are measured against the first built, or this until then.
 //     first   the first one built, and last, the newest built       luck   decides how it turns out
 //     know    the same shape as off, but each is [low, high]: what you know so far
 //   design.fam is the family's id, and design.off is the truth that stats() reads.
@@ -71,7 +71,7 @@ export const familyOf = (S, d) => S.projects?.find((f) => f.id === d.fam);
 // Is this still the same plane, or a new one? Returns the reason it's new, or '' if it isn't.
 // Always measured from where the family started, so a plane can't creep into something else.
 export function whyNew(f, d) {
-  const a = f?.base;
+  const a = f?.first || f?.base; // once one is built, it's measured from that one, so it's always in its own family
   if (!a) return '';
   const give = f.first ? 1 : 2; // nothing's been built yet, so there's more room to change your mind
   const off = (k, most) => Math.abs(Math.log(d[k] / a[k])) > Math.log(most) * give;
@@ -87,14 +87,24 @@ export function whyNew(f, d) {
 
 // Put a design in the right family and give it that family's true numbers. Call it after every change.
 // home is the family you started redesigning from. Drag too far from it and you're on a clean sheet.
-// There's one clean sheet at a time, S.sheet, until you build it.
+// There's one clean sheet at a time, S.sheet, until you build it. The last one you tested is kept too (S.tested),
+// so looking at another part and back doesn't throw its results away.
 export function joinFamily(S, d, home) {
   S.projects ||= [];
-  const sheet = S.projects.find((f) => f.id === S.sheet);
-  let f = [home, sheet].find((f) => f && !whyNew(f, d));
+  const sheet = S.projects.find((f) => f.id === S.sheet),
+    tested = S.projects.find((f) => f.id === S.tested && !f.first);
+  // an untested sheet takes any design, so the tested ones are asked first
+  let f = [home, sheet?.base && sheet, tested, sheet].find((f) => f && !whyNew(f, d));
   if (!f) {
     f = newFamily(S, d);
-    S.projects = [...S.projects.filter((x) => x !== sheet), f];
+    const drop = sheet?.base ? tested : sheet; // a tested sheet is set aside, in place of the one set aside before
+    if (sheet?.base) S.tested = sheet.id;
+    S.projects = [...S.projects.filter((x) => x !== drop), f];
+    S.sheet = f.id;
+  } else if (f === tested && f !== sheet) {
+    // back to the one you tested: it's the clean sheet again
+    if (sheet && !sheet.base) S.projects = S.projects.filter((x) => x !== sheet);
+    S.tested = sheet?.base ? sheet.id : null;
     S.sheet = f.id;
   }
   return trueTo(S, { ...d, fam: f.id, sized: f.first?.seats || d.seats });
@@ -107,15 +117,18 @@ export function trueTo(S, d) {
   return { ...d, off: { heavy: f.off.heavy, strong: f.off.strong, thirst: f.off.thirst[engineId(d)] } };
 }
 
+// A plane from a clean sheet, engineering and all. The drawings for a small one cost far less.
+const fullSheet = (price) => 0.5 + 0.22 * price;
+export const newSheet = (price) => price + Math.min(fullSheet(price), 0.03 * price ** 2);
 // What it costs to engineer this version, on top of building the planes, in $M
 export function engineering(S, d) {
   const f = familyOf(S, d),
     price = stats({ ...d, off: undefined }).price,
     a = f?.last;
   if (!S.projects?.some((f) => f.first)) return 0; // your savings already paid for the first one
-  const sheet = 0.5 + 0.22 * price, // a clean sheet
-    small = Math.min(1, (0.03 * price ** 2) / sheet); // a small plane is quick to draw: this is 1 from about $9M a plane
-  if (!a) return sheet * small;
+  const sheet = newSheet(price) - price,
+    small = sheet / fullSheet(price); // a small plane is quick to draw: this is 1 from about $9M a plane
+  if (!a) return sheet;
   const moved = (k, w) => Math.abs(d[k] / a[k] - 1) * w,
     other = (k, w) => ((d[k] || '') === (a[k] || '') ? 0 : w);
   const work =
@@ -134,6 +147,13 @@ export function engineering(S, d) {
     (!!d.fat === !!a.fat ? 0 : 0.02);
   return work ? 0.05 + price * Math.min(0.2, work) * small : 0;
 }
+// What changing `from` into `to` would cost to engineer if that's a clean sheet, or 0 if it's still the same plane.
+// Tried on a copy, so asking changes nothing.
+export function newSheetCost(S, from, to) {
+  const copy = structuredClone({ ...S, projects: S.projects || [] }),
+    next = joinFamily(copy, to, familyOf(copy, from));
+  return next.fam === from.fam ? 0 : engineering(copy, next);
+}
 // What a wrecked test plane costs, in $M. Nothing while you own no planes, or crashing could use up all the money before
 // there's any way to earn more.
 export const testCost = (S, d) => (S.planes.length ? Math.max(0.2, stats(d).price * 0.04) : 0);
@@ -145,6 +165,7 @@ export function built(S, d) {
   f.base ||= bare(d);
   f.last = bare(d);
   if (S.sheet === f.id) S.sheet = null;
+  if (S.tested === f.id) S.tested = null;
 }
 const bare = ({ off, ...d }) => ({ ...d });
 

@@ -4,6 +4,7 @@ import * as sound from '../sound.js';
 import { goToMap } from '../play/fleet.js';
 import { save } from '../save.js';
 import { showAirline } from './airline.js';
+import { breaksWords, lastWords } from './plane.js';
 import { showFleet } from './fleet.js';
 import { app } from '../state.js';
 import { $, onTap, paintHud, show } from '../ui/sheet.js';
@@ -15,7 +16,7 @@ export function showBank() {
   const game = app.game,
     need = sim.short(game),
     // the least useful plane goes first when you have to sell
-    sell = need && [...game.planes].sort((a, b) => usefulness(a) - usefulness(b))[0],
+    sell = need && [...game.planes].sort((a, b) => usefulness(b) - usefulness(a))[0],
     most = Math.max(game.loan, sim.loanLimit(game)),
     least = Math.max(0, game.loan - Math.max(0, game.cash)),
     hint = sim.outlook(game),
@@ -23,7 +24,7 @@ export function showBank() {
   show(
     'bank',
     `<h1>${need ? `You're ${tiny(need) ? 'just a little' : money(need)} short` : 'Money'}</h1>
-    ${sell ? `<button class="opt go" id="sell">Sell ${sim.planeName(sell)}${sell.route ? ` at ${sim.routeOf(sell).name}` : ''}<small>${money(sim.saleValue(game, sell))}. Your planes can't take off until the bills are paid.</small></button>` : ''}
+    ${sell ? `<button class="opt go" id="sell">Sell ${sim.planeName(sell)}${sell.route ? ` at ${sim.routeOf(sell).name}` : ''}<small>${money(sim.saleValue(game, sell))}.${breaksWords(sim.breaks(game, sell, null))}${lastWords(sell)} Your planes can't take off until the bills are paid.</small></button>` : ''}
     ${need ? '' : whereItGoes(plan) + extras(game) + '<h2 class="sub">The bank</h2>'}
     ${hint ? `<p><b>${hint}</b></p>` : ''}
     <p>The bank lends against your planes, and worn metal counts for less. It charges ${Math.round(sim.rate(game) * 100)}% a year${trend(game)}.</p>
@@ -124,10 +125,17 @@ function fuelDeal(game) {
     return `<p>Your fuel price is fixed until ${game.lock.until}. ${Math.abs(saved) < 0.05 ? "It's about what others pay" : saved > 0 ? `It saves you ${money(saved)} this year` : `Without it you'd pay ${money(-saved)} less this year`}.</p>`;
   }
   const lock = sim.lockOffer(game);
-  return `<button class="opt" id="lock">Buy three years of fuel ahead<small>${money(sim.fuelBill({ ...game, lock }))} this year, not ${money(free)}. The price stays put until ${lock.until}, whatever happens.</small></button>`;
+  const years = lock.until - game.year;
+  return `<button class="opt" id="lock">${years === 1 ? "Fix this year's fuel price" : `Buy ${years === 2 ? 'two' : 'three'} years of fuel ahead`}<small>${money(sim.fuelBill({ ...game, lock }))} this year, not ${money(free)}. The price stays put until ${lock.until}, whatever happens.</small></button>`;
 }
 const trend = (game) => {
   const ahead = sim.loanRate(game.year) - sim.loanRate(game.year - 2);
   return Math.abs(ahead) < 0.012 ? '' : ahead > 0 ? ', and rates are climbing' : ', and rates are coming down';
 };
-const usefulness = (p) => (p.route ? (sim.placeValue(app.game, p, p.route)?.adds ?? 0) : -1);
+// What the year gains by selling it (usually a loss). A contract that hasn't started isn't in the year yet, so count it here.
+const usefulness = (p) =>
+  sim.changeBy(app.game, p, null) -
+  sim
+    .breaks(app.game, p, null)
+    .filter((o) => o.from > app.game.year)
+    .reduce((a, o) => a + o.pay + o.fine, 0);

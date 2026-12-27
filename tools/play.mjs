@@ -568,9 +568,12 @@ async function rivals(see, cash) {
   await see('#rival', 'rival');
   await picture('rival');
   if (await page.locator('#flat').count()) await see('#flat', 'rival');
-  await see('#fast', 'bench');
-  await picture('beat-them');
-  await tradeIn(see);
+  // only there if something you own could beat its planes
+  if (await page.locator('#fast').count()) {
+    await see('#fast', 'bench');
+    await picture('beat-them');
+    await tradeIn(see);
+  }
   await page.evaluate(() => TM.home());
   await run(0.1);
   await page.evaluate(() => TM.order('o'));

@@ -35,10 +35,11 @@ const GO = {
 
 export function showAirline() {
   const game = app.game;
-  if (sim.broke(game)) return showEnd(true);
+  if (sim.broke(game, app.design)) return showEnd(true);
   if (game.year > sim.END_YEAR) return showEnd();
   if (app.mode !== 'map') goToMap(); // out of the factory, if that's where you were
   else showPlaces();
+  save(); // before any card: the flight that landed is kept, even if the game is closed on the card
   if (showNextCard()) return;
 
   const needs = sim.desk(game);

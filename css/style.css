@@ -611,7 +611,7 @@ input[type='range'] {
   height: 100%;
   margin: 0;
   background: none;
-  touch-action: pan-x;
+  touch-action: pan-y; /* up and down scrolls the sheet; sideways moves the slider (ui/gestures.js) */
   cursor: grab;
 }
 /* The thumb is there but can't be seen: the plane is drawn on top of it */
@@ -845,6 +845,10 @@ p b.bad {
   font-weight: 500;
   line-height: 1.25;
   z-index: 4;
+}
+body:has(#big:not(:empty)) #notice[data-calm], /* the big words in a flight go in the same place */
+#notice[hidden] {
+  display: none;
 }
 #notice button {
   flex: none;

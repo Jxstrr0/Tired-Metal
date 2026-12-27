@@ -18,7 +18,8 @@ let allowed = true; // the Music choice in Settings
 let now = null; // what's playing: { name, sound, source, gain, level, clock, start }
 let loading = ''; // what's on its way
 let next = { name: '', since: 0 }; // what suits where you are, and since when
-let tries = 0;
+let tries = 0,
+  again = 0; // not before this, after a piece didn't arrive
 const left = {}; // where each piece was when it stopped, in seconds, to carry on from there
 
 const INDOORS = ['start', 'hangar', 'bench', ''],
@@ -30,8 +31,13 @@ function suits() {
   return flying() ? now?.name : 'hangar'; // a flight keeps what's on
 }
 
+// Asking afresh: the switch, or coming back to the game
+const retry = () => (tries = again = 0);
+document.addEventListener('visibilitychange', retry);
+
 export function setMusic(v) {
   allowed = v;
+  retry();
   listen();
 }
 
@@ -46,7 +52,7 @@ function listen() {
   const name = suits();
   if (name !== next.name) next = { name, since: performance.now() };
   const settled = !now || performance.now() - next.since > SETTLE * 1000;
-  if (name && name !== now?.name && settled && !loading && tries < 3) change(name);
+  if (name && name !== now?.name && settled && !loading && tries < 3 && performance.now() >= again) change(name);
 }
 
 async function change(name) {
@@ -59,7 +65,7 @@ async function change(name) {
     if (allowed && ready() && suits() === name) play(name, sound); // if not, listen() asks again
     tries = 0;
   } catch {
-    tries++; // no signal, most likely. Three times, then this visit goes without
+    again = performance.now() + (tries++ ? 15000 : 5000); // no signal, most likely. Three goes, with a wait between
   }
   loading = '';
 }
@@ -88,7 +94,10 @@ function stop(slow = 0) {
   if (slow && clock === ac) {
     gain.gain.setTargetAtTime(0, t, slow / 4);
     source.stop(t + slow);
-  } else source.disconnect();
+  } else {
+    source.stop(); // a looped piece never ends by itself, and is kept in memory until it does
+    source.disconnect();
+  }
   now = null;
 }
 

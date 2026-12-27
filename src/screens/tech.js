@@ -145,7 +145,7 @@ export function showNews(game) {
     canLock = hint.startsWith('Oil') && !(game.lock?.until > game.year);
   show(
     'news',
-    `<h1>${game.year}: ${news[0]?.title || 'word going around'}</h1>${news.map((n, i) => `<p>${i ? `<b>${n.title}.</b> ` : ''}${n.text}</p>`).join('')}${hint ? `<p>${hint}${canLock ? ' The Money screen can fix your fuel price for three years, if you like.' : ''}</p>` : ''}${inShop.length ? `<p class="aside">New in the shop, whenever you want it: ${inShop.join(', ')}.</p>` : ''}<div class="row"><button class="go" id="a">On with ${game.year}</button></div>`,
+    `<h1>${game.year}: ${news[0]?.title || 'word going around'}</h1>${news.map((n, i) => `<p>${i ? `<b>${n.title}.</b> ` : ''}${n.text}</p>`).join('')}${hint ? `<p>${hint}${canLock ? ' The Money screen can fix your fuel price for a while, if you like.' : ''}</p>` : ''}${inShop.length ? `<p class="aside">New in the shop, whenever you want it: ${inShop.join(', ')}.</p>` : ''}<div class="row"><button class="go" id="a">On with ${game.year}</button></div>`,
   );
   onTap('#a', () => {
     game.seen[id] = 1;

@@ -15,6 +15,7 @@ const UNTOUCHED = ['start', 'intro', 'air', 'bench', 'news', 'crack']; // the sc
 let last = ''; // the last thing saved, without its time
 let openedAt = 0; // when the save we opened with was made
 let keptYear = 0; // the year of the save in this browser, if it's a good one
+let seen = null; // the save in this browser as this tab last read or wrote it
 
 const watchers = []; // told about every save, with its text: the site's cloud backup and Passport (src/site/)
 export const onSave = (fn) => watchers.push(fn);
@@ -30,6 +31,7 @@ function read(key) {
 function write(key, text) {
   try {
     localStorage.setItem(key, text);
+    if (key === KEY) seen = text;
     return true;
   } catch {
     return false;
@@ -39,7 +41,7 @@ function write(key, text) {
 // ---- packing and unpacking ----
 function pack() {
   const { game, design, tries, stormSeen, route, brief, view } = app;
-  const screen = !game.planes.length || DESIGNING.includes(view) ? 'bench' : 'air';
+  const screen = (!game.mk && !game.planes.length) || DESIGNING.includes(view) ? 'bench' : 'air'; // mk: it has built something
   return { game, design, tries, stormSeen, route, brief, screen, best: +read(KEY + '-best') || 0 };
 }
 
@@ -62,7 +64,7 @@ export function unpack(text) {
     const numbers = [game.cash, game.year, stats(design).price, ...forecast(game).map((t) => t.profit)];
     if (!numbers.every(Number.isFinite)) return null;
     const screen = old.screen || (game.planes.length ? 'air' : old.tries ? 'bench' : '');
-    return { ...old, game, design, screen: screen === 'air' && !game.planes.length ? 'bench' : screen };
+    return { ...old, game, design, screen: screen === 'air' && !game.planes.length && !game.mk ? 'bench' : screen };
   } catch {
     return null;
   }
@@ -74,6 +76,7 @@ function open(save) {
   app.tries = save.tries || 0;
   app.stormSeen = !!save.stormSeen;
   app.brief = save.brief || null;
+  app.report = null; // the last flight's, which belonged to the airline before this one
   if (place(save.route)) app.route = save.route;
   if (save.best > (+read(KEY + '-best') || 0)) write(KEY + '-best', save.best);
   openedAt = save.at || 0;
@@ -83,10 +86,18 @@ function open(save) {
 }
 
 // ---- saving ----
+// Has the game been played in another tab since this one last looked? Then this one is behind.
+function behind() {
+  const there = read(KEY);
+  return there !== null && there !== seen;
+}
+
 export function save() {
   const now = pack(),
     text = JSON.stringify(now);
   if (text === last) return;
+  if (behind())
+    return offer('This airline was played in another tab, so nothing here is saved.', 'Reload', () => location.reload());
   if (keptYear && keptYear !== app.game.year) write(KEY + '-before', read(KEY)); // last year's, just in case
   keptYear = app.game.year;
   last = text;
@@ -105,8 +116,13 @@ const REPLACED = KEY + '-replaced';
 // Has it bought a plane yet? Before that there's nothing to lose.
 export const underway = (game) => game.planes.length > 0 || game.log.length > 0;
 
-// Keep this airline beside the next one, so changing your mind is free.
-const putAside = () => underway(app.game) && write(REPLACED, savedText());
+// Keep this airline beside the next one, so changing your mind is free. If another tab has played on, keep that one.
+const putAside = () => {
+  const newer = behind() && unpack(read(KEY));
+  seen = read(KEY); // whatever comes next replaces it on purpose
+  if (newer) return underway(newer.game) && write(REPLACED, seen);
+  return underway(app.game) && write(REPLACED, savedText());
+};
 
 // The airline that was put aside: { text, game, at }, or null.
 export function setAside() {
@@ -122,7 +138,7 @@ export function startOver() {
   app.game.seed = app.game.era = 1 + Math.floor(Math.random() * 1e6);
   app.design = { ...FIRST_DESIGN };
   app.route = ROUTES[0].id;
-  app.brief = null;
+  app.brief = app.report = null;
   app.stormSeen = false;
   app.tries = 1; // they've seen the first plane hit the trees
   app.part = 'span';
@@ -153,7 +169,7 @@ document.addEventListener('visibilitychange', () => {
 // Opens the saved game. Returns the screen to go to: 'air', 'bench', or '' if there's nothing saved.
 // `restart` is called if a newer save turns up in your Claude account later on.
 export async function load(restart) {
-  const kept = read(KEY);
+  const kept = (seen = read(KEY));
   let mine = unpack(kept);
   if (kept && !mine) {
     write(KEY + '-broken', kept); // keep it, so it can be fixed

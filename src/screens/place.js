@@ -6,7 +6,7 @@ import { save } from '../save.js';
 import { showAirline, signed } from './airline.js';
 import { redesign, routeStatus } from './bench.js';
 import { planeRow } from './fleet.js';
-import { showPlane } from './plane.js';
+import { breaksWords, showPlane } from './plane.js';
 import { rivalButton, showRival } from './rival.js';
 import { app } from '../state.js';
 import { wearWords } from '../ui/stripes.js';
@@ -22,6 +22,7 @@ export function showPlace(id) {
     here = books.map((b) => b.p),
     deals = game.deals.filter((o) => o.place === id),
     sends = open ? couldSend(id) : [],
+    later = !open && !sim.canOpen(game, r), // its year hasn't come
     start = here.length ? {} : sim.startAt(game, r);
 
   showPlaces(id);
@@ -41,10 +42,10 @@ export function showPlace(id) {
     ${rivalButton(t)}
     ${here.length ? paces(id, here) : ''}
     ${books.map((b) => planeRow(b, { words: sim.hasKnownCrack(b.p) ? wearWords([b.p]) : `Cracks in ${yearsText(sim.yearsLeft(game, b.p))}` })).join('')}
-    ${open ? '' : `${start.p ? '' : `<p class="lead">${whyNot(r, start.cost)}</p>`}<button class="opt ${start.p ? 'go' : ''}" id="open" ${game.cash < r.setup ? 'disabled' : ''}>Open it<small>${money(r.setup)} for a counter, fuel and a crew. It stays open for good.</small></button>`}
-    ${sends.length ? `<h2 class="sub">Send a plane</h2>${sends.map((s) => `<button class="opt" data-send="${s.p.id}">${sim.planeName(s.p)}, ${s.p.route ? `from ${sim.routeOf(s.p).name}` : 'parked'}<small>${signed(s.gain)} a year in all. Cracks in ${yearsText(s.years)} there.</small></button>`).join('')}` : ''}
+    ${open ? '' : later ? `<p class="lead">You can't fly here until ${r.opens}.</p>` : `${start.p ? '' : `<p class="lead">${whyNot(r, start.cost)}</p>`}<button class="opt ${start.p ? 'go' : ''}" id="open" ${game.cash < r.setup ? 'disabled' : ''}>Open it<small>${money(r.setup)} for a counter, fuel and a crew. It stays open for good.</small></button>`}
+    ${sends.length ? `<h2 class="sub">Send a plane</h2>${sends.map((s) => `<button class="opt" data-send="${s.p.id}">${sim.planeName(s.p)}, ${s.p.route ? `from ${sim.routeOf(s.p).name}` : 'parked'}<small>${signed(s.gain)} a year in all. Cracks in ${yearsText(s.years)} there.${breaksWords(s.lost)}</small></button>`).join('')}` : ''}
     ${open && !here.length && !sends.length ? `<p class="lead">${whyNot(r, start.cost)}</p>` : ''}
-    <div class="row"><button id="back">Back</button><button class="${here.length || sends.length || start.p ? '' : 'go'}" id="des">Design for here</button></div>`,
+    <div class="row"><button id="back">Back</button><button class="${here.length || sends.length || start.p || later ? '' : 'go'}" id="des">Design for here</button></div>`,
   );
   onTap('#rival', () => showRival(id));
   onTap('[data-pace]', (b) => {
@@ -102,7 +103,7 @@ function couldSend(id) {
   const game = app.game;
   return game.planes
     .filter((p) => p.route !== id && sim.fit(p.d, sim.place(id)).ok)
-    .map((p) => ({ p, years: sim.yearsLeft(game, p, sim.place(id)), gain: sim.moveGain(game, p, id) }))
+    .map((p) => ({ p, years: sim.yearsLeft(game, p, sim.place(id)), gain: sim.moveGain(game, p, id), lost: sim.breaks(game, p, { route: id }) }))
     .sort((a, b) => b.gain - a.gain)
     .slice(0, 3);
 }

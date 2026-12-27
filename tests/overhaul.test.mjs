@@ -44,6 +44,16 @@ test('new metal is only for the plane you picked', () => {
   assert.ok(game.planes.every((p) => p.d.engine === 'q90'));
 });
 
+test('parts that ground a plane say where, and leave it parked', () => {
+  const game = airline(2);
+  Object.assign(game, { year: 2022, tech: sim.TECH.map((t) => t.id) });
+  for (const p of game.planes) p.d = { ...p.d, engine: 'q90' };
+  const f = sim.refits(game, game.planes[0].d).find((f) => !sim.fit(f.d, sim.place('gravel')).ok);
+  assert.deepEqual(sim.overhaulBill(game, game.planes, { parts: [f] }).lost, ['Gravel Lake']);
+  sim.overhaul(game, game.planes, { parts: [f] });
+  assert.deepEqual(game.planes.map((p) => p.route), [null, null]);
+});
+
 test('it changes nothing if you cannot pay', () => {
   const game = { ...airline(), cash: 0.1 },
     before = JSON.stringify(game);

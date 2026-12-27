@@ -78,6 +78,21 @@ function settle() {
   sound.engine(0);
 }
 
+// Past a result card: an engine that brought down another plane on the same flight gets its scene, then everyone's home.
+function onward() {
+  const down = app.report.quits.find((q) => q.down && !q.shown);
+  if (down) return startQuit(down);
+  if (app.mode !== 'map') goToMap();
+  landed();
+}
+// After the fall flight the year's report comes first, and the new version waits on its button.
+function versionLater(change, fix) {
+  if (sim.isFall(app.game)) return change();
+  if (app.mode !== 'map') goToMap();
+  showReport({ words: fix.title, change });
+}
+const over = () => app.game.year > sim.END_YEAR; // after the last flight there's nothing left to build
+
 // The line on the airline screen between the two flights: how the year is going, and anything you didn't see happen
 export function halfway() {
   const { game, report } = app;
@@ -92,18 +107,24 @@ const flewHome = (q) => `An engine quit on the way to ${q.r.name}. The plane fle
 const IN_THE_AIR = ['wing', 'engine', 'tank'];
 
 function showBroken(e) {
-  const { list, html } = betterVersions(e.p, e.joint, e.r);
+  const { list, html } = over() ? { list: [], html: '' } : betterVersions(e.p, e.joint, e.r);
   sound.crash();
   show(
     'stormdone',
-    `<h1>${sim.JOINTS[e.joint].breaks}</h1><p>${brokenText(e)}</p><button class="go wide" id="ok">Keep going</button>${html}`,
+    `<h1>${sim.JOINTS[e.joint].breaks}</h1><p>${brokenText(e)}${alsoBroke(e)}</p><button class="go wide" id="ok">Keep going</button>${html}`,
     'map',
   );
-  onTap('#ok', landed);
-  bindVersions(e.p, list);
+  onTap('#ok', onward);
+  bindVersions(e.p, list, undefined, versionLater);
 }
 const brokenText = (e) =>
   `A crack nobody fixed gave out at ${e.r.name}. Everyone walked away. The repair costs ${money(e.bill)}, and fewer people want to fly with you.`;
+// Only one breakage gets the scene, so name any others
+const alsoBroke = (e) =>
+  app.report.ev
+    .filter((x) => x !== e)
+    .map((x) => ` ${sim.planeName(x.p)} at ${x.r.name} was broken too, for ${money(x.bill)}.`)
+    .join('');
 // All that a flight keeps from the one before: the money you had, for the counter at the top, and what time of year it is
 const counter = () => ({ cash: app.flight.cash, run: app.flight.run, seasons: app.flight.seasons });
 
@@ -130,22 +151,22 @@ function startQuit(e) {
 export function showQuitResult() {
   const e = app.flight.ev,
     d = e.p.d,
-    list = findFixes(d, e.r, 'engine');
+    list = over() ? [] : findFixes(d, e.r, 'engine');
   say('');
   show(
     'quit',
     `<h1>An engine quit on the way to ${e.r.name}</h1><p>The other one couldn't hold it up. They put it down in a field and everyone walked away. ${sim.why(d, 'engine', e.r)} The repair costs ${money(e.bill)}, and fewer people want to fly with you.</p><button class="go wide" id="ok">Keep going</button>${list.length ? `<h2 class="or">Or build a version that wouldn't</h2>${fixButtons(list.slice(0, 2))}` : ''}`,
     'over',
   );
-  const done = () => {
-    goToMap();
-    landed();
-  };
-  onTap('#ok', done);
-  bindFixes(list, () => {
-    app.game.home = d.fam ?? null;
-    app.route = e.r.id;
-  });
+  onTap('#ok', onward);
+  bindFixes(
+    list,
+    () => {
+      app.game.home = d.fam ?? null;
+      app.route = e.r.id;
+    },
+    versionLater,
+  );
 }
 
 export function startStorm(e) {
@@ -197,17 +218,15 @@ export function showStormResult() {
       ],
       failed: [sim.JOINTS[e.joint || 'wing'].breaks, brokenText(e)],
     }[e.type],
-    { list, html } = e.type === 'failed' ? betterVersions(e.p, e.joint, e.r) : { list: [], html: '' };
+    { list, html } = e.type === 'failed' && !over() ? betterVersions(e.p, e.joint, e.r) : { list: [], html: '' };
   say('');
-  show('stormdone', `<h1>${H[0]}</h1><p>${H[1]}</p><button class="go wide" id="ok">Keep going</button>${html}`, 'over');
-  bindVersions(e.p, list);
-  onTap('#ok', () => {
-    goToMap();
-    landed();
-  });
+  show('stormdone', `<h1>${H[0]}</h1><p>${H[1]}${alsoBroke(e)}</p><button class="go wide" id="ok">Keep going</button>${html}`, 'over');
+  bindVersions(e.p, list, undefined, versionLater);
+  onTap('#ok', onward);
 }
 
-export function showReport() {
+// `next`: a new version picked on the flight's result card, as { words, change }
+export function showReport(next) {
   settle();
   const r = app.report,
     y = r.year,
@@ -257,14 +276,14 @@ export function showReport() {
       .map((x) => `<p>${x}</p>`)
       .join('')}
     ${worthLine()}
-    <div class="row"><button class="go" id="nx">${app.game.year > sim.END_YEAR ? 'See how you did' : 'On to ' + app.game.year}</button><button id="re">Redesign</button></div>`,
+    <div class="row"><button class="go" id="nx">${app.game.year > sim.END_YEAR ? 'See how you did' : 'On to ' + app.game.year}</button><button id="re">${next ? next.words : 'Redesign'}</button></div>`,
   );
   if (app.game.year > sim.END_YEAR) $('#re').remove();
   track('year_flown', { year: y, planes: app.game.planes.length, places: r.routes.filter((x) => x.planes.length).length, made_money: r.net >= 0 });
   if (r.goals.length) sound.fanfare();
   else sound.tally(r.net >= 0);
   onTap('#nx', showAirline);
-  onTap('#re', () => redesign());
+  onTap('#re', () => (next ? next.change() : redesign()));
   save();
 }
 

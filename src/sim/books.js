@@ -1,6 +1,7 @@
 // Where a year's money comes from and where it goes, for the whole airline and for each plane. Every screen that says what
 // something earns or costs reads it here, so the numbers always add up to the one on the Fly button.
 import { interest } from './bank.js';
+import { FLIGHT } from './calendar.js';
 import { standing } from './contracts.js';
 import { forecast, grant, overheads, PARKED } from './manage.js';
 
@@ -30,7 +31,14 @@ export function planeBooks(game, routes = forecast(game)) {
 
 // The year as things stand, if no storm breaks anything, or `part` of one:
 //   { tickets, jobs (what contracts pay), help (the small airline grant), costs: [{ id, name, amount }] biggest first, left }
-export function yearAhead(game, part = 1, routes = forecast(game, game.year, undefined, part)) {
+export function yearAhead(game, part = 1) {
+  // a whole year is flown in two halves, and a plane can be in the shop for only the first
+  if (part === 1) {
+    const [a, b] = [game, { ...game, planes: game.planes.map((p) => ({ ...p, out: Math.max(0, (p.out || 0) - FLIGHT) })) }].map((g) => yearAhead(g, FLIGHT));
+    const costs = a.costs.map((c) => ({ ...c, amount: c.amount + b.costs.find((d) => d.id === c.id).amount })).sort((x, y) => y.amount - x.amount);
+    return { tickets: a.tickets + b.tickets, jobs: a.jobs + b.jobs, help: a.help + b.help, costs, left: a.left + b.left };
+  }
+  const routes = forecast(game, game.year, undefined, part);
   const over = overheads(game, routes, part),
     planes = planeBooks(game, routes),
     total = (k) => planes.reduce((a, b) => a + b[k], 0),

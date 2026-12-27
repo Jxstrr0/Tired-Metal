@@ -4,7 +4,7 @@
 import { ageing, hasKnownCrack } from './fatigue.js';
 import { fit } from './fit.js';
 import { routeOf, shop } from './manage.js';
-import { choices, fitPart, refit } from './tech.js';
+import { choices, fitPart, parkIfStuck, refit } from './tech.js';
 import { engineOf, SLOTS } from './parts.js';
 import { METAL_OUT, newMetal, newMetalCost } from './repairs.js';
 
@@ -49,14 +49,13 @@ function plan(game, p, { metal, parts = [] }) {
 }
 
 // The same for a plane and any others of its design that get the parts too. The new metal is only for the first one.
-//   { cost, out (for the first), away (how many your own hangar has no room for), n (planes that go in), parts, stuck }
-// `stuck` is true if the first one couldn't fly its route any more.
+//   { cost, out (for the first), away (how many your own hangar has no room for), n (planes that go in), parts, lost }
+// `lost` names the places they fly to now and couldn't any more. They'd be parked.
 export function overhaulBill(game, planes, what) {
   const { free } = shop(game),
     jobs = planes.map((p, i) => ({ p, ...plan(game, p, { ...what, metal: what.metal && !i }) })).filter((j) => j.out);
   jobs.forEach((j, i) => (j.k = i < free ? 1 : 1.5));
-  const first = jobs.find((j) => j.p === planes[0]),
-    r = routeOf(planes[0]);
+  const first = jobs.find((j) => j.p === planes[0]);
   return {
     jobs,
     n: jobs.length,
@@ -64,7 +63,7 @@ export function overhaulBill(game, planes, what) {
     out: first?.out || 0,
     parts: first?.parts || [],
     away: Math.max(0, jobs.length - free),
-    stuck: !!first && !!r && fit(planes[0].d, r).ok && !fit(first.d, r).ok,
+    lost: [...new Set(jobs.filter(({ p, d }) => p.route && fit(p.d, routeOf(p)).ok && !fit(d, routeOf(p)).ok).map(({ p }) => routeOf(p).name))],
   };
 }
 
@@ -75,6 +74,7 @@ export function overhaul(game, planes, what) {
   for (const { p, parts, k } of jobs) {
     if (what.metal && p === planes[0]) newMetal(game, p, ageing(game, p.d), k);
     for (const f of parts) fitPart(game, p, { ...f, d: { ...f.d, brace: p.d.brace } }, k); // new metal may have added braces
+    parkIfStuck(p);
   }
   return true;
 }
