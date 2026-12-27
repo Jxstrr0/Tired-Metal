@@ -7,6 +7,7 @@ import { goToHangar, leanIn, leaveHangar } from '../play/hangar.js';
 import { save } from '../save.js';
 import { showAirline } from './airline.js';
 import { redesign } from './bench.js';
+import { payFor } from './end.js';
 import { showFactory } from './factory.js';
 import { app } from '../state.js';
 import { onTap, show } from '../ui/sheet.js';
@@ -120,13 +121,20 @@ export function showTrouble(x) {
     <button class="opt" data-how="half" ${purse < bill / 2 ? 'disabled' : ''}>Split the bill, ${money(bill / 2)}<small>They won't be happy, and a few passengers will hear about it.${loan(0.5)}</small></button>
     <button class="opt" data-how="none">Say it's their problem<small>Free. It makes the papers, and ${whole((1 - sim.ANSWERS.none.name) * 100)}% fewer people want to fly with you.</small></button>`,
   );
-  onTap('[data-how]', (b) => {
-    sim.answerFor(game, x, b.dataset.how);
-    sim.overdraft(game);
-    sound.tick();
-    leaveHangar();
-    app.mode = ''; // so the airline screen brings the map back
-    save();
-    showAirline();
-  });
+  onTap('[data-how]', (b) =>
+    payFor(
+      (g) => {
+        sim.answerFor(g, sim.troubled(g), b.dataset.how);
+        sim.overdraft(g);
+      },
+      () => {
+        sound.tick();
+        leaveHangar();
+        app.mode = ''; // so the airline screen brings the map back
+        save();
+        showAirline();
+      },
+      () => showTrouble(x),
+    ),
+  );
 }

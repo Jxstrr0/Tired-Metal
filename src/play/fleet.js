@@ -7,7 +7,7 @@ import { camera } from './stage.js';
 import { app, stage } from '../state.js';
 import * as THREE from 'three';
 import { climbs, covers, coversSide, say, tags } from '../ui/sheet.js';
-import { beside, clamp, lerp } from '../util.js';
+import { beside, clamp, lerp, sideways } from '../util.js';
 import { makeMap } from '../view/map.js';
 import { buildLittlePlane } from '../view/plane/little.js';
 
@@ -50,6 +50,7 @@ const PROP = { seats: 40, span: 25, hp: 1600 },
 // Put the places you fly to on the map, and the few worth a look. `look` is the id of one to bring into view.
 // Does nothing if they haven't changed.
 export function showPlaces(look) {
+  nameToo(look);
   const game = app.game,
     flown = sim.PLACES.filter((r) => game.planes.some((p) => p.route === r.id)),
     others = sim.prospects(game).map((t) => t.r);
@@ -65,9 +66,14 @@ export function showPlaces(look) {
     look && [look],
   );
   tags.innerHTML = [...flown, ...others, sim.HOME]
-    .map((r) => `<div class="tag ${r.id === 'home' ? 'home' : hurt.has(r.id) ? 'hurt' : ''}" data-place="${r.id}">${dot(r)}${r.name}</div>`)
+    .map((r) => `<div class="tag ${r.id === 'home' ? 'home' : hurt.has(r.id) ? 'hurt' : ''}" data-place="${r.id}" ${flown.length && others.includes(r) ? 'data-other' : ''}>${dot(r)}${r.name}</div>`)
     .join('');
 }
+
+// On a phone held sideways only the places you fly to have their names up, or late in a career they'd cover each other (Kelbo,
+// 26 December 2026). These are named as well: the one you tapped, and the ones the screen is about.
+let named = [];
+export const nameToo = (...ids) => (named = ids);
 
 // A spot of a rival's colour on the name of a place it flies to
 function dot(r) {
@@ -114,24 +120,33 @@ export function placeFleet(dt, going) {
 }
 
 // Hang each name over its place, and leave out the ones a panel is covering. Where two would overlap, the later one steps aside, and stays there while it's clear.
+// With the phone sideways there can be too little room for even the places you fly to, so a name with nowhere to go is left out until you tap its place.
 const ASIDE = [0, -26, 52, 78, -52];
 const v = new THREE.Vector3();
 function placeTags() {
   const taken = [],
     side = coversSide(),
+    few = sideways(),
     floor = beside() ? innerHeight : innerHeight - covers();
-  for (const e of tags.children) {
+  const first = (e) => named.includes(e.dataset.place) * 4 + e.classList.contains('home') * 2 + e.classList.contains('hurt'); // the last ones to be left out
+  const list = few ? [...tags.children].sort((a, b) => first(b) - first(a)) : tags.children;
+  for (const e of list) {
     const c = (sim.place(e.dataset.place) || sim.HOME).map;
     v.set(c[0], 2.6, c[1] - 1.2).project(camera);
     e.half ??= e.offsetWidth / 2;
     const x = clamp(((v.x + 1) / 2) * innerWidth, side + e.half + 6, innerWidth - e.half - 6),
       y = Math.max(((1 - v.y) / 2) * innerHeight, 90),
-      hidden = Math.abs(v.x) > 1 || ((1 - v.y) / 2) * innerHeight < 58 || y > floor - climbs(x - e.half) - 6,
+      hidden =
+        (few && 'other' in e.dataset && !named.includes(e.dataset.place)) || Math.abs(v.x) > 1 || ((1 - v.y) / 2) * innerHeight < 58 || y > floor - climbs(x - e.half) - 6,
       clear = (dy) =>
         y + dy >= 90 && !taken.some((t) => Math.abs(t.x - x) < t.half + e.half + 4 && Math.abs(t.y - y - dy) < 26);
     e.style.visibility = hidden ? 'hidden' : '';
     if (hidden) continue;
-    if (e.aside == null || !clear(e.aside)) e.aside = ASIDE.find(clear) ?? 0;
+    if (e.aside == null || !clear(e.aside)) e.aside = ASIDE.find(clear) ?? (few ? null : 0);
+    if (e.aside == null) {
+      e.style.visibility = 'hidden';
+      continue;
+    }
     taken.push({ x, y: y + e.aside, half: e.half });
     e.style.left = x + 'px';
     e.style.top = y + e.aside + 'px';

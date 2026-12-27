@@ -191,3 +191,23 @@ test('an old save already past saving is over when it opens, with everything sti
 test('an airline that got past the last year has the real ending, even with no planes', () => {
   assert.equal(sim.broke(grounded(GOOD, { cash: 0.5, year: sim.END_YEAR + 1 })), false);
 });
+
+test('a payment that would end an airline with no planes is seen coming, and nothing is paid to find out', () => {
+  const least = sim.cheapestPlane(grounded(GOOD)),
+    cost = sim.hangarCost(grounded(GOOD)),
+    game = at(grounded(GOOD), least + cost - 0.01),
+    before = structuredClone(game);
+  assert.equal(sim.lastStraw(game, sim.buyHangar), true);
+  assert.deepEqual(game, before);
+  assert.equal(sim.lastStraw(at(game, least + cost + 0.01), sim.buyHangar), false);
+  // what it says is what then happens
+  sim.buyHangar(game);
+  assert.equal(sim.broke(game), true);
+  // paying back a loan counts, and with a plane left nothing does
+  const owes = at(grounded(GOOD, { loan: 1 }), least + 0.5);
+  assert.equal(sim.lastStraw(owes, (g) => sim.repay(g, 1)), true);
+  assert.equal(sim.lastStraw(owes, (g) => sim.repay(g, 0.4)), false);
+  const flying = at(grounded(GOOD), 100);
+  sim.buy(flying, GOOD, 1, 1);
+  assert.equal(sim.lastStraw(at(flying, cost), sim.buyHangar), false);
+});

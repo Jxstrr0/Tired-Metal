@@ -41,7 +41,7 @@ export function lookBack(game) {
   return {
     years: game.log,
     worth: worth(game),
-    people: carried(game),
+    people: carried(game) + (game.spring?.people || 0), // with this spring's flight, which isn't in the log until fall
     best: most(game.log, (y) => y.net),
     worst: most(game.log, (y) => -y.net),
     designs: flown,

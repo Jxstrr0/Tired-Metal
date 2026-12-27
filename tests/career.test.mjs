@@ -32,6 +32,15 @@ test('people carried add up, and the busiest design is the star', () => {
   assert.ok(story.best.net >= story.worst.net);
 });
 
+test("an ending halfway through a year counts that spring's people", () => {
+  const game = airline(2);
+  sim.fly(game);
+  const story = sim.lookBack(game);
+  assert.ok(game.spring.people > 0);
+  assert.ok(story.people + 2 >= story.star.people, `${story.people} and ${story.star.people}`);
+  assert.equal(story.people, sim.carried(game) + game.spring.people);
+});
+
 test('advice fits what went wrong', () => {
   const old = airline(1);
   old.year = 2010;

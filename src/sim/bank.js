@@ -58,3 +58,10 @@ export function noWayBack(game, design) {
 // Would selling this plane end it all?
 export const lastHope = (game, p, design) =>
   noWayBack({ ...game, cash: game.cash + saleValue(game, p), planes: game.planes.filter((q) => q !== p) }, design);
+// Would paying for this end it all? `pay` does it to an airline, and gets a copy to try it on.
+export function lastStraw(game, pay, design) {
+  if (game.planes.length) return false;
+  const after = structuredClone(game);
+  pay(after);
+  return noWayBack(after, design);
+}

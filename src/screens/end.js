@@ -9,6 +9,23 @@ import { app } from '../state.js';
 import { $, onTap, sheet, show } from '../ui/sheet.js';
 import { clamp, money, whole } from '../util.js';
 
+// Pay for something, but ask first if it would end the airline. `pay` takes the money, from the airline it's given. `then` and
+// `back` are the screens to go to.
+export function payFor(pay, then, back) {
+  const { game } = app,
+    go = () => {
+      pay(game);
+      then();
+    };
+  if (!sim.lastStraw(game, pay, app.design)) return go();
+  show(
+    'ask',
+    `<h1>This would end your airline</h1><p>You have no planes, and after this you couldn't pay for one.</p><button class="go wide" id="keep">Keep the money</button><button class="wide" id="pay">Pay it anyway</button>`,
+  );
+  onTap('#keep', () => back());
+  onTap('#pay', go);
+}
+
 export function showEnd(broke) {
   const { game } = app,
     story = sim.lookBack(game),

@@ -4,6 +4,7 @@ import * as sound from '../sound.js';
 import { save } from '../save.js';
 import { showAirline } from './airline.js';
 import { redesign } from './bench.js';
+import { payFor } from './end.js';
 import { showFactory } from './factory.js';
 import { mkNames } from './fleet.js';
 import { showOverhaul } from './overhaul.js';
@@ -60,12 +61,17 @@ export function showTech(msg) {
     showTech();
   });
   onTap('[data-t]', (b) => showItem(sim.tech(b.dataset.t)));
-  onTap('#hangar', () => {
-    sim.buyHangar(game);
-    sound.good();
-    save();
-    showTech('Your new hangar is ready.');
-  });
+  onTap('#hangar', () =>
+    payFor(
+      sim.buyHangar,
+      () => {
+        sound.good();
+        save();
+        showTech('Your new hangar is ready.');
+      },
+      showTech,
+    ),
+  );
   onTap('#old', () => showRefits());
   onTap('#a', showFactory);
 }
@@ -80,13 +86,18 @@ function showItem(t) {
     'item',
     `<h1>${t.name}</h1><p>${t.what}</p><p><b>The catch:</b> ${t.catch}</p><button class="go wide" id="buy" ${short ? 'disabled' : ''}>${short ? `It costs ${money(cost)}` : `Buy it, ${money(cost)}`}</button><button class="wide" id="a">Not now${later < cost ? `. About ${money(later)} in five years` : ''}</button>`,
   );
-  onTap('#buy', () => {
-    if (!sim.buyTech(game, t.id)) return;
-    branch = t.branch;
-    sound.good();
-    save();
-    bought(t);
-  });
+  onTap('#buy', () =>
+    payFor(
+      (g) => sim.buyTech(g, t.id),
+      () => {
+        branch = t.branch;
+        sound.good();
+        save();
+        bought(t);
+      },
+      () => showItem(t),
+    ),
+  );
   onTap('#a', () => showTech());
 }
 

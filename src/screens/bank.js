@@ -5,6 +5,7 @@ import { goToMap } from '../play/fleet.js';
 import { save } from '../save.js';
 import { showAirline } from './airline.js';
 import { breaksWords, lastWords } from './plane.js';
+import { payFor } from './end.js';
 import { showFleet } from './fleet.js';
 import { app } from '../state.js';
 import { $, onTap, paintHud, show } from '../ui/sheet.js';
@@ -46,6 +47,7 @@ export function showBank() {
   };
   const slider = $('#loan');
   if (slider) {
+    let owed = game.loan; // before this drag
     words();
     slider.oninput = () => {
       const want = Math.max(least, Math.min(most, +slider.value));
@@ -57,6 +59,15 @@ export function showBank() {
     };
     slider.onchange = () => {
       sound.tick();
+      const paid = owed - game.loan;
+      if (paid > 0) {
+        sim.borrow(game, paid, Infinity); // hand it back for a moment, in case paying it is the end
+        payFor((g) => sim.repay(g, paid), settled, showBank);
+      } else settled();
+    };
+    const settled = () => {
+      if (app.view === 'ask') return showAirline();
+      owed = game.loan;
       slider.value = game.loan; // you can't pay back more than you have
       follow(slider);
       save();
