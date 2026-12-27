@@ -815,6 +815,18 @@ p b.bad {
   white-space: nowrap;
   pointer-events: none;
 }
+/* Which of your planes fly there */
+.tag small {
+  display: block;
+  margin: -6px 0 0;
+  padding-bottom: 3px;
+  color: var(--soft);
+  font: 500 12px/16px var(--text);
+  text-align: center;
+}
+.tag.hurt small {
+  color: inherit;
+}
 .tag.home {
   color: #fff;
   background: var(--maroon);

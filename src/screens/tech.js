@@ -6,7 +6,6 @@ import { showAirline } from './airline.js';
 import { redesign } from './bench.js';
 import { payFor } from './end.js';
 import { showFactory } from './factory.js';
-import { mkNames } from './fleet.js';
 import { showOverhaul } from './overhaul.js';
 import { app } from '../state.js';
 import { $, onTap, show } from '../ui/sheet.js';
@@ -127,7 +126,7 @@ function fleetGroups() {
 // Which planes these are, and where they fly
 function title(g) {
   const at = [...new Set(g.planes.map((p) => (p.route ? sim.routeOf(p).name : p.standby ? 'standby' : 'parked')))];
-  return `${mkNames(g.planes)}, ${at.length > 2 ? `${at.length} places` : at.join(' and ')}`;
+  return `${sim.mkNames(g.planes)}, ${at.length > 2 ? `${at.length} places` : at.join(' and ')}`;
 }
 
 // Pick which planes to overhaul. `mk` goes straight to one design.

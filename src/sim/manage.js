@@ -106,15 +106,15 @@ export function forecast(game, year = game.year, places = PLACES, part = 1) {
       // an empty place is judged by the crowd it would draw with plenty of flights
       want = demand(r, year, game) * pace.people * (often ? turnout(r, often) : 1) * (1 - rival);
     const t = { r, want, rival, carried: 0, room: 0, income: 0, profit: 0, missed: 0, planes: [], cover: [] };
-    let left = want;
+    // everyone on the route gets a fair share of the people, so no plane looks bad just for being last in line
+    const full = Math.min(1, want / Math.max(1e-6, flying.reduce((a, p, i) => a + daily[i] * p.d.seats, 0)));
     for (const [i, p] of flying.entries()) {
-      const y = planeYear({ ...p, out: away(p) }, r, year, left, daily[i], m);
+      const y = planeYear({ ...p, out: away(p) }, r, year, daily[i] * p.d.seats * full, daily[i], m);
       y.crew *= pace.crew;
       y.care *= pace.crew;
       y.cost = y.fuel + y.fees + y.crew + y.care;
       y.profit = y.income - y.cost;
       for (const k of ADD_UP) y[k] *= part;
-      left -= y.carried;
       t.carried += y.carried;
       t.room += y.room;
       t.income += y.income;

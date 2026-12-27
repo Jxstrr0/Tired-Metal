@@ -6,7 +6,6 @@ import { showAirline } from './airline.js';
 import { showBench } from './bench.js';
 import { showEnd } from './end.js';
 import { showModel } from './factory.js';
-import { mkNames } from './fleet.js';
 import { bindFixes, findFixes, fixButtons } from './lesson.js';
 import { track } from '../site/analytics.js';
 import { app } from '../state.js';
@@ -66,7 +65,7 @@ export function showBuild({ again, picked = new Set() } = {}) {
   // one to four, or as many as you're trading in
   const counts = [1, 2, 3, 4, ...(picked.size > 4 ? [picked.size] : [])].filter((n) => n <= max);
   const trade = picked.size
-    ? `Trading in ${mkNames([...picked])}<small>${money(gain)} toward the new ones. Tap to change which.</small>`
+    ? `Trading in ${sim.mkNames([...picked])}<small>${money(gain)} toward the new ones. Tap to change which.</small>`
     : 'Trade in old planes<small>Only the ones you pick. The rest keep flying.</small>';
   show(
     'build',

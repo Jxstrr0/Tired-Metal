@@ -63,7 +63,7 @@ function showPromise(o, p) {
     years <= low ? 'Safe, as far as you know.' : years <= high ? 'It could go either way.' : "It won't last that long.";
   show(
     'promise',
-    `<h1>How long will ${sim.planeName(p)} last?</h1>
+    `<h1>How long will ${sim.designName(p)} last?</h1>
     <p>Flown their way at ${r.name}, the metal should crack in ${range(low, high)}. If that's sooner than you promise, putting it right costs ${money(bill)}.</p>
     ${sim.PROMISES.map((x, i) => `<button class="opt" data-i="${i}">Promise ${x.years} years, ${money(sim.promiseFee(o, p.d, x))}<small>${risk(x.years)}</small></button>`).join('')}
     ${flying(o.place) ? `<p class="lead">You fly to ${r.name} too. With your own design, ${who.name} would take about ${sim.inTen(theirShare(o, p))} people there.</p>` : ''}
@@ -77,7 +77,7 @@ function showPromise(o, p) {
     showPlaces(o.place);
     show(
       'sold',
-      `<h1>Sold, for ${money(fee)}</h1><p>${who.name} is building ${o.n} of your ${sim.planeName(p)}. If the metal holds until ${game.year + promise.years}, people will hear about it.</p><button class="go wide" id="ok">Back to the airline</button>`,
+      `<h1>Sold, for ${money(fee)}</h1><p>${who.name} is building ${o.n} of your ${sim.designName(p)}. If the metal holds until ${game.year + promise.years}, people will hear about it.</p><button class="go wide" id="ok">Back to the airline</button>`,
     );
     onTap('#ok', showAirline);
     save();
