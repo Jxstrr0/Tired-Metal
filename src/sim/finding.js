@@ -70,10 +70,18 @@ export function complaints(game, p) {
     (a, b) => yearsFor(game, p, a)[0] - yearsFor(game, p, b)[0],
   );
 }
-// The next plane whose crew has something to say, or null. Each plane is brought up once a year at most.
+// The next plane whose crew has something to say, or null. Each plane is brought up once a year at most, and only the most
+// urgent few before each flight: a big airline would never get off the ground. The rest wait on the "need a look" line.
+const HEARD = 3;
 export function nextComplaint(game) {
-  const p = game.planes.find((p) => p.route != null && when(game) - (p.heard || 0) >= 1 && complaints(game, p).length);
-  if (p) p.heard = when(game);
+  const now = when(game);
+  if (game.planes.filter((p) => p.heard === now).length >= HEARD) return null;
+  const urgent = (p) => {
+    const [id] = complaints(game, p);
+    return yearsFor(game, p, id)[0] - metal(p)[id].crack / 1000; // the longer crack first when they're as close
+  };
+  const [p] = game.planes.filter((p) => p.route != null && now - (p.heard || 0) >= 1 && complaints(game, p).length).sort((a, b) => urgent(a) - urgent(b));
+  if (p) p.heard = now;
   return p || null;
 }
 

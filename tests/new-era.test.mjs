@@ -68,6 +68,15 @@ test('folding tips get a wide plane through a narrow gate', () => {
   assert.ok(!wide('fold'));
 });
 
+test('a big airline hears its three most urgent complaints before a flight, not all of them', () => {
+  const game = { ...sim.newGame(), year: 2040 };
+  game.planes = Array.from({ length: 10 }, (_, i) => ({ id: i + 1, mk: 1, built: 2020, route: 'gravel', d: design({}) }));
+  game.planes.forEach((p, i) => Object.assign(F.metal(p).wing, { crack: 30 + i * 5, found: false }));
+  const heard = [];
+  for (let p; (p = sim.nextComplaint(game)); ) heard.push(p.id);
+  assert.deepEqual(heard, [10, 9, 8]);
+});
+
 test('the self-running office halves what each plane costs it', () => {
   assert.equal(perPlane({ tech: ['roster'] }), perPlane({ tech: [] }) / 2);
 });

@@ -136,6 +136,7 @@ Kelbo (27 Dec 2026): "like stellaris where it's just the size of your company at
   read from `market()`. `d.fuel` is always kg of whatever it carries, so go through `swapFuel()` when a drawing changes engine. A plane that's built never changes store.
 - **Batteries and hydrogen tire the metal their own way.** The `tank` joint becomes the battery bay or the cold tank: ask `jointOf(d, id)` and `complaintOf(d, id)`,
   never `JOINTS` or `COMPLAINTS`. `strain` on a part works one joint harder.
+- **At most three complaints a flight** get a card (`nextComplaint()`), the most urgent first. By 2045 a good airline has 40 planes, and nine cards in a row is a chore. The rest are on the "need a look" line.
 - **Healing skin** (`heal`) closes a small crack nobody has found, twice in each joint. **Printed joints** cost 40% less. With **one seat** up front (`deaf()`) complaints come later.
 - **Folding tips** count as 0.8 of the span at the gate (`gate` in `TIPS`, `FOLD` in `view/plane/wing.js`: keep them the same). `plane.fold(1)` stands them up, and starting the engines brings them down.
 - **Money:** kerosene climbs from 2036. Landing fees and fares stop drifting in 2026 (`CROWDED`). What each plane adds to the office is `perPlane(game)`, never `PER_PLANE`.

@@ -186,7 +186,8 @@ function bigJobs(game, style, spare) {
 // FIX=rebuild or drill does only that, and FIX=none ignores every crack.
 const FIX = process.env.FIX || 'patch';
 function fixCracks(game, out) {
-  for (let p; (p = sim.nextComplaint(game));) {
+  // every plane on the "need a look" list, not only the few that get a card
+  for (const p of game.planes.filter((p) => p.route != null && sim.complaints(game, p).length)) {
     const t = sim.ageing(game, p.d),
       cracked = (id) => sim.crackShows(sim.metal(p)[id], t);
     sim.IDS.filter(cracked).forEach((id) => sim.markFound(game, p, id));
