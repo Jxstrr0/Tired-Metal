@@ -52,7 +52,7 @@ export function showPlane(id, list = () => showFleet()) {
   nameToo(...moves.map((m) => m.r.id));
   show(
     'plane',
-    `<h1>${sim.planeName(p)}, ${p.d.seats} seats</h1><p>Built in ${p.built}. ${doing}${engines}${p.out ? ` It's in the hangar for ${months(p.out)}.` : ''}</p>${wearBar([p])}
+    `<h1>${sim.planeName(p)}, ${p.d.seats} seats</h1><p>Built in ${p.built}. ${doing}${engines}${sim.beingBuilt(p) ? ` The factory finishes it in ${months(p.out)}.` : p.out ? ` It's in the hangar for ${months(p.out)}.` : ''}</p>${wearBar([p])}
     ${book.income ? yearOf(book) : ''}
     <h2 class="sub">Look after it</h2>${care}
     <h2 class="sub">Move it or let it go</h2>

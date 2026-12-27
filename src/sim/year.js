@@ -122,6 +122,7 @@ function age(game, ev) {
   for (const e of ev) rebuildJoint(e.p, e.joint);
   for (const p of game.planes) {
     p.out = Math.max(0, (p.out || 0) - FLIGHT);
+    if (p.making) p.making = Math.max(0, p.making - FLIGHT);
     p.tired = wornMost(p);
   }
 }

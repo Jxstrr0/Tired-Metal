@@ -8,6 +8,8 @@ export const when = (game) => game.year + (isFall(game) ? FLIGHT : 0); // 1987 i
 export const flightName = (game) => (isFall(game) ? 'fall' : 'spring');
 
 // The share of the next flight a plane spends in the shop. p.out is in years, so a long job can run into the flight after.
+// Is a new plane still at the factory? Then it isn't in the hangar for anything.
+export const beingBuilt = (p) => p.making > 0 && p.out > 0 && p.out <= p.making + 0.001;
 export const awayFor = (p) => Math.min(1, (p.out || 0) / FLIGHT);
 
 // Is the spring in this save really from this year, with a number on every line? If not, the whole year is flown again.

@@ -52,7 +52,7 @@ export function showAirline() {
   const others = sim.prospects(game, lines);
   const next = sim.expected(game);
   const step = sim.nextStep(game);
-  const changed = sim.isFall(game) ? {} : sim.ahead(game, lines); // beside last year
+  const changed = sim.ahead(game, lines); // beside last year
   const first = game.mk && !game.log.length && !sim.isFall(game);
   show(
     'air',

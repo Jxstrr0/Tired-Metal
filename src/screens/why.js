@@ -3,16 +3,15 @@ import * as sim from '../sim/index.js';
 import { money, plural, tiny } from '../util.js';
 
 const months = (years) => plural(Math.max(1, Math.round(years * 12)), 'month');
-const list = (names) => names.join(' and ');
+const list = (names) => (names.length > 3 ? `${names.length} planes` : names.join(', ').replace(/, ([^,]*)$/, ' and $1'));
 
 // One reason: [when it went down, when it went up]. `x` is the reason, and `now` is true for the year ahead, false for one that's over.
 const WORDS = {
-  planes: (x) => {
-    const came = `${list(x.came)} joined`,
-      went = `${list(x.went)} left`;
-    const words = x.came.length && x.went.length ? `${came} and ${went}` : x.came.length ? came : went;
-    return [words, words];
+  more: (x, now) => {
+    const them = list(x.names);
+    return x.fresh ? [`${them} joined and hasn't paid off yet`.replace("hasn't", x.names.length > 1 ? "haven't" : "hasn't"), `${them} joined`] : Array(2).fill(`${them} ${now ? 'will fly' : 'flew'} for more of the year`);
   },
+  less: (x, now) => Array(2).fill(x.gone ? `${list(x.names)} left` : `${list(x.names)} ${now ? 'will fly' : 'flew'} for less of the year`),
   half: (x) => [`you flew there for only half the year`, x.first ? 'you flew there all year' : 'you flew there for only half the year'],
   away: (x, now) => [`${x.plane} ${now ? 'is' : 'was'} in the hangar for ${months(x.share)}`, `${x.plane} spends less time in the hangar`.replace('spends', now ? 'spends' : 'spent')],
   fuel: (x, now) => [`fuel ${now ? 'costs' : 'cost'} ${percent(x.by)} more`, `fuel ${now ? 'costs' : 'cost'} ${percent(-x.by)} less`],
