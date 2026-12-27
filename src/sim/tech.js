@@ -490,6 +490,7 @@ export const tech = (id) => TECH.find((t) => t.id === id);
 export const has = (game, id) => !!game.tech?.includes(id);
 // Being first costs the most. The price slides to 40% over about twelve years.
 export const techCost = (t, year) => Math.round(t.cost * Math.max(0.4, 0.93 ** Math.max(0, year - t.year)) * 10) / 10;
+export const cheapest = (t, year) => 0.93 ** (year - t.year) <= 0.4; // it won't get any cheaper than this
 export const risk = (t, year) => (t.risk || 0) * Math.max(0, 1 - Math.max(0, year - t.year) / 8);
 // Where one stands: 'owned', 'ready', 'later' (not invented yet), 'needs' (something else first)
 export const techState = (game, t) =>

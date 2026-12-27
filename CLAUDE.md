@@ -35,6 +35,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `sim/engine-out.js` | engines that quit in service | plane engineering |
 | `sim/parts.js` | every engine, wing, tip, skin and cockpit, and its numbers | tech tree and eras |
 | `sim/tech.js` | the tech tree, `limits()`, `choices()`, refits | tech tree and eras |
+| `sim/current.js` | which engines are new, current or out of date, and what the rivals fly | tech tree and eras |
 | `sim/eras.js` | the span of years, fuel, crowds, fares, loans, news: `market(game, year)` | tech tree and eras |
 | `sim/economy.js` | one plane's year on one route, resale, worth | tech tree and eras |
 | `sim/manage.js` | who flies where, how hard, standby planes, hangars, the year's forecast | airline management |
@@ -145,6 +146,19 @@ Kelbo (27 Dec 2026): "like stellaris where it's just the size of your company at
   An airline that buys nothing after 2010 should end well behind one that keeps up: check with `stop` against `wise` in `tools/balance.mjs`, 16 airlines each.
   In the middle by 2050: $870M for `wise`, $830M for `both`, $470M for `stop`. After 2050 prices level off, and play goes on to 2100.
 - `TURNS` (`sim/eras.js`) are the years with news about the era itself.
+
+## New, current, out of date
+
+Kelbo (27 Dec 2026) asked for a clear "this tech is now available" and "this tech is now current and your competitors will use it".
+
+- **Only engines go out of date**, because only they cost you fares (`fashion()`). `until` on an engine is its last good year, and `next` is what the
+  others fly from that year on. A new engine that makes an old one look dated goes in that one's `next`. Everything else reads those two, in `sim/current.js`.
+- The January card (`showNews()`) says **Now available** the year an engine comes out, and **Now current** in the `until` year, so there's always a whole
+  year between the warning and the first cheaper seat. It says who's behind, what it costs, and if an overhaul can fix it. One card a year, never two.
+- Anything else that's new gets one quiet line on the airline screen (`freshLine()`), gone once you've been in the Shop. It never gets a card: there
+  are about 40 of them.
+- `rivalEngine()` is what a rival flies: Hotfoot buys an engine the year it's out, the others when it's current. It's for the words only: how well a rival does still
+  comes from its speed, flights and trust. Never say on a screen that rivals fly something they don't.
 
 ## Adding things without getting in each other's way
 

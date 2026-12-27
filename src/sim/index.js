@@ -9,6 +9,7 @@ export * from './change.js';
 export * from './cheapest.js';
 export * from './companies.js';
 export * from './contracts.js';
+export * from './current.js';
 export * from './design.js';
 export * from './desk.js';
 export * from './economy.js';
