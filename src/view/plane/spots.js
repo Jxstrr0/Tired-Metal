@@ -1,5 +1,6 @@
 // The places metal cracks: where they are on this plane, which way they face, and where to look from.
 import * as T from 'three';
+import { hold } from './body.js';
 import { part } from './models.js';
 import { wingPoint } from './wing.js';
 
@@ -70,9 +71,21 @@ export function findSpots(m, { body, tail, stab, wings, wheels, win0, pitch, eng
       [p, n] = onBody(L / 2 + x * r, -a);
     add('cockpit', 'Cockpit window post', body, p, n, v(0.2, 1, 0), 0.16, 2.2);
   }
+  // on the battery bay or the cold tank, if there is one
+  const onHold = (u, a) => {
+    const { at } = hold(m),
+      p = v(...at(u, a)),
+      q = v(...at(u, a + 0.01)).sub(p),
+      f = v(...at(u - 0.01, a)).sub(p);
+    return [p, f.cross(q).multiplyScalar(-1).normalize()];
+  };
   {
-    const [p, n] = onBody(-L / 2 + m.tl * 1.15, Math.PI * 0.86);
-    add('belly', 'Belly seam', body, p, n, v(1, 0, 0), 0.5, 3);
+    const [p, n] = m.store === 'cell' ? onHold(0.66, Math.PI * 0.72) : onBody(-L / 2 + m.tl * 1.15, Math.PI * 0.86);
+    add('belly', m.store === 'cell' ? 'Edge of the battery bay' : 'Belly seam', body, p, n, v(1, 0, 0), 0.5, 3);
+  }
+  if (m.store === 'cold') {
+    const [p, n] = onHold(0.52, 0.9);
+    add('cold', 'Strap on the cold tank', body, p, n, v(0, 1, 0), 0.4, 3);
   }
   {
     const tk = m.finRoot * 0.105 * 0.5;

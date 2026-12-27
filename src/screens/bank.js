@@ -110,8 +110,8 @@ function whereItGoes({ tickets, jobs, help, costs, left }) {
 const NOTES = {
   office: (game) => {
     const lines = sim.forecast(game),
-      more = sim.bother(lines);
-    return `${(sim.officeShare(lines) * 100).toFixed(0)}% of ticket sales.${tiny(more) ? '' : ` One more plane in the air would add ${money(more)}.`}`;
+      more = sim.bother(lines, sim.perPlane(game));
+    return `${(sim.officeShare(lines, sim.perPlane(game)) * 100).toFixed(0)}% of ticket sales.${tiny(more) ? '' : ` One more plane in the air would add ${money(more)}.`}`;
   },
   types: (game) => `Parts and training for ${sim.typeCosts(game).length + 1} different designs. Versions of one design share them.`,
 };

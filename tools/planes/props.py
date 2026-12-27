@@ -62,7 +62,31 @@ COWLS = {
         'chin': {'y': -0.74, 'h': 0.17, 'w': 0.50, 'long': 3.0, 'front': 0.12, 'smile': 0.28},
         'pipe': None, 'triangles': 2100,
     },
+    # the E-20: a motor hardly bigger than a barrel, so the cover is slim and round, with a small slot to cool it
+    'cell': {
+        'mid': ([0, 0.6, 1.6, 3, 5, 7, 9], [-0.02, -0.02, -0.02, 0.02, 0.16, 0.36, 0.54]),
+        'high': ([0, 0.35, 1.2, 2.4, 3.8, 5.6, 7.4, 9], [0.50, 0.57, 0.66, 0.70, 0.66, 0.52, 0.31, 0.07]),
+        'wide': ([0, 0.35, 1.2, 2.4, 3.8, 5.6, 7.4, 9], [0.50, 0.57, 0.66, 0.70, 0.66, 0.52, 0.31, 0.07]),
+        'chin': {'y': -0.58, 'h': 0.12, 'w': 0.40, 'long': 2.6, 'front': 0.30, 'smile': 0.34},
+        'pipe': None, 'triangles': 1900,
+    },
+    # the E-60: thinner again, one long needle
+    'solid': {
+        'mid': ([0, 0.6, 1.6, 3, 5, 7, 9], [-0.02, -0.02, 0.0, 0.06, 0.20, 0.40, 0.56]),
+        'high': ([0, 0.35, 1.2, 2.4, 3.8, 5.6, 7.4, 9], [0.50, 0.545, 0.58, 0.58, 0.53, 0.42, 0.26, 0.05]),
+        'wide': ([0, 0.35, 1.2, 2.4, 3.8, 5.6, 7.4, 9], [0.50, 0.545, 0.59, 0.60, 0.55, 0.43, 0.26, 0.05]),
+        'pipe': None, 'triangles': 1700,
+    },
+    # the C-40: fuel cells make a lot of gentle heat, so it breathes through a radiator as big as the engine
+    'hydro': {
+        'mid': ([0, 0.6, 1.6, 3, 5, 7, 9], [-0.02, -0.06, -0.12, -0.14, 0.0, 0.26, 0.50]),
+        'high': ([0, 0.35, 1.2, 2.4, 3.8, 5.6, 7.4, 9], [0.52, 0.62, 0.82, 0.98, 1.04, 0.92, 0.56, 0.12]),
+        'wide': ([0, 0.35, 1.2, 2.4, 3.8, 5.6, 7.4, 9], [0.52, 0.62, 0.80, 0.94, 0.98, 0.86, 0.52, 0.10]),
+        'chin': {'y': -0.86, 'h': 0.34, 'w': 0.66, 'long': 5.4, 'front': 0.02, 'smile': 0.10},
+        'pipe': None, 'triangles': 2500,
+    },
 }
+LATER = ('cell', 'solid', 'hydro')  # these go in the file for the years after oil
 
 
 def cowl(name):
@@ -117,6 +141,13 @@ def cowl(name):
     else:
         for i in range(7):
             box(bits, (0.62, 0.028, 0.05), 'dark', (-2.1, 0.34 - i * 0.085, wide(2.1) * 0.985 - 0.02 * abs(i - 3) ** 1.3), bevel=0.3)
+    if name == 'hydro':  # two cold pipes along the outside, and slats for the warm air to leave by
+        for y in (0.42, 0.56):
+            pipe(bits, [(-d, y - 0.03 * d, wide(d) * 0.90 * math.sqrt(max(0.1, 1 - ((y - 0.03 * d - mid(d)) / high(d)) ** 2)) + 0.05) for d in (1.0, 1.8, 2.8, 3.8, 4.8)], 0.035, 'ice', 7)
+        for i in range(6):
+            box(bits, (0.10, 0.03, 0.9), 'dark', (-3.9 - i * 0.19, mid(3.9 + i * 0.19) - high(3.9 + i * 0.19) * 0.985, 0), rot('z', 0.6), bevel=0.3)
+    if name in ('cell', 'solid'):  # the thick orange cable every electric plane has
+        pipe(bits, [(-d, mid(d) + high(d) * 0.80, wide(d) * 0.62 + 0.015) for d in (1.1, 1.6, 2.2, 2.8, 3.4)], 0.03, 'tip', 7)
     x = -2.9  # a drain mast and the oil cooler's flap underneath
     under = lambda d, z=0.0: mid(d) - high(d)
     box(bits, (0.16, 0.20, 0.022), 'steel', (-5.0, under(5.0) - 0.06, 0.14), rot('z', -0.35), bevel=0.3)
@@ -141,6 +172,9 @@ BLADES = {
                'back': ([0, 1], [0, 0]), 'end': 0.035, 'twist': (1.12, 0.36), 'boot': 0.42},
     'scimitar': {'chord': ([0.10, 0.2, 0.42, 0.7, 0.88, 1], [0.060, 0.090, 0.190, 0.196, 0.140, 0.050]),
                  'back': ([0, 0.35, 0.7, 0.9, 1], [0, -0.030, 0.005, 0.080, 0.150]), 'end': 0.02, 'twist': (1.12, 0.36), 'boot': 0.45},
+    # wide and curved like a sail, to turn slowly and hardly make a sound
+    'sail': {'chord': ([0.10, 0.2, 0.42, 0.7, 0.88, 1], [0.062, 0.105, 0.235, 0.262, 0.200, 0.060]),
+             'back': ([0, 0.35, 0.7, 0.9, 1], [0, -0.050, -0.010, 0.095, 0.200]), 'end': 0.02, 'twist': (1.16, 0.42), 'boot': 0.36},
 }
 
 
@@ -213,7 +247,7 @@ def blades():
     for kind in BLADES:
         b = blade(kind)
         parts[f'blade_{kind}'] = (b, np.ones(sum(map(len, b.pos))))
-    for n in (3, 4, 6, 8):
+    for n in (3, 4, 5, 6, 7, 8):
         s = spinner(n)
         parts[f'spinner_{n}'] = (s, np.clip(kit.shade(s, (), 0.3) * 1.05, 0, 1))
     return parts, {}

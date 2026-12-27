@@ -40,6 +40,15 @@ DECKS = {
         ],
         'round': 0.075, 'rim': 0.016, 'wipers': 1,
     },
+    # one pilot in the middle, behind two big curved panes and a slim one each side
+    'solo': {
+        'axis': 2.35,
+        'panes': [
+            [(0.045, 0.40), (0.98, 0.45), (0.80, 0.80), (0.055, 0.83)],
+            [(1.06, 0.475), (1.62, 0.55), (1.30, 0.715), (0.90, 0.785)],
+        ],
+        'round': 0.085, 'rim': 0.013, 'wipers': 1, 'seats': (0.0,),
+    },
 }
 AROUND, ALONG = 0.8, 3.4  # stretches (angle, w) so distances on the flat sheet are close to real ones
 
@@ -277,7 +286,7 @@ def cockpit(part, nose, look):
         t = t[:, ::-1]
     part.add(p, t, 'cabin')
     seat_x = -(ax + 0.42)
-    for z in (-0.34, 0.34):
+    for z in look.get('seats', (-0.34, 0.34)):
         box(part, (0.40, 0.10, 0.36), 'seat', (seat_x + 0.12, 0.02, z), bevel=0.3)
         box(part, (0.10, 0.56, 0.35), 'seat', (seat_x - 0.10, 0.30, z), rot('z', 0.18), bevel=0.35)
         box(part, (0.085, 0.15, 0.21), 'cloth', (seat_x - 0.155, 0.655, z), rot('z', 0.14), bevel=0.35)

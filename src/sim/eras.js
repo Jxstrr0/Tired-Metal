@@ -36,6 +36,30 @@ const FUEL = [
   [2020, 0.55],
   [2022, 1.55],
   [2025, 1.05],
+  [2027, 1.2],
+  [2029, 1.05],
+  [2031, 1.5],
+  [2034, 1.45],
+  [2036, 1.75],
+  [2038, 1.65],
+  [2041, 2.05],
+  [2044, 2.1],
+  [2047, 2.7],
+  [2050, 2.9],
+];
+// Charging a kilo of batteries, and filling a kilo of hydrogen: about 2.8 times as far as a kilo of kerosene, once there's a way to burn it
+const POWER = [
+  [2026, 0.045],
+  [2032, 0.036],
+  [2040, 0.03],
+  [2050, 0.028],
+];
+const HYDROGEN = [
+  [2026, 7],
+  [2032, 4.8],
+  [2038, 3.9],
+  [2044, 3.1],
+  [2050, 2.4],
 ];
 // Bad stretches: how much of the crowd still flies each year, from the first year on.
 const SLUMPS = [
@@ -68,6 +92,13 @@ const SLUMPS = [
     title: 'The borders close',
     text: "Almost nobody can fly. It won't last, but nobody knows how long.",
   },
+  {
+    id: 'slump32',
+    year: 2032,
+    people: [0.8, 0.88, 0.95],
+    title: 'The smoke summer',
+    text: 'Forests burn from coast to coast, and half the flights stay on the ground.',
+  },
 ];
 // Fare wars: a new crowd of cheap rivals pushes every ticket down for good.
 const WARS = [
@@ -85,10 +116,30 @@ const WARS = [
     title: 'Bargain airlines',
     text: 'New rivals sell seats for the price of lunch. Yours have to come down too.',
   },
+  {
+    id: 'war37',
+    year: 2037,
+    fare: 0.95,
+    title: 'The fast trains open',
+    text: 'City to city at 500 km/h, asleep if you like. Tickets have to come down to keep people flying.',
+  },
+];
+// Things everybody hears about that change what planes run on. The prices are in FUEL, POWER and HYDROGEN.
+const TURNS = [
+  {
+    id: 'clean',
+    year: 2026,
+    title: 'What comes after oil?',
+    text: 'Nobody thinks kerosene will stay cheap. Engine makers are trying batteries, hydrogen, and jets with no cover on them.',
+  },
+  { id: 'toll', year: 2030, title: 'A price on smoke', text: 'From now on, every tonne of kerosene costs extra, and a bit more each year.' },
+  { id: 'wells', year: 2038, title: 'Hydrogen gets cheap', text: 'New plants run day and night on wind. It costs half of what it did ten years ago.' },
+  { id: 'last', year: 2046, title: 'The last big refinery', text: "Kerosene is a specialty now, and it's priced like one." },
 ];
 const GROWTH = 0.03,
   FARE = 0.995,
   LATER = [7, 11]; // people a year, fares a year, years between slumps once history runs out
+const CROWDED = 2026; // from here airports stop putting their fees up, and tickets stop getting cheaper all by themselves
 const QUIET = 0.15; // past END_YEAR the world settles down: crowds, fares and airport fees move this much as fast
 const yearsOn = (year) => Math.min(year, END_YEAR) - START_YEAR + QUIET * Math.max(0, year - END_YEAR);
 
@@ -134,14 +185,14 @@ function slumps(game, year) {
 }
 export const fuelPrice = (year, game) => {
   const past = FUEL.at(-1)[0],
-    base = year <= past ? line(FUEL, year) : 1.1 + 0.4 * Math.sin((year - past) * 1.1);
+    base = year <= past ? line(FUEL, year) : FUEL.at(-1)[1] + 0.3 * Math.sin((year - past) * 1.1);
   return game?.era ? base * (0.9 + dice(game.era, year + 7000) * 0.2) : base;
 };
 // People and fares against the opening year, `usual`, the speed people expect, and
 // `landing`, dollars an airport charges for each tonne that lands. grow is for places filling up faster (above 1) or slower.
 export function market(game, year = game.year, grow = 1) {
   const people = (1 + GROWTH * grow) ** yearsOn(year);
-  let fare = FARE ** yearsOn(year);
+  let fare = FARE ** Math.min(CROWDED - START_YEAR, yearsOn(year));
   let slump = 1; // the share of the usual crowd still flying, 1 in a normal year
   const news = [];
   for (const e of slumps(game, year)) {
@@ -154,6 +205,7 @@ export function market(game, year = game.year, grow = 1) {
     if (i >= 0) fare *= e.fare;
     if (!i) news.push({ kind: 'war', ...e });
   }
+  for (const e of TURNS) if (e.year === year) news.push({ kind: 'turn', ...e });
   const now = fuelPrice(year, game),
     was = fuelPrice(year - 1, game),
     jump = now / was;
@@ -177,13 +229,15 @@ export function market(game, year = game.year, grow = 1) {
     });
   return {
     fuel: game?.lock && year < game.lock.until ? game.lock.price : now,
+    power: line(POWER, year),
+    hydrogen: line(HYDROGEN, year),
     people: people * slump,
     slump,
     fare,
     news,
     loan: loanRate(year),
     usual: line(USUAL, year),
-    landing: 10 * 1.02 ** yearsOn(year),
+    landing: 10 * 1.02 ** Math.min(CROWDED - START_YEAR, yearsOn(year)),
   };
 }
 // What the bank charges a year: steep in the early 80s, almost free in the 2010s

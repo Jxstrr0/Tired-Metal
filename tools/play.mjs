@@ -285,7 +285,7 @@ async function lastYears() {
   await run(0.5);
   await picture('late-first-plane');
   await tap('#on');
-  for (let i = 0; i < 9 && (await view()) !== 'air'; i++) await tap('#sheet button'); // the new year's cards
+  for (let i = 0; i < 20 && (await view()) !== 'air'; i++) await tap('#sheet button'); // the new year's cards
   must((await view()) === 'air', 'keep playing should go back to the airline');
   await tap('#rank');
   await run(0.3);

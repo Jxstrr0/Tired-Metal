@@ -14,7 +14,7 @@ from mathutils.bvhtree import BVHTree
 
 # The same names, in the same order, as INKS in src/view/plane/models.js.
 MATS = ['skin', 'glass', 'steel', 'chrome', 'paint', 'rubber', 'dark', 'burnt', 'main', 'blade', 'tip', 'band',
-        'boot', 'cabin', 'seat', 'dial', 'lamp', 'alloy', 'brass', 'red', 'cloth', 'primer']
+        'boot', 'cabin', 'seat', 'dial', 'lamp', 'alloy', 'brass', 'red', 'cloth', 'primer', 'ice']
 
 
 class Part:

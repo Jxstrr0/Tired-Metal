@@ -1,5 +1,5 @@
 // Does each place still ask for its own plane? Finds the best plane for every place, then sends each one everywhere else.
-//   node tools/places.mjs            four years across the game
+//   node tools/places.mjs            five years across the game
 //   node tools/places.mjs 1992       just one
 // Each row is a plane, named after the place it was drawn for. Each number is what it would earn at another place, as a
 // share of the best plane there. A word is the reason it can't go. High numbers off the diagonal mean two places are alike.
@@ -73,4 +73,4 @@ function table(year) {
 
 const [, me, year] = process.argv;
 if (year) table(+year);
-else for (const y of [1984, 1994, 2004, 2018]) spawn(process.execPath, [me, y], { stdio: 'inherit' });
+else for (const y of [1984, 1994, 2004, 2018, 2046]) spawn(process.execPath, [me, y], { stdio: 'inherit' });

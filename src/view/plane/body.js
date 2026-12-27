@@ -1,7 +1,7 @@
 // The body: skin, wing fairing, tail fin, tailplane, and the small things bolted on.
 import * as T from 'three';
 import { curve, join, lerp, loft, skinOf } from './geo.js';
-import { part } from './models.js';
+import { inks, part } from './models.js';
 
 const ring = (n, f) => Array.from({ length: n }, (_, j) => f((j / n) * Math.PI * 2));
 
@@ -29,7 +29,67 @@ export function bodySkin(m, low) {
     xs.map((x) => ring(sides, (a) => m.skinAt(x, a))),
     { capStart: !front, capEnd: true },
   );
-  return front ? join([skinOf(front, { at: [L / 2, 0, 0], scale: r }), tube]) : tube;
+  const list = front ? [skinOf(front, { at: [L / 2, 0, 0], scale: r }), tube] : [tube];
+  if (m.store) list.push(holdSkin(m, low));
+  return list.length > 1 ? join(list) : tube;
+}
+
+// ---- what carries batteries or hydrogen ----
+// Batteries go in a bay under the floor. Hydrogen goes in a cold tank along the roof, behind the wing. Both grow with what's in them.
+// hold(m) says where it starts and stops, and at(u, a) is a point on it: u 0 at the front to 1 at the back, a the angle, 0 straight up.
+export function hold(m) {
+  const { L, r, nl, tl, wx, root, d } = m,
+    cell = m.store === 'cell',
+    front = cell ? L / 2 - nl * 1.12 : m.low ? wx + root * 0.35 + r * 0.6 : wx - root * 0.2,
+    back = cell ? -L / 2 + tl * 0.8 : m.finX - m.finRoot * 0.5,
+    full = Math.min(1, d.fuel / d.seats / (cell ? 110 : 26)) ** 0.6,
+    deep = r * (cell ? 0.13 + 0.2 * full : 0.16 + 0.34 * full),
+    swell = curve([0, 0.05, 0.16, 0.3, 0.72, 0.88, 1], cell ? [0, 0.5, 0.93, 1, 1, 0.7, 0] : [0, 0.4, 0.88, 1, 1, 0.8, 0.3]);
+  const at = (u, a) => {
+    const x = lerp(front, back, u),
+      k = swell(u),
+      [cy, hh, ww] = m.section(x),
+      c = Math.cos(a),
+      s = Math.sin(a),
+      sq = (v, p) => Math.sign(v) * Math.abs(v) ** p;
+    if (cell) return [x, cy - hh * 0.55 + sq(c, 0.7) * (hh * 0.4 + k * deep), sq(s, 0.6) * (ww * 0.6 + k * r * 0.16)];
+    return [x, cy + hh * 0.4 + sq(c, 0.9) * (hh * 0.54 + k * deep), sq(s, 0.85) * (ww * 0.66 + k * r * 0.14)];
+  };
+  return { front, back, at, cell };
+}
+function holdSkin(m, low) {
+  const { at } = hold(m),
+    n = low ? 7 : 26;
+  return loft(
+    Array.from({ length: n + 1 }, (_, i) => ring(low ? 12 : 32, (a) => at((1 - Math.cos((i / n) * Math.PI)) / 2, a))),
+    { capStart: true, capEnd: true },
+  );
+}
+// Doors over the batteries, or the hatch and the mast of a hydrogen tank. Nothing until Blender's parts have come.
+export function holdBits(p, kit) {
+  const { m } = p,
+    { front, back, at, cell } = hold(m),
+    { r } = m;
+  if (!part('later_door')) return;
+  if (cell) {
+    const many = Math.max(2, Math.floor(((front - back) * 0.62) / (r * 0.95)));
+    for (let i = 0; i < many; i++) {
+      const [x, y] = at(lerp(0.2, 0.78, i / (many - 1)), Math.PI);
+      kit.put(part('later_door'), { inks: p.ink, at: [x, y + 0.004, 0], scale: [r * 0.74, r * 0.5, r * 0.74], rot: [Math.PI, 0, 0] });
+    }
+    return;
+  }
+  const side = (u, a) => {
+    const [x, y, z] = at(u, a),
+      [, y1, z1] = at(u, a + 0.02);
+    return [[x, y, z], Math.atan2(y1 - y, z1 - z)];
+  };
+  for (const s of [1, -1]) {
+    const [place, lean] = side(0.3, s * 1.0);
+    kit.put(part('later_filler'), { inks: p.ink, at: place, scale: r * 0.3, rot: [s > 0 ? -lean : Math.PI - lean, 0, 0] });
+  }
+  const [x, y] = at(0.8, 0);
+  kit.put(part('later_chimney'), { inks: p.ink, at: [x, y, 0], scale: r * 0.42 });
 }
 
 // Where wing meets body: a hump over a high wing, or a deep keel under a low one.
@@ -71,8 +131,10 @@ export function fairing(m, low) {
 export function trinkets(kit, m) {
   const { L, r, nl, tl } = m,
     dark = { color: '#1b1e23', rough: 0.6 },
-    top = (x) => m.skinAt(x, 0)[1],
-    bot = (x) => m.skinAt(x, Math.PI)[1];
+    h = m.store && hold(m),
+    under = (x) => h && x < h.front && x > h.back,
+    top = (x) => (under(x) && !h.cell ? h.at((h.front - x) / (h.front - h.back), 0) : m.skinAt(x, 0))[1],
+    bot = (x) => (under(x) && h.cell ? h.at((h.front - x) / (h.front - h.back), Math.PI) : m.skinAt(x, Math.PI))[1];
   const blade = (x, up, h = 0.3 * m.size, c = 0.22 * m.size) => {
     const s = new T.Shape([
       new T.Vector2(c * 0.6, 0),
@@ -138,6 +200,12 @@ export function trinkets(kit, m) {
       at: [L / 2 - nl * 0.035, m.section(L / 2 - nl * 0.03)[0], 0],
       scale: [r * 0.17, r * 0.26, r * 0.26],
     });
+  // two lasers under the nose that feel for gusts
+  if (m.d.radar === 2 && part('later_eye'))
+    for (const s of [1, -1]) {
+      const [x, y, z] = m.skinAt(L / 2 - nl * 0.3, s * 2.35);
+      kit.put(part('later_eye'), { inks: inks(), at: [x + r * 0.05, y - r * 0.03, z + s * r * 0.03], scale: r * 0.1 });
+    }
   if (m.d.sensors)
     for (let i = 0; i < 5; i++) blade(L / 2 - nl * 1.5 - i * r * 0.8, i % 2 === 0, 0.13 * m.size, 0.16 * m.size);
 }

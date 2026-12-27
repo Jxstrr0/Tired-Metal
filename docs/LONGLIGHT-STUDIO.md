@@ -253,7 +253,7 @@ their own addresses.
 | Burn Rate | Released, **Level 2** | 1.9.0.1 | Solid rocket motor design: design, predict, static fire, incident report | Aqsor Range (Site 41), a steppe salt flat, 2030s | Portrait first | Classic JS + `build.js` (PEW stack), three vendored in `lib/` |
 | Frontier Lab | Released, **Level 2** | 1.0.0.0 | AI-lab tycoon (fork of Vault Street) | Real cities on procedural maps | Portrait | TypeScript, Preact, 2D canvas/SVG |
 | Flare Stack (was Doghouse) | Polishing | 0.10.0.1 | Driller's-cab career: run the brake, rotary, pumps and choke through a career of wells and catch the kick before it catches you | Tallgrass, an invented western province, then the wider world (offshore and the Arctic) | Portrait first; a landscape and desktop 3D cab | TypeScript, Vite, three 0.187 (npm) |
-| Tired Metal | In development, **Level 2** | 0.3.0.0 | Airline tycoon where you design the planes: test fly them, send them out, and look for cracks as the metal wears | Northern Canada and then south, 1980 to 2025; invented places ($) | Portrait first | Plain ES modules, no build; three.js vendored in `vendor/` |
+| Tired Metal | In development, **Level 2** | 0.3.0.0 | Airline tycoon where you design the planes: test fly them, send them out, and look for cracks as the metal wears | Northern Canada and then south, 1980 to 2050; invented places ($) | Portrait first | Plain ES modules, no build; three.js vendored in `vendor/` |
 
 Studio site trading projects (not games): Pre-market brief, AI Trading Journal,
 Agent Fleet.

@@ -1,7 +1,7 @@
 // What one plane earns and costs on one route. Owned by the tech tree and eras work.
 import { stats } from './design.js';
 import { market } from './eras.js';
-import { engineOf, trait } from './parts.js';
+import { engineOf, storeOf, trait } from './parts.js';
 import { openShare, speedPay, trips } from './places.js';
 
 const DAYS = 330; // flying days in a year
@@ -31,7 +31,7 @@ export function planeYear(p, r, year, left, daily = trips(r, [stats(p.d)])[0], m
   const income = (carried * 2 * DAYS * ticket * work) / 1e6;
 
   const hours = daily * 2 * DAYS * (r.dist / s.kmh + (engineOf(d).up || 0));
-  const fuel = ((hours * s.burn * m.fuel * useful * work) / 1e6) * 1.05;
+  const fuel = ((hours * s.burn * m[storeOf(d)?.pay || 'fuel'] * useful * work) / 1e6) * 1.05;
   // Airports charge by weight, so a heavy frame costs a little on every flight.
   const fees = (((daily * 2 * DAYS * s.mass) / 1000) * m.landing * useful * work) / 1e6;
   const pilots = 0.2 * Math.max(1, d.seats / 50) ** 0.8 * trait(d, 'crew'),

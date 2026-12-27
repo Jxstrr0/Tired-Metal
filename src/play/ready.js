@@ -6,7 +6,7 @@ import { fetchHangar } from '../view/hangar.js';
 import { place } from '../sim/places.js';
 import { makeMap, mapSteps } from '../view/map.js';
 import { buildLittlePlane } from '../view/plane/little.js';
-import { loadJets } from '../view/plane/models.js';
+import { loadJets, loadLater } from '../view/plane/models.js';
 import { warmEffects } from './effects.js';
 import { allTaken, pictureOf } from './portrait.js';
 import { camera, renderer, strip } from './stage.js';
@@ -67,6 +67,7 @@ const breath = () => new Promise((go) => setTimeout(go, 30)); // lets a tap in
 const jobs = [
   readyStrip,
   () => loadJets(),
+  () => loadLater(),
   () => translate(warmEffects(), strip.scene),
   ...mapSteps,
   () => (stage.map ??= makeMap()),

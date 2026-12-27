@@ -112,7 +112,7 @@ function showBroken(e) {
   sound.crash();
   show(
     'stormdone',
-    `<h1>${sim.JOINTS[e.joint].breaks}</h1><p>${brokenText(e)}${alsoBroke(e)}</p><button class="go wide" id="ok">Keep going</button>${html}`,
+    `<h1>${sim.jointOf(e.p.d, e.joint).breaks}</h1><p>${brokenText(e)}${alsoBroke(e)}</p><button class="go wide" id="ok">Keep going</button>${html}`,
     'map',
   );
   onTap('#ok', onward);
@@ -217,7 +217,7 @@ export function showStormResult() {
         `The storm hit ${e.hit.toFixed(1)}\u00a0g`,
         `The wings were only good for ${e.limit.toFixed(1)}. The crew got it down and everyone walked away. The repair costs ${money(e.bill || 0)}, with braces added.`,
       ],
-      failed: [sim.JOINTS[e.joint || 'wing'].breaks, brokenText(e)],
+      failed: [sim.jointOf(e.p.d, e.joint || 'wing').breaks, brokenText(e)],
     }[e.type],
     { list, html } = e.type === 'failed' && !over() ? betterVersions(e.p, e.joint, e.r) : { list: [], html: '' };
   say('');

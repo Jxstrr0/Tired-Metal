@@ -6,6 +6,7 @@ import { ageing, hasKnownCrack, metalUsed, saleShare, yearsToCrack } from './fat
 import { stats } from './design.js';
 import { fit } from './fit.js';
 import { rivalAt, service, taken } from './rivals.js';
+import { storeOf } from './parts.js';
 import { openPlaces, place, PLACES, trips, turnout } from './places.js';
 import { FIXING, GROUND, spend } from './spent.js';
 
@@ -145,8 +146,10 @@ export const PARKED = 0.1; // a year of keeping an idle plane ready to go
 const OFFICE = 0.02,
   PER_PLANE = 0.0039;
 const sales = (routes) => routes.reduce((a, t) => a + t.income, 0);
-export const officeShare = (routes) => OFFICE + PER_PLANE * routes.reduce((a, t) => a + t.planes.length, 0);
-export const office = (routes, part = 1) => 0.1 * part + officeShare(routes) * sales(routes);
+// `each` is what one plane adds for this airline: perPlane(game). Computers can do the rosters, once somebody has written the program.
+export const perPlane = (game) => PER_PLANE * (game.tech?.includes('roster') ? 0.5 : 1);
+export const officeShare = (routes, each = PER_PLANE) => OFFICE + each * routes.reduce((a, t) => a + t.planes.length, 0);
+export const office = (routes, part = 1, each = PER_PLANE) => 0.1 * part + officeShare(routes, each) * sales(routes);
 // Help from the government, so small airlines can keep flying to far places: 40% of the first $3M a year in tickets. It fades
 // as the airline grows and is gone at $12M, so it carries a new airline or a struggling one and does nothing for a big one.
 const HELP = { share: 0.4, full: 3, gone: 12 };
@@ -156,20 +159,21 @@ export function grant(routes, part = 1) {
   return HELP.share * Math.min(sold, HELP.full) * Math.min(1, Math.max(0, fade)) * part;
 }
 // What one more plane adds to the office bill. A plane that earns less than this isn't worth the trouble.
-export const bother = (routes) => PER_PLANE * sales(routes);
+export const bother = (routes, each = PER_PLANE) => each * sales(routes);
 // What the airline costs to run in a year, on top of its flights. Takes the forecast, for the same `part` of a year.
 export function overheads(game, routes, part = 1) {
   return {
-    office: office(routes, part),
+    office: office(routes, part, perPlane(game)),
     parked: game.planes.filter((p) => p.route == null).length * PARKED * part,
     types: typeCosts(game).reduce((a, t) => a + t.cost, 0) * part,
   };
 }
 
-// What the year's fuel comes to, for the choice to buy it ahead
+// What the year's kerosene comes to, for the choice to buy it ahead
 export const fuelBill = (game) =>
   forecast(game)
     .flatMap((t) => t.planes)
+    .filter(([p]) => !storeOf(p.d))
     .reduce((a, [, y]) => a + y.fuel, 0);
 export const routeProfit = (game) => forecast(game).reduce((a, t) => a + t.profit, 0);
 

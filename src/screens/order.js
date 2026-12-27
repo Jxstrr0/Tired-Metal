@@ -104,7 +104,7 @@ export function showTrouble(x) {
   const { game } = app,
     who = sim.rivalOf(x),
     p = sim.soldPlane(x),
-    joint = sim.JOINTS[x.trouble],
+    joint = sim.jointOf(x.d, x.trouble),
     bill = sim.troubleBill(x),
     mine = game.planes.filter((q) => q.mk === x.mk).length,
     purse = game.cash + sim.credit(game), // the bank lends for this too

@@ -8,6 +8,9 @@
 // until: the year rivals make it look old. soft: false can't use gravel. reach: the farthest it goes, whatever the tanks
 // hold. up: extra hours of fuel each flight burns getting up high, so short hops suit props. legs: the fan is so wide it
 // needs tall ones. gen: refits only go up.
+// store: what it runs on, when that isn't kerosene. 'cell' is batteries and 'cold' is hydrogen (STORES, below).
+// tank: kg of tank for each kg of hydrogen. bulk: drag for each kg, because hydrogen takes up so much room. fill: price of a kg of storage.
+// strain: how much harder it works some joints, by the joint's id in fatigue.js. Wings and tips can have one too.
 export const ENGINES = {
   piston: {
     name: 'Old piston',
@@ -44,7 +47,7 @@ export const ENGINES = {
     price: 0.00052,
     noise: -5,
     top: 640,
-    until: 2024,
+    until: 2032,
   },
   hybrid: {
     name: 'H-5 hybrid',
@@ -56,7 +59,7 @@ export const ENGINES = {
     price: 0.0008,
     noise: -9,
     top: 560,
-    until: 2060,
+    until: 2036,
     reach: 700,
   },
   jet1: {
@@ -114,12 +117,131 @@ export const ENGINES = {
     price: 0.00056,
     noise: -12,
     top: 880,
-    until: 2060,
+    until: 2038,
     shop: 1.45,
     soft: false,
     legs: true,
   },
+  // With batteries the fuel slider is the battery pack: heavy, and just as heavy when it's empty
+  cell: {
+    name: 'E-20 electric',
+    kind: 'prop',
+    store: 'cell',
+    gen: 4,
+    pull: 1.35,
+    burn: 1.2,
+    kg: 0.22,
+    price: 0.00045,
+    fill: 0.0001,
+    noise: -14,
+    top: 520,
+    until: 2042,
+    shop: 0.5,
+    strain: { tank: 1.12 },
+  },
+  solid: {
+    name: 'E-60 solid cell',
+    kind: 'prop',
+    store: 'cell',
+    gen: 6,
+    pull: 1.4,
+    burn: 0.62,
+    kg: 0.2,
+    price: 0.0005,
+    fill: 0.00014,
+    noise: -14,
+    top: 610,
+    until: 2120,
+    shop: 0.5,
+    strain: { tank: 1.22 },
+  },
+  hydro: {
+    name: 'C-40 fuel cell',
+    kind: 'prop',
+    store: 'cold',
+    gen: 5,
+    pull: 1.3,
+    burn: 0.03,
+    kg: 0.5,
+    price: 0.0009,
+    tank: 1.8,
+    bulk: 0.0002,
+    fill: 0.0006,
+    noise: -12,
+    top: 620,
+    until: 2120,
+    shop: 0.85,
+    strain: { tank: 1.3 },
+  },
+  open: {
+    name: 'O-30 open fan',
+    kind: 'fan',
+    up: 0.25,
+    gen: 5,
+    pull: 1.2,
+    burn: 0.07,
+    kg: 0.27,
+    price: 0.0006,
+    noise: -7,
+    top: 830,
+    until: 2120,
+    shop: 1.25,
+    soft: false,
+    legs: true,
+    strain: { tail: 1.2, engine: 1.12 },
+  },
+  hydrojet: {
+    name: 'Y-80 hydrogen jet',
+    kind: 'fan',
+    store: 'cold',
+    up: 0.25,
+    gen: 6,
+    pull: 1.15,
+    burn: 0.031,
+    kg: 0.25,
+    price: 0.0009,
+    tank: 1.1,
+    bulk: 0.00016,
+    fill: 0.0005,
+    noise: -12,
+    top: 880,
+    until: 2120,
+    shop: 1.25,
+    soft: false,
+    legs: true,
+    strain: { tank: 1.3 },
+  },
+  cold: {
+    name: 'S-10 cold motor',
+    kind: 'fan',
+    store: 'cold',
+    up: 0.2,
+    gen: 7,
+    pull: 1.3,
+    burn: 0.024,
+    kg: 0.3,
+    price: 0.0013,
+    tank: 0.9,
+    bulk: 0.00016,
+    fill: 0.0005,
+    noise: -19,
+    top: 860,
+    until: 2120,
+    shop: 0.9,
+    soft: false,
+    legs: true,
+    strain: { tank: 1.3, engine: 1.1 },
+  },
 };
+// What a plane carries instead of kerosene. word: what the design screen calls it. pay: which price in market() it buys at.
+export const STORES = {
+  cell: { word: 'batteries', name: 'Batteries', pay: 'power', built: 'a belly full of batteries', what: "Goes farther, but they weigh as much empty as full." },
+  cold: { word: 'hydrogen', name: 'Hydrogen', pay: 'hydrogen', built: 'a big cold tank', what: 'Goes farther. A light fuel, in a tank that is big and heavy.' },
+};
+export const storeOf = (d) => STORES[engineOf(d).store] || null;
+// About how many kg of its own fuel each kind needs to do what a kilo of kerosene does, for when a drawing swaps one for another
+const SWAP = { cell: 7, cold: 0.4 };
+export const swapFuel = (d, engine) => (d.fuel / (SWAP[engineOf(d).store] || 1)) * (SWAP[ENGINES[engine].store] || 1);
 // top: km/h before the air piles up on it
 export const WINGS = {
   straight: { name: 'Straight wing', top: 750 },
@@ -141,7 +263,18 @@ export const WINGS = {
     strong: 0.84,
     price: 1.12,
     top: 880,
-    needs: { skin: 'carbon' },
+    needs: { skin: ['carbon', 'thermo', 'heal'] },
+  },
+  // slim: how long it is for its width, against 11 for the others
+  truss: {
+    name: 'Braced wing',
+    lift: 1.04,
+    drag: 0.68,
+    strong: 1.12,
+    price: 1.1,
+    slim: 14,
+    top: 790,
+    strain: { wing: 1.06 },
   },
 };
 export const TIPS = {
@@ -149,9 +282,11 @@ export const TIPS = {
   tank: { name: 'Tip tanks', drag: 1.05, strong: 1.05, price: 1.01 },
   winglet: { name: 'Winglets', drag: 0.87, strong: 0.95 },
   raked: { name: 'Raked tips', drag: 0.82, strong: 0.91 },
+  // gate: how wide the plane is once it's parked, against how wide it flies
+  fold: { name: 'Folding tips', drag: 0.84, strong: 0.94, weight: 1.02, price: 1.03, shop: 1.05, gate: 0.8 },
 };
 // tire: how fast it wears. grow: how fast a crack runs. hide: how much of one your eyes miss, 0 to 1.
-// spread: how many places go at once. fix: what repairs cost. patch: can you bolt a brace on?
+// heal: mm of crack it can close by itself, twice in each joint. spread: how many places go at once. fix: what repairs cost. patch: can you bolt a brace on?
 export const SKINS = {
   alu: { name: 'Riveted aluminum', tire: 1, grow: 1, hide: 0.1, spread: 1, fix: 1, patch: true },
   bonded: {
@@ -189,18 +324,46 @@ export const SKINS = {
     fix: 2.4,
     patch: false,
   },
+  thermo: {
+    name: 'Welded carbon',
+    weight: 0.77,
+    price: 1.14,
+    shop: 0.7,
+    tire: 0.32,
+    grow: 1,
+    hide: 0.6,
+    spread: 3,
+    fix: 1.4,
+    patch: true,
+  },
+  heal: {
+    name: 'Healing skin',
+    weight: 0.79,
+    price: 1.24,
+    shop: 0.65,
+    tire: 0.3,
+    grow: 1.1,
+    hide: 0.92,
+    spread: 1,
+    fix: 2.2,
+    patch: false,
+    heal: 9,
+  },
 };
 export const DECKS = {
   dials: { name: 'Dials' },
   glass: { name: 'Screens', crew: 0.55, price: 1.02 },
   wire: { name: 'Fly-by-wire', crew: 0.55, trim: 0.74, price: 1.05 },
+  // deaf: nobody in the second seat, so the crew notices a crack later
+  solo: { name: 'One seat', crew: 0.33, trim: 0.74, price: 1.07, deaf: true },
 };
 export const FLAPS = [
   { name: 'Plain flaps' },
   { name: 'Big flaps', lift: 1.2, weight: 1.03, drag: 1.02, shop: 1.12, price: 1.02 },
+  { name: 'Living wing', lift: 1.28, weight: 1.01, drag: 0.92, shop: 1.2, price: 1.05 },
 ];
 // late: hours a flight loses going around the weather
-export const RADAR = [{}, { name: 'Storm radar', trim: 0.85, late: 0.08, price: 1.008 }];
+export const RADAR = [{}, { name: 'Storm radar', trim: 0.85, late: 0.08, price: 1.008 }, { name: 'Gust lasers', trim: 0.72, shop: 1.08, price: 1.02 }];
 export const SENSORS = [{}, { name: 'Crack sensors', shop: 1.06, price: 1.015 }];
 
 // What a design is made of when it doesn't say

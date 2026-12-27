@@ -2,7 +2,7 @@
 // Its parts are in plane/: shape.js measures it, paint.js paints it, and each kind of part has its own file.
 // To look at one up close: node tools/studio.mjs
 import * as T from 'three';
-import { bodySkin, fairing, trinkets } from './plane/body.js';
+import { bodySkin, fairing, holdBits, trinkets } from './plane/body.js';
 import { inksFor } from './plane/bits.js';
 import { inks, part } from './plane/models.js';
 import { breakBody, breakWing } from './plane/break.js';
@@ -24,8 +24,8 @@ const LIVERIES = [
   ['#e0483e', '#8fb7cf', '#1d2738'],
 ];
 export const liveryOf = (mk) => LIVERIES[(Math.max(1, mk) - 1) % LIVERIES.length];
-const STRIPES = { dials: 0, glass: 1, wire: 2 }; // the paint scheme goes with the cockpit's era
-const SKIN = { alu: 0, bonded: 1, lithium: 2, carbon: 3 };
+const STRIPES = { dials: 0, glass: 1, wire: 2, solo: 2 }; // the paint scheme goes with the cockpit's era
+const SKIN = { alu: 0, bonded: 1, lithium: 2, carbon: 3, thermo: 4, heal: 5 };
 const NAME = 'LONGLIGHT';
 const LETTERS = 'ABCDEFGHJKLMNPRSTUVWXYZ';
 
@@ -44,7 +44,8 @@ export function buildPlane(d, mk = 1, tired = 0, opts = {}) {
 
   if (!p.far) p.top.add(contact(p, wheels));
 
-  let broken = false;
+  let broken = false,
+    folded = 0;
   const plane = {
     root: p.top,
     plane: p.plane, // everything, sitting H above the ground
@@ -72,8 +73,15 @@ export function buildPlane(d, mk = 1, tired = 0, opts = {}) {
     flaps: (k) => wings.forEach((w) => (dial(w).uFlap.value = k * (m.flaps ? 0.62 : 0.42))),
     // 1 down, 0 folded away. The flaps come in with the wheels.
     gearUp(k) {
+      if (k < 1 && folded) plane.fold(0);
       foldGear(gear, wheels, 1 - clamp(k, 0, 1));
       plane.flaps(clamp(k, 0, 1) * 0.55);
+    },
+    // 1 with the wing tips folded up, as they stand when parked. The engines starting brings them down.
+    fold(k) {
+      if (m.tip !== 'fold') return;
+      folded = clamp(k, 0, 1);
+      wings.forEach((w) => w.snapped || w.fold(folded * folded * (3 - 2 * folded)));
     },
     // The pilot's hands and feet, each -1 to 1: nose up, roll right, nose right
     steer({ pitch = 0, roll = 0, yaw = 0 }) {
@@ -86,6 +94,7 @@ export function buildPlane(d, mk = 1, tired = 0, opts = {}) {
     },
     // off: numbers of the engines that have stopped
     spin(v, dt, off = []) {
+      if (folded && v) plane.fold(folded - dt * 0.8);
       for (const w of wings) if (w.snapped) w.set(w.bend * Math.exp(-dt * 7)); // a broken stump springs back
       p.props.forEach((prop, i) => turn(prop, off.includes(i) ? 0 : v, dt, off.includes(i)));
     },
@@ -106,6 +115,7 @@ export function buildPlane(d, mk = 1, tired = 0, opts = {}) {
   };
   plane.bend(-0.012 * m.b); // they droop a little on the ground
   plane.gearUp(1);
+  if (!p.far) plane.fold(1);
   return plane;
 }
 
@@ -245,6 +255,7 @@ function addBody(p, mk, name) {
   if (!far) {
     const kit = p.kit();
     trinkets(kit, m);
+    if (m.store) holdBits(p, kit);
     trims = p.small(kit);
     p.body.add(trims);
   }
@@ -302,7 +313,9 @@ function addOtherEngines(p, engine, tail) {
         engine(p.body, side, 'body').position.set(-m.L / 2 + m.tl * 0.82, m.r * 0.34, side * (m.r + er * out));
   if (m.count === 3) {
     const e = engine(tail, 1, null);
-    if (m.jet) e.position.set(m.finX - m.finRoot * 0.72 - er * 0.4, m.finY + er * 1.12, 0);
+    // bare blades have to turn in front of the fin, not through it
+    if (m.look.open) e.position.set(m.finX - er * (1.1 * m.finLean - 0.15), m.finY + er * 1.1, 0);
+    else if (m.jet) e.position.set(m.finX - m.finRoot * 0.72 - er * 0.4, m.finY + er * 1.12, 0);
     else e.position.set(m.finX - m.th * m.finLean * 0.5 + el * 0.1, m.finY + m.pr + 0.3, 0);
   }
 }

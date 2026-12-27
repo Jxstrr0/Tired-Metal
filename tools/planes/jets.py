@@ -22,7 +22,12 @@ JETS = {
     'fan3': {'long': 2.6, 'blades': 20, 'flat': 0, 'droop': 0.05, 'nose': 0.62, 'teeth': 14, 'black': True},
     # the biggest fan in the shortest cover
     'gear4': {'long': 2.1, 'blades': 16, 'flat': 0, 'droop': 0.04, 'nose': 0.66, 'black': True},
+    # hydrogen: a longer cover, to warm the cold fuel before it burns, and a frosted pipe down each side
+    'hydrojet': {'long': 2.5, 'blades': 18, 'flat': 0, 'droop': 0.05, 'nose': 0.70, 'black': True, 'pipes': True},
+    # no fire in it at all: a very cold electric motor turning a few big blades in a short ring
+    'cold': {'long': 1.7, 'blades': 12, 'flat': 0, 'droop': 0.03, 'nose': 0.62, 'black': True, 'cool': True},
 }
+LATER = ('hydrojet', 'cold')  # these go in the file for the years after oil
 THIN = ([0.035, 0.08, 0.18, 0.40, 0.65, 0.85, 1], [1.085, 1.13, 1.18, 1.20, 1.15, 0.99, 0.80])
 WIDE = ([0.035, 0.08, 0.20, 0.42, 0.65, 0.85, 1], [1.120, 1.165, 1.215, 1.225, 1.17, 1.04, 0.90])
 FAN = 0.17  # where the fan sits, as a share of the cover's length
@@ -77,7 +82,7 @@ def engine(name):
     edge = float(out(1))
     inner = [(1, edge - 0.004), (0.96, edge + 0.005), (0.88, edge + 0.035), (0.80, edge + 0.05)]
     p, t = loft([at(u, r, ang) for u, r in inner], closed=False)
-    bits.add(p, facing(p, t, inner, sides + 1, inward=True), 'burnt')
+    bits.add(p, facing(p, t, inner, sides + 1, inward=True), 'alloy' if c.get('cool') else 'burnt')
     # little fins that tidy the air over the wing
     if not thin:
         for s in (1, -1):
@@ -109,6 +114,14 @@ def engine(name):
         bits.add(p, t, 'burnt')
         bits.add(p * [1, 0.985, 0.985], t[:, ::-1], 'burnt')
         turn_on(bits, [(x(0.80), 0.36), (x(0.88), 0.34), (x(0.95), 0.22), (x(1.0), 0.09), (x(1.015), 0.001)], 'burnt', 20)
+    elif c.get('cool'):
+        plate(bits, x(0.62), edge + 0.055, 'dark', -1)
+        for i in range(9):  # still blades that straighten the air
+            t = rot('x', i / 9 * 2 * math.pi)
+            box(bits, (0.42, 0.56, 0.03), 'paint', t @ [0, 0.64, 0] + [x(0.80), 0, 0], t @ rot('y', 0.10), bevel=0.3)
+        turn_on(bits, [(x(0.60), 0.40), (x(0.80), 0.40), (x(0.93), 0.375)], 'paint', 32)
+        turn_on(bits, [(x(0.93), 0.375), (x(0.935), 0.388), (x(0.975), 0.375), (x(0.98), 0.36)], 'ice', 32)
+        turn_on(bits, [(x(0.98), 0.36), (x(1.12), 0.28), (x(1.27), 0.13), (x(1.34), 0.03), (x(1.345), 0.001)], 'paint', 28)
     else:
         plate(bits, x(0.80), edge + 0.055, 'dark', -1)
         hot = [(0.80, 0.735), (0.90, 0.72), (1.0, 0.665), (1.09, 0.585), (1.165, 0.505)]
@@ -128,6 +141,14 @@ def engine(name):
         plate(bits, x(1.03), 0.53, 'dark', -1)
         turn_on(bits, [(x(1.03), 0.33), (x(1.12), 0.325), (x(1.20), 0.27), (x(1.28), 0.15), (x(1.33), 0.04), (x(1.335), 0.001)], 'burnt', 20)
 
+    if c.get('pipes'):
+        from kit import pipe
+        for s in (1, -1):  # the cold pipes, in blue so nobody grabs one
+            some = [at(u, float(out(u)) + (0.028 if 0.28 < u < 0.86 else -0.02), np.array([s * 1.02]))[0] for u in (0.25, 0.29, 0.36, 0.46, 0.58, 0.70, 0.80, 0.85, 0.89)]
+            pipe(bits, some, 0.034, 'ice', 8)
+            for u in (0.40, 0.55, 0.70):
+                q = at(u, float(out(u)) + 0.02, np.array([s * 1.02]))[0]
+                box(bits, (0.05, 0.05, 0.13), 'steel', q, rot('x', s * 1.02), bevel=0.3)
     # ---- small things bolted on ----
     under = float(out(0.55))
     box(bits, (0.10, 0.11, 0.018), 'steel', (x(0.62), -float(out(0.62)) - 0.035, 0.07), rot('z', -0.4), bevel=0.3)
