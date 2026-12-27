@@ -48,7 +48,7 @@ export function showFleet({ cost, at = 0 } = {}) {
   else if (LINE_UP[by].sort) books.sort(LINE_UP[by].sort);
   else byRoute(books, lines);
   const row = (b) => {
-    const away = b.p.out && `<span class="bad">In the hangar, ${months(b.p.out)}</span>`,
+    const away = sim.beingBuilt(b.p) ? `Ready in ${months(b.p.out)}` : b.p.out && `<span class="bad">In the hangar, ${months(b.p.out)}</span>`,
       about = { name: `${sim.planeName(b.p)}, ${where(b)}`, words: away || `${b.p.d.seats} seats, ${lower(wearWords([b.p]))}` };
     if (kind) Object.assign(about, { big: -b[cost], small: `of ${money(b.cost)}` });
     else if (by === 'costs') Object.assign(about, { big: -b.cost, small: b.income ? `earns ${money(b.profit)}` : '' });

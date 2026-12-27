@@ -103,7 +103,7 @@ export function halfway() {
     limped = report?.year === game.year && report.quits.find((q) => !q.down);
   return `<p class="lead">Halfway through ${game.year}, you've ${made >= 0 ? 'made' : 'lost'} ${money(Math.abs(made))}. ${limped ? flewHome(limped) : ''}</p>`;
 }
-const flewHome = (q) => `An engine quit on the way to ${q.r.name}. The plane flew home on what was left, just as you designed it.`;
+const flewHome = (q) => `An engine quit on ${sim.planeName(q.p)}, on the way to ${q.r.name}. The plane flew home on what was left, just as you designed it.`;
 
 // Joints whose failure you see happen, in the storm. The others are told in words.
 const IN_THE_AIR = ['wing', 'engine', 'tank'];
@@ -120,7 +120,7 @@ function showBroken(e) {
   bindVersions(e.p, list, undefined, versionLater);
 }
 const brokenText = (e) =>
-  `A crack nobody fixed gave out at ${e.r.name}. Everyone walked away. The repair costs ${money(e.bill)}, and fewer people want to fly with you.`;
+  `A crack nobody fixed gave out on ${sim.planeName(e.p)} at ${e.r.name}. Everyone walked away. The repair costs ${money(e.bill)}, and fewer people want to fly with you.`;
 // Only one breakage gets the scene, so name any others
 const alsoBroke = (e) =>
   app.report.ev
@@ -157,7 +157,7 @@ export function showQuitResult() {
   say('');
   show(
     'quit',
-    `<h1>An engine quit on the way to ${e.r.name}</h1><p>The other one couldn't hold it up. They put it down in a field and everyone walked away. ${sim.why(d, 'engine', e.r)} The repair costs ${money(e.bill)}, and fewer people want to fly with you.</p><button class="go wide" id="ok">Keep going</button>${list.length ? `<h2 class="or">Or build a version that wouldn't</h2>${fixButtons(list.slice(0, 2))}` : ''}`,
+    `<h1>An engine quit on the way to ${e.r.name}</h1><p>The other one couldn't hold ${sim.planeName(e.p)} up. They put it down in a field and everyone walked away. ${sim.why(d, 'engine', e.r)} The repair costs ${money(e.bill)}, and fewer people want to fly with you.</p><button class="go wide" id="ok">Keep going</button>${list.length ? `<h2 class="or">Or build a version that wouldn't</h2>${fixButtons(list.slice(0, 2))}` : ''}`,
     'over',
   );
   onTap('#ok', onward);

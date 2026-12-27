@@ -7,6 +7,7 @@
 //                       tired (0 to 1, how worn it looks), metal (each joint, see fatigue.js),
 //                       looked and heard (when you last looked it over, and last heard from its crew: see when()),
 //                       out (how much of a year it still has to spend in the shop), worst (hardest storm, g),
+//                       making (how much of `out` is still the factory finishing it, for a new plane),
 //                       young (years a refit took off its age) }
 //   nextId            the next plane's id. Ids are never reused.
 //   mk                how many designs you've built. Planes of one design share a mk.
@@ -32,7 +33,7 @@
 //   hall              every design you've built, for the ending and the factory's shelf. See career.js and shelf.js.
 import { goodSpring, when } from './calendar.js';
 import { catchUp, goodSizes } from './companies.js';
-import { goodFacts, goodFlew } from './change.js';
+import { fillFacts, goodFacts, goodFlew } from './change.js';
 import { completeDesign, stats } from './design.js';
 import { metal } from './fatigue.js';
 import { START_CASH, START_YEAR } from './eras.js';
@@ -94,6 +95,9 @@ export function completeGame(old) {
   }));
   nameAll(game.planes);
   if (!goodSpring(game)) game.spring = null; // fly the whole year instead
+  game.flew = structuredClone(game.flew);
+  if (game.spring) game.spring = structuredClone(game.spring);
+  for (const places of [game.spring?.places, ...(Array.isArray(game.flew) ? game.flew.map((y) => y?.places) : [])]) fillFacts(places);
   if (game.spring && !goodFacts(game.spring.places)) game.spring = { ...game.spring, places: null }; // from before these were kept
   if (!goodSpent(game.spent)) game.spent = {};
   if (!goodFlew(game.flew)) game.flew = [];
@@ -112,6 +116,7 @@ export const roll = (game) => (game.seed = (game.seed * 16807) % 2147483647) / 2
 // What each one costs when you buy `n` at once. A production line makes three or more cheaper.
 export const unitPrice = (game, d, n = 1) => stats(d).price * (n >= 3 && has(game, 'line') ? 0.88 : 1);
 
+const BUILDING = 0.3; // years: it takes a few months to build one
 export function buy(game, d, n, mk) {
   const price = unitPrice(game, d, n);
   for (let i = 0; i < n && game.cash >= price; i++) {
@@ -124,7 +129,7 @@ export function buy(game, d, n, mk) {
       built: game.year,
       route: null,
       tired: 0,
-      out: when(game) > START_YEAR ? 0.3 : 0, // it takes a few months to build
+      ...(when(game) > START_YEAR ? { out: BUILDING, making: BUILDING } : { out: 0 }),
     });
   }
 }
