@@ -768,6 +768,53 @@ const CHECKS = {
     },
   ],
 
+  'a forced landing is shown, even when you picked a new version on the card before it': [
+    { local: { [KEY]: airline(1994) }, handClock: true },
+    async (p) => {
+      for (const season of ['spring', 'fall']) {
+        // A crack breaks one plane, and on the same flight an engine brings another one down
+        await p.evaluate(async (season) => {
+          const { startFlight, startStorm } = await import('/src/screens/year.js'),
+            { app, sim } = TM,
+            d = sim.completeDesign({ seats: 26, span: 25.5, hp: 1200, fuel: 1300, frame: 0.95 });
+          TM.skip = true;
+          Object.assign(app.game, { cash: 60, planes: [], spring: null, year: 1994 });
+          sim.buy(app.game, d, 1, 2);
+          app.game.planes.forEach((q) => (q.route = 'gravel'));
+          if (season === 'fall') sim.fly(app.game);
+          TM.home();
+          const [a, b] = app.game.planes,
+            r = sim.place('gravel');
+          startFlight();
+          app.report = sim.fly(app.game);
+          app.report.ev = [{ type: 'failed', joint: 'wing', p: a, r, hit: 2.4, limit: 2.6, bill: 0.9 }];
+          app.report.quits = [{ p: b, r, down: true, bill: 1.7 }];
+          startStorm(app.report.ev[0]);
+        }, season);
+        // Move the clock on until one of these screens comes up
+        const reach = (views) =>
+          p.evaluate((views) => {
+            for (let i = 0; i < 1500 && !views.includes(TM.app.view); i++) TM.frame(1 / 30);
+            return TM.app.view;
+          }, views);
+        const tap = (sel) => p.evaluate((sel) => document.querySelector(sel).click(), sel);
+        assert.equal(await reach(['stormdone']), 'stormdone');
+        const picked = await p.evaluate(() => document.querySelector('[data-fix]').firstChild.textContent);
+        await tap('[data-fix]');
+        assert.equal(await reach(['quit', 'bench', 'report', 'air']), 'quit', `in ${season} the landing was never shown`);
+        await tap('#ok');
+        // and the version you picked is still waiting
+        if (season === 'fall') {
+          assert.equal(await reach(['report', 'bench', 'air']), 'report');
+          assert.equal(await p.locator('#re').innerText(), picked);
+          await tap('#re');
+        }
+        assert.equal(await reach(['bench', 'air']), 'bench');
+        assert.ok((await p.locator('#sheet').innerText()).includes(picked), `in ${season} the picked version got lost`);
+      }
+    },
+  ],
+
   "if 3D can't start, there's a button to try again that you can see": [
     { stay: true, no3D: true, expect: /webgl/i },
     async (p) => {
