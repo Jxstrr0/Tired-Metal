@@ -779,7 +779,7 @@ const CHECKS = {
             d = sim.completeDesign({ seats: 26, span: 25.5, hp: 1200, fuel: 1300, frame: 0.95 });
           TM.skip = true;
           Object.assign(app.game, { cash: 60, planes: [], spring: null, year: 1994 });
-          sim.buy(app.game, d, 1, 2);
+          sim.buy(app.game, d, 2, 1);
           app.game.planes.forEach((q) => (q.route = 'gravel'));
           if (season === 'fall') sim.fly(app.game);
           TM.home();
