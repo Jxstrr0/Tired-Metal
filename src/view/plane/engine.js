@@ -99,13 +99,13 @@ export function propellerShapes(p) {
   const nose = p.kit();
   if (model) nose.put(part('spinner_' + look.blades), { inks, scale: er });
   else nose.add(turned(cone, 24), { color: m.colors[0], rough: 0.22 });
-  const cg = new T.PlaneGeometry(pr * 2, pr * 2);
-  cg.rotateY(Math.PI / 2);
-  cg.setAttribute(
-    'aInk',
-    new T.Float32BufferAttribute(Array.from({ length: 4 }, () => [look.blades, 0.9, 1]).flat(), 3),
-  );
-  return [kit.geometry(), nose.geometry(), cg];
+  return [kit.geometry(), nose.geometry(), discShape(pr, look.blades)];
+}
+function discShape(R, blades) {
+  const g = new T.PlaneGeometry(R * 2, R * 2);
+  g.rotateY(Math.PI / 2);
+  g.setAttribute('aInk', new T.Float32BufferAttribute(Array.from({ length: 4 }, () => [blades, 0.9, 1]).flat(), 3));
+  return g;
 }
 export function propeller(shapes, material, m) {
   const g = new T.Group(),
@@ -353,6 +353,47 @@ export function jetInsides(kit, m) {
   }
 }
 
+// The open fan in plain shapes, for the map and until Blender's has come: a slim cover, and bare blades in front of it.
+const OPEN = { fan: 0.62, front: 0.4, back: -0.95 }; // the same as in tools/planes/later.py
+function openPod(m, low) {
+  const { er } = m;
+  return turned(
+    [
+      [0.4, 0.4],
+      [0.2, 0.47],
+      [-0.1, 0.475],
+      [-0.6, 0.42],
+      [-0.95, 0.33],
+      [-1.35, 0.04],
+    ].map(([x, y]) => [x * er, y * er]),
+    low ? 9 : 32,
+  );
+}
+function openBlades(m, low) {
+  const { er, look } = m,
+    kit = new Kit(),
+    n = low ? 6 : look.blades,
+    wide = low ? 0.24 : 0.17;
+  const b = loft(
+    [0.3, 0.7, 1].map((u) => {
+      const tw = 0.42 + 0.72 * u,
+        c = (u < 1 ? wide : wide * 0.4) * er,
+        back = u === 1 ? 0.15 * er : 0;
+      return [
+        [(c / 2 - back) * Math.cos(tw), u * er, (c / 2 - back) * Math.sin(tw)],
+        [0.012 * er - back * Math.cos(tw), u * er, -0.012 * er - back * Math.sin(tw)],
+        [(-c / 2 - back) * Math.cos(tw), u * er, (-c / 2 - back) * Math.sin(tw)],
+      ];
+    }),
+  );
+  for (let i = 0; i < n; i++) kit.add(b, { color: '#23262b', rough: 0.4, rot: [(i / n) * Math.PI * 2, 0, 0] });
+  return kit.geometry();
+}
+const openNose = (m, low) =>
+  new Kit()
+    .add(turned([[0.4, 0.001], [0.29, 0.155], [0.055, 0.293], [-0.22, 0.34]].map(([x, y]) => [x * m.er, y * m.er]), low ? 8 : 28), { color: m.colors[0], rough: 0.25 })
+    .geometry();
+
 export function fan(m, low) {
   const { er, el, look } = m,
     kit = new Kit(),
@@ -415,11 +456,13 @@ export function fan(m, low) {
 // The arm that holds a jet under the wing at s: it grows out of the cover's back, meets the front edge, and ends in a fairing
 // behind the engine. Built from slices, front to back, each with a top, a bottom and a width.
 export function wingPylon(m, s, low) {
-  const { er, el, drop } = m,
+  const { el, drop } = m,
+    { open } = m.look,
+    er = open ? m.er * 0.44 : m.er, // the cover it grows out of
     c = m.chord(s),
     edge = c * 0.12 - el * 0.34, // the wing's front edge, seen from the middle of the engine
-    front = Math.max(el * 0.24, edge + er * 0.5),
-    back = edge - c * 0.66,
+    front = open ? Math.max(-er * 0.2, Math.min(er * 0.6, edge + er * 0.8)) : Math.max(el * 0.24, edge + er * 0.5),
+    back = Math.min(edge, front) - c * 0.66,
     hollow = -el * 0.42, // behind here it reaches down to the engine's core
     n = low ? 7 : 18,
     sides = low ? 8 : 20,
@@ -430,9 +473,9 @@ export function wingPylon(m, s, low) {
   for (let i = 0; i <= n; i++) {
     const u = i / n,
       x = lerp(front, back, u),
-      top = lerp(er * 1.1, drop + c * 0.012, ease(part01((front - x) / (front - edge)))),
+      top = lerp(er * 1.1, drop + c * 0.012, ease(part01((front - x) / Math.max(front - edge, er * 0.4)))),
       under = x > hollow ? er * 1.04 : lerp(er * 0.62, drop - c * 0.02, part01((hollow - x) / (hollow - back)) ** 1.3),
-      wide = er * 0.14 * Math.min(1, Math.sqrt(u * 5) + 0.05) * (1 - 0.86 * part01((u - 0.45) / 0.55) ** 1.7),
+      wide = m.er * (open ? 0.09 : 0.14) * Math.min(1, Math.sqrt(u * 5) + 0.05) * (1 - 0.86 * part01((u - 0.45) / 0.55) ** 1.7),
       mid = (top + under) / 2,
       high = Math.max((top - under) / 2, er * 0.01),
       soft = Math.min(1, wide / high); // round corners, flat sides
@@ -454,13 +497,15 @@ export function wingPylon(m, s, low) {
 
 // The strut that holds a jet to the body.
 export function pylon(m, up, reach) {
-  const { er, el } = m,
+  const { el } = m,
+    { open } = m.look,
+    er = open ? m.er * 0.44 : m.er,
     rings = [];
   for (let i = 0; i <= 4; i++) {
     const v = i / 4,
       y = lerp(er * 1.02, up, v),
-      a = lerp(el * 0.22, -reach * 0.12, v),
-      b = lerp(-el * 0.46, -reach * 0.82, v),
+      a = lerp(open ? er * 0.5 : el * 0.22, -reach * 0.12, v),
+      b = lerp(open ? -er * 1.7 : -el * 0.46, -reach * 0.82, v),
       t = er * 0.11;
     rings.push(
       Array.from({ length: 12 }, (_, j) => {
@@ -477,10 +522,10 @@ export function engineMaker(p) {
   const { m, far, mesh, group } = p,
     { er, el, root, r } = m;
   const cover = p.paint('pod', {
-    uLen: m.jet ? el : el * 1.06 + root * 0.62,
+    uLen: m.look.open ? er * (OPEN.front - OPEN.back) : m.jet ? el : el * 1.06 + root * 0.62,
     uJet: m.jet ? 1 : 0,
     uElec: m.look.electric ? 1 : 0,
-    uR: er,
+    uR: m.look.open ? m.pod : er,
   });
   // every engine on the plane shares its shapes
   const shared = {},
@@ -498,31 +543,52 @@ export function engineMaker(p) {
   const jetSkin = () =>
     skinOf(made, {
       scale: er,
-      uv: (x, y, z) => [skinAt(x / el, Math.hypot(y, z) / er), Math.atan2(z, y) / (Math.PI * 2) + 0.5],
+      uv: (x, y, z) => [
+        m.look.open ? (OPEN.front - x / er) / (OPEN.front - OPEN.back) : skinAt(x / el, Math.hypot(y, z) / er),
+        Math.atan2(z, y) / (Math.PI * 2) + 0.5,
+      ],
     });
   const jetBits = () => p.kit().put(part(`jet_${m.engine}_bits`), { inks: p.ink, scale: er }).geometry();
-  const jetFan = () => {
+  const jetFan = (alone) => {
     const kit = p.kit(),
       { blades } = m.look;
     for (let i = 0; i < blades; i++)
       kit.put(part('fan_' + m.engine), { inks: p.ink, scale: er, rot: [(i / blades) * Math.PI * 2, 0, 0] });
-    return kit.put(part('nose_' + m.engine), { inks: p.ink, scale: er }).geometry();
+    return (alone ? kit : kit.put(part('nose_' + m.engine), { inks: p.ink, scale: er })).geometry();
   };
 
   function jet(e, side, hold, s) {
-    const turning = group(e);
-    e.add(mesh(once('pod', () => (made ? jetSkin() : jetPod(m, far))), cover));
-    if (!far) e.add(mesh(once('insides', made ? jetBits : insides), parts()));
+    const turning = group(e),
+      { open } = m.look;
+    e.add(mesh(once('pod', () => (made ? jetSkin() : open ? openPod(m, far) : jetPod(m, far))), cover));
+    if (!far && (made || !open)) e.add(mesh(once('insides', made ? jetBits : insides), parts()));
+    if (open) bareFan(e, turning);
+    else {
     const blades = once('fan', () => (made ? jetFan() : fan(m, far)));
     if (made) turning.position.set(made.about.fan * er, made.about.down * er, 0);
     turning.add(mesh(blades, parts(), false));
     p.props.push({ pr: turning, jet: true, speed: 0 });
+    }
     if (hold === 'wing') e.add(mesh(wingPylon(m, s, far), cover));
     if (hold === 'body') {
       const strut = pylon(m, er * 1.45 + r * 0.3, el * 0.32);
       strut.rotateX((-side * Math.PI) / 2);
       e.add(mesh(strut, cover));
     }
+  }
+
+  // Bare blades, a cap that turns with them, and the blur they make at speed
+  function bareFan(e, turning) {
+    const blades = mesh(once('fan', () => (made ? jetFan(true) : openBlades(m, far))), parts()),
+      nose = once('nose', () => (made ? p.kit().put(part('nose_' + m.engine), { inks: p.ink, scale: er }).geometry() : openNose(m, far))),
+      disc = mesh(once('disc', () => discShape(er, m.look.blades)), blurDisc(), false);
+    turning.position.x = OPEN.fan * er;
+    turning.add(blades, mesh(nose, parts()));
+    disc.position.x = OPEN.fan * er;
+    disc.visible = false;
+    disc.renderOrder = 2;
+    e.add(disc);
+    p.props.push({ pr: turning, blades, disc, jet: true, speed: 0 });
   }
 
   function turboprop(e, side) {

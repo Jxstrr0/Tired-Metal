@@ -17,10 +17,10 @@ export const DEFAULTS = {
   engine: 't80', // an id from parts.js
   count: 2, // how many engines
   mount: 'wing', // or 'tail'
-  wing: 'straight', // or 'swept', 'slim'
-  tip: 'plain', // or 'tank', 'winglet', 'raked'
-  skin: 'alu', // or 'bonded', 'lithium', 'carbon'
-  deck: 'dials', // or 'glass', 'wire'
+  wing: 'straight', // or 'swept', 'slim', 'truss'
+  tip: 'plain', // or 'tank', 'winglet', 'raked', 'fold'
+  skin: 'alu', // or 'bonded', 'lithium', 'carbon', 'thermo', 'heal'
+  deck: 'dials', // or 'glass', 'wire', 'solo'
   build: 'simple', // how the frame is put together: 'simple', 'spare' or 'open', below
   flaps: 0,
   radar: 0,
@@ -76,8 +76,8 @@ export const partsOf = (d) => [
   TIPS[d.tip] || TIPS.plain,
   SKINS[d.skin] || SKINS.alu,
   DECKS[d.deck] || DECKS.dials,
-  FLAPS[d.flaps ? 1 : 0],
-  RADAR[d.radar ? 1 : 0],
+  FLAPS[+d.flaps] || FLAPS[0],
+  RADAR[+d.radar] || RADAR[0],
   SENSORS[d.sensors ? 1 : 0],
   buildOf(d),
 ];
@@ -107,7 +107,7 @@ export function stats(d) {
   const body = (1000 + d.seats * 150) * (0.72 + 0.28 * d.frame);
   const wing = S * 34 * d.frame ** 0.8 * wingSize ** 0.45;
   const wheels = (d.fat ? 420 : 160) * size;
-  const empty = ((body + wing) * all('weight') + d.hp * count * engine.kg + 100 + wheels) * off.heavy;
+  const empty = ((body + wing) * all('weight') + d.hp * count * engine.kg + 100 + wheels + d.fuel * (engine.tank || 0)) * off.heavy;
   const mass = empty + d.seats * 95 + d.fuel;
 
   // Getting off the ground. Gravel drags at the wheels; thin mountain air means a faster lift-off and weaker engines.
@@ -123,7 +123,7 @@ export function stats(d) {
 
   // Cruise. Fans fly where the air is thin, which is where their speed comes from.
   const cabin = 0.028 * Math.min(50, d.seats) + 0.017 * Math.max(0, d.seats - 50);
-  const drag = (0.022 * S + cabin + 0.1 + (d.fat ? 0.28 : 0) * size ** 0.5) * all('drag') * off.thirst;
+  const drag = (0.022 * S + cabin + 0.1 + (d.fat ? 0.28 : 0) * size ** 0.5 + d.fuel * (engine.bulk || 0)) * all('drag') * off.thirst;
   const cruise = fan ? Math.sqrt((0.4 * thrust) / (0.27 * drag)) : Math.cbrt((2 * hp * WATTS * 0.67) / (0.65 * drag));
   const kmh = Math.min(engine.top || 620, parts[0].top || Infinity, cruise * 3.6);
   const burn = hp * 0.75 * engine.burn * all('burn') * off.thirst; // kg an hour
@@ -157,7 +157,7 @@ export function stats(d) {
   const price =
     (0.5 + cabinCost + 0.022 * S * d.frame * size ** 0.3) * all('price') +
     d.hp * count * engine.price +
-    d.fuel * 0.0001 +
+    d.fuel * (engine.fill || 0.0001) +
     (d.fat ? 0.2 : 0.05) * size +
     (count - 2) * 0.15 * size;
 

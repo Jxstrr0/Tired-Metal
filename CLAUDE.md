@@ -56,6 +56,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `sim/year.js`, `sim/calendar.js` | flies half a year, in named steps; which flight comes next | shared: add a step, keep it short |
 | `sim/career.js`, `screens/end.js` | what every year and design did, and the look back at the end | the build thread |
 | `sim/airline.js` | the saved airline, buying, the dice | shared: add a field with a default |
+| `sim/parts.js` `STORES`, `models/later.bin.gz`, `tools/planes/later.py` | the years after oil: batteries, hydrogen, and the plane parts for them | tech tree and eras |
 | `tools/planes/`, `models/`, `textures/plane-*` | the scripts that make plane parts in Blender and paint the wear, and the files they make | planes for every era |
 | `view/plane.js`, `view/plane/` | the 3D plane, one file per kind of part; `paint.js` draws livery, windows, rivets, dirt | planes for every era |
 | `sound.js`, `sound/engines.js` | every sound effect, made in code; one voice per engine id | planes for every era |
@@ -100,6 +101,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
   their skin by `hang()` (`view/plane/bits.js`), so they bend with the wing and cost no extra draw call. To change a part, edit its
   script in `tools/planes/` and run `python tools/planes/make.py` (`wear.py` for the dirt, chips and dents). Never edit the files they make. Jets are in a
   file of their own (`loadJets()`), because nobody can build one in the first years.
+  The parts for the years after oil are in a third one (`loadLater()`), and `usesLater(d)` (`view/plane/shape.js`) says if a design needs them.
 - **The plane model** (`buildPlane(d, mk, tired, opts)`): `bend`, `stress`, `flaps`, `gearUp`, `spin`, `steer` (the controls) and `roll` (the wheels) move it; `breakWing(i)` and
   `breakBody()` hand you loose pieces to throw; `spots` are the places metal cracks. The map uses
   `buildLittlePlane` (`view/plane/little.js`), one shape per design. Everything built needs a `dispose()`.
@@ -125,6 +127,21 @@ Kelbo (27 Dec 2026): "like stellaris where it's just the size of your company at
   A rival that gives up on one of your places shrinks. Tune them in `FIRMS`, against `rankIn()` for airlines `tools/balance.mjs` played.
 - `END_YEAR` is the last year that counts. "Keep playing" sets `game.on`, and then it goes to `LAST_YEAR`. Ask `lastYear(game)` for the last flight.
 - An older save gets its rivals worked out from 1980 (`catchUp()`), and its own past sizes are a guess, drawn as dots.
+
+## The years after oil
+
+2026 to 2050 (Kelbo, 27 Dec 2026: "that's 70 years of tech") is its own era, with new things to design and new ways to crack, not more of the same.
+
+- **What a plane carries** is its engine's `store`: `cell` (batteries), `cold` (hydrogen) or nothing for kerosene. `storeOf(d)` has the words and the price to
+  read from `market()`. `d.fuel` is always kg of whatever it carries, so go through `swapFuel()` when a drawing changes engine. A plane that's built never changes store.
+- **Batteries and hydrogen tire the metal their own way.** The `tank` joint becomes the battery bay or the cold tank: ask `jointOf(d, id)` and `complaintOf(d, id)`,
+  never `JOINTS` or `COMPLAINTS`. `strain` on a part works one joint harder.
+- **Healing skin** (`heal`) closes a small crack nobody has found, twice in each joint. **Printed joints** cost 40% less. With **one seat** up front (`deaf()`) complaints come later.
+- **Folding tips** count as 0.8 of the span at the gate (`gate` in `TIPS`, `FOLD` in `view/plane/wing.js`: keep them the same). `plane.fold(1)` stands them up, and starting the engines brings them down.
+- **Money:** kerosene climbs from 2036. Landing fees and fares stop drifting in 2026 (`CROWDED`). What each plane adds to the office is `perPlane(game)`, never `PER_PLANE`.
+  An airline that buys nothing after 2010 should end well behind one that keeps up: check with `stop` against `wise` in `tools/balance.mjs`, 16 airlines each.
+  In the middle by 2050: $870M for `wise`, $830M for `both`, $470M for `stop`. After 2050 prices level off, and play goes on to 2100.
+- `TURNS` (`sim/eras.js`) are the years with news about the era itself.
 
 ## Adding things without getting in each other's way
 

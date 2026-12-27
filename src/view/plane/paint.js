@@ -74,12 +74,20 @@ void age(inout vec3 col, vec2 p, float edge, float low, float thin, float clean)
   lay(col, mix(vec3(.30, .105, .030), vec3(.14, .055, .024), w.r), rust * .9); pRough = mix(pRough, .92, rust); pMetal *= 1. - rust;
   pHeight += thin * (texture2D(uDents, p / 4.3).r - .6) * .030 * old * old * clean;
 }
+// The healing skin: small cells with a pearly edge, each a drop of resin. They only show close up. Old cracks leave a shiny line.
+void cells(inout vec3 col, vec2 p, float f){
+  if (uSkin < 4.5) return;
+  vec2 g = vec2(1., 1.732), a = mod(p / .11, g) - g * .5, b = mod(p / .11 + g * .5, g) - g * .5, q = abs(dot(a, a) < dot(b, b) ? a : b);
+  float e = .5 - max(q.x, dot(q, vec2(.5, .866))), line = (1. - smoothstep(.03, .03 + f / .11, e)) * smoothstep(.03, .008, f);
+  col = mix(col, mix(vec3(.66, .84, .86), vec3(.86, .76, .90), noise(p * .9)), .10 + .30 * line); pHeight -= line * .0006;
+  float scar = seam(noise(p * 1.7 + 9.) - .5, .006, f * 2.) * smoothstep(.55, .75, noise(p * .6 + 3.)) * uTired; col = mix(col, vec3(.72, .90, .93), scar * .7); pRough = mix(pRough, .06, scar);
+}
 // rivets along a seam: d across it, t along it
 float rivets(float d, float t, float f){ if (f > .022) return 0.; vec2 q = vec2(abs(abs(d) - .035), every(t, .065)); return (1. - smoothstep(.007, .007 + f, length(q))) * smoothstep(.022, .008, f); }
 vec3 bumpy(vec3 N, float h){ h *= smoothstep(.05, .012, length(fwidth(vP))); vec3 P = -vViewPosition, dx = dFdx(P), dy = dFdy(P), a = cross(dy, N), b = cross(N, dx); float det = dot(dx, a); vec3 g = sign(det) * (dFdx(h) * a + dFdy(h) * b); return normalize(abs(det) * N - g); }
 `;
 
-// Skins: 0 aluminum, 1 bonded, 2 lithium, 3 carbon.
+// Skins: 0 aluminum, 1 bonded, 2 lithium, 3 carbon, 4 welded, 5 healing. From 3 on there are no rivets.
 const BODY = /* glsl */ `
 uniform float uPanes, uNose, uTail, uPitch, uWin0, uWin1, uDeck, uStyle, uOpen, uReg; uniform vec2 uName; uniform vec3 uWing, uStab;
 uniform sampler2D uText;
@@ -131,6 +139,8 @@ void paint(inout vec3 col){
   float metalSkin = uSkin < 2.5 ? 1. : 0., few = uSkin > .5 && uSkin < 1.5 ? 0. : metalSkin;
   float line = max(seam(frame, .006, f), max(seam(lap, .006, f), 0.)) * step(uNose * .35, a) * step(uTail * .06, z);
   if (uSkin > 2.5) line = seam(every(a - uNose, uL * .24), .006, f) * mid;     // carbon comes as a few big barrels
+  if (uSkin > 3.5) line *= .25;                                                // melted together, so only a faint line is left
+  cells(col, vec2(a, h), f);
   float nail = max(rivets(frame, h, f), rivets(lap, a, f)) * few * step(uNose * .35, a);
   col *= 1. - line * .42 - nail * .22;
   pHeight = -line * .004 + nail * .0016;
@@ -226,7 +236,8 @@ void paint(inout vec3 col){
   else { lay(col, uC0, inside(-tip * uB)); pMetal *= 1. - inside(-tip * uB); }
   // ribs, spars, flaps, ailerons
   float rib = every(z, .82), sp = min(abs(c - .17), abs(c - .68)) * ch, line = max(seam(rib, .005, f), seam(sp, .005, f));
-  if (uSkin > 2.5) line = seam(sp, .005, f);
+  if (uSkin > 2.5) line = seam(sp, .005, f) * (uSkin > 3.5 ? .3 : 1.);
+  cells(col, vec2(z, cx), f);
   float metalSkin = uSkin < 2.5 ? 1. : 0., few = uSkin > .5 && uSkin < 1.5 ? 0. : metalSkin;
   float nail = max(rivets(rib, cx, f), rivets(sp, z, f)) * few;
   float mov = step(.68, c), cut = min(min(abs(s - uFlapIn), abs(s - uFlapOut)), min(abs(s - uFlapOut - .03), abs(s - .93))) * uB;
@@ -320,12 +331,14 @@ const KINDS = { body: BODY, wing: WING, tail: TAIL, pod: POD };
 
 // The bend and the flaps happen on the graphics chip too, so a flexing wing costs nothing extra.
 const FLEX = /* glsl */ `
-uniform float uBend, uBm, uFlap, uAileron;
-attribute vec3 aHinge;                                                    // hinge x, hinge y, how much this point follows the flap, or -1 on the aileron
+uniform float uBend, uBm, uFlap, uAileron, uFold; uniform vec2 uFoldAt; // where the tips fold: how far out, how high
+attribute vec3 aHinge;                                                    // hinge x, hinge y, how much this point follows the flap, or below 0 on the aileron
 vec3 flex(vec3 p, inout vec3 n){
   if (aHinge.z > 0.) { float a = -uFlap * aHinge.z, c = cos(a), s = sin(a); vec2 q = p.xy - aHinge.xy; p.xy = aHinge.xy + vec2(q.x * c + q.y * s, q.y * c - q.x * s) - vec2(uFlap * .28, uFlap * .05) * aHinge.z * max(.4, abs(q.x)); n.xy = vec2(n.x * c + n.y * s, n.y * c - n.x * s); }
-  else if (aHinge.z < 0.) { float c = cos(uAileron), s = sin(uAileron); vec2 q = p.xy - aHinge.xy; p.xy = aHinge.xy + vec2(q.x * c + q.y * s, q.y * c - q.x * s); n.xy = vec2(n.x * c + n.y * s, n.y * c - n.x * s); }
-  float sd = p.z < 0. ? -1. : 1., t = min(abs(p.z) / uBm, 1.), up = uBend * t * t * (1.25 - .25 * t), k = uBend / uBm * (2.5 * t - .75 * t * t);
+  else if (aHinge.z < 0.) { float a = -uAileron * aHinge.z, c = cos(a), s = sin(a); vec2 q = p.xy - aHinge.xy; p.xy = aHinge.xy + vec2(q.x * c + q.y * s, q.y * c - q.x * s); n.xy = vec2(n.x * c + n.y * s, n.y * c - n.x * s); }
+  float sd = p.z < 0. ? -1. : 1., out_ = p.z * sd - uFoldAt.x;
+  if (uFold > 0. && out_ > 0.) { float c = cos(uFold), s = sin(uFold), h = p.y - uFoldAt.y; p.z = sd * (uFoldAt.x + out_ * c - h * s); p.y = uFoldAt.y + out_ * s + h * c; float nz = n.z * sd; n.z = sd * (nz * c - n.y * s); n.y = nz * s + n.y * c; }
+  float t = min(abs(p.z) / uBm, 1.), up = uBend * t * t * (1.25 - .25 * t), k = uBend / uBm * (2.5 * t - .75 * t * t);
   p.z -= sd * k * p.y * .8 + sd * k * up * .3; p.y += up;
   n = normalize(vec3(n.x, n.y + 0., n.z) + vec3(0., 0., -sd * k * n.y) + vec3(0., sd * k * n.z, 0.));
   return p;
@@ -388,7 +401,7 @@ function build(kind) {
   const m = new T.MeshStandardMaterial(),
     u = (m.userData.u = {});
   for (const k in U) u[k] = { value: U[k] };
-  if (flexes) Object.assign(u, { uBend: { value: 0 }, uBm: { value: 1 }, uFlap: { value: 0 }, uAileron: { value: 0 } });
+  if (flexes) Object.assign(u, { uBend: { value: 0 }, uBm: { value: 1 }, uFlap: { value: 0 }, uAileron: { value: 0 }, uFold: { value: 0 }, uFoldAt: { value: new T.Vector2() } });
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u, wearPictures(), rain);
     sh.vertexShader = sh.vertexShader

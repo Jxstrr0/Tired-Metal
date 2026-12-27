@@ -3,6 +3,7 @@
 import { age, fashion, worth } from './economy.js';
 import { market, START_YEAR } from './eras.js';
 import { forecast } from './manage.js';
+import { storeOf } from './parts.js';
 
 // Call after each flight, with its routes. Returns how many people flew. game.hall keeps one entry for each design
 // (shelve() in shelf.js adds it the day it's built):
@@ -82,8 +83,8 @@ export function advice(game) {
     ],
     [lines.length < 4, 'You flew to only a few places. Try a plane made for somewhere nobody else can land.'],
     [
-      fuel > 2,
-      `Fuel cost ${fuel.toFixed(1)} times what it did in ${START_YEAR}. A thriftier engine would have helped.`,
+      fuel > 2 && planes.some((p) => !storeOf(p.d)),
+      `By the end, fuel cost ${fuel.toFixed(1)} times what it did in ${START_YEAR}. A thriftier engine would have helped.`,
     ],
   ];
   return reasons.find(([is]) => is)?.[1] || 'Hard to fault. Try it again with one kind of plane, or with none bigger than 40 seats.';

@@ -3,7 +3,7 @@
 // Nothing in here knows special cases. It moves one part of the design at a time until the problem
 // goes away, then says what that cost you somewhere else. So a new kind of check works by itself.
 import { stats } from './design.js';
-import { engineOf, ENGINES } from './parts.js';
+import { engineOf, ENGINES, FLAPS, storeOf, TIPS } from './parts.js';
 import { checks } from './fit.js';
 
 // Things you could change. Sliders go one step at a time, choices go straight there.
@@ -21,9 +21,11 @@ const MOVES = [
   { part: 'fat', to: false },
   { part: 'build', to: 'spare' },
   { part: 'flaps', to: 1 },
+  { part: 'flaps', to: 2 },
   ...Object.keys(ENGINES).map((to) => ({ part: 'engine', to })),
   { part: 'tip', to: 'winglet' },
   { part: 'tip', to: 'raked' },
+  { part: 'tip', to: 'fold' },
   { part: 'count', to: 3 },
   { part: 'count', to: 4 },
 ];
@@ -143,12 +145,12 @@ const CHANGE = {
   frame: (a, b) => (b.frame / a.frame > 1.25 ? 'A much stronger frame' : 'A stronger frame'),
   seats: (a, b) =>
     `${Math.abs(b.seats - a.seats)} ${b.seats > a.seats ? 'more' : 'fewer'} seat${Math.abs(b.seats - a.seats) === 1 ? '' : 's'}`,
-  fuel: (a, b) => `${n0(Math.abs(b.fuel - a.fuel))} kg ${b.fuel > a.fuel ? 'more' : 'less'} fuel`,
+  fuel: (a, b) => `${n0(Math.abs(b.fuel - a.fuel))} kg ${b.fuel > a.fuel ? 'more' : 'less'} ${storeOf(b)?.word || 'fuel'}`,
   fat: (a, b) => (b.fat ? 'Fat tires' : 'Skinny tires'),
   build: () => 'A second spar',
-  flaps: () => 'Big flaps',
+  flaps: (a, b) => FLAPS[+b.flaps].name,
   engine: (a, b) => `${engineOf(b).name} engines`,
-  tip: (a, b) => (b.tip === 'winglet' ? 'Winglets' : 'Raked wing tips'),
+  tip: (a, b) => TIPS[b.tip].name,
   count: (a, b) => (b.count === 3 ? 'A third engine' : 'Four engines'),
 };
 // { title, costs: [...], gains: [...] }: what the change is, and what it does to everything else
@@ -211,6 +213,9 @@ export function why(d, id, r) {
       power = s.mass / (d.hp * (d.count || 2) * engine.pull) / (big > 1 ? 4 : 5.4);
     return wing > power ? "There's too little wing for the weight." : "There's too little power for the weight.";
   }
+  if (id === 'range')
+    if (storeOf(d)?.pay === 'power')
+      return r?.noFuel ? 'There is nowhere to charge there, so the batteries have to do both ways.' : 'The batteries run flat before it gets there.';
   if (id === 'range')
     return r?.noFuel ? 'It has to carry fuel for the trip home too.' : 'The tanks run dry before it gets there.';
   if (id === 'wings') {

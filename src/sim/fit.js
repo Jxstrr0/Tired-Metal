@@ -1,7 +1,7 @@
 // Can this design fly this route? Each rule is one reason a place can turn a plane away.
 // To add a reason, add a rule here. The design screen, the test flight and the fix finder all pick it up.
 import { stats } from './design.js';
-import { engineOf } from './parts.js';
+import { engineOf, TIPS } from './parts.js';
 import { storm } from './wear.js';
 
 // How far it must be able to fly, with some to spare. Both ways if there's no fuel there.
@@ -30,7 +30,7 @@ export const RULES = [
   { id: 'climb', short: 'too steep', when: (r) => r.climb, check: (d, r, s) => atLeast(s.climb(r), r.climb) },
   { id: 'ice', short: 'too heavy', when: (r) => r.ice, check: (d, r, s) => atMost(s.mass / 1000, r.ice) },
   { id: 'noise', short: 'too loud', when: (r) => r.quiet, check: (d, r, s) => atMost(s.noise, r.quiet) },
-  { id: 'gate', short: 'too wide', when: (r) => r.gate, check: (d, r) => atMost(d.span, r.gate) },
+  { id: 'gate', short: 'too wide', when: (r) => r.gate, check: (d, r) => atMost(d.span * (TIPS[d.tip]?.gate || 1), r.gate) },
   { id: 'wings', short: 'too weak', worry: true, check: (d, r, s) => atLeast(s.limit, storm(s, r)) },
   { id: 'engine', short: 'sinks on one engine', worry: true, check: (d, r, s) => atLeast(s.climb1, 0) },
 ];

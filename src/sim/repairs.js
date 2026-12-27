@@ -1,5 +1,5 @@
 // Fixing cracks, and new metal before there is one. Owned by the metal fatigue work.
-import { ageing, FRESH, metal, PLAIN, REBUILD, rebuildCost, rebuildJoint, SIZE, worstJoint, wornMost } from './fatigue.js';
+import { ageing, FRESH, metal, PLAIN, PRINTED, REBUILD, rebuildCost, rebuildJoint, SIZE, worstJoint, wornMost } from './fatigue.js';
 import { sendToShop, shop } from './manage.js';
 import { stats } from './design.js';
 import { FIXING, spend } from './spent.js';
@@ -20,7 +20,7 @@ export function canFix(g, how, t = PLAIN) {
 }
 // One plane's share of a job. Doing sisters together shares the tools and the drawings.
 const each = (ps, id, how, t) =>
-  Math.max(0.03, stats(ps[0].d).price * FIXES[how].share * SIZE[id] * t.fix) * (ps.length > 1 ? 0.8 : 1);
+  Math.max(0.03, stats(ps[0].d).price * FIXES[how].share * SIZE[id] * t.fix * (how === 'rebuild' && t.print ? PRINTED : 1)) * (ps.length > 1 ? 0.8 : 1);
 
 // The choices for one or more planes of the same design: { how, name, n (planes), cost, out, away }.
 // `away` is how many won't fit in your own hangar this year, which costs half as much again. Drilling needs no hangar.

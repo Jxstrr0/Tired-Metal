@@ -28,6 +28,7 @@ export const INKS = {
   red: ['#c8281e', 0, 0.35],
   cloth: ['#c9b48f', 0, 0.95],
   primer: ['#8a9a5b', 0, 0.7],
+  ice: ['#7fd0e4', 0, 0.3], // where something very cold runs
 };
 const NAMES = Object.keys(INKS);
 export const INK = Object.fromEntries(NAMES.map((name, i) => [name, i])); // their numbers
@@ -54,6 +55,8 @@ async function fetchParts(path, patience) {
 export const loadModels = (patience = 6000) => fetchParts('models/planes.bin.gz', patience);
 // Jet engines come later, because nobody can build one in the first years.
 export const loadJets = (patience = 6000) => fetchParts('models/jets.bin.gz', patience);
+// And everything for the years after oil, which nobody can build before 2019
+export const loadLater = (patience = 6000) => fetchParts('models/later.bin.gz', patience);
 
 function unpack(file, start, { at, points, corners, lo, size, about }) {
   let o = start + at;

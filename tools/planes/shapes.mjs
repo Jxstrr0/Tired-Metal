@@ -15,7 +15,7 @@ const { measure } = await import('../../src/view/plane/shape.js');
 // Each nose, in body radii: how long it is, and [middle, half height, half width] at even steps of the
 // square root of the distance from the tip.
 const noses = {};
-for (const deck of ['dials', 'glass', 'wire']) {
+for (const deck of ['dials', 'glass', 'wire', 'solo']) {
   const m = measure({ seats: 50, span: 28, hp: 2600, fuel: 3000, frame: 1, engine: 't80', deck }),
     n = 400;
   noses[deck] = {

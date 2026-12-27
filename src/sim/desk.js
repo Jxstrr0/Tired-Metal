@@ -5,7 +5,7 @@ import { FLIGHT } from './calendar.js';
 import { KINDS, standing } from './contracts.js';
 import { lastYear } from './eras.js';
 import { worry } from './finding.js';
-import { bestPlace, bother, forecast, roomLeft, saleValue, typeCosts, wearingOut } from './manage.js';
+import { bestPlace, bother, forecast, perPlane, roomLeft, saleValue, typeCosts, wearingOut } from './manage.js';
 import { place } from './places.js';
 import { contest, rivalOf } from './rivals.js';
 import { answers, askWords, showroom } from './sales.js';
@@ -169,14 +169,14 @@ export function desk(game, { max = 3 } = {}) {
   // Small earners stop paying their way once the airline is big
   const small = fc
     .flatMap((t) => t.planes.map(([p, y]) => ({ p, r: t.r, earns: y.profit })))
-    .filter((x) => x.earns > 0 && x.earns < bother(fc))
+    .filter((x) => x.earns > 0 && x.earns < bother(fc, perPlane(game)))
     .sort((a, b) => a.earns - b.earns)[0];
   if (small)
     add(
       30,
       'small' + small.p.id,
       `${planeName(small.p)} at ${small.r.name} isn't worth the trouble`,
-      `It earns ${M(small.earns)} a year, and one more plane in the air costs the office ${M(bother(fc))}.`,
+      `It earns ${M(small.earns)} a year, and one more plane in the air costs the office ${M(bother(fc, perPlane(game)))}.`,
       ['plane', small.p.id],
     );
 
@@ -185,7 +185,7 @@ export function desk(game, { max = 3 } = {}) {
   if (idle.length) {
     const one = idle.length === 1,
       b = bestPlace(game, idle[0]),
-      work = b && b.worth > Math.max(0.1, bother(fc));
+      work = b && b.worth > Math.max(0.1, bother(fc, perPlane(game)));
     add(
       work ? 52 : 22,
       'idle',

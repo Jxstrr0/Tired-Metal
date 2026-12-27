@@ -1,7 +1,7 @@
 // Who knows about which crack: what the mechanics turn up, what they check next, and what to tell the player.
 // Owned by the metal fatigue work.
 import { when } from './calendar.js';
-import { ageing, COMPLAINTS, crackShows, crackYears, IDS, JOINTS, metal } from './fatigue.js';
+import { ageing, complaintOf, crackShows, crackYears, deaf, IDS, jointOf, metal } from './fatigue.js';
 import { stats } from './design.js';
 import { wearPace } from './manage.js';
 import { HOLD_YEARS } from './repairs.js';
@@ -64,8 +64,9 @@ export const asked = (game, planes, id) =>
 // warning before anything breaks. Worst first.
 export function complaints(game, p) {
   const m = metal(p),
-    long = p.d.sensors ? 8 : 25;
-  return IDS.filter((id) => m[id].crack && !m[id].found && (m[id].crack >= long || yearsFor(game, p, id)[0] < 2)).sort(
+    long = p.d.sensors ? 8 : deaf(p.d) ? 45 : 25,
+    soon = deaf(p.d) && !p.d.sensors ? 1 : 2; // a pilot alone notices later
+  return IDS.filter((id) => m[id].crack && !m[id].found && (m[id].crack >= long || yearsFor(game, p, id)[0] < soon)).sort(
     (a, b) => yearsFor(game, p, a)[0] - yearsFor(game, p, b)[0],
   );
 }
@@ -97,14 +98,14 @@ export function worry(game, p) {
     return {
       level: soon ? 2 : 1,
       id: bad,
-      words: `Cracked at the ${JOINTS[bad].name}. ${soon ? 'It could give out any time now.' : 'It will only grow.'}`,
+      words: `Cracked at the ${jointOf(p.d, bad).name}. ${soon ? 'It could give out any time now.' : 'It will only grow.'}`,
     };
   }
   // drilling stops a crack growing, not breaking: a long one can still give out in a bad storm
   const risky = known.find((id) => yearsFor(game, p, id)[0] < 1);
-  if (risky) return { level: 1, id: risky, words: `Drilled crack at the ${JOINTS[risky].name}. A bad storm could still finish it.` };
+  if (risky) return { level: 1, id: risky, words: `Drilled crack at the ${jointOf(p.d, risky).name}. A bad storm could still finish it.` };
   const [felt] = complaints(game, p);
-  if (felt) return { level: 2, words: COMPLAINTS[felt] };
+  if (felt) return { level: 2, words: complaintOf(p.d, felt) };
   if (p.tired >= 1 && !known.length) return { level: 1, words: 'Worn right through somewhere. Time to look it over.' };
-  return { level: 0, words: known.length ? `Drilled crack at the ${JOINTS[known[0]].name}, holding for now` : '' };
+  return { level: 0, words: known.length ? `Drilled crack at the ${jointOf(p.d, known[0]).name}, holding for now` : '' };
 }

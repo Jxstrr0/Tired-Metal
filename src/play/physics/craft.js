@@ -6,8 +6,8 @@ import { airAt } from '../../sim/places.js';
 import { ENGINES } from '../../sim/parts.js';
 
 const G = 9.81;
-const SKIN_BENDS = { alu: 1, bonded: 1.03, lithium: 1.08, carbon: 1.35 }; // how far a skin stretches before it breaks
-const WING_BENDS = { straight: 1, swept: 0.94, slim: 1.2 };
+const SKIN_BENDS = { alu: 1, bonded: 1.03, lithium: 1.08, carbon: 1.35, thermo: 1.3, heal: 1.35 }; // how far a skin stretches before it breaks
+const WING_BENDS = { straight: 1, swept: 0.94, slim: 1.2, truss: 0.9 };
 
 // d: the design. s: its stats(). r: the place it's at.
 export function handling(d, s, r) {

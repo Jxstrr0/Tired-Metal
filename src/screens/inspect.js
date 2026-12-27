@@ -36,7 +36,7 @@ export function showComplaint(plane) {
   show(
     'complaint',
     `<h1>${sim.planeName(plane)} at ${sim.routeOf(plane).name}</h1>
-    <p>${sim.COMPLAINTS[felt]} Nobody knows why yet.</p>
+    <p>${sim.complaintOf(plane.d, felt)} Nobody knows why yet.</p>
     <div class="row"><button id="fly">Keep flying</button><button class="go" id="look">Look it over</button></div>`,
   );
   onTap('#fly', showAirline);
@@ -79,8 +79,9 @@ const BUILT = {
 };
 const list = (words) => words.join(', ').replace(/, ([^,]*)$/, ' and $1');
 function recap(d) {
+  const store = sim.storeOf(d);
   const said = Object.entries(BUILT)
-    .map(([part, [low, high, less, more]]) => (d[part] < low ? less : d[part] >= high ? more : ''))
+    .map(([part, [low, high, less, more]]) => (part === 'fuel' && store ? store.built : d[part] < low ? less : d[part] >= high ? more : ''))
     .filter(Boolean);
   return said.length ? `You built it with ${list(said)}.` : 'You built it with nothing pushed too far.';
 }
@@ -95,7 +96,7 @@ function walk() {
     price = sim.lookCost(p);
   show(
     'inspect',
-    `<h1>Look it over</h1><p>${recap(p.d)} ${felt ? sim.COMPLAINTS[felt] : 'The crew has no complaints.'}</p>
+    `<h1>Look it over</h1><p>${recap(p.d)} ${felt ? sim.complaintOf(p.d, felt) : 'The crew has no complaints.'}</p>
     <p>Drag to walk around it. Tap the plane to lean in. <b class="note">${plural(looks, 'close look')} left.</b></p>
     <button class="opt" id="crew" ${app.game.cash < price ? 'disabled' : ''}>Pay the mechanics, ${money(price)}<small>Dear, and they only find cracks they can see.</small></button>
     <button class="wide" id="done">Done looking</button>`,

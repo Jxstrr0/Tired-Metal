@@ -11,10 +11,12 @@ export const STYLES = {
   one: { frame: [1.2, 1.8], first: 9.7, fleet: 40, refit: true, thrift: 0.06 }, // few planes, built to last, refitted
   many: { frame: [0.6, 0.9], first: 3.3, fleet: 40, sell: 16, share: 0.4, thrift: 0.1 }, // cheap ones, sold at 16
   both: { frame: [0.6, 1.8], first: 9.7, fleet: 40, refit: true, thrift: 0.1 }, // whatever pays
+  wise: { frame: [0.6, 1.8], first: 9.7, fleet: 40, refit: true, thrift: 0.1, pays: 2 }, // only planes that pay for themselves twice over
   late: { frame: [0.6, 1.8], first: 9.7, fleet: 40, refit: true, thrift: 0.1, wait: 7 }, // buys tech seven years late
   debt: { frame: [0.6, 1.8], first: 9.7, fleet: 40, refit: true, thrift: 0.1, loan: 0.8 }, // whatever pays, on borrowed money
   notech: { frame: [0.6, 1.8], first: 9.7, fleet: 40, refit: true, thrift: 0.1, wait: 999 }, // never buys any
-  casual: { frame: [0.8, 1.4], first: 7, fleet: 8, refit: true, thrift: 0.1, wait: 3, tries: 12, every: 3 }, // rough designs, a new plane now and then
+  stop: { frame: [0.6, 1.8], first: 9.7, fleet: 40, refit: true, thrift: 0.1, pays: 2, stop: 2010 }, // buys and designs nothing after 2010, only mends
+  casual: { frame: [0.8, 1.4], first: 7, fleet: 8, refit: true, thrift: 0.1, wait: 3, tries: 24, every: 3 }, // rough designs, a new plane now and then
 };
 const SLOTS = ['engine', 'wing', 'skin', 'tip', 'deck', 'flaps', 'radar', 'sensors'];
 
@@ -32,13 +34,15 @@ const reach = (game, r) => sim.isOpen(game, r) || (open(r, game.year) && game.ca
 
 // The best plane this airline could draw for one place: guess for a while, then nudge the best guess.
 // With a `job` (a contract), only planes that can do it count.
-export function bestPlane(game, r, left, style, budget = Infinity, tries = style.tries || 220, job = null) {
+// `only` is the one engine it may use.
+export function bestPlane(game, r, left, style, budget = Infinity, tries = style.tries || 220, job = null, only = null) {
   const m = sim.market(game);
   let best = null;
   for (let i = 0; i < tries; i++) {
     const guess = !best || i < tries * 0.4;
     const d = guess ? { ...sim.FIRST_DESIGN, fat: !!r.soft } : { ...best.d };
-    if (guess || rand() < 0.3) for (const k of guess ? SLOTS : [pick(SLOTS)]) d[k] = pick(sim.choices(game, k));
+    if (guess || rand() < 0.3) for (const k of guess ? SLOTS : [pick(SLOTS)]) d[k] = pick(k === 'engine' ? sim.choices(game, k).filter((id) => !sim.outgrown(game, id, d.engine)) : sim.choices(game, k));
+    if (only) d.engine = only;
     const lim = sim.limits(game, d),
       room = Math.min(lim.seats[1], Math.max(14, left * (style.share || 1)));
     if (guess) {
@@ -46,7 +50,8 @@ export function bestPlane(game, r, left, style, budget = Infinity, tries = style
       d.seats = 10 + rand() * (room - 10);
       d.span = (14 + rand() * 14) * Math.max(1, d.seats / 50) ** 0.5;
       d.hp = d.seats * (jet ? 50 + rand() * 70 : 20 + rand() * 50);
-      d.fuel = 300 + sim.rangeNeed(r) * d.seats * (0.01 + rand() * 0.04);
+      // batteries weigh many times what the same trip takes in kerosene, and hydrogen a third
+      d.fuel = 300 + sim.rangeNeed(r) * d.seats * (0.01 + rand() * 0.04) * ({ cell: 8, cold: 0.35 }[sim.engineOf(d).store] || 1);
       d.frame = style.frame[0] + rand() * (style.frame[1] - style.frame[0]);
     } else for (const k of ['seats', 'span', 'hp', 'fuel', 'frame']) if (rand() < 0.5) d[k] *= 0.9 + rand() * 0.2;
     for (const k in lim) d[k] = clamp(d[k], lim[k]);
@@ -68,7 +73,7 @@ export function bestPlane(game, r, left, style, budget = Infinity, tries = style
 }
 
 // Each place's share of what the routes made, and how many planes were flying there
-const LOOK = [1990, 2000, 2010, 2022];
+const LOOK = [1990, 2000, 2010, 2022, 2035, 2048];
 function shares(routes) {
   const all = sum(routes.map((t) => Math.max(0, t.profit)));
   return routes
@@ -96,14 +101,16 @@ export function play(style, seed, log, until = sim.END_YEAR + 1) {
       places: {},
       fleet: {},
       cash: {},
+      spent: {}, // what went on top of flying, by year
     };
   while (game.year < until) {
     const { year } = game,
       spare = () => game.cash - (game.planes.length ? 1.5 + 0.25 * game.planes.length : 0.3),
+      done = year > (style.stop || Infinity),
       bought = [];
     for (const t of sim.tree()) {
       const cost = sim.techCost(t, year);
-      if (year < t.year + (style.wait || 0) || spare() < cost * 3 || !sim.buyTech(game, t.id)) continue;
+      if (done || year < t.year + (style.wait || 0) || spare() < cost * 3 || !sim.buyTech(game, t.id)) continue;
       out.tech += cost;
       bought.push(t.id);
     }
@@ -113,16 +120,17 @@ export function play(style, seed, log, until = sim.END_YEAR + 1) {
     assign(game);
     if (SERVICE) sim.newMetalForAll(game, sim.wearingOut(game).map((x) => x.p));
     if (style.loan) lend(game, style, spare);
-    if (style.refit) out.refits += refitFleet(game, spare);
+    if (style.refit && !done) out.refits += refitFleet(game, spare);
     retire(game, style);
-    if (JOBS) out.jobs += bigJobs(game, style, spare);
-    if (!((year - sim.START_YEAR) % (style.every || 1))) out.built += expand(game, style, spare);
+    if (JOBS && !done) out.jobs += bigJobs(game, style, spare);
+    if (!done && !((year - sim.START_YEAR) % (style.every || 1))) out.built += expand(game, style, spare);
 
     out.broke += sim.fly(game).ev.length;
     fixCracks(game, out); // halfway: mend what cracked. It saves up and buys once a year, because buying twice means smaller planes
     assign(game);
     const report = sim.fly(game);
     out.broke += report.ev.length;
+    out.spent[year] = game.spent[year] || {};
     if (LOOK.includes(year)) out.places[year] = shares(report.routes);
     if (report.called) out.called++;
     if (year % 10 === 9 || year === sim.END_YEAR) {
@@ -294,7 +302,8 @@ function expand(game, style, spare) {
       reach(game, r) && slotsFree(game, r) > 1 ? demandAt(game, r) - sim.forecast(game)[i].carried : 0,
     ),
     yearsLeft = sim.END_YEAR - game.year + 1,
-    m = sim.market(game);
+    m = sim.market(game),
+    trouble = first ? 0 : sim.bother(sim.forecast(game), sim.perPlane(game)); // what one more plane costs the office
   const plans = sim.ROUTES.map((r, i) =>
     left[i] < 12 ? null : bestPlane(game, r, left[i], style, first ? style.first : spare()),
   );
@@ -310,8 +319,8 @@ function expand(game, style, spare) {
         left[i],
         undefined,
         m,
-      ).profit;
-      if (b.s.price > (first ? style.first : spare()) || earns * Math.min(12, yearsLeft) < b.s.price * 1.2) return;
+      ).profit - trouble;
+      if (b.s.price > (first ? style.first : spare()) || earns * Math.min(12, yearsLeft) < b.s.price * (style.pays || 1.2)) return;
       if (!best || earns - b.s.price * style.thrift > best.score)
         best = { ...b, i, earns, score: earns - b.s.price * style.thrift };
     });
@@ -321,11 +330,11 @@ function expand(game, style, spare) {
         .map((p) => ({
           p,
           earns: p.route
-            ? sim.planeYear(p, sim.routeOf(p), game.year, demandAt(game, sim.routeOf(p)), undefined, m).profit
+            ? sim.planeYear(p, sim.routeOf(p), game.year, demandAt(game, sim.routeOf(p)), undefined, m).profit - trouble
             : -1,
         }))
         .sort((a, b) => a.earns - b.earns)[0];
-      if ((best.earns - worst.earns) * Math.min(10, yearsLeft) < best.s.price) break;
+      if ((best.earns - worst.earns) * Math.min(10, yearsLeft) < best.s.price * (style.pays || 1.2) * 0.8) break;
       sim.sell(game, worst.p);
     }
     const d = engineer(game, best.d, sim.ROUTES[best.i]);
@@ -355,7 +364,7 @@ function expand(game, style, spare) {
 const mid = (runs, what, year) => middle(runs.map((r) => r[what][year] || 0)).toFixed(0);
 function showStyle(name, count) {
   const runs = Array.from({ length: count }, (_, i) => play(STYLES[name], 101 + i * 37)),
-    years = [1989, 1999, 2009, 2019, sim.END_YEAR].filter((y) => y >= sim.START_YEAR && y <= sim.END_YEAR);
+    years = [1989, 1999, 2009, 2019, 2029, 2039, sim.END_YEAR].filter((y) => y >= sim.START_YEAR && y <= sim.END_YEAR);
   const worth = [...new Set(years)].map(
       (y) => `${y} $${mid(runs, 'worth', y)}M (${mid(runs, 'fleet', y)} planes, $${mid(runs, 'cash', y)}M idle)`,
     ),

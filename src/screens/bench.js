@@ -24,7 +24,7 @@ export const PARTS = {
   seats: ['Body', (d) => `${Math.round(d.seats)} seats`, 'More seats earn more, but every one adds weight.'],
   span: ['Wings', (d) => `${+d.span.toFixed(1)} m wide`, 'Bigger wings lift off sooner. They bend more and fly slower.'],
   hp: ['Engines', (d) => `${d.count} × ${whole(d.hp)} hp`, 'More power, shorter take-off. Costs more and drinks fuel.'],
-  fuel: ['Fuel', (d) => `${whole(d.fuel)} kg`, 'Goes farther, weighs more.'],
+  fuel: ['Fuel', (d) => `${whole(d.fuel)} kg`, 'Goes farther, weighs more.'], // or batteries, or hydrogen: see labels()
   frame: [
     'Frame',
     (d) => (d.frame < 0.9 ? 'Built light' : d.frame < 1.2 ? 'Built solid' : 'Room to grow'),
@@ -36,6 +36,13 @@ export const PARTS = {
     'Fat tires handle gravel. Skinny ones are faster and cheaper.',
   ],
 };
+
+// The same, for the plane on the drawing board
+function labels(part) {
+  const [name, say, about] = PARTS[part],
+    store = part === 'fuel' && sim.storeOf(app.design);
+  return store ? [store.name, say, store.what] : [name, say, about];
+}
 
 // Choices that sit under a part's slider. Each option is { to, name, what }. A list with one option isn't shown.
 // They come from the parts you've unlocked in the shop.
@@ -65,12 +72,22 @@ const SHORT = {
   fan3: 'F-70 fan',
   gear4: 'G-90',
   hybrid: 'Hybrid',
+  cell: 'E-20 electric',
+  solid: 'E-60 electric',
+  hydro: 'C-40 fuel cell',
+  open: 'O-30 open fan',
+  hydrojet: 'Y-80 hydrogen',
+  cold: 'S-10 cold motor',
   straight: 'Straight',
   swept: 'Swept',
   slim: 'Slim',
+  truss: 'Braced',
+  fold: 'Folding',
   alu: 'Aluminum',
   lithium: 'Lithium',
   bonded: 'Bonded',
+  thermo: 'Welded',
+  heal: 'Healing',
 };
 const NOT = { flaps: 'Plain flaps', radar: 'No radar', sensors: 'No sensors' };
 const BASICS = {
@@ -253,7 +270,7 @@ export function showBench(msg) {
     goToStrip();
     showPart(app.part, true);
   }
-  const [name, , about] = PARTS[app.part],
+  const [name, , about] = labels(app.part),
     lim = sim.limits(app.game, app.design)[app.part],
     choices = choicesFor(app.part),
     pickRow = (c) =>
@@ -265,8 +282,8 @@ export function showBench(msg) {
       .map((r) => `<button data-r="${r.id}" class="${r.id === app.route ? 'on' : ''}">${r.name}<i></i></button>`)
       .join('')}</div>
   <div class="checks"></div><p id="about"></p>
-  <div class="parts">${Object.entries(PARTS)
-    .map(([k, v]) => `<button data-p="${k}" class="${k === app.part ? 'on' : ''}">${icon(k)}${v[0]}</button>`)
+  <div class="parts">${Object.keys(PARTS)
+    .map((k) => `<button data-p="${k}" class="${k === app.part ? 'on' : ''}">${icon(k)}${labels(k)[0]}</button>`)
     .join('')}</div>
   <div class="dial"><b class="num" id="val"></b><span>${aboutChoice(choices) || about}</span></div>
   ${lim ? `${slider('sl', name, lim, app.design[app.part], drawing())}` : ''}${choices.map(pickRow).join('')}
@@ -279,6 +296,7 @@ export function showBench(msg) {
   let last = app.design[app.part];
   const change = (field, v) => {
     const d = { ...app.design, [field]: v };
+    if (field === 'engine') d.fuel = sim.swapFuel(app.design, v); // batteries weigh far more than fuel, and hydrogen less
     if (sim.blocked(app.game, d)) d.wing = 'straight'; // a prop can't use a swept wing
     for (const [k, [min, max]] of Object.entries(sim.limits(app.game, d))) d[k] = clamp(d[k], min, max);
     tune(d);

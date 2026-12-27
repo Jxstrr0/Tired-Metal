@@ -33,8 +33,8 @@ import { app, stage } from './state.js';
 import './ui/gestures.js';
 import { $, home, hurry, menu } from './ui/sheet.js';
 import { calm } from './util.js';
-import { loadJets, loadModels } from './view/plane/models.js';
-import { ENGINE_LOOK } from './view/plane/shape.js';
+import { loadJets, loadLater, loadModels } from './view/plane/models.js';
+import { ENGINE_LOOK, usesLater } from './view/plane/shape.js';
 
 // Move the world on by dt seconds, then draw it.
 function frame(dt) {
@@ -144,7 +144,9 @@ fitScreen();
 joinSite();
 const [screen] = await Promise.all([load(open), loadModels()]);
 // Jet engines can wait (see getReady), unless somebody has one already.
-if ([app.design, ...app.game.planes.map((p) => p.d)].some((d) => ENGINE_LOOK[d.engine]?.kind === 'jet')) await loadJets();
+const mine = [app.design, ...app.game.planes.map((p) => p.d)],
+  needs = (test) => mine.some((d) => test(d, ENGINE_LOOK[d.engine] || {}));
+await Promise.all([needs((d, look) => look.kind === 'jet') && loadJets(), needs(usesLater) && loadLater()]);
 open(screen);
 catchUp(savedText);
 await firstPicture();

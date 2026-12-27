@@ -40,7 +40,7 @@ export function showPlane(id, list = () => showFleet()) {
   const care = [
     ...cracks.map(
       (id, i) =>
-        `<button class="opt" ${i ? '' : 'id="crack"'} data-crack="${id}">Look at the ${i ? 'other crack' : 'crack'}<small>${i ? `At the ${sim.JOINTS[id].name}.` : sim.worry(game, p).words}</small></button>`,
+        `<button class="opt" ${i ? '' : 'id="crack"'} data-crack="${id}">Look at the ${i ? 'other crack' : 'crack'}<small>${i ? `At the ${sim.jointOf(p.d, id).name}.` : sim.worry(game, p).words}</small></button>`,
     ),
     p.looked !== sim.when(game) && `<button class="opt" id="look">Look it over yourself<small>${lookWords(p)}</small></button>`,
     `<button class="opt" id="haul">Overhaul it<small>${overhaulWords(p)}</small></button>`,

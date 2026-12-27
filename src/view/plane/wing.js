@@ -11,7 +11,9 @@ const CH = (n) => Array.from({ length: n + 1 }, (_, i) => (1 - Math.cos((i / n) 
 const FLAP = 0.71; // where the flap starts, front to back
 const LIP = 0.84; // the top skin reaches back over the flap this far
 const NIB = 0.745; // and over the aileron this far
-const AILERON = 0.935; // where the aileron ends, root to tip
+const ENDS = 0.935; // where the aileron ends, root to tip
+export const FOLD = 0.8; // where a folding tip starts, the same as `gate` in sim/parts.js
+const aileron = (m) => (m.tip === 'fold' ? FOLD - 0.015 : ENDS); // it stops short of the fold
 const arch = (m) => (m.wing === 'straight' ? 0.022 : 0.014);
 
 // Where on the wing (s: root 0 to tip 1, c: front 0 to back 1, over: +1 top skin, -1 bottom).
@@ -58,7 +60,7 @@ function tipSlices(m, low) {
         a: top,
       });
     }
-  } else if (tip === 'raked') {
+  } else if (tip === 'raked' || tip === 'fold') {
     // the tip sweeps back to a point
     for (let i = 1; i <= (low ? 2 : 8); i++) {
       const u = i / (low ? 2 : 8),
@@ -120,10 +122,11 @@ function hollow(m, side, secs, top, under) {
 // The wing without its flaps and ailerons.
 export function wingSkin(m, side, low) {
   const [s0, s1] = flapSpan(m),
-    end = [...slices(m, AILERON, 1, 3), ...tipSlices(m, low)];
+    outside = m.tip === 'fold' ? [slice(m, aileron(m)), slice(m, FOLD - 0.002), ...slices(m, FOLD + 0.002, 1, 3)] : slices(m, aileron(m), 1, 3),
+    end = [...outside, ...tipSlices(m, low)];
   if (low) return [skinOver(m, side, [...slices(m, 0, 1, 7), ...tipSlices(m, low)], low, { capEnd: true })];
   const inner = slices(m, s0, s1, 13),
-    outer = slices(m, s1, AILERON, 7);
+    outer = slices(m, s1, aileron(m), 7);
   return [
     skinOver(m, side, slices(m, 0, s0, 4), low, { capEnd: true }),
     skinOver(m, side, inner, low, { top: LIP, under: FLAP - 0.01 }),
@@ -133,6 +136,33 @@ export function wingSkin(m, side, low) {
     skinOver(m, side, end, low, { capStart: true, capEnd: true }),
   ];
 }
+
+// A wing with no flaps or gaps at all: the whole back of it bends, more toward the edge. FLEX in paint.js does the bending.
+function livingSkin(m, side) {
+  const [s0, s1] = flapSpan(m),
+    out = aileron(m),
+    fold = m.tip === 'fold' ? [slice(m, FOLD - 0.002), slice(m, FOLD + 0.002)] : [],
+    secs = [...slices(m, 0, out, 30), ...fold, ...slices(m, out + 0.06, 1, 4)],
+    g = skinOver(m, side, [...secs, ...tipSlices(m, false)], false, { capEnd: true }),
+    { uv } = g.attributes,
+    hinge = new Float32Array(uv.count * 3),
+    // 0 at both ends of a stretch of wing, 1 along most of it
+    along = (s, a, b) => smooth((s - a) / 0.07) * smooth((b - s) / 0.07);
+  for (let i = 0; i < uv.count; i++) {
+    const c = uv.getX(i),
+      s = uv.getY(i) / m.b;
+    if (c > 1 || s > 1) continue; // the cap, and the tip
+    const k = smooth((c - 0.6) / 0.4),
+      [x, y] = wingPoint(m, s, 0.66, 0);
+    hinge.set([x, y, k * (along(s, s0, s1) - along(s, s1, out))], i * 3);
+  }
+  g.setAttribute('aHinge', new T.Float32BufferAttribute(hinge, 3));
+  return g;
+}
+const smooth = (x) => {
+  const k = clamp(x, 0, 1);
+  return k * k * (3 - 2 * k);
+};
 
 // A flap or an aileron. Closed, it lies flush with the wing. follow: 1 for a flap, which slides out and tips down. An aileron
 // only tips, and has -1 in its place so the paint can tell (FLEX in paint.js).
@@ -189,8 +219,12 @@ function fittings(m, side, fuel) {
     });
   };
   for (const s of [0.76, 0.84, 0.92, 0.97]) put('wick', s, 0.995, 0, [0.2 * k, 0.2 * k, 0.2 * k]);
-  for (let i = 0; i < 14; i++) put('vane', lerp(s1 - 0.12, AILERON, i / 13), 0.16, 1, [0.075 * k, 0.07 * k, 0.075 * k], 0, -0.004);
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 14; i++) put('vane', lerp(s1 - 0.12, aileron(m), i / 13), 0.16, 1, [0.075 * k, 0.07 * k, 0.075 * k], 0, -0.004);
+  if (m.tip === 'fold' && part('later_hinge')) {
+    const c = m.chord(FOLD);
+    for (const at of [0.2, 0.42, 0.64]) put('later_hinge', FOLD, at, 1, [c * 0.2, 0.9 * k, 0.9 * k], 0, 0.004);
+  }
+  for (let i = 0; i < 3 && !m.living; i++) {
     const s = lerp(s0 + 0.09, s1 - 0.03, (i + 0.35) / 2.7),
       c = m.chord(s);
     if (m.flaps || m.jet) {
@@ -230,19 +264,20 @@ function track(m, side, s, fat) {
 
 export const flapSpan = (m) => {
   const s0 = clamp((m.r * 1.08) / m.b, 0.05, 0.3);
-  return [s0, m.flaps ? 0.74 : 0.62];
+  return [s0, (m.flaps ? 0.74 : 0.62) - (m.tip === 'fold' ? 0.12 : 0)];
 };
 
 // Fast wings carry some of the fuel in the pods that hold the flaps, so they grow with it.
 const podFuel = (m) => (m.jet ? Math.cbrt(m.d.fuel / Math.max(20, m.S)) * 0.028 * m.size : 0);
 
 export function wingGeometry(m, side, low) {
-  const list = wingSkin(m, side, low),
+  const list = m.living && !low ? [livingSkin(m, side)] : wingSkin(m, side, low),
     [s0, s1] = flapSpan(m);
   if (low) return join(list);
+  if (m.living) return join(part('canoe_front') ? [...list, fittings(m, side, 0)] : list);
   if (m.wing === 'straight') list.push(flapPiece(m, side, s0 + 0.002, s1 - 0.002, 1));
   else list.push(flapPiece(m, side, s0 + 0.002, 0.368, 1), flapPiece(m, side, 0.372, s1 - 0.002, 1));
-  list.push(flapPiece(m, side, s1 + 0.003, AILERON - 0.002, 0));
+  list.push(flapPiece(m, side, s1 + 0.003, aileron(m) - 0.002, 0));
   if (part('canoe_front')) list.push(fittings(m, side, podFuel(m)));
   else if (m.flaps || m.jet)
     for (let i = 0; i < 3; i++) list.push(track(m, side, lerp(s0 + 0.09, s1 - 0.03, (i + 0.35) / 2.7), podFuel(m)));
@@ -288,7 +323,7 @@ function wingTip(p, side, R) {
   return p.small(kit);
 }
 
-// Planes without tip tanks carry the fuel you add in a pod under each wing.
+// Propeller planes that burn fuel and have no tip tanks carry what you add in a pod under each wing.
 function fuelPod(p, s, R) {
   const { m, far } = p,
     kit = new Kit(),
@@ -306,36 +341,54 @@ function fuelPod(p, s, R) {
   return p.small(kit);
 }
 
-// The brace under a strong, small wing. It follows the wing as it bends.
+// The brace under a strong, small wing, or the long one that holds up a braced wing, with a short post halfway.
+// Both follow the wing as it bends.
 function strut(p, side) {
   const { m } = p,
-    kit = new Kit(),
-    s = 0.52,
-    thick = 0.11 + m.d.frame * 0.05,
-    up = new T.Vector3(0, 1, 0);
-  if (!p.far && part('brace')) kit.put(part('brace'), { inks: p.ink, at: [0, -0.5, 0] });
-  else kit.add(new T.CylinderGeometry(0.5, 0.5, 1, 14), { color: '#eceae4', rough: 0.3 });
-  const mesh = p.small(kit);
-  const follow = (B) => {
-    const low = new T.Vector3(-m.root * 0.12, -m.wy - m.r * 0.42, side * m.r * 0.86),
-      high = new T.Vector3(m.lead(s) - m.chord(s) * 0.36, m.rise(s) + m.lift(B, s) - 0.06, side * m.b * s);
-    mesh.position.copy(low).lerp(high, 0.5);
-    mesh.scale.set(thick * 2.6, low.distanceTo(high), thick * 0.8);
-    mesh.quaternion.setFromUnitVectors(up, high.sub(low).normalize());
+    s = m.truss ? 0.54 : 0.52,
+    thick = m.truss ? m.root * 0.1 : 0.11 + m.d.frame * 0.05,
+    up = new T.Vector3(0, 1, 0),
+    group = new T.Group();
+  const bar = (k) => {
+    const kit = new Kit();
+    if (!p.far && part('brace')) kit.put(part('brace'), { inks: p.ink, at: [0, -0.5, 0] });
+    else kit.add(new T.CylinderGeometry(0.5, 0.5, 1, 14), { color: '#eceae4', rough: 0.3 });
+    const mesh = p.small(kit);
+    group.add(mesh);
+    return (from, to) => {
+      mesh.position.copy(from).lerp(to, 0.5);
+      mesh.scale.set(thick * 2.6 * k, from.distanceTo(to), thick * (m.truss ? 0.5 : 0.8) * k);
+      mesh.quaternion.setFromUnitVectors(up, to.clone().sub(from).normalize());
+    };
   };
-  return { mesh, follow };
+  const long = bar(1),
+    post = m.truss && !p.far && bar(0.6),
+    // under the wing at s, a little inside its skin
+    under = (B, s) => new T.Vector3(m.lead(s) - m.chord(s) * 0.36, m.rise(s) + m.lift(B, s) - (m.truss ? 0 : 0.06), side * m.b * s),
+    low = new T.Vector3(-m.root * 0.12, -m.wy - m.r * (m.truss ? 0.62 : 0.42), side * m.r * (m.truss ? 0.74 : 0.86));
+  const follow = (B) => {
+    const high = under(B, s);
+    long(low, high);
+    if (post) post(low.clone().lerp(high, 0.6), under(B, s * 0.62));
+  };
+  return { mesh: group, follow };
 }
+
+// How high the hinge of a folding tip is: just under the top of the wing
+const hingeY = (m) => wingPoint(m, FOLD, 0.35, 0.8)[1];
 
 function wingPaint(p, braced) {
   const { m, d } = p,
     [flapIn, flapOut] = flapSpan(m),
-    props = m.mount === 'wing' && !m.jet ? m.es.map((s) => s * m.b) : []; // for the soot behind each engine
+    props = m.mount === 'wing' && !m.jet && !m.store ? m.es.map((s) => s * m.b) : []; // for the soot behind each engine
   return p.paint('wing', {
     uB: m.b,
     uBm: m.b,
     uBend: 0,
     uFlap: 0,
     uAileron: 0,
+    uFold: 0,
+    uFoldAt: new T.Vector2(m.b * FOLD, hingeY(m)),
     uStress: 0,
     uBoot: m.jet ? 0 : 1,
     uFlapIn: flapIn,
@@ -357,7 +410,7 @@ export function addWing(p, side, engine) {
   const { m, d, group } = p,
     { b, er, el, root, jet } = m;
   const w = group(p.plane, m.wx, m.wy, 0),
-    braced = m.strong && !m.low && m.wing === 'straight' && b < 17,
+    braced = m.truss || (m.strong && !m.low && m.wing === 'straight' && b < 17),
     paint = wingPaint(p, braced),
     mesh = p.mesh(wingGeometry(m, side, p.far), paint);
   mesh.customDepthMaterial = paint.userData.shadow; // so the shadow bends too
@@ -370,8 +423,8 @@ export function addWing(p, side, engine) {
     tipOut = m.tip === 'tank' ? tankR * 0.55 : m.chord(1) * 0.06,
     ribs = []; // other things that ride on the bending wing
   tk.add(wingTip(p, side, tankR));
-  if (m.tip !== 'tank' && !jet) {
-    const pod = { s: clamp(m.es.at(-1) + 0.24, 0, 0.82), g: group(w) };
+  if (m.tip !== 'tank' && !jet && !m.store) {
+    const pod = { s: clamp(m.es.at(-1) + 0.24, 0, m.tip === 'fold' ? FOLD - 0.05 : 0.82), g: group(w) };
     pod.g.add(fuelPod(p, pod.s, tankR * 0.62));
     ribs.push(pod);
   }
@@ -409,6 +462,11 @@ export function addWing(p, side, engine) {
       }
       return rib.g;
     },
+    // k: 0 with the tips flat, 1 with them folded up to fit between other planes
+    fold(k) {
+      paint.userData.u.uFold.value = k * 1.4;
+      wing.set(wing.bend);
+    },
     // B: how far the tip has bent up, in metres. Parts torn off with the tip no longer hang on w.
     set(B) {
       wing.bend = B;
@@ -417,9 +475,17 @@ export function addWing(p, side, engine) {
       if (tk.parent === w) {
         ride(tk, 1, B);
         tk.position.z += side * tipOut;
+        const up = paint.userData.u.uFold.value;
+        if (up) {
+          // the light on the end goes up with it
+          const [z0, y0] = [b * FOLD, hingeY(m)],
+            [dz, dy] = [b + tipOut - z0, m.rise(1) - y0];
+          tk.position.set(0, y0 + dz * Math.sin(up) + dy * Math.cos(up) + m.lift(B, FOLD), side * (z0 + dz * Math.cos(up) - dy * Math.sin(up)));
+          tk.rotation.x -= side * up;
+        }
       }
       for (const { s, g, flat } of ribs) if (g.parent === w) flat ? (g.position.y = m.lift(B, s)) : ride(g, s, B);
-      brace?.follow(B);
+      if (brace?.mesh.parent === w) brace.follow(B);
     },
   };
   return wing;

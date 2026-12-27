@@ -64,6 +64,12 @@ export const GOALS = [
   { id: 'closed', ask: 'Make money while the borders are closed', won: 'You made money while the borders were closed', when: (g) => closed(g, g.year), done: (g, report) => !!report && report.net > 0 && closed(g, report.year) },
   { id: 'crowd30', ask: 'Carry 30 million people in all', won: '30 million people carried', now: carried, need: 3e7, say: people },
   { id: 'worth350', ask: 'Be worth $350M', won: 'Worth $350M', now: (g) => worth(g), need: 350, say: M },
+  // For the years after oil
+  { id: 'cell', ask: 'Fly a plane that runs on batteries', won: 'Your first battery plane', when: (g) => g.year >= 2027, done: (g) => flying(g).some((p) => engineOf(p.d).store === 'cell') },
+  { id: 'water', ask: 'Fly a plane that leaves only water behind', won: 'Your first hydrogen plane', when: (g) => g.year >= 2031, done: (g) => flying(g).some((p) => engineOf(p.d).store === 'cold') },
+  { id: 'worth700', ask: 'Be worth $700M', won: 'Worth $700M', now: (g) => worth(g), need: 700, say: M },
+  { id: 'coldsea', ask: 'Cross the ocean on hydrogen', won: 'You crossed the ocean and burned no oil', when: (g) => g.year >= 2039, done: (g) => flying(g).some((p) => p.route === 'shore' && engineOf(p.d).store === 'cold') },
+  { id: 'clean', ask: 'Fly ten planes, and not one on kerosene', won: 'The end of oil, at your airline', when: (g) => g.year >= 2035 && flying(g).some((p) => engineOf(p.d).store), done: (g) => flying(g).length >= 10 && flying(g).every((p) => engineOf(p.d).store) },
   { id: 'all', ask: 'Fly to every place at once', won: 'Every place on the map', now: placesFlown, need: PLACES.length },
 ];
 

@@ -11,7 +11,7 @@
 //   design.fam is the family's id, and design.off is the truth that stats() reads.
 import { stats } from './design.js';
 import { checks } from './fit.js';
-import { risk, TECH } from './tech.js';
+import { has, risk, TECH } from './tech.js';
 
 // How far off a new plane can be. Real ones come out heavy and thirsty far more often than light.
 const SPREAD = { heavy: [0.97, 1.08], strong: [0.87, 1.09], thirst: [0.96, 1.12] };
@@ -28,8 +28,9 @@ const unproven = (S, d, slots) =>
   );
 const given = (g, d) => `${g.split(':')[0]}:${d[g.split(':')[0]]}`;
 const AIRFRAME = ['wing', 'tip', 'skin', 'deck'];
-function spread(what, r) {
-  const [lo, hi] = SPREAD[what];
+// `twin`: with a copy of the plane in the computer, the real one comes out closer to the drawing
+function spread(what, r, twin) {
+  const [lo, hi] = SPREAD[what].map((v) => 1 + (v - 1) * (twin ? 0.5 : 1));
   return what === 'strong' ? [1 - (1 - lo) * (1 + r), hi] : [lo, 1 + (hi - 1) * (1 + r)];
 }
 const within = ([lo, hi], x) => lo + (hi - lo) * x;
@@ -54,7 +55,7 @@ function newFamily(S, d) {
       know: { thirst: {} },
     };
   for (const k of ['heavy', 'strong']) {
-    f.know[k] = spread(k, unproven(S, d, AIRFRAME));
+    f.know[k] = spread(k, unproven(S, d, AIRFRAME), has(S, 'twin'));
     f.off[k] = f.opening ? FIRST_OFF[k] : within(f.know[k], luckOf(f, k));
   }
   return f;
@@ -63,7 +64,7 @@ function newFamily(S, d) {
 function meetEngine(S, f, d) {
   const e = engineId(d);
   if (f.off.thirst[e]) return;
-  f.know.thirst[e] = spread('thirst', unproven(S, d, ['engine']));
+  f.know.thirst[e] = spread('thirst', unproven(S, d, ['engine']), has(S, 'twin'));
   f.off.thirst[e] = f.opening && !f.first ? FIRST_OFF.thirst : within(f.know.thirst[e], luckOf(f, e));
 }
 export const familyOf = (S, d) => S.projects?.find((f) => f.id === d.fam);
@@ -122,6 +123,9 @@ const fullSheet = (price) => 0.5 + 0.22 * price;
 export const newSheet = (price) => price + Math.min(fullSheet(price), 0.03 * price ** 2);
 // What it costs to engineer this version, on top of building the planes, in $M
 export function engineering(S, d) {
+  return drawings(S, d) * (has(S, 'twin') ? 0.65 : 1);
+}
+function drawings(S, d) {
   const f = familyOf(S, d),
     price = stats({ ...d, off: undefined }).price,
     a = f?.last;

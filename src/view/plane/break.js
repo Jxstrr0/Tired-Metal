@@ -192,6 +192,7 @@ export function breakWing(p, wing) {
   loose.customDepthMaterial = paint.userData.shadow;
   loose.frustumCulled = false;
   out.add(loose, wing.tk);
+  if (wing.st) out.add(wing.st); // the brace goes with the piece it holds up
   for (const x of [...wing.engines, ...wing.ribs]) if (x.s > s) out.add(x.g);
 
   // torn metal on both ends. dir: which way that end faces
