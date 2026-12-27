@@ -9,7 +9,7 @@ const STEEL = { color: '#b9bdc3', metal: 0.95, rough: 0.3 },
   DARK = { color: '#111317', rough: 0.8 };
 
 // ---- propellers ----
-function bladeShape(kind, R, hub) {
+function bladeShape(kind, R, hub, far) {
   const paddle = kind === 'paddle',
     rings = [];
   const chord = paddle
@@ -17,15 +17,16 @@ function bladeShape(kind, R, hub) {
     : curve([0, 0.15, 0.4, 0.7, 0.9, 1], [0.07, 0.1, 0.2, 0.19, 0.115, 0.03]);
   const back = paddle ? () => 0 : curve([0, 0.35, 0.7, 1], [0, -0.035, 0.01, 0.17]); // curved blades sweep back at the tip
   // the doubled steps near the end keep the painted tip's edges sharp
-  for (const v of [0, 0.06, 0.14, 0.24, 0.36, 0.48, 0.6, 0.7, 0.8, 0.859, 0.861, 0.899, 0.901, 0.95, 0.98, 1]) {
+  const round = far ? 5 : 10;
+  for (const v of far ? [0, 0.3, 0.6, 0.86, 0.901, 1] : [0, 0.06, 0.14, 0.24, 0.36, 0.48, 0.6, 0.7, 0.8, 0.859, 0.861, 0.899, 0.901, 0.95, 0.98, 1]) {
     const y = v < 0.8 ? lerp(hub, R * 0.8, v / 0.8) : R * v,
       u = (y - hub) / (R - hub),
       c = chord(u) * R,
       tw = lerp(1.02, 0.34, u ** 0.8),
       t = lerp(0.3, 0.055, Math.min(1, u * 1.6)) * c * (u < 0.12 ? 1.5 : 1);
     rings.push(
-      Array.from({ length: 10 }, (_, j) => {
-        const a = (j / 10) * Math.PI * 2,
+      Array.from({ length: round }, (_, j) => {
+        const a = (j / round) * Math.PI * 2,
           p = Math.cos(a) * c * 0.5 - back(u) * R,
           q = Math.sin(a) * t * 0.5 * (1 + 0.35 * Math.cos(a));
         return [q * Math.cos(tw) + p * Math.sin(tw), y, p * Math.cos(tw) - q * Math.sin(tw)];
@@ -72,7 +73,7 @@ export function propellerShapes(p) {
     [-er * 0.06, er * 0.43],
     [-er * 0.12, er * 0.42],
   ];
-  const b = bladeShape(look.blade, pr, hub),
+  const b = bladeShape(look.blade, pr, hub, p.far),
     ink = look.blade === 'paddle' ? '#3a3f47' : '#1c1f24';
   if (model) {
     const own = [...inks];
@@ -227,7 +228,7 @@ export function propExtras(kit, m, side) {
 // Outer cover. x runs from the front lip back; everything is measured in fan radii.
 export function jetPod(m, low) {
   const { er, el, look } = m,
-    sides = low ? 16 : 48,
+    sides = low ? 10 : 48,
     thin = look.long > 4;
   const outer = thin
     ? [
@@ -378,9 +379,10 @@ export function fan(m, low) {
     const c = new T.CircleGeometry(er * 0.97, 14);
     c.rotateY(Math.PI / 2);
     kit.add(c, { color: '#2b2f36', rough: 0.5, at: [x, 0, 0] });
-  } else
-    for (let i = 0; i < n; i++)
-      kit.add(b, { color: ink, metal: 0.85, rough: 0.34, rot: [(i / n) * Math.PI * 2, 0, 0], at: [x, 0, 0] });
+    return kit.geometry(); // too small on the map to see the nose
+  }
+  for (let i = 0; i < n; i++)
+    kit.add(b, { color: ink, metal: 0.85, rough: 0.34, rot: [(i / n) * Math.PI * 2, 0, 0], at: [x, 0, 0] });
   kit.add(
     turned(
       [
@@ -394,7 +396,6 @@ export function fan(m, low) {
     ),
     { color: '#3c4047', metal: 0.3, rough: 0.35 },
   );
-  if (low) return kit.geometry();
   // the white swirl painted on the nose, so ground crew can see it turning
   const swirl = [];
   for (let i = 0; i <= 16; i++) {

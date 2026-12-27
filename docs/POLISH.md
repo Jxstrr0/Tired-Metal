@@ -14,7 +14,7 @@ keeps the pieces looking like one game. It goes away when the pass is done.
 - **A bug fix, or a speed-up nobody can see:** into `main` as usual, with a raised version. It gets copied to the shared branch.
 - **Leave `src/version.js` alone** in a pull request into the shared branch. It's raised once, at the release.
 - Look at the "into" branch right before you merge. After a release GitHub can quietly switch open pull requests over to `main`.
-- Merge early and in pieces that work. Every merge must leave the game playable from the start to 2025.
+- Merge early and in pieces that work. Every merge must leave the game playable from the start to 2050.
 
 ## Releases
 
