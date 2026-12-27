@@ -108,3 +108,14 @@ test('something new in the shop is only new until you have been in', () => {
   game.tech.push('probe');
   assert.ok(!ids().includes('probe'), 'nothing you own is new');
 });
+
+test('prices and crowds stay sensible long after the last year that counts', () => {
+  const end = sim.market(null, sim.END_YEAR);
+  for (let year = sim.END_YEAR; year <= 2100; year++) {
+    const m = sim.market({ era: 5 }, year);
+    assert.ok(m.fare > end.fare * 0.9 && m.fare <= end.fare, `fares in ${year}`);
+    assert.ok(m.people / m.slump < end.people * 1.4, `people in ${year}`);
+    assert.ok(m.fuel > 0.3 && m.fuel < 6, `fuel in ${year}`);
+    assert.ok(m.landing < end.landing * 1.3, `airport fees in ${year}`);
+  }
+});

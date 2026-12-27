@@ -25,11 +25,13 @@ function wheel(kit, x, y, z, R, W, fat, low) {
       prof.push([a + w * 0.08, R], [a + w * 0.84, R], [a + w * 0.88, R * 0.972], [a + w * 1.02, R * 0.972]);
     }
   prof.push([h * 0.78, R * 0.965], [h * 0.98, R * 0.86], [h, R * 0.7], [h * 0.72, R * 0.56]);
-  const g = turned(prof, low ? 12 : 30);
+  const g = turned(prof, low ? 8 : 30);
   g.rotateY(Math.PI / 2); // axle now runs across the plane
   kit.add(g, { ...RUBBER, at: [x, y, z] });
   const hub = turned(
-    [
+    low
+      ? [[-h * 0.7, 0.001], [-h * 0.7, R * 0.58], [h * 0.7, R * 0.58], [h * 0.7, 0.001]]
+      : [
       [-h * 0.84, 0.001],
       [-h * 0.8, R * 0.17],
       [-h * 0.42, R * 0.2],
@@ -43,7 +45,7 @@ function wheel(kit, x, y, z, R, W, fat, low) {
       [h * 0.8, R * 0.17],
       [h * 0.84, 0.001],
     ],
-    low ? 8 : 20,
+    low ? 6 : 20,
   );
   hub.rotateY(Math.PI / 2);
   kit.add(hub, { ...WHITE, at: [x, y, z] });
@@ -122,6 +124,8 @@ function simpleLeg(m, { drop, wheels = 2, axles = 1, lean = 0, brace = 1, steer 
   if (wheels === 1) for (const s of [-1, 1]) kit.rod([0, y, s * half], [0, foot, s * half * 0.9], t * 0.6, WHITE);
   if (wheels === 1) kit.rod([0, foot, -half], [0, foot, half], t * 0.7, WHITE);
   const mid = foot + (0 - foot) * 0.45;
+  if (low) kit.rod([0, foot, 0], [lean, 0.15 * S, 0], t, WHITE, 5);
+  if (low) return { strut: kit.geometry(), axles: [] };
   kit.rod([0, foot, 0], [0, mid, 0], t * 0.68, CHROME, 12);
   kit.rod([0, mid, 0], [lean, 0.15 * S, 0], t, WHITE, 12);
   kit.rod([0, mid - t * 0.4, 0], [0, mid + t * 0.4, 0], t * 1.25, STEEL, 12);
@@ -147,8 +151,8 @@ function simpleLeg(m, { drop, wheels = 2, axles = 1, lean = 0, brace = 1, steer 
       c.rotateY(Math.PI / 2);
       kit.add(c, { color: '#fffbe6', rough: 0.05, at: [t * 2.1, mid + t * 3, s * t * 1.5] });
     }
-  const shape = low ? null : rolling.geometry();
-  return { strut: kit.geometry(), axles: low ? [] : xs.map((x) => ({ shape, x, y, R })) };
+  const shape = rolling.geometry();
+  return { strut: kit.geometry(), axles: xs.map((x) => ({ shape, x, y, R })) };
 }
 
 const leg = (p, how) => (p.far || !part('wheel_fat') ? simpleLeg(p.m, { ...how, low: p.far }) : model(p, how));

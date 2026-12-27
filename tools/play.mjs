@@ -7,6 +7,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { gzipSync } from 'node:zlib';
 import { play as simulate, STYLES } from './balance.mjs';
+import { END_YEAR, START_YEAR } from '../src/sim/index.js';
 
 const root = path.resolve(import.meta.dirname, '..');
 const [, , out = '/tmp/tired-metal', width = 390, height = 760] = process.argv;
@@ -191,7 +192,7 @@ async function play() {
   console.log(await text());
   await tap('#fix');
 
-  // build what we can afford, and fly to the last year
+  // build what we can afford, and fly on for a good while. lastYears() plays the end
   await run(0.5);
   await tap('#build');
   await picture('build');
@@ -199,7 +200,7 @@ async function play() {
   await page.evaluate(() => [...document.querySelectorAll('[data-n]')].at(-1).click());
   await run(0.5);
   await picture('airline');
-  await years();
+  await years('', 2004);
 
   // a phone shouldn't be able to scroll sideways
   must(
@@ -208,8 +209,8 @@ async function play() {
   );
 }
 
-// Fly year after year, taking the first choice on every card, until the ending comes up.
-async function years(tag = '') {
+// Fly year after year, taking the first choice on every card, until the ending comes up or it's the year `until`.
+async function years(tag = '', until = Infinity) {
   const seen = new Set();
   let refitted = 0,
     looked = 0,
@@ -223,6 +224,7 @@ async function years(tag = '') {
       console.log(`${v}: ${await text()}`);
     }
     if (v === 'end') break;
+    if (v === 'air' && (await year()) >= until) return;
     if (v === 'air' && looked !== (await year()) && (await page.evaluate(() => TM.sim.newInShop(TM.app.game).length))) {
       looked = await year(); // something new in the shop: go in and look at one thing
       shopping = true;
@@ -269,7 +271,7 @@ async function years(tag = '') {
 
 // The last years of an airline that went well, so the late planes and the good ending get looked at too.
 async function lastYears() {
-  const { game } = simulate(STYLES.both, 101, false, 2021);
+  const { game } = simulate(STYLES.both, 101, false, END_YEAR - 4);
   await openGame(() => (window.requestAnimationFrame = () => 1));
   await page.evaluate((game) => {
     Object.assign(TM.app.game, game);
@@ -277,8 +279,8 @@ async function lastYears() {
   }, game);
   await run(0.5);
   await years('late-');
-  must((await year()) === 2026, 'a good airline should get to fly 2025');
-  must((await page.locator('.years rect').count()) === 46, 'the ending should have a bar for each year');
+  must((await year()) === END_YEAR + 1, 'a good airline should get to fly the last year');
+  must((await page.locator('.years rect').count()) === END_YEAR - START_YEAR + 1, 'the ending should have a bar for each year');
   await tap('.hall button');
   await run(0.5);
   await picture('late-first-plane');
