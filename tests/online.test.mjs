@@ -4,7 +4,7 @@ import { beforeEach, test } from 'node:test';
 import { fromCode, toCode } from '../src/site/backup.js';
 
 const realTimeout = globalThis.setTimeout;
-let copies, log, signal, lateNews; // the service: what it holds, what it was asked, and how the network is doing
+let copies, log, signal, lateNews, clock, landing; // the service: what it holds, what it was asked, and how the network is doing
 let opened = 0;
 
 globalThis.location = { hostname: 'tiredmetal.longlight.games' };
@@ -16,7 +16,15 @@ globalThis.fetch = async (url, { method = 'GET', body } = {}) => {
   log.push(method);
   if (signal === 'broken') return { ok: false, status: 500 };
   if (method === 'PUT') {
-    copies.set(code, body);
+    const first = landing;
+    landing = null;
+    await first?.(url, body); // something else reaches the service just before this copy
+    const { over, ...save } = JSON.parse(body),
+      had = copies.has(code) && JSON.parse(copies.get(code));
+    if (had?.code !== save.code) {
+      if (over !== undefined && over !== (had?.receivedAt ?? 0)) return { ok: false, status: 409 };
+      copies.set(code, JSON.stringify({ ...save, receivedAt: ++clock }));
+    }
     if (lateNews) throw TypeError('the answer got lost');
     return { ok: true, status: 200 };
   }
@@ -27,6 +35,8 @@ beforeEach(() => {
   log = [];
   signal = true;
   lateNews = false;
+  clock = 1000;
+  landing = null;
 });
 
 const airline = (year) => JSON.stringify({ game: { year }, at: year }); // online.js never looks inside
@@ -43,7 +53,7 @@ async function open(kept = new Map()) {
   const here = () => Object.assign(globalThis, { localStorage: storage, document: page, addEventListener: () => {} });
   here();
   const O = await import(`../src/site/online.js?${++opened}`),
-    tab = { O, kept, asked: 0 };
+    tab = { O, kept, here, asked: 0 };
   O.paused.ask = () => tab.asked++;
   tab.fly = (year) => (here(), O.copy(airline(year), 0));
   tab.turnOn = (year) => (here(), O.setOnline(true, airline(year)));
@@ -225,4 +235,139 @@ test('timed copies are 25 s apart or more, and leaving the page still sends at o
   globalThis.document.hidden = true; // a save that's still being squeezed as the page goes
   await phone.O.copy(airline(1992));
   assert.equal(await onlineNow(phone.O.online.code), 1992);
+});
+
+// ---- another copy lands between the look and the send ----
+// While one phone's copy is on its way up, `other` gets there first.
+const meanwhile = (tab, other) =>
+  (landing = async () => {
+    await other();
+    tab.here();
+  });
+
+test('two phones in the same second: the second is turned away, looks again and asks', async () => {
+  const { old, fresh, code } = await twoPhones();
+  await old.restore(code); // both have 1995 now
+  log = [];
+  meanwhile(old, () => fresh.fly(1996));
+  await old.fly(1997);
+  assert.equal(await onlineNow(code), 1996, "the first phone's copy is still there");
+  assert.deepEqual(log, ['GET', 'PUT', 'GET', 'PUT', 'GET'], 'one more look, and no more sends');
+  assert.equal(JSON.parse(old.O.online.other.text).game.year, 1996);
+  assert.equal(old.asked, 1);
+  assert.equal(fresh.asked, 0);
+  await old.keepMine(1997);
+  assert.equal(await onlineNow(code), 1997);
+});
+
+test('keeping this one replaces only the copy that was shown, even at the last moment', async () => {
+  const { old, fresh, code } = await twoPhones();
+  await old.fly(1991);
+  meanwhile(old, () => fresh.fly(1996));
+  await old.keepMine(1991);
+  assert.equal(await onlineNow(code), 1996);
+  assert.equal(JSON.parse(old.O.online.other.text).game.year, 1996);
+});
+
+test('a copy sent as the page closed can land late, and nobody is asked', async () => {
+  const phone = await open();
+  await phone.turnOn(1990);
+  let late;
+  landing = (...put) => {
+    late = put;
+    throw TypeError('the page has gone');
+  };
+  await phone.fly(1991);
+  const again = await open(phone.kept);
+  landing = () => fetch(late[0], { method: 'PUT', body: late[1] });
+  await again.open(1992);
+  assert.equal(await onlineNow(phone.O.online.code), 1992);
+  assert.equal(again.asked, 0);
+  assert.equal(again.O.online.failed, false);
+});
+
+test('turned away twice, it waits for its next turn', async () => {
+  const phone = await open();
+  await phone.turnOn(1990);
+  const code = phone.O.online.code,
+    bump = () => copies.set(code, JSON.stringify({ ...JSON.parse(copies.get(code)), receivedAt: ++clock }));
+  landing = () => {
+    bump();
+    landing = bump;
+  };
+  log = [];
+  await phone.fly(1991);
+  assert.deepEqual(log, ['GET', 'PUT', 'GET', 'PUT']);
+  assert.ok(phone.O.online.failed && phone.O.online.owed);
+  await next();
+  assert.equal(await onlineNow(code), 1991);
+  assert.equal(phone.asked, 0);
+});
+
+test("a second tab is not another device, and the tab that's behind doesn't undo it", async () => {
+  const one = await open();
+  await one.turnOn(1990);
+  const code = one.O.online.code;
+  signal = false;
+  await one.fly(1991); // still waiting to go
+  signal = true;
+  await settle();
+  const two = await open(one.kept);
+  await two.fly(1992);
+  await one.hide();
+  assert.equal(await onlineNow(code), 1992);
+  assert.equal(one.asked, 0);
+  // and the same with both on their way at once
+  await settle();
+  meanwhile(one, () => two.fly(1993));
+  await one.fly(1994);
+  assert.equal(await onlineNow(code), 1993);
+  assert.equal(one.asked + two.asked, 0);
+  await settle();
+  await one.fly(1995); // it took over on purpose
+  assert.equal(await onlineNow(code), 1995);
+  await (await open(one.kept)).fly(1996);
+  assert.equal(await onlineNow(code), 1996);
+});
+
+test("an answer that doesn't say when it arrived is replaced as before", async () => {
+  const phone = await open();
+  await phone.turnOn(1990);
+  const code = phone.O.online.code,
+    { receivedAt, ...bare } = JSON.parse(copies.get(code));
+  copies.set(code, JSON.stringify(bare));
+  let sent;
+  landing = (_, body) => (sent = JSON.parse(body));
+  await phone.fly(1991);
+  assert.ok(receivedAt && !('over' in sent));
+  assert.equal(await onlineNow(code), 1991);
+});
+
+test('switching the backup off while a copy is turned away ends it quietly', async () => {
+  const { old, fresh, code } = await twoPhones();
+  await old.restore(code);
+  meanwhile(old, async () => {
+    await fresh.fly(1996);
+    old.here();
+    old.O.setOnline(false);
+  });
+  await old.fly(1997);
+  assert.equal(await onlineNow(code), 1996);
+  assert.equal(old.asked, 0);
+  assert.equal(old.O.online.other, null);
+});
+
+test('picking in one tab ends the pause in the other', async () => {
+  const { old, code } = await twoPhones();
+  await old.fly(1991);
+  const two = await open(old.kept);
+  await two.fly(1992);
+  signal = false;
+  await old.fly(1991);
+  await settle();
+  signal = true;
+  await two.keepMine(1992);
+  await old.hide();
+  assert.equal(await onlineNow(code), 1992);
+  assert.equal(old.O.online.other, null);
 });

@@ -1,6 +1,7 @@
 // Cloud backup: a copy of the airline on Longlight's own save service, under a private code. Off until you switch it on.
 // The code is the only key to the copy, so it stays on this phone: it's never in a save, a backup code or a request's body.
 // Two devices can share a code, so it looks before it sends. If another device's airline is there, it stops and asks.
+// Each copy also says which one it means to replace (`over`), so the service turns it away if another landed after the look.
 // The service is .github/worker/saves.js in Kelbo.Website. Not to be confused with cloud.js, the private claude.ai page's copy.
 import { LIVE_HOST } from '../version.js';
 import { fromCode, toCode } from './backup.js';
@@ -35,9 +36,20 @@ let waiting = null, // the copy that hasn't gone yet
 
 const due = (pause) => Math.max(pause, looked + BETWEEN - Date.now());
 
+// The copies any tab on this device sent under this code.
+function sentHere() {
+  try {
+    const kept = JSON.parse(localStorage.getItem(KEY));
+    return kept.code === online.code && Array.isArray(kept.ours) ? kept.ours : [];
+  } catch {
+    return [];
+  }
+}
+
 function keep() {
   try {
-    const { code, on, last, ours, owed } = online;
+    const { code, on, last, owed } = online,
+      ours = [...new Set([...online.ours, ...sentHere()].reverse())].reverse().slice(-6); // each one's latest place, so the newest stay
     localStorage.setItem(KEY, JSON.stringify({ code, on, last, ours, owed }));
   } catch {}
 }
@@ -95,22 +107,57 @@ export async function copy(text, pause = PAUSE) {
 // The game has just opened: a copy that never arrived last time goes now.
 export const catchUp = (savedText) => online.owed && copy(savedText());
 
-// Is the copy online ours to replace? Throws if there's no telling.
+// Is the copy online ours to replace? Returns { over }, which copy that is, or null. Throws if there's no telling.
 async function look(address) {
   const answer = await fetch(address, { cache: 'no-store' });
-  if (answer.status === 404) return true; // nothing there yet
+  if (answer.status === 404) return { over: 0 }; // nothing there yet
   if (!answer.ok) throw Error(answer.status);
   const there = await answer.json(),
-    letters = lettersOf(there.code);
+    letters = lettersOf(there.code),
+    ours = { over: Number.isSafeInteger(there.receivedAt) ? there.receivedAt : undefined }; // an old answer may not say
   // before 0.7.0.1 only the time of the last copy was kept
   if (online.ours.includes(letters) || (!online.ours.length && online.last && there.savedAt === online.last)) {
     know(letters);
-    return true;
+    return ours;
+  }
+  if (sentHere().includes(letters)) {
+    // another tab here sent it. If it's later than what's waiting, this tab is the one behind and has nothing to add
+    if (waiting && there.savedAt > waiting.savedAt) {
+      waiting = null;
+      online.owed = false;
+      setOther(null);
+    }
+    return ours;
   }
   const { text } = await fromCode(there.code);
   // the player may have turned it off or restored something meanwhile
   if (online.on && address === SERVICE + online.code && !online.ours.includes(letters)) setOther({ savedAt: +there.savedAt || 0, letters, text });
-  return false;
+  return null;
+}
+
+// Looks, then sends if it may. False if another copy landed between the two: nothing was written then.
+async function lookAndSend(address) {
+  const there = await look(address);
+  if (!there || !waiting || !online.on || address !== SERVICE + online.code) return true;
+  setOther(null);
+  const going = waiting;
+  know(lettersOf(going.code)); // before it goes: the answer can get lost when the copy didn't
+  keep();
+  const answer = await fetch(address, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...going, ...there }),
+    keepalive: document.hidden && going.code.length < MOST_LEAVING, // finishes even though the page is going away
+    cache: 'no-store',
+  });
+  if (answer.status === 409) return false;
+  if (!answer.ok) throw Error(answer.status);
+  if (waiting === going) waiting = null;
+  if (address === SERVICE + online.code) {
+    Object.assign(online, { last: going.savedAt, owed: !!waiting });
+    keep();
+  }
+  return true;
 }
 
 // Only ever one at a time. While paused, each new save looks again, so the pause ends by itself if the copy online is ours.
@@ -121,25 +168,8 @@ async function send() {
   busy = true;
   looked = Date.now();
   try {
-    if ((await look(address)) && waiting && online.on && address === SERVICE + online.code) {
-      setOther(null);
-      const going = waiting;
-      know(lettersOf(going.code)); // before it goes: the answer can get lost when the copy didn't
-      keep();
-      const answer = await fetch(address, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(going),
-        keepalive: document.hidden && going.code.length < MOST_LEAVING, // finishes even though the page is going away
-        cache: 'no-store',
-      });
-      if (!answer.ok) throw Error(answer.status);
-      if (waiting === going) waiting = null;
-      if (address === SERVICE + online.code) {
-        Object.assign(online, { last: going.savedAt, owed: !!waiting });
-        keep();
-      }
-    }
+    // turned away: look once more, and if that's no use either, leave it for later
+    if (!(await lookAndSend(address)) && !(await lookAndSend(address))) throw Error(409);
     online.failed = false;
   } catch {
     online.failed = true;
