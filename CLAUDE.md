@@ -5,9 +5,8 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 
 ## Rules
 
-- **Every merge goes live.** GitHub Pages serves `main` as it is at https://tiredmetal.longlight.games/. It's in development, so
-  longlight.games lists it for Supporters only, and `index.html` asks search engines to skip it (`noindex`) until Kelbo says it's
-  for everyone.
+- **Every merge goes live.** GitHub Pages serves `main` as it is at https://tiredmetal.longlight.games/. It's in development, and
+  on longlight.games for everyone since 26 December 2026 (Kelbo), so search engines may list it.
 - **Raise the version in `src/version.js` in every pull request that changes the game**: `Major.Minor.Patch.Build`, so usually
   the last number. That makes the release, and tells people with the game open that there's a new one. Docs and tools don't need it.
 - **Merge on green.** Work on a branch, open a pull request, and merge once **Check** passes. Never push to `main`.
