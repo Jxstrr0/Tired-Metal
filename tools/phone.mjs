@@ -45,7 +45,8 @@ const inCloud = (year, at) => ({ save: { at, year, save: JSON.stringify(airline(
 // ---- the page, dressed up before it loads ----
 // `local` fills localStorage. `cloud` pretends to be the claude.ai page, with these documents, answering after `delay`
 // (or, with 'later', when window.answer() is called).
-function dress({ local, cloud, delay = 50, noStorage, handClock }) {
+function dress({ local, cloud, delay = 50, noStorage, handClock, no3D }) {
+  if (no3D) HTMLCanvasElement.prototype.getContext = () => null;
   if (handClock) window.requestAnimationFrame = (fn) => (window.next = fn); // the check calls next(time) itself
   if (noStorage) Storage.prototype.setItem = Storage.prototype.getItem = () => { throw Error('refused'); };
   else if (local && !localStorage.getItem('dressed'))
@@ -749,6 +750,33 @@ const CHECKS = {
       assert.equal(await p.evaluate(() => visualViewport.scale), 1);
     },
   ],
+
+  'a new player can read what the game is, on any phone': [
+    { stay: true },
+    async (p) => {
+      await until(p, () => window.TM && !document.querySelector('#boot'));
+      const box = (sel) => p.evaluate((sel) => document.querySelector(sel).getBoundingClientRect().toJSON(), sel);
+      // iPhones between Safari's bars, from the smallest up
+      for (const [width, height] of [[360, 560], [375, 553], [390, 664], [402, 678], [440, 763]]) {
+        await p.setViewportSize({ width, height });
+        const words = await box('.title p'),
+          doors = await box('#doors');
+        assert.ok(words.height > 0, `no line under the title at ${width} by ${height}`);
+        assert.ok(words.bottom < doors.top, `the line under the title runs into the buttons at ${width} by ${height}`);
+      }
+      assert.match(await p.locator('#on').innerText(), /First flight/);
+    },
+  ],
+
+  "if 3D can't start, there's a button to try again that you can see": [
+    { stay: true, no3D: true, expect: /webgl/i },
+    async (p) => {
+      await until(p, () => document.querySelector('#bootmsg button'));
+      assert.doesNotMatch(await p.locator('#bootmsg').innerText(), /airline is safe/, "a new player has no airline yet");
+      const [words, band] = await p.evaluate(() => ['#bootmsg button', '#boot .maroon'].map((sel, i) => getComputedStyle(document.querySelector(sel))[i ? 'backgroundColor' : 'color']));
+      assert.notEqual(words, band);
+    },
+  ],
 };
 
 const only = process.argv.slice(2).join(' ');
@@ -760,7 +788,7 @@ async function worker() {
     const page = await browser.newPage({ viewport: { width: 390, height: 760 }, hasTouch: true, deviceScaleFactor: setup.pixels || 1 }),
       errors = [];
     page.setDefaultTimeout(150000); // GitHub's machine has no graphics chip and runs three of these at once. A page opened beside two busy ones can take over 90 seconds to load there
-    page.on('pageerror', (e) => errors.push(e.stack || e.message));
+    page.on('pageerror', (e) => setup.expect?.test(e.message) || errors.push(e.stack || e.message));
     try {
       await page.route(/cloudflareinsights/, (r) => r.abort()); // a test isn't a visit
       await page.addInitScript(dress, setup);
