@@ -3,9 +3,10 @@ import * as sim from '../sim/index.js';
 import * as sound from '../sound.js';
 import { showPlaces } from '../play/fleet.js';
 import { save } from '../save.js';
-import { showAirline, signed } from './airline.js';
+import { signed } from './airline.js';
 import { redesign } from './bench.js';
 import { showPlace } from './place.js';
+import { goBack, stopAt } from './trail.js';
 import { app } from '../state.js';
 import { icon } from '../ui/icons.js';
 import { onTap, show } from '../ui/sheet.js';
@@ -44,6 +45,7 @@ export function showRival(id) {
     engine = sim.rivalEngine(c.s, Math.max(game.year, c.s.from)),
     harder = mine && flatOut(id, c);
   showPlaces(id);
+  stopAt('rival', () => showRival(id));
   show(
     'rival',
     `<h1>${name} at ${r.name}</h1><p>${what}${sale ? ` It flies your Mk ${sale.mk} here.` : engine ? ` Its planes here have the ${sim.ENGINES[engine].name}.` : ''}</p>
@@ -53,7 +55,7 @@ export function showRival(id) {
     ${mine && fastest(r) > c.s.kmh ? `<button class="opt ${c.slower ? 'go' : ''}" id="fast">Design something faster<small>Opens the bench at ${r.name}, with ${whole(target(c, r))} km/h to beat.</small></button>` : mine && c.slower ? `<p class="aside">Nothing you can build yet is faster than its planes. The Shop may have something one day.</p>` : ''}
     ${harder ? `<button class="opt" id="flat">Fly it flat out<small>${name} would take ${sim.inTen(harder.share)}. ${signed(harder.gain)} a year for you, and the metal tires faster.</small></button>` : ''}
     <button class="opt" id="place">${mine ? `See your planes at ${r.name}` : `See ${r.name}`}<small>${mine ? 'Another plane means more flights, and people like that.' : 'What it asks of a plane, and which of yours could go.'}</small></button>
-    <div class="row"><button id="back">Back</button></div>`,
+    <div class="row way"><button id="back">Back</button></div>`,
   );
   onTap('#fast', () => {
     const ask = { key: 'kmh', min: target(c, r), words: `${whole(target(c, r))} km/h` };
@@ -69,7 +71,7 @@ export function showRival(id) {
     showRival(id);
   });
   onTap('#place', () => showPlace(id));
-  onTap('#back', showAirline);
+  onTap('#back', goBack);
   save();
 }
 // A bit faster than the better of the two, but never more than anything you could draw for there

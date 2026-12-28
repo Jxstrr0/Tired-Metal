@@ -11,6 +11,7 @@ import { priceTag, wearBar } from '../ui/stripes.js';
 import { onTap, sheet, show } from '../ui/sheet.js';
 import { money, plural } from '../util.js';
 import { months } from './plane.js';
+import { goBack, stopAt } from './trail.js';
 
 const HOW = ['A tight squeeze', 'Fits with some bracing', 'Bolts right on'];
 const ROOM = [
@@ -29,7 +30,7 @@ export function overhaulWords(p) {
   return `${metal}${parts ? ', newer parts, or both' : ''}. You keep the plane.`;
 }
 
-// `back` is where to go afterwards. It gets a line about what was done, if anything was.
+// `back` is where to go once it's done. It gets a line about what was done.
 // `all` starts with the parts going on every plane of this design.
 export function showOverhaul(p, back, { all = false } = {}) {
   const sisters = app.game.planes.filter((q) => q !== p && q.mk === p.mk);
@@ -70,6 +71,7 @@ function choose(o) {
       `Your hangar is full this year, so another company does ${total.n === 1 ? 'it' : `${total.away} of them`} for half as much again.`,
     total.lost.length && `<b class="bad">It couldn't fly to ${total.lost.join(' or ')} after that.</b>`,
   ].filter(Boolean);
+  stopAt('haul', () => choose(o));
   const down = sheet.scrollTop,
     again = app.view === 'haul';
   show(
@@ -92,7 +94,7 @@ function choose(o) {
     const { slot, to, on, before } = offers[+b.dataset.part];
     choose({ ...o, parts: on ? parts.filter((x) => x.slot !== slot) : [...before, { slot, to }] });
   });
-  onTap('#crack', () => showKnownCrack(p));
+  onTap('#crack', () => showKnownCrack(p, undefined, () => choose(o)));
   onTap('#next', () => redesign('', null, p.route, p.d));
   onTap('#do', () => {
     if (!sim.overhaul(game, planes, { metal, parts })) return;
@@ -101,5 +103,5 @@ function choose(o) {
     goToMap();
     back(`${total.n > 1 ? `${total.n} planes are` : `${sim.planeName(p)} is`} in the hangar.`);
   });
-  onTap('#back', () => back());
+  onTap('#back', goBack);
 }

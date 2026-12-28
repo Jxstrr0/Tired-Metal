@@ -393,30 +393,60 @@ button.go.wide {
   background: var(--maroon);
   color: #fff;
 }
-#hud :is(#back, #map) {
-  padding: 0 15px;
+/* The switch between the airline and the factory. It never moves, so home is always in the same spot. */
+.sides {
+  display: flex;
+  height: 44px;
+  border-radius: 22px;
+  background: var(--white);
+  pointer-events: auto;
+}
+#hud .sides button {
+  position: relative;
+  padding: 0 14px;
+  background: none;
   font-size: 15px;
+}
+#hud .sides [aria-current] {
+  background: var(--maroon);
+  color: #fff;
+}
+/* Something is waiting in the factory. Never red: it isn't a warning, and nobody has to buy anything */
+.sides i {
+  position: absolute;
+  right: 4px;
+  bottom: -9px;
+  padding: 2px 7px 3px;
+  border-radius: 9px;
+  background: var(--amber);
+  color: var(--ink);
+  font: 600 11px/1.1 var(--text);
 }
 #hud #map {
   display: flex;
   align-items: center;
   gap: 5px;
-  padding-left: 11px;
+  padding: 0 14px 0 10px;
+  font-size: 15px;
 }
-/* On a phone there's only just room for the year, the money and all three buttons */
+/* On a phone there's only just room for the year, the money, the switch and the menu, so Map hangs under the menu */
 @media (max-width: 420px) {
-  #hud:has(#back) {
+  .sides ~ #map {
+    position: absolute;
+    top: 63px;
+    right: 12px;
+  }
+  #hud:has(.sides) {
     gap: 6px;
   }
-  #hud:has(#back) .plate {
-    gap: 8px;
-    padding-right: 12px;
+  #hud:has(.sides) .plate {
+    gap: 7px;
+    padding: 0 12px 0 14px;
+    font-size: 17px;
   }
-  #hud:has(#back) :is(#back, #map) {
+  #hud .sides button {
     padding: 0 10px;
-  }
-  #hud:has(#back) #map svg {
-    display: none;
+    font-size: 14px;
   }
 }
 @media (min-width: 900px), (orientation: landscape) and (max-height: 500px) {
@@ -912,6 +942,12 @@ body:has(#big:not(:empty)) #notice[data-calm], /* the big words in a flight go i
 }
 /* Short phones: a little less air, so there's still room to see the plane */
 @media (max-height: 700px) {
+  #hud .sides ~ #map {
+    padding: 0 12px;
+  }
+  .sides ~ #map span {
+    display: none;
+  }
   h1 {
     font-size: 24px;
   }

@@ -281,6 +281,22 @@ button.pick.on,
 .row.pay .go {
   flex: 2.4;
 }
+/* The way back. It stays in sight however long the screen is, always at the right */
+.row.way {
+  position: sticky;
+  z-index: 2;
+  bottom: calc(-16px - var(--under));
+  margin: 12px calc(-1 * var(--side)) calc(-16px - var(--under));
+  padding: 8px var(--side) calc(10px + var(--under));
+  background: var(--white);
+  box-shadow: 0 -1.5px var(--pale);
+}
+.row.way > button {
+  min-height: 52px;
+}
+.row.way > #back {
+  order: 1;
+}
 /* Where the money goes: a stripe for each cost. The ones you can tap have an arrow. */
 .sinks {
   margin: 6px 0 0;

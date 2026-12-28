@@ -9,6 +9,7 @@ import { showAirline } from './airline.js';
 import { redesign } from './bench.js';
 import { payFor } from './end.js';
 import { showFactory } from './factory.js';
+import { goBack, stopAt } from './trail.js';
 import { app } from '../state.js';
 import { onTap, show } from '../ui/sheet.js';
 import { money, plural, whole } from '../util.js';
@@ -22,6 +23,7 @@ export function showOrder(id) {
     room = sim.showroom(game).map((p) => ({ p, ...sim.answers(o, p.d) })),
     good = room.filter((x) => x.ok).slice(0, 3),
     fail = room[0];
+  stopAt('order', () => showOrder(id));
   if (app.mode !== 'map') goToMap();
   showPlaces(o.place);
   show(
@@ -31,7 +33,7 @@ export function showOrder(id) {
     ${good.map(({ p }, i) => `<button class="opt ${i ? '' : 'go'}" data-p="${p.id}">Show them ${sim.planeName(p)}<small>They'd pay you ${money(sim.promiseFee(o, p.d, sim.PROMISES[0]))} or more, and build their own.</small></button>`).join('')}
     ${good.length ? '' : `<p class="lead">${fail ? `Your ${sim.planeName(fail.p)} won't do: ${fail.why}. ` : ''}They want to see one flying before they buy.</p>`}
     <button class="opt" id="des">Design one for them<small>They'll wait until the end of ${o.until - 1}. Opens the bench at ${r.name}.</small></button>
-    <div class="row"><button id="back">Decide later</button><button id="no">Turn them down</button></div>`,
+    <div class="row way"><button id="back">Decide later</button><button id="no">Turn them down</button></div>`,
   );
   onTap('[data-p]', (b) =>
     showPromise(
@@ -46,7 +48,7 @@ export function showOrder(id) {
     game.orders = game.orders.filter((x) => x !== o);
     showFactory();
   });
-  onTap('#back', showFactory);
+  onTap('#back', goBack);
   save();
 }
 const upper = (s) => s[0].toUpperCase() + s.slice(1);
@@ -67,7 +69,7 @@ function showPromise(o, p) {
     <p>Flown their way at ${r.name}, the metal should crack in ${range(low, high)}. If that's sooner than you promise, putting it right costs ${money(bill)}.</p>
     ${sim.PROMISES.map((x, i) => `<button class="opt" data-i="${i}">Promise ${x.years} years, ${money(sim.promiseFee(o, p.d, x))}<small>${risk(x.years)}</small></button>`).join('')}
     ${flying(o.place) ? `<p class="lead">You fly to ${r.name} too. With your own design, ${who.name} would take about ${sim.inTen(theirShare(o, p))} people there.</p>` : ''}
-    <div class="row"><button id="back">Back</button></div>`,
+    <div class="row way"><button id="back">Back</button></div>`,
   );
   onTap('[data-i]', (b) => {
     const promise = sim.PROMISES[b.dataset.i],
@@ -77,9 +79,9 @@ function showPromise(o, p) {
     showPlaces(o.place);
     show(
       'sold',
-      `<h1>Sold, for ${money(fee)}</h1><p>${who.name} is building ${o.n} of your ${sim.designName(p)}. If the metal holds until ${game.year + promise.years}, people will hear about it.</p><button class="go wide" id="ok">Back to the airline</button>`,
+      `<h1>Sold, for ${money(fee)}</h1><p>${who.name} is building ${o.n} of your ${sim.designName(p)}. If the metal holds until ${game.year + promise.years}, people will hear about it.</p><button class="go wide" id="ok">Back to the factory</button>`,
     );
-    onTap('#ok', showAirline);
+    onTap('#ok', showFactory);
     save();
   });
   onTap('#back', () => showOrder(o.id));
