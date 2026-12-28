@@ -45,10 +45,10 @@ export function showPlace(id) {
     ${here.length ? story(sim.ahead(game, [t])[id], game.year - 1) : ''}
     ${here.length ? paces(id, here) : ''}
     ${books.map((b) => planeRow(b, { words: sim.hasKnownCrack(b.p) ? wearWords([b.p]) : `Cracks in ${yearsText(sim.yearsLeft(game, b.p))}` })).join('')}
-    ${open ? '' : later ? `<p class="lead">You can't fly here until ${r.opens}.</p>` : `${start.p ? '' : `<p class="lead">${whyNot(r, start.cost)}</p>`}<button class="opt ${start.p ? 'go' : ''}" id="open" ${game.cash < r.setup ? 'disabled' : ''}>Open it<small>${money(r.setup)} for a counter, fuel and a crew. It stays open for good.</small></button>`}
+    ${open ? '' : later ? `<p class="lead">You can't fly here until ${r.opens}.</p>` : `${start.p ? '' : `<p class="lead">${whyNot(r)}</p>${sketchButton(start)}`}<button class="opt ${start.p ? 'go' : ''}" id="open" ${game.cash < r.setup ? 'disabled' : ''}>Open it<small>${money(r.setup)} for a counter, fuel and a crew. It stays open for good.</small></button>`}
     ${sends.length ? `<h2 class="sub">Send a plane</h2>${sends.map((s) => `<button class="opt" data-send="${s.p.id}">${sim.planeName(s.p)}, ${s.p.route ? `from ${sim.routeOf(s.p).name}` : 'parked'}<small>${signed(s.gain)} a year in all. Cracks in ${yearsText(s.years)} there.${breaksWords(s.lost)}</small></button>`).join('')}` : ''}
-    ${open && !here.length && !sends.length ? `<p class="lead">${whyNot(r, start.cost)}</p>` : ''}
-    <div class="row"><button id="back">Back</button><button class="${here.length || sends.length || start.p || later ? '' : 'go'}" id="des">Design for here</button></div>`,
+    ${open && !here.length && !sends.length ? `<p class="lead">${whyNot(r)}</p>${sketchButton(start)}` : ''}
+    <div class="row"><button id="back">Back</button><button class="${here.length || sends.length || start.p || start.d || later ? '' : 'go'}" id="des">Design for here</button></div>`,
   );
   onTap('#rival', () => showRival(id));
   onTap('[data-pace]', (b) => {
@@ -75,6 +75,7 @@ export function showPlace(id) {
   );
   onTap('#back', showAirline);
   onTap('#des', () => redesign('', null, id));
+  onTap('#sketch', () => redesign('A rough sketch from your engineers. Change anything you like.', null, id, start.d));
   save();
 }
 
@@ -116,8 +117,11 @@ function couldSend(id) {
     .slice(0, 3);
 }
 
-function whyNot(r, cost) {
-  const p = app.game.planes.at(-1),
-    price = cost ? ` A small new one that can costs near ${money(cost)}${sim.isOpen(app.game, r) ? '' : ', with opening the place'}.` : '';
-  return p ? `None of your planes can fly here. ${sim.planeName(p)}: ${routeStatus(p.d, r)}.${price}` : 'You have no planes.';
+function whyNot(r) {
+  const p = app.game.planes.at(-1);
+  return p ? `None of your planes can fly here. ${sim.planeName(p)}: ${routeStatus(p.d, r)}.` : 'You have no planes.';
 }
+
+// A rough plane for here to start drawing from, and whether it would be worth it
+const sketchButton = ({ d, cost, gain }) =>
+  d ? `<button class="opt go" id="sketch">Start from a sketch<small>${d.seats} seats, near ${money(cost)} in all. ${sim.worthIt(cost, gain)}</small></button>` : '';

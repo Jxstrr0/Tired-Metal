@@ -516,11 +516,12 @@ async function manage() {
   });
   await run(1);
   await picture('places');
-  await see('#sheet [data-place="money"]', 'place');
+  const setup = await page.evaluate(() => TM.sim.place(document.querySelector('#sheet .empty[data-place]:has(b + b:not(:empty))').dataset.place).setup);
+  await see('#sheet .empty[data-place]:has(b + b:not(:empty))', 'place'); // the first one that costs something to open
   await run(1);
   await picture('to-open');
   await see('#open', 'place');
-  must((await page.evaluate(() => TM.app.game.cash)) === 57, 'opening a place should cost its setup');
+  must((await page.evaluate(() => TM.app.game.cash)) === 60 - setup, 'opening a place should cost its setup');
   await see('#des', 'bench');
   await picture('bench-many');
 }

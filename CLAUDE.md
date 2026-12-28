@@ -51,7 +51,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `sim/companies.js`, `screens/ranks.js` | how big every airline is and who's the biggest: the score, the rivals as companies, the ranking, the size graph | the ending |
 | `sim/sales.js`, `screens/order.js` | rivals asking for planes, selling them your designs, and what happens if those crack | rivals |
 | `sim/goals.js`, `screens/goals.js` | what to aim for next, what's been reached | the build thread; any subject can add a goal |
-| `sim/step.js` | the next step for an airline with one or two planes, and what it takes to start at a place | airline management |
+| `sim/step.js`, `sim/sketch.js` | the next step for an airline with up to three planes, and what it takes to start at a place; a rough plane for any place, its cost and what it earns | airline management |
 | `sim/desk.js`, `screens/upkeep.js` | the three things that most need the player this year; every plane that needs work, in one place | airline management; any subject can add a line |
 | `sim/wear.js`, `sim/fatigue.js` | storms; the six joints that crack, why, and how fast | metal fatigue |
 | `sim/finding.js`, `sim/repairs.js` | who knows about which crack; drill, patch, rebuild | metal fatigue |
@@ -244,14 +244,20 @@ money go? Planes and Money, one tap from the airline screen, answer them. Keep i
   out the whole airline before and after. `placeValue()` is only a quick guide for sending planes out by themselves: it misses who covers for whom.
 - A new running cost: a line in `costs` in `yearAhead()`, and the same money in `pay()` (`sim/year.js`). If it has a why, add a line to `NOTES` (`screens/bank.js`).
 - **Taking money for anything else** goes through `spend(game, what, amount)` (`sim/spent.js`), so the Money screen can say where it went. Never `game.cash -=`.
-- **The small airline grant** (`grant()`, `sim/manage.js`): 40% of the first $3M a year in tickets, fading to nothing at $12M. It's what makes the first years quick
+- **The small airline grant** (`grant()`, `sim/manage.js`): 40% of the first $3M a year in tickets, 55% by 2005 because fares fall and fees don't. It fades from $6M
+  and is gone at $15M, so a second plane never costs you any of it. It's what makes the first years quick
   and lets a struggling airline climb back, without making good airlines richer later. To speed up the start, change that and not fares or starting cash.
   Drawing small planes is cheap for the same reason (`engineering()`), and crashed test planes are free while you own no planes (`testCost()`).
 - When one plane is just out of reach, the Build screen offers to borrow the rest, if the bank would lend it.
-- **A tiny airline always has a next step** (Kelbo, 26 Dec 2026, stuck in 1990 with one plane). With one or two planes, `nextStep()` (`sim/step.js`) stands in
-  the goal's place: move a plane, buy another, or design a small one, with the price, the gain and how long to save. It stays out of `desk()`, because buying isn't upkeep.
-- **A new place is a chance, not a tease** (Kelbo, same day). Each empty place says which plane of yours can go, or what a small new one costs in all (`startAt()`).
-  Building a plane for a place that isn't open yet opens it on the same bill. After adding a place, check that `PLAIN` in `sim/step.js` has a small plane that can fly there, if one should.
+- **A tiny airline always has a next step** (Kelbo, 26 Dec 2026, stuck in 1990 with one plane; and 28 Dec, in 2000 with one plane and $15.9M). With up to three planes,
+  `nextStep()` (`sim/step.js`) stands in the goal's place: move a plane, buy another, or design one, with the price, the gain, how soon it pays for itself and how long
+  to save. It picks what does most in ten years (`tenYears()`), within two years' saving if anything is. It stays out of `desk()`, because buying isn't upkeep.
+- **Sketches** (`sim/sketch.js`): `sketch(game, r)` is a rough plane for one place from the engines you own, sized to what pays best there, with its whole cost and what
+  it would earn. Every "needs a new plane, near $12M" comes from it, and "Start from a sketch" on a place's screen puts it on the drawing board. It's plain
+  on purpose, so the player's own design beats it. It assumes the real plane comes out badly, so it surely gets there. It remembers the planes it found by place, size and engine.
+- **A new place is a chance, not a tease** (Kelbo, 26 Dec). Each empty place says which plane of yours can go, or what a new one costs in all and earns (`startAt()`).
+  A small airline sees the three that would pay it best (`prospects()`), not the three biggest, which it can't afford.
+  Building a plane for a place that isn't open yet opens it on the same bill. After adding a place, check that a sketch can get there, if one should.
 - `creditFor(game, d)` (`sim/bank.js`) is what the bank lends toward one more plane. Up to three planes and no loan, it counts the new plane too.
 - **Every plane has a name of its own** (Kelbo, 27 Dec 2026: "still some confusion over what plane is on what route"). `designName()` is "Mk 3", a design.
   `planeName(p)` is "Mk 3B", one plane, and its letter (`p.tail`) never changes. The map, each route, and the year's bars all say which planes fly where.

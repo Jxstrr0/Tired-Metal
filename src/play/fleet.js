@@ -53,7 +53,7 @@ export function showPlaces(look, all) {
   nameToo(...(all ? all.map((r) => r.id) : [look]));
   const game = app.game,
     flown = sim.PLACES.filter((r) => game.planes.some((p) => p.route === r.id)),
-    others = all ? all.filter((r) => !flown.includes(r)) : sim.prospects(game).map((t) => t.r);
+    others = (all || sim.prospects(game).map((t) => t.r)).filter((r) => !flown.includes(r));
   if (look && ![...flown, ...others].some((r) => r.id === look)) others.push(sim.place(look));
   const hurt = new Set(game.planes.filter((p) => p.route && sim.hasKnownCrack(p)).map((p) => p.route)); // these are in red
   const ids = [...flown, ...others].map((r) => r.id),

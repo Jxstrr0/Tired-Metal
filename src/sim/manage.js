@@ -150,13 +150,16 @@ const sales = (routes) => routes.reduce((a, t) => a + t.income, 0);
 export const perPlane = (game) => PER_PLANE * (game.tech?.includes('roster') ? 0.5 : 1);
 export const officeShare = (routes, each = PER_PLANE) => OFFICE + each * routes.reduce((a, t) => a + t.planes.length, 0);
 export const office = (routes, part = 1, each = PER_PLANE) => 0.1 * part + officeShare(routes, each) * sales(routes);
-// Help from the government, so small airlines can keep flying to far places: 40% of the first $3M a year in tickets. It fades
-// as the airline grows and is gone at $12M, so it carries a new airline or a struggling one and does nothing for a big one.
-const HELP = { share: 0.4, full: 3, gone: 12 };
-export function grant(routes, part = 1) {
+// Help from the government, so small airlines can keep flying to far places: 40% of the first $3M a year in tickets. From 1990 on
+// the share climbs to 55%, because tickets get cheaper and fees don't. It fades as the airline grows past $6M and is gone at
+// $15M: a second plane doesn't cost you any of it, and it does nothing for a big airline.
+const HELP = { share: 0.4, climbs: [1990, 2005], most: 0.55, full: 3, fades: 6, gone: 15 };
+export function grant(routes, part, year) {
   const sold = sales(routes) / part,
-    fade = (HELP.gone - sold) / (HELP.gone - HELP.full);
-  return HELP.share * Math.min(sold, HELP.full) * Math.min(1, Math.max(0, fade)) * part;
+    [from, to] = HELP.climbs,
+    share = HELP.share + (HELP.most - HELP.share) * Math.min(1, Math.max(0, (year - from) / (to - from))),
+    fade = (HELP.gone - sold) / (HELP.gone - HELP.fades);
+  return share * Math.min(sold, HELP.full) * Math.min(1, Math.max(0, fade)) * part;
 }
 // What one more plane adds to the office bill. A plane that earns less than this isn't worth the trouble.
 export const bother = (routes, each = PER_PLANE) => each * sales(routes);
@@ -235,15 +238,6 @@ export const assign = (game, all) =>
 // ---- opening places ----
 // The first plane you send somewhere pays to set the place up. After that it stays open.
 export const canOpen = (game, r) => r.opens <= game.year;
-// Up to three places you don't fly to that are worth a look: the biggest money first, and
-// the ones a plane of yours could fly to today count for more
-export function prospects(game, lines = forecast(game)) {
-  const score = (t) => t.want * t.r.fare * (game.planes.some((p) => fit(p.d, t.r).ok) ? 3 : 1);
-  return lines
-    .filter((t) => !t.planes.length && canOpen(game, t.r))
-    .sort((a, b) => score(b) - score(a))
-    .slice(0, 3);
-}
 export function openPlace(game, r) {
   if (!canOpen(game, r) || game.open.includes(r.id)) return;
   spend(game, GROUND, r.setup);

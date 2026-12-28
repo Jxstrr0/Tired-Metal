@@ -44,7 +44,7 @@ export function yearAhead(game, part = 1) {
     total = (k) => planes.reduce((a, b) => a + b[k], 0),
     deals = (game.deals || []).filter((o) => game.year >= o.from).map((o) => ({ o, ok: standing(game, o, routes).ok })),
     tickets = total('income'),
-    help = grant(routes, part),
+    help = grant(routes, part, game.year),
     jobs = deals.reduce((a, x) => a + (x.ok ? x.o.pay : 0), 0) * part;
   const costs = [
     ...RUNNING.map(({ id, name }) => ({ id, name, amount: total(id) })),

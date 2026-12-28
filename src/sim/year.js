@@ -104,7 +104,7 @@ function pay(game, routes, ev, quits) {
   const lines = [
     { what: 'Routes', amount: routes.reduce((a, t) => a + t.profit, 0) },
     { what: 'Contracts', amount: deals.reduce((a, x) => a + x.money, 0) },
-    { what: 'Small airline grant', amount: grant(routes, FLIGHT) },
+    { what: 'Small airline grant', amount: grant(routes, FLIGHT, game.year) },
     { what: 'Office', amount: -costs.office },
     { what: 'Parked planes', amount: -costs.parked },
     { what: 'Extra designs', amount: -costs.types },
