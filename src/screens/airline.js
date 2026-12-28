@@ -7,14 +7,15 @@ import { showBank } from './bank.js';
 import { showNextCard } from './cards.js';
 import { showDeal } from './deal.js';
 import { showEnd } from './end.js';
-import { bindSides, showModel, sides } from './factory.js';
+import { showModel } from './factory.js';
 import { showFleet } from './fleet.js';
 import { goalLine, showGoals, stepLine } from './goals.js';
 import { showPlace } from './place.js';
 import { showPlane } from './plane.js';
 import { rankLine, showRanks } from './ranks.js';
 import { showRival } from './rival.js';
-import { freshLine, showItem, showShop } from './tech.js';
+import { freshLine, showInvention, showShop } from './tech.js';
+import { stopAt } from './trail.js';
 import { showUpkeep } from './upkeep.js';
 import { warning } from './why.js';
 import { halfway, startFlight } from './year.js';
@@ -29,7 +30,7 @@ const GO = {
   bank: showBank,
   deal: showDeal,
   fleet: showFleet,
-  item: (id) => showItem(sim.tech(id), showAirline),
+  item: showInvention,
   model: showModel,
   place: showPlace,
   plane: showPlane,
@@ -44,7 +45,9 @@ export function showAirline() {
   if (app.mode !== 'map') goToMap(); // out of the factory, if that's where you were
   else showPlaces();
   save(); // before any card: the flight that landed is kept, even if the game is closed on the card
+  app.asking = true;
   if (showNextCard()) return;
+  stopAt('air', showAirline);
 
   const needs = sim.desk(game);
   const lines = sim.forecast(game);
@@ -57,7 +60,7 @@ export function showAirline() {
   const first = game.mk && !game.log.length && !sim.isFall(game);
   show(
     'air',
-    `${sides('air')}${first ? `<p class="lead">Your planes are on the routes that suit them. Tap a route to change it. You have until ${sim.lastYear(game)} to build the biggest airline of all.</p>` : halfway()}
+    `${first ? `<p class="lead">Your planes are on the routes that suit them. Tap a route to change it, or Factory at the top to design your next plane. You have until ${sim.lastYear(game)} to build the biggest airline of all.</p>` : halfway()}
     ${needs.length ? `<div class="needs">${needs.map((n, i) => `<button class="need ${n.offer ? 'offer' : n.rank >= 60 ? 'now' : ''}" data-need="${i}">${n.title}${i ? '' : `<small>${n.words}</small>`}</button>`).join('')}</div>` : ''}
     ${step ? stepLine(step) : ''}
     ${flown.map((t) => flownRow(t, changed[t.r.id])).join('')}
@@ -72,7 +75,6 @@ export function showAirline() {
     const [screen, what] = needs[+b.dataset.need].go;
     GO[screen](what);
   });
-  bindSides();
   onTap('#goal', showGoals);
   onTap('#fresh', () => showShop());
   onTap('#rank', () => showRanks());

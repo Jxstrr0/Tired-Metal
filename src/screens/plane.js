@@ -10,16 +10,17 @@ import { showFleet } from './fleet.js';
 import { showInspect } from './inspect.js';
 import { overhaulWords, showOverhaul } from './overhaul.js';
 import { sendTo } from './place.js';
+import { cameFrom, goBack, stopAt } from './trail.js';
 import { app } from '../state.js';
 import { priceTag, wearBar } from '../ui/stripes.js';
 import { onTap, show } from '../ui/sheet.js';
 import { money, tiny, yearsText } from '../util.js';
 
-// `list` goes back to the list it was picked from, as you left it
-export function showPlane(id, list = () => showFleet()) {
+export function showPlane(id) {
   const game = app.game,
     p = game.planes.find((p) => p.id === id);
-  if (!p) return list();
+  if (!p) return goBack();
+  stopAt('plane', () => showPlane(id));
   const r = sim.routeOf(p),
     book = sim.planeBooks(game).find((b) => b.p === p),
     design = sim.shelf(game).find((s) => s.mk === p.mk),
@@ -61,30 +62,30 @@ export function showPlane(id, list = () => showFleet()) {
     <button class="opt" id="sell">Sell it<small>${money(value)}.${breaksWords(sim.breaks(game, p, null))}${lastWords(p) || (game.loan > sim.loanLimit({ ...game, planes: game.planes.filter((q) => q !== p) }) ? ' The bank may want some of its loan back.' : ' New planes always cost more.')}</small></button>
     <h2 class="sub">From the factory, if you like</h2>
     <button class="opt" id="more">${priceTag(sim.drawnPrice(design.d))}Order another like it<small>It shares parts and training with this one.</small></button>
-    <div class="row"><button id="back">Airline</button><button id="all">All planes</button></div>`,
+    <div class="row way"><button id="back">Back</button>${cameFrom('fleet') ? '' : '<button id="all">All planes</button>'}</div>`,
   );
   onTap('[data-to]', (b) => {
     sendTo(p, b.dataset.to);
-    showPlane(id, list);
+    showPlane(id);
   });
   onTap('#rest', () => {
     p.route = null;
     p.standby = true;
     goToMap();
-    showPlane(id, list);
+    showPlane(id);
   });
-  onTap('#look', () => showInspect(p));
-  onTap('[data-crack]', (b) => showKnownCrack(p, b.dataset.crack));
-  onTap('#haul', () => showOverhaul(p, () => showPlane(id, list)));
+  onTap('#look', () => showInspect(p, () => showPlane(id)));
+  onTap('[data-crack]', (b) => showKnownCrack(p, b.dataset.crack, () => showPlane(id)));
+  onTap('#haul', () => showOverhaul(p, () => goBack()));
   onTap('#more', () => showBuild({ again: design }));
   onTap('#sell', () => {
     sim.sell(game, p);
     sound.coin();
     goToMap();
-    game.planes.length ? list() : showAirline();
+    game.planes.length ? goBack() : showAirline();
   });
-  onTap('#back', showAirline);
-  onTap('#all', list);
+  onTap('#back', goBack);
+  onTap('#all', () => showFleet());
   save();
 }
 

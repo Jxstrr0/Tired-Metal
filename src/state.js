@@ -11,6 +11,7 @@ export const app = {
   // where you are
   mode: 'bench', // what the 3D view is doing: bench, roll, climb, pull, fall, slide, over, map, year, storm
   view: '', // which screen the sheet shows
+  asking: false, // a card wants an answer before you go anywhere else
   clock: 0, // seconds since the mode started
 
   // the design screen

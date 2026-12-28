@@ -2,6 +2,7 @@
 // How size is worked out is in sim/companies.js.
 import * as sim from '../sim/index.js';
 import { showAirline } from './airline.js';
+import { goBack, stopAt } from './trail.js';
 import { app } from '../state.js';
 import { icon } from '../ui/icons.js';
 import { onTap, show } from '../ui/sheet.js';
@@ -83,6 +84,7 @@ export function showRanks(who) {
     other = list.find((x) => x.who === who) || rank.above || rank.below,
     name = sim.nameOf(other.who),
     last = sim.lastYear(game);
+  stopAt('ranks', () => showRanks(who));
   show(
     'ranks',
     `<h1>You're ${placeWords(rank)}</h1><p>${game.on ? `You're playing on, until ${last}.` : `Whoever is biggest at the end of ${last} comes out on top.`} ${gapWords(rank)}.</p>
@@ -91,10 +93,10 @@ export function showRanks(who) {
     <ul class="lines points">${sim.SIZE_PARTS.map(({ id }) => `<li><span>${PART_WORDS[id](me.facts[id])}<small class="${other.parts[id] > me.parts[id] ? 'bad' : ''}">${name}: ${SHORT[id](other.facts[id])}</small></span><b>${whole(me.parts[id])}</b></li>`).join('')}</ul>
     <p class="aside">You get 1 for each $1M, 3 for a plane, 5 for a place, 1 for every 10,000 people, and 2 for each plane you sell to another airline. A rival that gives up on one of your places shrinks.</p>
     ${game.sizes.length > 1 ? `<h2 class="sub">Over the years</h2>${sizeGraph(game)}` : ''}
-    <div class="row done"><button class="go" id="back">Back to the airline</button></div>`,
+    <div class="row way"><button id="back">Back</button></div>`,
   );
   onTap('[data-who]', (b) => showRanks(b.dataset.who));
-  onTap('#back', showAirline);
+  onTap('#back', goBack);
 }
 
 // Once, for an airline that began when the game still ended in 2025

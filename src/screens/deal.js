@@ -6,6 +6,7 @@ import { save } from '../save.js';
 import { showAirline } from './airline.js';
 import { redesign } from './bench.js';
 import { showPlace } from './place.js';
+import { goBack, stopAt } from './trail.js';
 import { app } from '../state.js';
 import { onTap, show } from '../ui/sheet.js';
 import { money } from '../util.js';
@@ -28,6 +29,7 @@ export function showDeal(id) {
       : full
         ? `<p>You already have ${sim.MAX_DEALS} contracts. That's all the office can handle.</p>`
         : `<button class="opt ${newPlane ? '' : 'go'}" id="sign">Sign it<small>It starts next year. Miss two years and they walk away.</small></button>`;
+  stopAt('deal', () => showDeal(id));
   nameToo(o.place);
   show(
     'deal',
@@ -36,7 +38,7 @@ export function showDeal(id) {
     <ul class="lines"><li><span>Pays, on top of tickets</span><b>${money(o.pay)} a year</b></li><li><span>Runs</span><b>${signed ? o.from : game.year + 1} to ${last}</b></li><li><span>A year you miss it</span><b class="neg">${money(-o.fine)}</b></li></ul>
     <p class="lead">${verdict(o, state, signed)}</p>
     ${newPlane ? design + sign : sign + design}
-    <div class="row"><button id="back">${signed ? 'Back' : 'Decide later'}</button>${signed ? `<button id="go">See ${r.name}</button>` : '<button id="no">Turn it down</button>'}</div>`,
+    <div class="row way"><button id="back">${signed ? 'Back' : 'Decide later'}</button>${signed ? `<button id="go">See ${r.name}</button>` : '<button id="no">Turn it down</button>'}</div>`,
   );
   onTap('#sign', () => {
     sim.sign(game, o);
@@ -51,7 +53,7 @@ export function showDeal(id) {
     showAirline();
   });
   onTap('#go', () => showPlace(o.place));
-  onTap('#back', showAirline);
+  onTap('#back', goBack);
   save();
 }
 

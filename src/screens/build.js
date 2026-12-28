@@ -3,10 +3,10 @@ import * as sim from '../sim/index.js';
 import * as sound from '../sound.js';
 import { save } from '../save.js';
 import { showAirline } from './airline.js';
-import { showBench } from './bench.js';
 import { showEnd } from './end.js';
-import { showModel } from './factory.js';
+import { standInHangar } from './factory.js';
 import { bindFixes, findFixes, fixButtons } from './lesson.js';
+import { goBack, stopAt } from './trail.js';
 import { track } from '../site/analytics.js';
 import { app } from '../state.js';
 import { onTap, sheet, show } from '../ui/sheet.js';
@@ -24,6 +24,8 @@ export const names = (rs) =>
 export function showBuild({ again, picked = new Set() } = {}) {
   const { game } = app;
   if (sim.broke(game, app.design)) return showEnd(true); // no planes, and not enough for even the smallest
+  stopAt('build', () => showBuild({ again, picked }));
+  if (again) standInHangar(again);
   const design = again?.d ?? app.design,
     price = sim.drawnPrice(design),
     all = (n) => sim.unitPrice(game, design, n) * n,
@@ -73,10 +75,10 @@ export function showBuild({ again, picked = new Set() } = {}) {
     ${why ? '' : counts.map((n) => `<button class="opt" data-n="${n}">${plural(n, 'plane')}<small>${money(all(n) + work + pays)}, leaves ${money(purse - all(n))}</small></button>`).join('')}
     ${lend && (sure.length || maybe.length) ? `<button class="opt" id="lend">Borrow ${money(lend)} and build one<small>The bank charges ${Math.round(sim.rate(game) * 100)}% a year, about ${money(lend * sim.rate(game))}. Pay it back from Money.</small></button>` : ''}
     ${game.planes.length ? `<h2 class="sub">Part payment, if you like</h2><button class="opt ${picked.size ? 'on' : ''}" id="tr">${trade}</button>` : ''}
-    <div class="row"><button id="no">${again ? 'Back' : 'Back to the plane'}</button></div>`,
+    <div class="row way"><button id="back">Back</button></div>`,
   );
   onTap('#tr', () => showTradeIn(picked, again));
-  onTap('#no', () => (again ? showModel(again.mk) : showBench()));
+  onTap('#back', goBack);
   const order = (n) => {
     for (const p of picked) sim.sell(game, p);
     const mk = again?.mk ?? ++game.mk;

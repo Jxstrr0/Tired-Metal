@@ -43,7 +43,11 @@ export function showComplaint(plane) {
   onTap('#look', () => showInspect(plane));
 }
 
-export function showInspect(plane) {
+// `next` is where to go when you're done.
+let next;
+export function showInspect(plane, then = home) {
+  next = then;
+  app.asking = true; // nothing else until you've finished looking
   const game = app.game;
   p = plane;
   t = sim.ageing(game, p.d);
@@ -158,14 +162,14 @@ function found(ids) {
   save(); // a find stays found
   for (const b of sheet.querySelectorAll('button')) b.disabled = true; // until the card about it comes
   showMarks();
-  const next = () => {
+  const more = () => {
     say('');
     const card = cards.shift();
     if (!card) return walk();
     sim.asked(app.game, card[1], card[0]);
-    showCracks(...card, next);
+    showCracks(...card, more);
   };
-  soonDo(0.9, next);
+  soonDo(0.9, more);
 }
 
 function theyLook() {
@@ -189,9 +193,10 @@ function finish() {
     <p>${where}</p>
     <button class="go wide" id="ok">Send it back out</button>`,
   );
-  onTap('#ok', () => {
-    leaveHangar();
-    app.mode = '';
-    showAirline();
-  });
+  onTap('#ok', () => next());
+}
+function home() {
+  leaveHangar();
+  app.mode = '';
+  showAirline();
 }

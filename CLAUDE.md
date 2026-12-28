@@ -83,6 +83,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `screens/` | one file per screen | whoever owns the subject |
 | `css/style.css`, `css/airline.css`, `ui/icons.js`, `ui/stripes.js`, `play/portrait.js` | the look: colours, type, buttons, icons, stripes and bars, side-on pictures of planes | the interface thread |
 | `ui/sheet.js`, `state.js`, `main.js` | the page, what's going on now, the start | the build thread |
+| `screens/trail.js` | where Back goes, from any screen | the build thread |
 | `screens/map.js` | the Map button's screen: every route on the map, from the airline or the design screen, before you pick one | airline management |
 | `screens/menu.js`, `screens/saves.js`, `css/menu.css` | the start page, Settings, Help, and the Saves screen | start page and settings |
 | `play/start.js` | the start page's view: your newest plane parked in the hangar, with its own camera. Call `leaveStart()` before going anywhere else | start page and settings |
@@ -225,10 +226,15 @@ Kelbo (27 Dec 2026) asked for a clear "this tech is now available" and "this tec
 Kelbo (26 Dec 2026) wanted building planes and owning an airline to be easier to tell apart, and picked this.
 
 - **Airline** (over the map) is planes, routes, money and looking after metal. **Factory** (in the hangar, lamps on) is designing, testing, the Shop,
-  the shelf of designs and selling them. `sides()` (`screens/factory.js`) is the switch at the top of both. A new screen belongs to one side: its
-  Back button goes there, and it stands in that side's 3D place.
-- What needs the player on the airline side goes in `desk()`. Other airlines' plane orders are factory work: `orderLines()` (`sim/desk.js`). The small words
-  on the switch say when something is waiting over there.
+  the shelf of designs and selling them.
+- **Always one tap from home** (Kelbo, 28 Dec 2026: "less confusing between airline and factory", and it felt like "you have to hit a specific order to get back
+  to the main playing screen"). The switch is at the top of every screen you can stop at, always in the same spot, with the side you're on lit. Airline is the main
+  screen, with the Fly button. Put a new screen in `AIR` or `FACTORY` (`SIDE` in `ui/sheet.js`) and it gets the switch. A card that wants an answer sets `app.asking`
+  and has none. `oneTapHome()` in `tools/play.mjs` checks this: add the way to a new screen there.
+- **Back goes to the screen you came from**, as far down as you left it, whichever side that's on. A screen calls `stopAt('name', () => showIt(...))` before `show()`, and its
+  Back button is `onTap('#back', goBack)` (`screens/trail.js`). It says Back, never where it goes, and sits in a `row way`, so it stays in sight on a long screen.
+- What needs the player on the airline side goes in `desk()`. Other airlines' plane orders are factory work: `orderLines()` (`sim/desk.js`). The tag
+  on the switch (New or Order) says when something is waiting over there.
 - **The shelf** (`shelf(game)`) has every design, with or without planes. `showBuild({ again })` orders more of one: no engineering bill, no new `mk`, and the
   fleet isn't touched. A new design goes on it with `shelve()`. `redesign(msg, brief, at, from)` starts a new version from any design.
 - A drawing that isn't built waits on the board while you're elsewhere: the factory's red button carries on with it.
@@ -275,7 +281,6 @@ money go? Planes and Money, one tap from the airline screen, answer them. Keep i
 - Measured (`tools/newcomer.mjs`): planes in the hangar cause most bad years, then fuel, then old engines. So nothing drops all at once without news: fuel wobbles
   4% a year at most on top of its real history, old engines lose 4% of their fares a year, and planes on one route share its people evenly (`forecast()`).
 - One plane on a list is `planeRow(b)` (`screens/fleet.js`), and `mkNames(planes)` (`sim/names.js`) names several. Always say where a plane flies beside its name.
-- `showPlane(id, list)`: `list` goes back to the list it was picked from, lined up and scrolled as it was.
 
 ## Files, loading and first times
 

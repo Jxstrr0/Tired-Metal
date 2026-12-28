@@ -2,15 +2,14 @@
 // Four ways to line them up. The Money screen opens it too, at one kind of cost, to show which planes are behind it.
 import * as sim from '../sim/index.js';
 import * as sound from '../sound.js';
-import { showAirline, signed } from './airline.js';
-import { showBank } from './bank.js';
+import { signed } from './airline.js';
 import { payFor } from './end.js';
-import { showFactory } from './factory.js';
 import { months, showPlane } from './plane.js';
 import { hangarForSale } from './tech.js';
+import { goBack, stopAt } from './trail.js';
 import { app } from '../state.js';
 import { side, wearSpot, wearWords } from '../ui/stripes.js';
-import { onTap, sheet, show } from '../ui/sheet.js';
+import { onTap, show } from '../ui/sheet.js';
 import { money, plural } from '../util.js';
 
 const where = (b) => b.r?.name ?? (b.p.standby ? 'standby' : 'parked');
@@ -38,8 +37,7 @@ function byRoute(books, lines) {
 }
 
 // `cost` is one kind of running cost (an id from sim.RUNNING), when you want to know which planes it comes from.
-// `at` is how far down to start, when you come back from a plane.
-export function showFleet({ cost, at = 0 } = {}) {
+export function showFleet({ cost } = {}) {
   const game = app.game,
     lines = sim.forecast(game),
     books = sim.planeBooks(game, lines),
@@ -47,6 +45,7 @@ export function showFleet({ cost, at = 0 } = {}) {
   if (kind) books.sort((a, b) => b[cost] - a[cost]);
   else if (LINE_UP[by].sort) books.sort(LINE_UP[by].sort);
   else byRoute(books, lines);
+  stopAt('fleet', () => showFleet({ cost }));
   const row = (b) => {
     const away = sim.beingBuilt(b.p) ? `Ready in ${months(b.p.out)}` : b.p.out && `<span class="bad">In the hangar, ${months(b.p.out)}</span>`,
       about = { name: `${sim.planeName(b.p)}, ${where(b)}`, words: away || `${b.p.d.seats} seats, ${lower(wearWords([b.p]))}` };
@@ -61,17 +60,13 @@ export function showFleet({ cost, at = 0 } = {}) {
     <p class="aside">${kind ? 'A year of it, and what each one costs in all.' : LINE_UP[by].about}</p>
     ${books.map(row).join('')}
     ${kind ? '' : `<h2 class="sub">In the shop, if you like</h2>${hangarForSale(game)}`}
-    <div class="row"><button id="back">${kind ? 'Money' : 'Airline'}</button>${kind ? '' : '<button id="des">Factory</button>'}</div>`,
+    <div class="row way"><button id="back">Back</button></div>`,
   );
-  sheet.scrollTop = at;
   onTap('[data-by]', (b) => {
     by = b.dataset.by;
     showFleet();
   });
-  onTap('[data-plane]', (b) => {
-    const at = sheet.scrollTop;
-    showPlane(+b.dataset.plane, () => showFleet({ cost, at }));
-  });
+  onTap('[data-plane]', (b) => showPlane(+b.dataset.plane));
   onTap('#hangar', () =>
     payFor(
       sim.buyHangar,
@@ -82,7 +77,6 @@ export function showFleet({ cost, at = 0 } = {}) {
       showFleet,
     ),
   );
-  onTap('#back', kind ? () => showBank() : showAirline);
-  onTap('#des', showFactory);
+  onTap('#back', goBack);
 }
 const lower = (s) => (s[0] === '<' ? s.replace('>C', '>c') : s[0].toLowerCase() + s.slice(1));

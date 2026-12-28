@@ -3,13 +3,14 @@ import * as sim from '../sim/index.js';
 import * as sound from '../sound.js';
 import { goToMap, showPlaces } from '../play/fleet.js';
 import { save } from '../save.js';
-import { showAirline, signed } from './airline.js';
+import { signed } from './airline.js';
 import { redesign, routeStatus } from './bench.js';
 import { payFor } from './end.js';
 import { planeRow } from './fleet.js';
 import { breaksWords, showPlane } from './plane.js';
 import { rivalButton, showRival } from './rival.js';
 import { story } from './why.js';
+import { goBack, stopAt } from './trail.js';
 import { app } from '../state.js';
 import { wearWords } from '../ui/stripes.js';
 import { onTap, show } from '../ui/sheet.js';
@@ -27,6 +28,7 @@ export function showPlace(id) {
     later = !open && !sim.canOpen(game, r), // its year hasn't come
     start = here.length ? {} : sim.startAt(game, r);
 
+  stopAt('place', () => showPlace(id));
   showPlaces(id);
   const people = here.length
     ? `You carry ${whole(t.carried)} of the ${whole(t.want)} people who want to go each day.`
@@ -48,7 +50,7 @@ export function showPlace(id) {
     ${open ? '' : later ? `<p class="lead">You can't fly here until ${r.opens}.</p>` : `${start.p ? '' : `<p class="lead">${whyNot(r)}</p>${sketchButton(start)}`}<button class="opt ${start.p ? 'go' : ''}" id="open" ${game.cash < r.setup ? 'disabled' : ''}>Open it<small>${money(r.setup)} for a counter, fuel and a crew. It stays open for good.</small></button>`}
     ${sends.length ? `<h2 class="sub">Send a plane</h2>${sends.map((s) => `<button class="opt" data-send="${s.p.id}">${sim.planeName(s.p)}, ${s.p.route ? `from ${sim.routeOf(s.p).name}` : 'parked'}<small>${signed(s.gain)} a year in all. Cracks in ${yearsText(s.years)} there.${breaksWords(s.lost)}</small></button>`).join('')}` : ''}
     ${open && !here.length && !sends.length ? `<p class="lead">${whyNot(r)}</p>${sketchButton(start)}` : ''}
-    <div class="row"><button id="back">Back</button><button class="${here.length || sends.length || start.p || start.d || later ? '' : 'go'}" id="des">Design for here</button></div>`,
+    <div class="row way"><button id="back">Back</button><button class="${here.length || sends.length || start.p || start.d || later ? '' : 'go'}" id="des">Design for here</button></div>`,
   );
   onTap('#rival', () => showRival(id));
   onTap('[data-pace]', (b) => {
@@ -73,7 +75,7 @@ export function showPlace(id) {
       () => showPlace(id),
     ),
   );
-  onTap('#back', showAirline);
+  onTap('#back', goBack);
   onTap('#des', () => redesign('', null, id));
   onTap('#sketch', () => redesign('A rough sketch from your engineers. Change anything you like.', null, id, start.d));
   save();

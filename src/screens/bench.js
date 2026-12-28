@@ -13,6 +13,7 @@ import { save } from '../save.js';
 import { showBuild } from './build.js';
 import { showEnd } from './end.js';
 import { catchOf, findFixes, knownChecks } from './lesson.js';
+import { stopAt } from './trail.js';
 import { app } from '../state.js';
 import { checkBar, follow, slider } from '../ui/stripes.js';
 import { icon } from '../ui/icons.js';
@@ -272,6 +273,7 @@ export function showBench(msg) {
     goToStrip();
     showPart(app.part, true);
   }
+  stopAt('bench', () => showBench());
   const [name, , about] = labels(app.part),
     lim = sim.limits(app.game, app.design)[app.part],
     choices = choicesFor(app.part),

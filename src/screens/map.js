@@ -2,9 +2,9 @@
 // screen, to see where every route goes before you pick one.
 import * as sim from '../sim/index.js';
 import { goToMap, pickOut, showPlaces } from '../play/fleet.js';
-import { showAirline } from './airline.js';
-import { routeStatus, showBench } from './bench.js';
+import { routeStatus } from './bench.js';
 import { showPlace } from './place.js';
+import { goBack, stopAt } from './trail.js';
 import { app } from '../state.js';
 import { $, onTap, show } from '../ui/sheet.js';
 import { money, whole } from '../util.js';
@@ -24,6 +24,10 @@ export function showMap(id) {
     places = sim.PLACES.filter((p) => sim.canOpen(game, p)),
     later = !sim.canOpen(game, r), // its year hasn't come
     [t] = sim.forecast(game, game.year, [r]);
+  stopAt(designing ? 'pick' : 'map', () => {
+    if (app.mode !== 'map') goToMap();
+    showMap(id);
+  });
   showPlaces(null, places);
   pickOut(id);
   show(
@@ -36,15 +40,15 @@ export function showMap(id) {
       .slice(0, 3)
       .map((a) => `<span>${a.text}</span>`)
       .join('')}</p>
-    <div class="row"><button id="back">Back</button>${designing && later ? '' : `<button class="go" id="go">${designing ? 'Design for here' : 'See this route'}</button>`}</div>`,
+    <div class="row way"><button id="back">Back</button>${designing && later ? '' : `<button class="go" id="go">${designing ? 'Design for here' : 'See this route'}</button>`}</div>`,
   );
   $('.tabs .on')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   onTap('[data-r]', (b) => showMap(b.dataset.r));
-  onTap('#back', designing ? () => showBench() : showAirline);
+  onTap('#back', goBack);
   onTap('#go', () => {
     if (!designing) return showPlace(id);
     app.route = id;
-    showBench();
+    goBack(); // to the design screen, with this place picked
   });
 }
 
