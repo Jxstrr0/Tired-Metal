@@ -1,4 +1,5 @@
 // Fixing cracks, and new metal before there is one. Owned by the metal fatigue work.
+import { age } from './economy.js';
 import { ageing, FRESH, metal, PLAIN, PRINTED, REBUILD, rebuildCost, rebuildJoint, SIZE, worstJoint, wornMost } from './fatigue.js';
 import { sendToShop, shop } from './manage.js';
 import { stats } from './design.js';
@@ -64,7 +65,10 @@ export function mend(game, ps, id, how, t = PLAIN) {
 // New metal in the joint that needs it most, before it cracks
 export const METAL_OUT = FIXES.rebuild.out;
 export const newMetalCost = (p, t = PLAIN) => rebuildCost(p, worstJoint(p), t);
+// It also takes this much of the plane's age off its upkeep, so an overhaul brings the yearly bills down too
+const YOUNGER = 0.4;
 export function newMetal(game, p, t = PLAIN, k) {
+  p.young = (p.young || 0) + YOUNGER * age(p, game.year);
   sendToShop(game, p, newMetalCost(p, t), METAL_OUT, FIXING, k);
   rebuildJoint(p, worstJoint(p));
 }

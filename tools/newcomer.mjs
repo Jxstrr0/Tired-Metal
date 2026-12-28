@@ -137,7 +137,7 @@ export function newcomer(seed, log = false, until = UNTIL) {
     }
     upkeep();
     for (const t of sim.newInShop(game))
-      if (maybe(0.25) && game.cash > sim.techCost(t, game.year) * 3 && sim.buyTech(game, t.id)) did('shop');
+      if (maybe(0.25) && game.cash > sim.techCost(t, game.year, game) * 3 && sim.buyTech(game, t.id)) did('shop');
     // Jobs they already do, or nearly. And a plane that loses money goes once they've noticed
     for (const o of [...game.offers])
       if (game.deals.length < sim.MAX_DEALS && (sim.standing(game, o).ok || maybe(0.1))) sim.sign(game, o), did('job');

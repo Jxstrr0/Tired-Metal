@@ -56,12 +56,14 @@ function standing(t) {
 export function showTech(msg) {
   const { game } = app,
     items = sim.tree(branch).filter((t) => t.year <= game.year + 12);
+  const share = sim.smallShare(game),
+    deal = share < 1 ? ` ${sim.isSmall(game) ? `With ${sim.PER_HANGAR} planes or fewer you pay half` : 'You pay less while your airline is small'}, for drawings too.` : '';
   show(
     'tech',
-    `<h1>Shop</h1><p>${msg || "It's all your choice. Nothing here sells out, and new inventions get cheaper if you wait."}</p><div class="tabs">${sim.BRANCHES.map((b) => `<button data-b="${b.id}" class="${b.id === branch ? 'on' : ''}">${b.name}${fresh.some((id) => sim.tech(id).branch === b.id) ? '<i>New</i>' : ''}</button>`).join('')}</div>${items
+    `<h1>Shop</h1><p>${msg || `It's all your choice. New inventions get cheaper if you wait.${deal}`}</p><div class="tabs">${sim.BRANCHES.map((b) => `<button data-b="${b.id}" class="${b.id === branch ? 'on' : ''}">${b.name}${fresh.some((id) => sim.tech(id).branch === b.id) ? '<i>New</i>' : ''}</button>`).join('')}</div>${items
       .map((t) => {
         const state = sim.techState(game, t);
-        return `<button class="opt tech ${state}" data-t="${t.id}" ${state === 'ready' ? '' : 'disabled'}>${state === 'ready' ? priceTag(sim.techCost(t, game.year)) : ''}${t.name}${fresh.includes(t.id) && state === 'ready' ? '<i class="fresh">New</i>' : ''}<small>${LINES[state](t)}${standing(t)}</small></button>`;
+        return `<button class="opt tech ${state}" data-t="${t.id}" ${state === 'ready' ? '' : 'disabled'}>${state === 'ready' ? priceTag(sim.techCost(t, game.year, game)) : ''}${t.name}${fresh.includes(t.id) && state === 'ready' ? '<i class="fresh">New</i>' : ''}<small>${LINES[state](t)}${standing(t)}</small></button>`;
       })
       .join(
         '',
@@ -89,10 +91,11 @@ export function showTech(msg) {
 }
 
 // One item: what it gives, what it costs you, and whether waiting would be cheaper.
-function showItem(t) {
+// `back` is where "Not now" goes.
+export function showItem(t, back = showTech) {
   const { game } = app,
-    cost = sim.techCost(t, game.year),
-    later = sim.techCost(t, game.year + 5),
+    cost = sim.techCost(t, game.year, game),
+    later = sim.techCost(t, game.year + 5, game),
     short = cost > game.cash;
   show(
     'item',
@@ -107,10 +110,10 @@ function showItem(t) {
         save();
         bought(t);
       },
-      () => showItem(t),
+      () => showItem(t, back),
     ),
   );
-  onTap('#a', () => showTech());
+  onTap('#a', () => back());
 }
 
 // Something new is yours: fit it to an old plane, draw a new one around it, or leave it for later.
@@ -190,7 +193,7 @@ function availableWords(t) {
   const { game } = app,
     since = sim.currentSince(sim.engineFrom(t)),
     needs = (t.needs || []).filter((id) => !sim.has(game, id)).map((id) => `the ${sim.tech(id).name}`);
-  return `<p><b>${t.name}.</b> ${t.what} It's in the Shop for ${money(sim.techCost(t, game.year))}${needs.length ? `, once you own ${and(needs)}` : ''}, and gets cheaper if you wait.${since ? ` Other airlines should fly it from about ${since}.` : ''}</p>`;
+  return `<p><b>${t.name}.</b> ${t.what} It's in the Shop for ${money(sim.techCost(t, game.year, game))}${needs.length ? `, once you own ${and(needs)}` : ''}, and gets cheaper if you wait.${since ? ` Other airlines should fly it from about ${since}.` : ''}</p>`;
 }
 
 // "Now current": who flies it, which of your planes are behind, what that will cost, and whether they can catch up

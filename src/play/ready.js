@@ -4,6 +4,7 @@ import { app, stage } from '../state.js';
 import * as THREE from 'three';
 import { fetchHangar } from '../view/hangar.js';
 import { place } from '../sim/places.js';
+import { nextStep } from '../sim/step.js';
 import { makeMap, mapSteps } from '../view/map.js';
 import { buildLittlePlane } from '../view/plane/little.js';
 import { loadJets, loadLater } from '../view/plane/models.js';
@@ -78,6 +79,7 @@ const jobs = [
   },
   () => app.game.planes.slice(0, 20).forEach(pictureOf), // side-on, for the lists. They take turns by themselves
   () => fetchHangar(),
+  () => app.game.planes.length && nextStep(app.game), // tries hundreds of rough planes the first time, and remembers them
 ];
 // Where the next flight may be: the place you're designing for, then wherever your planes go
 const likely = () => [...new Set([app.route, ...app.game.planes.map((p) => p.route)])].map(place).filter(Boolean);

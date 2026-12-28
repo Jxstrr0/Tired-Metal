@@ -27,12 +27,12 @@ test('an airline stuck on one plane always has a next step it can take within tw
   }
 });
 
-test('with money put by it says to use it, and with four planes the goals take over', () => {
+test('with money put by it says to use it, and with six planes the goals take over', () => {
   const g = stuck(12);
   g.open.push('isle');
   g.planes[0].route = 'isle';
   assert.match(sim.nextStep(g).words, /You have the money/);
-  g.planes = copies(g.planes[0], 4);
+  g.planes = copies(g.planes[0], 6);
   assert.equal(sim.nextStep(g), null);
 });
 
@@ -106,4 +106,21 @@ test('a sketch can be built as it stands, whatever you own, and drawing one chan
     assert.ok(n > 2, `only ${n} in ${year}`);
     assert.equal(JSON.stringify(g), before);
   }
+});
+
+test('when an engine you could buy opens up a better plane, the next step says so, with the engine in the price', () => {
+  const g = { ...one(), year: 1998, cash: 8 };
+  g.planes[0].route = 'commons';
+  g.open.push('commons');
+  const step = sim.nextStep(g);
+  assert.deepEqual(step.go, ['item', 'fan2']);
+  assert.match(step.words, /^Then design a jet with about \d+ seats for /);
+  assert.doesNotMatch(step.words, /Save .*([3-9]|\d\d) years/);
+});
+
+test('a jet with 80 seats or more is within reach of a one-plane airline around 2000', () => {
+  const g = { ...one(), tech: [...one().tech, 'fan2'] },
+    { d, cost, gain } = sim.sketch(g, sim.place('capital'));
+  assert.ok(d.seats >= 80 && d.engine === 'fan2' && d.wing === 'swept', JSON.stringify(d));
+  assert.ok(cost < 24 && gain > 4, `${cost} for ${gain} a year`);
 });

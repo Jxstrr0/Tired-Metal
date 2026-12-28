@@ -14,7 +14,7 @@ import { showPlace } from './place.js';
 import { showPlane } from './plane.js';
 import { rankLine, showRanks } from './ranks.js';
 import { showRival } from './rival.js';
-import { freshLine, showShop } from './tech.js';
+import { freshLine, showItem, showShop } from './tech.js';
 import { showUpkeep } from './upkeep.js';
 import { warning } from './why.js';
 import { halfway, startFlight } from './year.js';
@@ -29,6 +29,7 @@ const GO = {
   bank: showBank,
   deal: showDeal,
   fleet: showFleet,
+  item: (id) => showItem(sim.tech(id), showAirline),
   model: showModel,
   place: showPlace,
   plane: showPlane,

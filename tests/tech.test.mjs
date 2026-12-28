@@ -62,6 +62,28 @@ test('a refit costs money and makes the plane younger', () => {
   assert.equal(sim.age(p, 1991), 5);
 });
 
+test('inventions cost a small airline half, and the price climbs with the fleet', () => {
+  const t = sim.tech('fan2'),
+    price = (n) => sim.techCost(t, t.year, { planes: Array.from({ length: n }, () => ({})) });
+  assert.equal(price(1), t.cost / 2);
+  assert.equal(price(6), t.cost / 2);
+  assert.ok(price(9) > price(6) && price(9) < t.cost);
+  assert.equal(price(12), t.cost);
+  const game = rich(1992, ['jet1']);
+  game.planes = [];
+  const { cash } = game;
+  assert.ok(sim.buyTech(game, 'fan2'));
+  assert.equal(cash - game.cash, t.cost / 2, 'you pay what the shop says');
+});
+
+test('new metal brings the yearly upkeep down', () => {
+  const game = rich(2000),
+    p = { id: 1, mk: 1, built: 1980, route: null, d: sim.completeDesign({}) };
+  game.planes = [p];
+  sim.newMetal(game, p);
+  assert.equal(sim.age(p, 2000), 12);
+});
+
 test('the years work for any span, and asking twice gives the same answer', () => {
   for (const era of [0, 11, 98765])
     for (let year = 1970; year < 2080; year++) {

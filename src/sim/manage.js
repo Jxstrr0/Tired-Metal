@@ -42,6 +42,11 @@ export const routeOf = (p) => place(p.route);
 export const PER_HANGAR = 6; // planes that fit in a hangar
 export const BAYS = 2; // planes one hangar can work on in a year
 export const hangars = (game) => game.hangars || 1;
+// A small airline is one with a single hangar's worth of planes or fewer. It pays half for inventions and drawings, because it only
+// needs them for a few planes. Every plane after that adds to it, and from 12 planes on it's the full price.
+export const isSmall = (game) => game.planes.length <= PER_HANGAR;
+const FULL_PRICE = 12; // planes
+export const smallShare = (game) => (game.planes ? Math.min(1, 0.5 + (0.5 * Math.max(0, game.planes.length - PER_HANGAR)) / (FULL_PRICE - PER_HANGAR)) : 1);
 export const fleetRoom = (game) => hangars(game) * PER_HANGAR; // the most planes you can own
 export const roomLeft = (game) => fleetRoom(game) - game.planes.length;
 // Each hangar costs more than the last, and it has to be big enough for your biggest plane.

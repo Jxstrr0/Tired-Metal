@@ -45,7 +45,7 @@ export function cheapestPlane(game, from = FIRST_DESIGN, enough = 0, most = Infi
     for (const v of lists[key]) {
       const x = { ...d, [key]: v },
         price = stats(x).price;
-      if (best <= enough || (old || !started ? price : newSheet(price)) >= best) return;
+      if (best <= enough || (old || !started ? price : newSheet(price, game)) >= best) return;
       // a version of the last one costs more the further it is from it
       if (old) {
         const near = { ...x, ...later, fam: home.id },
@@ -78,7 +78,7 @@ export function cheapestPlane(game, from = FIRST_DESIGN, enough = 0, most = Infi
           for (const key of DIALS) x[key] = lists[key][0];
         }
         const price = stats({ ...x, build: 'simple', fat: false }).price;
-        if ((old || !started ? price : newSheet(price)) < best) mix(x, lists, i + 1);
+        if ((old || !started ? price : newSheet(price, game)) < best) mix(x, lists, i + 1);
       }
     };
     mix({ ...from, ...BASIC, count: old?.count || 2, mount: (old || from).mount }, null);
@@ -104,7 +104,7 @@ export function cheapestPlane(game, from = FIRST_DESIGN, enough = 0, most = Infi
   flown.forEach(search);
   // in case an engine you could buy first is cheaper. The old ones have always won so far, and no other invention makes a plane cheaper.
   for (const t of tree('engines').filter((t) => techState(game, t) === 'ready')) {
-    const cost = techCost(t, game.year);
+    const cost = techCost(t, game.year, game);
     if (cost < best) best = cost + cheapestPlane({ ...game, tech: [...(game.tech || []), t.id] }, from, enough - cost, best - cost);
   }
   return best;

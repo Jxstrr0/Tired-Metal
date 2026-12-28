@@ -109,7 +109,7 @@ export function play(style, seed, log, until = sim.END_YEAR + 1) {
       done = year > (style.stop || Infinity),
       bought = [];
     for (const t of sim.tree()) {
-      const cost = sim.techCost(t, year);
+      const cost = sim.techCost(t, year, game);
       if (done || year < t.year + (style.wait || 0) || spare() < cost * 3 || !sim.buyTech(game, t.id)) continue;
       out.tech += cost;
       bought.push(t.id);
