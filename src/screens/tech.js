@@ -5,10 +5,11 @@ import { save } from '../save.js';
 import { showAirline } from './airline.js';
 import { redesign } from './bench.js';
 import { payFor } from './end.js';
-import { showFactory } from './factory.js';
+import { standInHangar } from './factory.js';
 import { showOverhaul } from './overhaul.js';
+import { goBack, stopAt } from './trail.js';
 import { app } from '../state.js';
-import { $, onTap, show } from '../ui/sheet.js';
+import { $, onTap, sheet, show } from '../ui/sheet.js';
 import { priceTag } from '../ui/stripes.js';
 import { money, plural } from '../util.js';
 
@@ -55,7 +56,10 @@ function standing(t) {
 
 export function showTech(msg) {
   const { game } = app,
-    items = sim.tree(branch).filter((t) => t.year <= game.year + 12);
+    items = sim.tree(branch).filter((t) => t.year <= game.year + 12),
+    [newest] = sim.shelf(game);
+  stopAt('tech', () => showTech());
+  if (newest) standInHangar(newest);
   show(
     'tech',
     `<h1>Shop</h1><p>${msg || "It's all your choice. Nothing here sells out, and new inventions get cheaper if you wait."}</p><div class="tabs">${sim.BRANCHES.map((b) => `<button data-b="${b.id}" class="${b.id === branch ? 'on' : ''}">${b.name}${fresh.some((id) => sim.tech(id).branch === b.id) ? '<i>New</i>' : ''}</button>`).join('')}</div>${items
@@ -65,14 +69,14 @@ export function showTech(msg) {
       })
       .join(
         '',
-      )}${branch === 'hangar' ? hangarForSale(game) : ''}${game.planes.some((p) => sim.refits(game, p.d).length) ? '<h2 class="sub">For planes you own</h2><button class="opt" id="old">Overhaul a plane you own<small>New parts go on it, if the frame has room. Cheaper than a new plane.</small></button>' : ''}<div class="row"><button class="go" id="a">Back to the factory</button></div>`,
+      )}${branch === 'hangar' ? hangarForSale(game) : ''}${game.planes.some((p) => sim.refits(game, p.d).length) ? '<h2 class="sub">For planes you own</h2><button class="opt" id="old">Overhaul a plane you own<small>New parts go on it, if the frame has room. Cheaper than a new plane.</small></button>' : ''}<div class="row way"><button id="back">Back</button></div>`,
   );
   $('.tabs .on').scrollIntoView({ block: 'nearest', inline: 'center' });
   onTap('[data-b]', (b) => {
     branch = b.dataset.b;
     showTech();
   });
-  onTap('[data-t]', (b) => showItem(sim.tech(b.dataset.t)));
+  onTap('[data-t]', (b) => showItem(sim.tech(b.dataset.t), sheet.scrollTop));
   onTap('#hangar', () =>
     payFor(
       sim.buyHangar,
@@ -85,11 +89,11 @@ export function showTech(msg) {
     ),
   );
   onTap('#old', () => showRefits());
-  onTap('#a', showFactory);
+  onTap('#back', goBack);
 }
 
-// One item: what it gives, what it costs you, and whether waiting would be cheaper.
-function showItem(t) {
+// One item: what it gives, what it costs you, and whether waiting would be cheaper. `at` is how far down the shop you were.
+function showItem(t, at) {
   const { game } = app,
     cost = sim.techCost(t, game.year),
     later = sim.techCost(t, game.year + 5),
@@ -107,10 +111,13 @@ function showItem(t) {
         save();
         bought(t);
       },
-      () => showItem(t),
+      () => showItem(t, at),
     ),
   );
-  onTap('#a', () => showTech());
+  onTap('#a', () => {
+    showTech();
+    sheet.scrollTop = at;
+  });
 }
 
 // Something new is yours: fit it to an old plane, draw a new one around it, or leave it for later.
@@ -146,13 +153,17 @@ function title(g) {
 export function showRefits(mk) {
   const groups = fleetGroups(),
     group = groups.length === 1 ? groups[0] : groups.find((g) => g.mk === mk);
-  if (group) return showOverhaul(group.p, showTech, { all: true });
+  const done = (msg) => {
+    goBack();
+    showTech(msg);
+  };
+  if (group) return showOverhaul(group.p, done, { all: true });
   show(
     'refits',
-    `<h1>Which plane?</h1>${groups.map((g) => `<button class="opt" data-g="${g.mk}" ${g.refits.length ? '' : 'disabled'}>${title(g)}<small>${g.p.d.seats} seats, built ${g.p.built}. ${sim.engineOf(g.p.d).name}. ${g.refits.length ? `${plural(g.refits.length, 'newer part')} would fit` : 'Nothing new fits it'}.</small></button>`).join('')}<div class="row"><button id="a">Back to the shop</button></div>`,
+    `<h1>Which plane?</h1>${groups.map((g) => `<button class="opt" data-g="${g.mk}" ${g.refits.length ? '' : 'disabled'}>${title(g)}<small>${g.p.d.seats} seats, built ${g.p.built}. ${sim.engineOf(g.p.d).name}. ${g.refits.length ? `${plural(g.refits.length, 'newer part')} would fit` : 'Nothing new fits it'}.</small></button>`).join('')}<div class="row way"><button id="back">Back</button></div>`,
   );
   onTap('[data-g]', (b) => showRefits(+b.dataset.g));
-  onTap('#a', () => showTech());
+  onTap('#back', () => showTech());
 }
 
 // ---- the start of a year ----

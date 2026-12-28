@@ -149,7 +149,7 @@ function showSettings() {
 
 // ---- Help ----
 const TOPICS = [
-  ['Two sides to it', "The Airline has your planes, routes and money. The Factory is where you design and test planes, buy new parts and sell your designs. The switch at the top goes from one to the other. Worn planes are fixed on the airline side: open one and overhaul it."],
+  ['Two sides to it', "The Airline has your planes, routes and money. The Factory is where you design and test planes, buy new parts and sell your designs. The switch at the top of the screen shows which one you're in. Tap Airline from anywhere to get back to your routes and the Fly button, and Factory to get to your designs. Back goes to the screen you came from."],
   ['Design a plane for a place', "Each place asks for something different: a short runway, a long trip, thin ice. The bars on the design screen show what your plane can do, and the dark mark is what the place needs."],
   ['Test it before you build it', "The pale end of a bar means you're not sure yet. Test flights turn guesses into numbers, and only cost you a test plane if you break one."],
   ['Fly twice a year', 'Every year has a spring flight and a fall flight, and you can fix, move or buy planes before each. The Map button shows every route before you pick one. Tap a place on the map to send planes there and set how hard they work. The further a plane is along its line, the more of the crowd it carries. Tap the map while they fly to hurry them along.'],

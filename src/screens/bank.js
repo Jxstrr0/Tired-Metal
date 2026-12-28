@@ -7,6 +7,7 @@ import { showAirline } from './airline.js';
 import { breaksWords, lastWords } from './plane.js';
 import { payFor } from './end.js';
 import { showFleet } from './fleet.js';
+import { goBack, stopAt } from './trail.js';
 import { app } from '../state.js';
 import { $, onTap, paintHud, show } from '../ui/sheet.js';
 import { icon } from '../ui/icons.js';
@@ -22,6 +23,7 @@ export function showBank() {
     least = Math.max(0, game.loan - Math.max(0, game.cash)),
     hint = sim.outlook(game),
     plan = sim.yearAhead(game);
+  stopAt('bank', showBank);
   show(
     'bank',
     `<h1>${need ? `You're ${tiny(need) ? 'just a little' : money(need)} short` : 'Money'}</h1>
@@ -32,7 +34,7 @@ export function showBank() {
     ${most > 0.1 ? `<div class="dial"><b class="num" id="val"></b><span id="cost"></span></div>${makeSlider('loan', 'Loan', [0, most.toFixed(2), 0.1], game.loan, game.planes.at(-1) ?? { d: app.design, mk: 1 })}<p id="lean"></p>` : ''}
     ${need ? '' : fuelDeal(game)}
     ${need ? whereItGoes(plan) + extras(game) : ''}
-    <div class="row"><button class="go" id="back">${need ? 'Back' : 'Done'}</button></div>`,
+    <div class="row way"><button id="back">Back</button></div>`,
   );
   const words = () => {
     $('#val').textContent = tiny(game.loan) ? 'No loan' : `Owe ${money(game.loan)}`;
@@ -87,7 +89,7 @@ export function showBank() {
     sim.short(game) && game.planes.length ? showBank() : showAirline();
   });
   onTap('[data-cost]', (b) => showFleet({ cost: b.dataset.cost }));
-  onTap('#back', showAirline);
+  onTap('#back', goBack);
 }
 
 // A year as things stand: what comes in, and a stripe for each thing it goes on. The ones that come from planes open the list of them.

@@ -6,7 +6,7 @@ import { leaveHangar } from './hangar.js';
 import { camera } from './stage.js';
 import { app, stage } from '../state.js';
 import * as THREE from 'three';
-import { climbs, covers, coversSide, say, tags } from '../ui/sheet.js';
+import { $, climbs, covers, coversSide, say, tags } from '../ui/sheet.js';
 import { beside, clamp, lerp, sideways } from '../util.js';
 import { makeMap } from '../view/map.js';
 import { buildLittlePlane } from '../view/plane/little.js';
@@ -136,7 +136,8 @@ export function placeFleet(dt, going) {
 const ASIDE = [0, -26, -42, 42, 68, 94, -68];
 const v = new THREE.Vector3();
 function placeTags() {
-  const taken = [],
+  const button = $('#map'), // no name goes under it
+    taken = button ? [{ x: button.getBoundingClientRect().left + button.offsetWidth / 2, y: button.getBoundingClientRect().bottom, half: button.offsetWidth / 2, tall: button.offsetHeight }] : [],
     side = coversSide(),
     few = sideways(),
     floor = beside() ? innerHeight : innerHeight - covers();

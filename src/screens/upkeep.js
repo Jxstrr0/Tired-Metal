@@ -7,6 +7,7 @@ import { save } from '../save.js';
 import { showAirline } from './airline.js';
 import { showFleet } from './fleet.js';
 import { showPlane } from './plane.js';
+import { goBack, stopAt } from './trail.js';
 import { app } from '../state.js';
 import { side } from '../ui/stripes.js';
 import { onTap, show } from '../ui/sheet.js';
@@ -19,6 +20,7 @@ export function showUpkeep() {
   const planes = worn.map((x) => x.p),
     all = sim.newMetalBill(game, planes),
     fits = planes.length - all.away;
+  stopAt('upkeep', showUpkeep);
   show(
     'upkeep',
     `<h1>${sim.workTitle(cracked, worn)}</h1>
@@ -26,7 +28,7 @@ export function showUpkeep() {
     ${cracked.length && worn.length ? '<h2 class="sub">Wearing out</h2>' : ''}${worn.map(({ p, years }) => row(p, `Cracks in ${yearsText(years)}`)).join('')}
     ${worn.length ? `<p>You can leave these and patch each crack when it comes, which costs less. New metal now means there's no crack to miss, and they're away for 3 months.</p>${bringIn('all', planes, all)}` : ''}
     ${all.away && fits ? bringIn('fits', planes.slice(0, fits), sim.newMetalBill(game, planes.slice(0, fits))) : ''}
-    <div class="row"><button id="back">Back</button><button id="fleet">All planes</button></div>`,
+    <div class="row way"><button id="back">Back</button><button id="fleet">All planes</button></div>`,
   );
   onTap('[data-plane]', (b) => showPlane(+b.dataset.plane));
   for (const [id, list] of [['all', planes], ['fits', planes.slice(0, fits)]])
@@ -35,7 +37,7 @@ export function showUpkeep() {
       sound.good();
       showUpkeep();
     });
-  onTap('#back', showAirline);
+  onTap('#back', goBack);
   onTap('#fleet', () => showFleet());
   save();
 }

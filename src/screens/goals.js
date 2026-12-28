@@ -1,6 +1,6 @@
 // What to aim for next: the line on the airline screen, and the whole list behind it. The goals are in sim/goals.js.
 import * as sim from '../sim/index.js';
-import { showAirline } from './airline.js';
+import { goBack, stopAt } from './trail.js';
 import { app } from '../state.js';
 import { onTap, show } from '../ui/sheet.js';
 import { shareBar } from '../ui/stripes.js';
@@ -22,12 +22,13 @@ export function showGoals() {
     done = sim.GOALS.filter((g) => game.goals[g.id]).sort((a, b) => game.goals[b.id] - game.goals[a.id]),
     left = sim.GOALS.filter((g) => !game.goals[g.id]),
     row = (name, note) => `<li><span>${name}</span><small>${note}</small></li>`;
+  stopAt('goals', showGoals);
   show(
     'goals',
     `<h1>${done.length} of ${sim.GOALS.length} goals</h1><p>You have until the end of ${sim.lastYear(game)} to get to them all.</p>
     ${left.length ? `<h2>Still to do</h2><ul class="lines">${left.map((g) => row(g.ask, sim.progress(game, g).words)).join('')}</ul>` : ''}
     ${done.length ? `<h2>Done</h2><ul class="lines">${done.map((g) => row(g.won, game.goals[g.id] > 1 ? game.goals[g.id] : '')).join('')}</ul>` : ''}
-    <div class="row done"><button class="go" id="back">Back to the airline</button></div>`,
+    <div class="row way"><button id="back">Back</button></div>`,
   );
-  onTap('#back', showAirline);
+  onTap('#back', goBack);
 }

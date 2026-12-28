@@ -69,8 +69,25 @@ export const onTap = (sel, fn) =>
       }),
   );
 
-// The 'Factory' button at the top of the design screen. main.js fills this in, so this file doesn't need to know the screens.
-export const home = { show() {} };
+// Which side of the business each screen is on. These are the ones you can stop at, so they get the switch at the top. A flight,
+// a report or a card that wants an answer isn't here: those have one way on.
+const AIR = ['air', 'map', 'place', 'plane', 'fleet', 'bank', 'upkeep', 'rival', 'deal', 'goals', 'ranks', 'haul', 'crack', 'versions', 'mended'],
+  FACTORY = ['factory', 'model', 'bench', 'pick', 'build', 'trade', 'tech', 'item', 'bought', 'refits', 'order', 'promise', 'sold'];
+export const SIDE = Object.fromEntries([...AIR.map((v) => [v, 'air']), ...FACTORY.map((v) => [v, 'factory'])]);
+
+// Where the switch goes: the main screen of each side. main.js fills this in, so this file doesn't need to know the screens.
+export const home = { air() {}, factory() {} };
+
+// The switch between the two sides. It's in the same place on every screen, so home is always one tap away. The side you're on
+// is lit, and tapping it goes to that side's main screen. A small tag says when something is waiting in the factory.
+function sides() {
+  const on = SIDE[app.view],
+    { game } = app;
+  if (!on || app.asking || isBusy() || !(game.mk || game.planes.length)) return ''; // before the first plane there's only one place to be
+  const news = game.orders.length ? 'Order' : sim.newInShop(game).length ? 'New' : '';
+  const tab = (id, name, tag = '') => `<button data-side="${id}" ${id === on ? 'aria-current="true"' : ''}>${name}${tag && `<i>${tag}</i>`}</button>`;
+  return `<nav class="sides">${tab('air', 'Airline')}${tab('factory', 'Factory', news)}</nav>`;
+}
 
 // The same for the Map button, which also gets the name of the screen to come back to.
 export const map = { show() {} };
@@ -112,8 +129,8 @@ export function paintHud() {
     when = `${Math.min(app.game.year, sim.lastYear(app.game))}`;
   hud.innerHTML =
     `<div class="plate">${app.view === 'intro' ? 'Tired Metal' : digits('when', when) + digits('cash', money(app.game.cash))}${app.view === 'year' ? '<span id="season">${app.flight.seasons[0]}</span>' : ''}</div>` +
-    ((app.game.mk || app.game.planes.length) && app.view === 'bench' && !isBusy() ? '<button id="back">Factory</button>' : '') +
-    (['air', 'bench'].includes(app.view) && !isBusy() ? `<button id="map">${icon('place', 19)}Map</button>` : '') +
+    sides() +
+    (['air', 'bench'].includes(app.view) && !isBusy() ? `<button id="map" aria-label="Map">${icon('place', 19)}<span>Map</span></button>` : '') +
     (app.view === 'year' ? `<button id="hurry" aria-label="Faster" aria-pressed="${app.fast}">${icon('fast')}</button>` : '') +
     (still
       ? `<button id="menu" aria-label="Menu">${icon('menu')}</button>`
@@ -125,7 +142,12 @@ export function paintHud() {
     paintHud();
   });
   press('#hurry', () => hurry(!app.fast));
-  press('#back', home.show);
+  for (const b of hud.querySelectorAll('[data-side]'))
+    b.onclick = () => {
+      sound.wake();
+      sound.tick();
+      home[b.dataset.side]();
+    };
   press('#map', () => map.show(app.view));
   press('#menu', () => menu.show(app.view));
 }

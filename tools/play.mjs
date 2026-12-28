@@ -246,7 +246,7 @@ async function years(tag = '', until = Infinity) {
       await tap(shopping ? '#tech' : '[data-side="air"]');
     } else if (v === 'tech' && shopping) {
       shopping = false;
-      await tapFirst('[data-t]', '#a');
+      await tapFirst('[data-t]', '#back');
     } else if (v === 'air') {
       await tap('#yr');
       await run(4.5, 'storm');
@@ -272,8 +272,8 @@ async function years(tag = '', until = Infinity) {
       await tapFirst('[data-part]', '#back');
       if (v === (await view())) await tapFirst('#do', '#back');
     } else if (v === 'haul') await tap('#back');
-    else if (v === 'refits') await tapFirst('[data-g]', '#a');
-    else if (v === 'tech') await tap('#a');
+    else if (v === 'refits') await tapFirst('[data-g]', '#back');
+    else if (v === 'tech') await tap('#back');
     else await tap('#a, #sheet button'); // any other card: take the first choice
     await run(0.2);
   }
@@ -398,8 +398,9 @@ async function manage() {
     must((await rows()) === 3, `lined up by ${by}, the list should still have every plane`);
   }
   await see('#sheet [data-plane]', 'plane');
-  await see('#all', 'fleet');
+  await see('#back', 'fleet');
   await see('#hangar', 'fleet');
+  await see('#back', 'place'); // where the list was opened from
   await see('#back', 'air');
   await see('[data-need]', await page.evaluate(() => TM.sim.desk(TM.app.game)[0].go[0]));
   await see('#back', 'air');
@@ -407,6 +408,7 @@ async function manage() {
   await run(0.1);
   await picture('deal');
   await see('#sign', 'air');
+  await oneTapHome();
   await see('[data-side="factory"]', 'factory');
   await run(1);
   await picture('factory');
@@ -424,7 +426,7 @@ async function manage() {
   await see('#do', 'tech');
   must((await cash()) < had, 'the overhaul was free');
   await picture('shop');
-  await see('#a', 'factory');
+  await see('#back', 'factory');
   await shelf(see, cash);
   await see('#bank', 'bank');
   await page.evaluate(() => {
@@ -438,7 +440,7 @@ async function manage() {
   await see('[data-cost="fuel"]', 'fleet');
   await picture('fuel-by-plane');
   await see('#sheet [data-plane]', 'plane');
-  await see('#all', 'fleet');
+  await see('#back', 'fleet');
   must((await text()).startsWith('Fuel'), 'a plane should lead back to the list it was picked from');
   await see('#back', 'bank');
   await see('#lock', 'bank');
@@ -493,7 +495,8 @@ async function manage() {
   await see('#back', 'crack');
   await picture('close-up');
   await see('[data-how="patch"]', 'mended');
-  await see('#ok', 'air');
+  await see('#ok', 'plane');
+  await see('#back', 'air');
   await see('#bank', 'bank');
   await rivals(see, cash);
   // out of money: it has to be sorted out before you can fly
@@ -526,6 +529,51 @@ async function manage() {
   await picture('bench-many');
 }
 
+// From every screen you can stop at: the switch is there, in the same spot, with the right side lit, and one tap gets you home.
+async function oneTapHome() {
+  const WAYS = {
+    air: [],
+    map: ['#map'],
+    place: ['#sheet [data-place]'],
+    plane: ['#fleet', '#sheet [data-plane]'],
+    haul: ['#fleet', '#sheet [data-plane]', '#haul'],
+    fleet: ['#fleet'],
+    bank: ['#bank'],
+    ranks: ['#rank'],
+    factory: ['[data-side="factory"]'],
+    model: ['[data-side="factory"]', '[data-mk]'],
+    build: ['[data-side="factory"]', '[data-mk]', '#again'],
+    trade: ['[data-side="factory"]', '[data-mk]', '#again', '#tr'],
+    tech: ['[data-side="factory"]', '#tech'],
+    item: ['[data-side="factory"]', '#tech', '[data-t]:enabled'],
+    bench: ['#sheet [data-place]', '#des'],
+    pick: ['#sheet [data-place]', '#des', '#map'],
+  };
+  const spots = new Set();
+  for (const [name, taps] of Object.entries(WAYS)) {
+    for (const sel of taps) {
+      await tap(sel);
+      await run(0.1);
+    }
+    must((await view()) === name, `the way to ${name} led to ${await view()}`);
+    const at = await page.evaluate(() => {
+      document.querySelector('#panel').getAnimations().forEach((a) => a.finish()); // it may still be sliding up
+      const [air, factory] = document.querySelectorAll('.sides button'),
+        on = document.querySelector('.sides [aria-current]'),
+        back = document.querySelector('#sheet #back')?.getBoundingClientRect();
+      return { spot: air && Math.round(air.getBoundingClientRect().left), on: on === air ? 'air' : on === factory && 'factory', hidden: back && back.bottom > innerHeight };
+    });
+    must(at.spot, `${name} has no switch`);
+    must(at.on === (Object.keys(WAYS).indexOf(name) < 8 ? 'air' : 'factory'), `${name} lights the wrong side`);
+    must(!at.hidden, `on ${name} you'd have to scroll to find Back`);
+    spots.add(at.spot);
+    await tap('[data-side="air"]');
+    await run(0.1);
+    must((await view()) === 'air' && (await page.evaluate(() => TM.app.mode)) === 'map', `one tap from ${name} should be home`);
+  }
+  must(spots.size === 1, `the switch moved about: ${[...spots]}`);
+}
+
 // The shelf: every design is still there, and ordering more of one leaves the fleet alone.
 async function shelf(see, cash) {
   const planes = () => page.evaluate(() => TM.app.game.planes.length),
@@ -537,7 +585,7 @@ async function shelf(see, cash) {
   await picture('model');
   await cost('one design in the factory');
   await see('#next', 'bench');
-  await see('#hud #back', 'factory');
+  await see('[data-side="factory"]', 'factory');
   await see('[data-mk]', 'model');
   await see('#again', 'build');
   await picture('order-more');
@@ -558,7 +606,7 @@ async function tradeIn(see) {
   await picture('trade');
   await see('#ok', 'build');
   must((await text()).includes('Trading in'), 'the picked plane should be going in');
-  await see('#no', 'bench');
+  await see('#back', 'bench');
   await see('#build', 'build');
   must(!(await text()).includes('Trading in'), 'backing out should forget the trade-in');
   must((await planes()).join() === had.join(), 'nothing should be sold before you build');
@@ -639,7 +687,8 @@ async function rivals(see, cash) {
     x.metal.wing.crack = 30;
     x.trouble = 'wing';
   });
-  await see('#ok', 'trouble');
+  await see('#ok', 'factory');
+  await see('[data-side="air"]', 'trouble');
   await run(1.5);
   await picture('trouble');
   await see('[data-how="all"]', 'air');

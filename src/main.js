@@ -134,7 +134,7 @@ function open(screen) {
   else goTo(screen);
 }
 
-home.show = showFactory;
+Object.assign(home, { air: showAirline, factory: showFactory });
 map.show = openMap;
 menu.show = (from) => {
   if (from === 'bench') save(); // what's drawn is kept, even if the game is closed from the menu
