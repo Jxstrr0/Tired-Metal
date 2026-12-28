@@ -210,6 +210,10 @@ button.go.wide {
   flex: 1.35;
   order: -1; /* a stripe always starts at the edge */
 }
+[data-view='map'] .row > .go,
+[data-view='pick'] .row > .go {
+  flex: 2.4;
+}
 .row > button:not(.go) {
   min-height: 60px;
 }
@@ -389,9 +393,31 @@ button.go.wide {
   background: var(--maroon);
   color: #fff;
 }
-#hud #back {
+#hud :is(#back, #map) {
   padding: 0 15px;
   font-size: 15px;
+}
+#hud #map {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding-left: 11px;
+}
+/* On a phone there's only just room for the year, the money and all three buttons */
+@media (max-width: 420px) {
+  #hud:has(#back) {
+    gap: 6px;
+  }
+  #hud:has(#back) .plate {
+    gap: 8px;
+    padding-right: 12px;
+  }
+  #hud:has(#back) :is(#back, #map) {
+    padding: 0 10px;
+  }
+  #hud:has(#back) #map svg {
+    display: none;
+  }
 }
 @media (min-width: 900px), (orientation: landscape) and (max-height: 500px) {
   #panel:not([data-edge='none']):has(#sheet:not(:empty)) ~ #hud,
@@ -415,6 +441,9 @@ button.go.wide {
   min-height: 47px;
   padding: 3px 10px;
   font-size: 14.5px;
+}
+.tabs:not(.two, .four) button {
+  min-width: max-content;
 }
 .tabs button:not(.on),
 .picks button:not(.on) {
@@ -826,6 +855,11 @@ p b.bad {
 }
 .tag.hurt small {
   color: inherit;
+}
+/* The one the Map screen is telling you about */
+.tag.on {
+  z-index: 2;
+  box-shadow: 0 0 0 3px var(--amber);
 }
 .tag.home {
   color: #fff;

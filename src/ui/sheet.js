@@ -72,6 +72,9 @@ export const onTap = (sel, fn) =>
 // The 'Factory' button at the top of the design screen. main.js fills this in, so this file doesn't need to know the screens.
 export const home = { show() {} };
 
+// The same for the Map button, which also gets the name of the screen to come back to.
+export const map = { show() {} };
+
 // The same for the menu, which gets the name of the screen to come back to.
 export const menu = { show() {} };
 
@@ -110,6 +113,7 @@ export function paintHud() {
   hud.innerHTML =
     `<div class="plate">${app.view === 'intro' ? 'Tired Metal' : digits('when', when) + digits('cash', money(app.game.cash))}${app.view === 'year' ? '<span id="season">${app.flight.seasons[0]}</span>' : ''}</div>` +
     ((app.game.mk || app.game.planes.length) && app.view === 'bench' && !isBusy() ? '<button id="back">Factory</button>' : '') +
+    (['air', 'bench'].includes(app.view) && !isBusy() ? `<button id="map">${icon('place', 19)}Map</button>` : '') +
     (app.view === 'year' ? `<button id="hurry" aria-label="Faster" aria-pressed="${app.fast}">${icon('fast')}</button>` : '') +
     (still
       ? `<button id="menu" aria-label="Menu">${icon('menu')}</button>`
@@ -122,5 +126,6 @@ export function paintHud() {
   });
   press('#hurry', () => hurry(!app.fast));
   press('#back', home.show);
+  press('#map', () => map.show(app.view));
   press('#menu', () => menu.show(app.view));
 }

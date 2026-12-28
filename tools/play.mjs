@@ -174,6 +174,17 @@ async function play() {
   await run(1);
   await picture('bench');
   await cost('the design screen');
+  // see where the routes go, pick another one, and come back to the same drawing
+  await tap('#map');
+  await run(1);
+  must((await view()) === 'pick', 'the Map button should open the map');
+  await picture('map-before-first-route');
+  await cost('the map, from the design screen');
+  await tap('[data-r="river"]');
+  await tap('#go');
+  must((await view()) === 'bench' && (await page.evaluate(() => TM.app.route)) === 'river', 'picking a route on the map should design for it');
+  await tap('[data-r="gravel"]');
+  await run(1);
   await page.evaluate(() => TM.set({ span: 25.5 }));
   await tap('#test');
   await run(12, 'climb');
@@ -364,6 +375,11 @@ async function manage() {
   await page.evaluate(() => TM.home());
   await run(0.1);
   await picture('manage');
+  await see('#map', 'map');
+  await see('[data-r="point"]', 'map');
+  await run(1);
+  await picture('map');
+  await see('#back', 'air');
   await see('#sheet [data-place="river"]', 'place');
   await picture('place');
   const planned = () => page.evaluate(() => TM.sim.expected(TM.app.game));

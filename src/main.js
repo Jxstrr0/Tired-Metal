@@ -19,6 +19,7 @@ import { showBench } from './screens/bench.js';
 import { showDeal } from './screens/deal.js';
 import { showFactory } from './screens/factory.js';
 import { showIntro } from './screens/intro.js';
+import { openMap, showMap } from './screens/map.js';
 import { resume, showStart } from './screens/menu.js';
 import { showOrder } from './screens/order.js';
 import { showPlace } from './screens/place.js';
@@ -31,7 +32,7 @@ import { catchUp } from './site/online.js';
 import * as sound from './sound.js';
 import { app, stage } from './state.js';
 import './ui/gestures.js';
-import { $, home, hurry, menu } from './ui/sheet.js';
+import { $, home, hurry, map, menu } from './ui/sheet.js';
 import { calm } from './util.js';
 import { loadJets, loadLater, loadModels } from './view/plane/models.js';
 import { ENGINE_LOOK, usesLater } from './view/plane/shape.js';
@@ -87,9 +88,9 @@ watchThumbs((x, y) => (app.mode === 'hangar' ? tapHangar(x, y) : tapMap(x, y)));
 // Tap a place on the map to open it, on any screen about running the airline.
 function tapMap(x, y) {
   if (app.mode === 'year' && !app.fast) return hurry(true); // tapping the view hurries the year along
-  if (app.mode !== 'map' || !['air', 'place', 'plane', 'haul', 'fleet', 'bank', 'deal', 'rival', 'order'].includes(app.view)) return;
+  if (app.mode !== 'map' || !['map', 'pick', 'air', 'place', 'plane', 'haul', 'fleet', 'bank', 'deal', 'rival', 'order'].includes(app.view)) return;
   const id = stage.map.pick(x, y, camera, innerWidth, innerHeight);
-  if (sim.place(id)) showPlace(id);
+  if (sim.place(id)) (['map', 'pick'].includes(app.view) ? showMap : showPlace)(id);
 }
 
 // For tools/play.mjs, which plays the game by itself: it steps the clock and reads what's on.
@@ -134,6 +135,7 @@ function open(screen) {
 }
 
 home.show = showFactory;
+map.show = openMap;
 menu.show = (from) => {
   if (from === 'bench') save(); // what's drawn is kept, even if the game is closed from the menu
   leaveHangar();

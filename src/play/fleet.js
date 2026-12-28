@@ -48,20 +48,20 @@ const PROP = { seats: 40, span: 25, hp: 1600 },
   JET = { seats: 80, span: 26, hp: 6000, engine: 'fan2', mount: 'tail', wing: 'swept', fat: false, deck: 'glass' };
 
 // Put the places you fly to on the map, and the few worth a look. `look` is the id of one to bring into view.
-// Does nothing if they haven't changed.
-export function showPlaces(look) {
-  nameToo(look);
+// `all` is a list of places to show instead of those few, for the Map screen. Does nothing if they haven't changed.
+export function showPlaces(look, all) {
+  nameToo(...(all ? all.map((r) => r.id) : [look]));
   const game = app.game,
     flown = sim.PLACES.filter((r) => game.planes.some((p) => p.route === r.id)),
-    others = sim.prospects(game).map((t) => t.r);
+    others = all ? all.filter((r) => !flown.includes(r)) : sim.prospects(game).map((t) => t.r);
   if (look && ![...flown, ...others].some((r) => r.id === look)) others.push(sim.place(look));
   const hurt = new Set(game.planes.filter((p) => p.route && sim.hasKnownCrack(p)).map((p) => p.route)); // these are in red
-  const all = [...flown, ...others].map((r) => r.id).join(),
-    key = `${all}/${flown.length}/${look || ''}/${game.rivals.map((s) => s.place + (s.from <= game.year)).join()}/${[...hurt].join()}/${game.planes.map((p) => p.id + (p.route || '')).join()}`;
+  const ids = [...flown, ...others].map((r) => r.id),
+    key = `${ids.join()}/${all ? 'all' : ''}/${flown.length}/${look || ''}/${game.rivals.map((s) => s.place + (s.from <= game.year)).join()}/${[...hurt].join()}/${game.planes.map((p) => p.id + (p.route || '')).join()}`;
   if (tags.innerHTML && tags.dataset.key === key) return;
   tags.dataset.key = key;
   stage.map.show(
-    [...flown, ...others].map((r) => r.id),
+    ids,
     flown.map((r) => r.id),
     look && [look],
   );
@@ -74,6 +74,12 @@ export function showPlaces(look) {
 // 26 December 2026). These are named as well: the one you tapped, and the ones the screen is about.
 let named = [];
 export const nameToo = (...ids) => (named = ids);
+
+// Mark the one place the Map screen is telling you about, and bring it into view
+export function pickOut(id) {
+  stage.map.seek(id);
+  for (const e of tags.children) e.classList.toggle('on', e.dataset.place === id);
+}
 
 // Which of your planes fly there, under the name of a place
 function here(r) {

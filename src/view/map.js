@@ -175,6 +175,7 @@ export function makeMap() {
   let shown = ['gravel', 'river', 'point'],
     flown = shown,
     pull = [0, 0],
+    sought = null, // the place to keep on screen
     view = null,
     goal = { x: 0, z: -2.6, far: 40 },
     asked = '';
@@ -216,6 +217,7 @@ export function makeMap() {
       flown = frame || (served.length ? [...served] : shown);
       asked = '';
       pull = [0, 0];
+      sought = null;
       let k = 0,
         m = 0;
       for (const id of ids) {
@@ -259,6 +261,15 @@ export function makeMap() {
         goal.far = Math.min(140, goal.far);
         asked = now;
       }
+      if (sought) {
+        // slide just far enough that it's on screen, clear of the panel and with room for its name
+        const [a, c] = at(sought),
+          size = (goal.far * Math.tan(((FOV / 2) * Math.PI) / 180)) / H, // of a pixel, on the ground
+          wide = Math.max(0, W - left - 100) * size,
+          deep = (Math.max(0, H - top - bottom - 60) * size) / sin;
+        pull[0] = Math.min(a - goal.x + wide, Math.max(a - goal.x - wide, pull[0]));
+        pull[1] = Math.min(c - goal.z + deep, Math.max(c - goal.z - deep, pull[1]));
+      }
       const x = Math.min(EDGE.x[1], Math.max(EDGE.x[0], goal.x + pull[0])),
         z = Math.min(EDGE.z[1], Math.max(EDGE.z[0], goal.z + pull[1]));
       pull = [x - goal.x, z - goal.z];
@@ -279,8 +290,11 @@ export function makeMap() {
       scene.fog.far = view.far * 3.2;
       light.aim(v.set(view.x, 0, view.z), Math.min(46, view.far * 0.62));
     },
+    // Keep this place on screen, until a thumb moves the map
+    seek: (id) => (sought = id),
     // A thumb dragged this many pixels
     drag(dx, dy, H) {
+      sought = null;
       if (!view) return;
       const k = (2 * view.far * Math.tan(((FOV / 2) * Math.PI) / 180)) / H;
       pull[0] -= dx * k;
