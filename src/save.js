@@ -9,7 +9,7 @@ import { app } from './state.js';
 import { offer } from './ui/notice.js';
 
 const KEY = 'tired-metal-1';
-const DESIGNING = ['bench', 'build', 'trade', 'result'];
+const DESIGNING = ['bench', 'pick', 'build', 'trade', 'result'];
 const UNTOUCHED = ['start', 'intro', 'air', 'bench', 'news', 'crack']; // the screens a game can open on
 
 let last = ''; // the last thing saved, without its time

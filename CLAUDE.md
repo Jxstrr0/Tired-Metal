@@ -83,6 +83,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `screens/` | one file per screen | whoever owns the subject |
 | `css/style.css`, `css/airline.css`, `ui/icons.js`, `ui/stripes.js`, `play/portrait.js` | the look: colours, type, buttons, icons, stripes and bars, side-on pictures of planes | the interface thread |
 | `ui/sheet.js`, `state.js`, `main.js` | the page, what's going on now, the start | the build thread |
+| `screens/map.js` | the Map button's screen: every route on the map, from the airline or the design screen, before you pick one | airline management |
 | `screens/menu.js`, `screens/saves.js`, `css/menu.css` | the start page, Settings, Help, and the Saves screen | start page and settings |
 | `play/start.js` | the start page's view: your newest plane parked in the hangar, with its own camera. Call `leaveStart()` before going anywhere else | start page and settings |
 | `prefs.js` | what the player picked in Settings, handed to the part of the game each choice changes | start page and settings |
@@ -376,6 +377,9 @@ airliner's side. The same three stripes, amber, red and maroon, are the edge of 
    By the sea, the water reads its depth from the see-through channel of `<id>-colour`, so waves and foam follow the shore after a bake.
 3. Bake its ground and shadows (below).
 4. No plane that's best at one place should be best at another.
+
+The Map screen (`openMap(from)`) shows every place whose year has come and leads back to where you came from. Everywhere else the map names
+only the places you fly to and three more. `map.seek(id)` keeps a place on screen until a thumb moves the map.
 
 Screens list `openPlaces(game)`, never all of `PLACES`. On the map, `show(ids, served)` frames places, `pick(x, y, ...)`
 turns a tap into a place's id, and `drag` moves the view. On a phone held sideways only
