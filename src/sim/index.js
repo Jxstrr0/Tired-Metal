@@ -30,6 +30,7 @@ export * from './rivals.js';
 export * from './sales.js';
 export * from './repairs.js';
 export * from './shelf.js';
+export * from './sketch.js';
 export * from './spent.js';
 export * from './step.js';
 export * from './tech.js';

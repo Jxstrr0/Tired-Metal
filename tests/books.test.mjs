@@ -29,8 +29,8 @@ test('the planes add up to the routes, and every cost to what is left', () => {
   assert.ok(books[3].income > 0, 'a standby should be credited for stepping in');
   // the same sum as the money that really comes in, before any storm
   const over = sim.overheads(game, sim.forecast(game));
-  near(sim.expected(game), sim.routeProfit(game) - over.office - over.parked - over.types - sim.interest(game) + 0.8 - 1 + sim.grant(sim.forecast(game)), 'the year ahead');
-  near(sim.yearAhead(game).help, sim.grant(sim.forecast(game)), 'the grant, for the Money screen');
+  near(sim.expected(game), sim.routeProfit(game) - over.office - over.parked - over.types - sim.interest(game) + 0.8 - 1 + sim.grant(sim.forecast(game), 1, game.year), 'the year ahead');
+  near(sim.yearAhead(game).help, sim.grant(sim.forecast(game), 1, game.year), 'the grant, for the Money screen');
 });
 test('moving a plane says what the whole airline gains, even when it was covering for another', () => {
   const game = airline([plane('river', { out: 0.5 }), plane(null, { standby: true })]),
@@ -59,14 +59,17 @@ test('money spent is written down for this year and the last', () => {
 });
 
 test('the grant carries a small airline, fades as it grows, and is gone for a big one', () => {
-  const sells = (income) => sim.grant([{ income }]);
+  const sells = (income, year = 1980) => sim.grant([{ income }], 1, year);
   assert.equal(sells(0), 0);
   assert.ok(sells(2) > 0.7 && sells(3) > sells(2));
-  assert.ok(sells(8) < sells(3) && sells(8) > 0);
-  assert.equal(sells(12), 0);
+  assert.equal(sells(6), sells(3), 'a second plane keeps all of it');
+  assert.ok(sells(10) < sells(3) && sells(10) > 0);
+  assert.equal(sells(15), 0);
+  assert.ok(sells(3, 2005) > sells(3, 1990) + 0.4, 'more as tickets get cheaper');
+  assert.equal(sells(3, 2005), sells(3, 2080));
   assert.equal(sells(90), 0);
-  for (let v = 0; v < 15; v += 0.5) assert.ok(v + 0.5 + sells(v + 0.5) > v + sells(v) + 0.4, 'selling more tickets should always leave you with more');
-  near(sim.grant([{ income: 1 }], sim.FLIGHT) * 2, sells(2), 'half a year brings half of it');
+  for (const y of [1980, 2005]) for (let v = 0; v < 18; v += 0.5) assert.ok(v + 0.5 + sells(v + 0.5, y) > v + sells(v, y) + 0.4, 'selling more tickets should always leave you with more');
+  near(sim.grant([{ income: 1 }], sim.FLIGHT, 1980) * 2, sells(2), 'half a year brings half of it');
 });
 test('crashing test planes can never leave you with no way to start', () => {
   const game = sim.newGame();

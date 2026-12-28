@@ -114,8 +114,8 @@ function groundRow(books) {
 function emptyRow(t) {
   const open = sim.isOpen(app.game, t.r),
     people = `${whole(t.want)} people a day`,
-    { p, cost } = sim.startAt(app.game, t.r),
-    how = p ? `${sim.planeName(p)} can fly there` : `needs a new plane${cost ? `, near ${money(cost)} in all` : ''}`,
+    { p, cost, gain } = sim.startAt(app.game, t.r),
+    how = p ? `${sim.planeName(p)} can fly there` : `needs a new plane${cost ? `, near ${money(cost)} in all, ${gain > 0.05 ? `for about ${money(gain)} a year` : "and wouldn't pay yet"}` : ''}`,
     rival = t.rival && sim.rivalOf(sim.rivalAt(app.game, t.r.id)).name;
   return `<button class="place empty" data-place="${t.r.id}"><b>${t.r.name}</b><b>${open ? '' : `${money(t.r.setup)} to open`}</b><small>${people}${rival ? `, after ${rival}` : ''}</small><small></small><small>${how[0].toUpperCase() + how.slice(1)}</small></button>`;
 }
