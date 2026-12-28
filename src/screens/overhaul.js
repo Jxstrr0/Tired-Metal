@@ -64,7 +64,7 @@ function choose(o) {
     ? `<button class="opt" id="crack">Look at the crack first<small>${sim.worry(game, p).words}</small></button>`
     : no
       ? `<p>${no}</p>`
-      : `<button class="opt ${metal ? 'on' : ''}" id="metal" aria-pressed="${metal}">${metal ? '✓ ' : ''}New metal, ${money(bill([], true).cost)}<small>Goes where it's most worn, and takes 3 months. Patching a crack when it comes costs less.</small></button>`;
+      : `<button class="opt ${metal ? 'on' : ''}" id="metal" aria-pressed="${metal}">${metal ? '✓ ' : ''}New metal, ${money(bill([], true).cost)}<small>Goes where it's most worn, takes 3 months, and brings its upkeep down. Patching a crack when it comes costs less.</small></button>`;
   const cant = sim.wontFit(game, p.d);
   const notes = [
     total.away &&

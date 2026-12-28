@@ -7,7 +7,7 @@
 import { stats } from './design.js';
 import { age } from './economy.js';
 import { START_YEAR } from './eras.js';
-import { sendToShop, shop } from './manage.js';
+import { sendToShop, shop, smallShare } from './manage.js';
 import { BASIC, engineOf, ENGINES, SLOTS, WINGS } from './parts.js';
 import { fit } from './fit.js';
 import { place } from './places.js';
@@ -489,7 +489,7 @@ export const tree = (branch) => ON.filter((t) => !branch || t.branch === branch)
 export const tech = (id) => TECH.find((t) => t.id === id);
 export const has = (game, id) => !!game.tech?.includes(id);
 // Being first costs the most. The price slides to 40% over about twelve years.
-export const techCost = (t, year) => Math.round(t.cost * Math.max(0.4, 0.93 ** Math.max(0, year - t.year)) * 10) / 10;
+export const techCost = (t, year, game) => Math.round(t.cost * Math.max(0.4, 0.93 ** Math.max(0, year - t.year)) * (game ? smallShare(game) : 1) * 10) / 10;
 export const cheapest = (t, year) => 0.93 ** (year - t.year) <= 0.4; // it won't get any cheaper than this
 export const risk = (t, year) => (t.risk || 0) * Math.max(0, 1 - Math.max(0, year - t.year) / 8);
 // Where one stands: 'owned', 'ready', 'later' (not invented yet), 'needs' (something else first)
@@ -506,7 +506,7 @@ export const newInShop = (game) =>
   ON.filter((t) => t.year > (game.seen.shop ?? START_YEAR) && techState(game, t) === 'ready');
 export function buyTech(game, id) {
   const t = tech(id),
-    c = techCost(t, game.year);
+    c = techCost(t, game.year, game);
   if (!ON.includes(t) || techState(game, t) !== 'ready' || game.cash < c) return false;
   spend(game, NEW_TECH, c);
   (game.tech ??= []).push(id);

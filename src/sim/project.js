@@ -11,6 +11,7 @@
 //   design.fam is the family's id, and design.off is the truth that stats() reads.
 import { stats } from './design.js';
 import { checks } from './fit.js';
+import { smallShare } from './manage.js';
 import { has, risk, TECH } from './tech.js';
 
 // How far off a new plane can be. Real ones come out heavy and thirsty far more often than light.
@@ -118,19 +119,21 @@ export function trueTo(S, d) {
   return { ...d, off: { heavy: f.off.heavy, strong: f.off.strong, thirst: f.off.thirst[engineId(d)] } };
 }
 
-// A plane from a clean sheet, engineering and all. The drawings for a small one cost far less.
+// Engineering a plane from a clean sheet, before anything takes some off. The drawings for a small one cost far less.
 const fullSheet = (price) => 0.5 + 0.22 * price;
-export const newSheet = (price) => price + Math.min(fullSheet(price), 0.03 * price ** 2);
+const sheetFor = (price) => Math.min(fullSheet(price), 0.03 * price ** 2);
+// A copy of the plane in the computer saves a third, and a small airline pays half
+const paid = (S) => (has(S, 'twin') ? 0.65 : 1) * smallShare(S);
+// One plane from a clean sheet, engineering and all
+export const newSheet = (price, S = {}) => price + sheetFor(price) * paid(S);
 // What it costs to engineer this version, on top of building the planes, in $M
-export function engineering(S, d) {
-  return drawings(S, d) * (has(S, 'twin') ? 0.65 : 1);
-}
+export const engineering = (S, d) => drawings(S, d) * paid(S);
 function drawings(S, d) {
   const f = familyOf(S, d),
     price = stats({ ...d, off: undefined }).price,
     a = f?.last;
   if (!S.projects?.some((f) => f.first)) return 0; // your savings already paid for the first one
-  const sheet = newSheet(price) - price,
+  const sheet = sheetFor(price),
     small = sheet / fullSheet(price); // a small plane is quick to draw: this is 1 from about $9M a plane
   if (!a) return sheet;
   const moved = (k, w) => Math.abs(d[k] / a[k] - 1) * w,

@@ -119,7 +119,7 @@ test('buying an invention first never makes a plane cheaper', () => {
   for (const [game, d] of airlines) {
     const now = sim.cheapestPlane(game, d);
     for (const t of sim.tree().filter((t) => sim.techState(game, t) === 'ready')) {
-      const first = sim.cheapestPlane({ ...game, tech: [...game.tech, t.id] }, d) + sim.techCost(t, game.year);
+      const first = sim.cheapestPlane({ ...game, tech: [...game.tech, t.id] }, d) + sim.techCost(t, game.year, game);
       assert.ok(first >= now - 1e-9, `${t.id} in ${game.year}`);
     }
   }

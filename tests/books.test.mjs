@@ -87,6 +87,10 @@ test('drawing a small plane costs far less than a big one, and a new version les
   sim.built(game, d);
   const cost = (change) => sim.engineering(game, sim.joinFamily(game, { ...d, ...change }, game.projects[0]));
   assert.ok(cost({ seats: 14 }) < 0.5);
-  assert.ok(cost({ seats: 100, hp: 4000, span: 32 }) > 3);
+  const big = { seats: 100, hp: 4000, span: 32 },
+    small = cost(big);
   assert.ok(cost({ seats: 28, span: 27 }) < cost({ seats: 40 }));
+  game.planes = Array.from({ length: 16 }, () => ({}));
+  assert.ok(cost(big) > 3);
+  assert.ok(Math.abs(small - cost(big) / 2) < 1e-9, 'a small airline pays half');
 });

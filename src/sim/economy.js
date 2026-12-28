@@ -38,7 +38,7 @@ export function planeYear(p, r, year, left, daily = trips(r, [stats(p.d)])[0], m
   const pilots = 0.2 * Math.max(1, d.seats / 50) ** 0.8 * trait(d, 'crew'),
     crew = pilots + 0.0165 * d.seats;
   // Upkeep climbs with age. A strong frame ages slower, and a light one needs watching from the start.
-  const old = 1 + (0.22 * age(p, year)) / d.frame ** 1.2,
+  const old = 1 + (0.19 * age(p, year)) / d.frame ** 1.2,
     light = 1 + Math.max(0, 1 - d.frame) * 0.8;
   const care = s.price * 0.035 * old * light * (s.care ?? 1) * trait(d, 'shop');
   const cost = fuel + fees + crew + care;
