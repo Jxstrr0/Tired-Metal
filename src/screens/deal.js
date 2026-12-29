@@ -59,8 +59,24 @@ export function showDeal(id) {
 
 function verdict(o, state, signed) {
   if (state.ok) return signed ? "You're doing it now." : 'You already do this. Sign and keep going.';
+  const crew = !state.able && sim.crewFor(app.game, o);
+  if (crew && !(crew.ok && !crew.send.length)) return `${state.why}. ${crewWords(o, crew)}`;
   const p = state.have[0];
   if (!state.able && p && p.route !== o.place)
     return `${state.why}. Your ${sim.planeName(p)}${p.route ? ` at ${sim.routeOf(p).name}` : ''} could.`;
   return `${state.why}.${p ? '' : " None of your planes can do it, so you'd need a new design by next year."}`;
+}
+
+// A job for all your planes there together: which ones it takes on top of any that are there, or that you don't have enough
+function crewWords(o, { send, ok, got, first }) {
+  const { game } = app,
+    more = game.planes.some((p) => p.route === o.place),
+    unit = o.key === 'daily' ? 'seats' : 'trips',
+    some = (n) => `${o.key === 'daily' || n % 1 < 0.05 ? Math.floor(n + 0.05) : n.toFixed(1)} of the ${o.need} ${unit} a day`,
+    [p] = send;
+  if (!p) return "None of your other planes can get there, so you'd need a new one by next year.";
+  const alone = more ? '' : ` ${sim.planeName(p)} alone flies ${some(first)}.`;
+  if (!ok) return `Even with every plane you have that can go, it's ${some(got)}. You'd need another one by next year.`;
+  if (send.length === 1) return more ? `Send ${sim.planeName(p)}${p.route ? ` from ${sim.routeOf(p).name}` : ''} there too, and you'd do it.` : `Your ${sim.planeName(p)}${p.route ? ` at ${sim.routeOf(p).name}` : ''} could.`;
+  return `It takes ${send.length === 2 ? 'two' : send.length}${more ? ' more' : ''} of your planes: ${sim.mkNames(send)}.${alone}`;
 }

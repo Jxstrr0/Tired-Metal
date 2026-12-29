@@ -31,7 +31,7 @@ export function payFor(pay, then, back) {
 
 export function showEnd(broke) {
   const { game } = app,
-    story = sim.lookBack(game),
+    story = sim.lookBack(game, app.design),
     best = bestWorth(story.worth);
   const stuck = broke && !game.planes.length && !sim.short(game),
     cheapest = stuck && sim.cheapestPlane(game, app.design);

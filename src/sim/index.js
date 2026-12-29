@@ -33,6 +33,7 @@ export * from './repairs.js';
 export * from './shelf.js';
 export * from './sketch.js';
 export * from './spent.js';
+export * from './aim.js';
 export * from './step.js';
 export * from './tech.js';
 export * from './upgrade.js';

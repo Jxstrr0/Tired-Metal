@@ -56,3 +56,21 @@ test('an airline saved before the hall existed still gets an ending', () => {
   assert.equal(story.star.mk, 1);
   assert.ok(sim.lookBack(sim.newGame()).advice);
 });
+
+test('when a missed contract is what sank it, the ending says so', () => {
+  const game = airline(2);
+  game.cash = -sim.fleetValue(game) - 2;
+  assert.doesNotMatch(sim.advice(game), /contract/);
+  game.fines = { [game.year]: 6.4 };
+  assert.ok(sim.broke(game));
+  assert.match(sim.advice(game), /Missed contracts cost you \$6\.4M/);
+  game.cash = -sim.fleetValue(game) - 20; // it would have gone under anyway
+  assert.doesNotMatch(sim.advice(game), /contract/);
+});
+test('fines are written down as they come', () => {
+  const game = airline(1);
+  game.deals = [{ id: 'x', kind: 'team', place: game.planes[0].route, key: 'seats', need: 99, pay: 1, fine: 2, years: 5, from: game.year, until: game.year + 4, strikes: 0 }];
+  const { year } = game;
+  sim.flyYear(game);
+  assert.equal(game.fines[year], 2);
+});

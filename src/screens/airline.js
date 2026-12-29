@@ -59,11 +59,15 @@ export function showAirline() {
 
   const needs = sim.desk(game);
   const lines = sim.forecast(game);
-  const flown = lines.filter((t) => t.planes.length).sort((a, b) => b.profit - a.profit); // the best earner first, like the report
+  const flown = lines
+    .filter((t) => t.planes.length)
+    .map((t) => ({ ...t, jobs: sim.jobsAt(game, t.r.id, lines) }))
+    .sort((a, b) => b.profit + b.jobs - a.profit - a.jobs); // the best earner first, like the report
   const grounded = sim.planeBooks(game, lines).filter((b) => !b.r);
   const others = sim.prospects(game, lines);
   const next = sim.expected(game);
   const step = sim.nextStep(game);
+  sim.keepAim(game, step);
   const changed = sim.ahead(game, lines); // beside last year
   const first = game.mk && !game.log.length && !sim.isFall(game);
   show(
@@ -96,21 +100,22 @@ export function showAirline() {
 
 export const signed = (v) => (v < 0 ? '' : '+') + money(v);
 
-// A route you fly: which planes, what it makes, how many of the people who want to go you carry, and why it makes less than last year
+// A route you fly: which planes, what it makes with its contracts, how many of the people who want to go you carry, and why it makes less than last year
 function flownRow(t, change) {
   const pace = sim.paceAt(app.game, t.r.id),
     deal = (app.game.deals || []).find((o) => o.place === t.r.id),
     left = t.want - t.carried,
     planes = t.planes.map(([p]) => p),
+    made = t.profit + t.jobs,
     worn = wearWords(planes);
   const facts = [
     left > 12 ? `${whole(t.carried)} of ${whole(t.want)} people a day` : `All ${whole(t.want)} people a day`,
     worn === 'Fresh metal' ? '' : worn[0] === '<' ? worn.toLowerCase() : worn,
     pace === sim.PACES.steady ? '' : pace.name.toLowerCase(),
-    deal ? 'contract' : '',
+    t.jobs > 0 ? `with ${money(t.jobs)} from a contract` : t.jobs < 0 ? `less ${money(-t.jobs)} for a missed contract` : deal ? `contract from ${deal.from}` : '',
     t.rival ? `against ${sim.rivalOf(sim.rivalAt(app.game, t.r.id)).name}` : '',
   ];
-  return `<button class="place" data-place="${t.r.id}"><b>${t.r.name}</b><b class="${t.profit < 0 ? 'bad' : ''}">${signed(t.profit)}</b><small><i>${sim.mkNames(planes)}</i></small><small>${facts.filter(Boolean).join(', ')}</small>${warning(change)}${trail(t.carried / t.want, planes)}</button>`;
+  return `<button class="place" data-place="${t.r.id}"><b>${t.r.name}</b><b class="${made < 0 ? 'bad' : ''}">${signed(made)}</b><small><i>${sim.mkNames(planes)}</i></small><small>${facts.filter(Boolean).join(', ')}</small>${warning(change)}${trail(t.carried / t.want, planes)}</button>`;
 }
 
 // Planes that aren't on a route, so none of them is ever out of sight

@@ -100,10 +100,18 @@ function sizes(own, r) {
 export const footing = (game) => ({ m: market(game), lines: forecast(game), earns: expected(game) });
 const rate = (x, gain) => ({ ...x, gain, value: tenYears(x.cost, gain, x.wait) });
 
+// What comes on top of the plane and its drawings: opening the place, and the inventions to buy first
+const extras = (game, r, more) => (isOpen(game, r) ? 0 : r.setup) + more.reduce((a, id) => a + techCost(tech(id), game.year, game), 0);
+// One plane you've already drawn or been shown, with what it costs and brings in today
+export function priced(game, { r, d, more = [] }, now = footing(game)) {
+  const cost = newSheet(drawnPrice(d), game) + extras(game, r, more);
+  return rate({ r, d, more, cost, wait: yearsToSave(game, cost, d, now.earns) }, addGain(game, { ...d, off: USUAL }, r.id, now.earns));
+}
+
 // The two sizes that look best at a place, from a quick look at what each would earn. `more` is inventions you'd buy for it first.
 export function rough(game, r, now, more = []) {
   const own = more.length ? { ...game, tech: [...game.tech, ...more] } : game,
-    extra = (isOpen(game, r) ? 0 : r.setup) + more.reduce((a, id) => a + techCost(tech(id), game.year, game), 0),
+    extra = extras(game, r, more),
     t = now.lines.find((t) => t.r === r);
   return sizes(own, r)
     .map(({ d, price }) => {

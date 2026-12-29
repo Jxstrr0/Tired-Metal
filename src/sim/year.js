@@ -100,6 +100,8 @@ function pay(game, routes, ev, quits) {
   const deals = settleDeals(game, routes, FLIGHT, isFall(game)); // contracts: who paid, and who you let down
   const bills = ev.reduce((a, e) => a + e.bill, 0),
     engines = quits.reduce((a, q) => a + q.bill, 0);
+  const fined = deals.reduce((a, x) => a + Math.max(0, -x.money), 0);
+  if (fined) game.fines = { ...(game.fines?.[game.year - 1] && { [game.year - 1]: game.fines[game.year - 1] }), [game.year]: (game.fines?.[game.year] || 0) + fined };
   note(game, FIXING, bills + engines); // the total takes the money, below
   const lines = [
     { what: 'Routes', amount: routes.reduce((a, t) => a + t.profit, 0) },

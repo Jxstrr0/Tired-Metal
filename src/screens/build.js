@@ -19,6 +19,16 @@ export const names = (rs) =>
     .join(', ')
     .replace(/, ([^,]*)$/, ' and $1');
 
+// What the first plane of a design costs, piece by piece: { price (the plane), work (engineering it), opening (the place it's designed for, if that
+// isn't open yet), pays (for opening it, when the plane can get there) }. The Build button and the page it opens both add these up.
+export function firstBill(design, again) {
+  const { game } = app,
+    target = sim.place(app.route),
+    opening = !again && target && !sim.isOpen(game, target) && sim.canOpen(game, target) ? target : null,
+    { sure, maybe } = opening ? sim.reach(game, design, [opening]) : { sure: [], maybe: [] };
+  return { price: sim.drawnPrice(design), work: again ? 0 : sim.engineering(game, design), opening, pays: sure.length || maybe.length ? opening.setup : 0 };
+}
+
 // `picked` holds the old planes going in as part payment. Nothing is picked until you pick it, and leaving forgets it.
 // `again` is a design from the shelf (sim/shelf.js), when you're ordering more of it. Without one it's what's on the drawing board.
 export function showBuild({ again, picked = new Set() } = {}) {
@@ -27,14 +37,10 @@ export function showBuild({ again, picked = new Set() } = {}) {
   stopAt('build', () => showBuild({ again, picked }));
   if (again) standInHangar(again);
   const design = again?.d ?? app.design,
-    price = sim.drawnPrice(design),
     all = (n) => sim.unitPrice(game, design, n) * n,
-    work = again ? 0 : sim.engineering(game, design),
     // designed for a place you haven't opened yet? Then opening it is part of the bill
-    target = sim.place(app.route),
-    opening = !again && target && !sim.isOpen(game, target) && sim.canOpen(game, target) ? target : null,
+    { price, work, opening, pays } = firstBill(design, again),
     { sure, maybe } = sim.reach(game, design, [...sim.openPlaces(game), ...(opening ? [opening] : [])]),
-    pays = opening && [...sure, ...maybe].includes(opening) ? opening.setup : 0,
     gain = worth(picked),
     purse = game.cash + gain - work - pays,
     max = Math.min(sim.roomLeft(game) + picked.size, Math.floor(purse / price + 1e-6));
