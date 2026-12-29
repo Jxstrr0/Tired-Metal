@@ -2,14 +2,14 @@
 // anything, and the player can start from it. It can also try inventions you don't own yet, to see if one is worth buying.
 // It's plain on purpose: a few tries with the sliders beat it. It never uses roll(), never changes the airline, and only counts
 // planes that would get there even if the real one comes out worse than the drawing.
-import { creditFor } from './bank.js';
+import { creditFor, spare } from './bank.js';
 import { expected } from './books.js';
 import { completeDesign } from './design.js';
 import { planeYear } from './economy.js';
 import { demand, market } from './eras.js';
 import { fit, rangeNeed } from './fit.js';
 import { forecast } from './manage.js';
-import { ENGINES } from './parts.js';
+import { ENGINES, STORES } from './parts.js';
 import { isOpen } from './places.js';
 import { drawnPrice, newSheet } from './project.js';
 import { choices, limits, tech, techCost } from './tech.js';
@@ -32,24 +32,29 @@ export function addGain(game, d, id, before = expected(game)) {
 
 // How good a buy is over ten years, in $M: what it brings in once you have it, less what it costs
 export const tenYears = (cost, gain, wait = 0) => gain * Math.max(0, 10 - wait) - cost;
-// Years of flying before you could pay for it, with the bank's help
-export const yearsToSave = (game, cost, d, earns = expected(game)) => Math.max(0, cost - game.cash - creditFor(game, d)) / Math.max(0.1, earns);
+// Years of flying before you could pay for it, with the bank's help and a little left to fly on. For ever, if nothing is coming in.
+export function yearsToSave(game, cost, d, earns = expected(game), lend = creditFor(game, d)) {
+  const gap = cost + spare(cost) - game.cash - lend;
+  return gap <= 0 ? 0 : earns > 0.1 ? gap / earns : Infinity;
+}
 
 // ---- finding a plane ----
 // The best plain plane with this many seats that would surely fly there, or null. Trying them all takes a while, and nothing that
 // happens in the airline changes the answer, so each one is worked out once, for the crowds and prices of an ordinary year.
 const found = new Map();
-const ORDINARY = 1995;
+const ORDINARY = 1995,
+  AFTER_OIL = 2040; // the same for batteries and hydrogen
 function plain(r, seats, engine, wings, tip, skin, lim) {
   const key = [r.id, seats, engine, wings, tip, skin, lim.seats[1]].join();
   if (!found.has(key)) found.set(key, seats > lim.seats[1] ? null : search(r, seats, engine, wings, tip, skin, lim));
   return found.get(key);
 }
 function search(r, seats, engine, wings, tip, skin, lim) {
-  const { kind, burn, soft } = ENGINES[engine];
+  const { kind, burn, soft, store } = ENGINES[engine];
   if (r.soft && soft === false) return null;
-  const m = market(null, ORDINARY),
-    crowd = demand(r, ORDINARY);
+  const year = store ? AFTER_OIL : ORDINARY,
+    m = market(null, year),
+    crowd = demand(r, year);
   let top = null;
   for (const wing of wings)
     for (const k of SPANS)
@@ -61,7 +66,7 @@ function search(r, seats, engine, wings, tip, skin, lim) {
         const d = FRAMES.map((frame) => fuelled(r, completeDesign({ seats, span, hp, engine, wing, tip, skin, frame, fat: !!r.soft }), burn, lim)).find((d) => sure(d, r));
         if (!d) continue;
         const price = drawnPrice(d),
-          v = planeYear({ d, built: ORDINARY }, r, ORDINARY, crowd, undefined, m).profit * 6 - price;
+          v = planeYear({ d, built: year }, r, year, crowd, undefined, m).profit * 6 - price;
         if (!top || v > top.v) top = { d, price, v };
       }
   return top;
@@ -76,10 +81,11 @@ function fuelled(r, d, burn, lim) {
   }
   return d;
 }
-// One for each size, with the newest engines, wings and tips on this list of inventions
+// One for each size, with the newest engines (of every kind of fuel), wings and tips on this list of inventions
 function sizes(own, r) {
-  const engines = ['prop', 'fan'].flatMap((kind) => {
-    const all = choices(own, 'engine').filter((id) => ENGINES[id].kind === kind && !ENGINES[id].store).sort((a, b) => ENGINES[b].gen - ENGINES[a].gen);
+  const kinds = ['prop', 'fan'].flatMap((kind) => [undefined, ...Object.keys(STORES)].map((store) => ({ kind, store })));
+  const engines = kinds.flatMap(({ kind, store }) => {
+    const all = choices(own, 'engine').filter((id) => ENGINES[id].kind === kind && ENGINES[id].store === store).sort((a, b) => ENGINES[b].gen - ENGINES[a].gen);
     return [all.find((id) => !ENGINES[id].reach), all.find((id) => ENGINES[id].reach >= rangeNeed(r))].filter(Boolean);
   });
   const skins = choices(own, 'skin'),

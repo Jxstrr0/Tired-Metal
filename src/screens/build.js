@@ -40,7 +40,9 @@ export function showBuild({ again, picked = new Set() } = {}) {
     max = Math.min(sim.roomLeft(game) + picked.size, Math.floor(purse / price + 1e-6));
   // Not quite enough? The bank may lend the rest, against the planes you have and the new one.
   const gap = price - purse,
-    lend = max < 1 && gap > 0 && !picked.size && sim.roomLeft(game) > 0 && gap <= sim.creditFor(game, design) ? gap : 0;
+    most = sim.creditFor(picked.size ? sim.without(game, [...picked]) : game, design),
+    lend = max < 1 && gap > 0 && sim.roomLeft(game) + picked.size > 0 && gap <= most ? Math.min(most, gap + sim.spare(price)) : 0, // and a little to fly on
+    tight = lend && lend - gap < sim.spare(price) / 2;
   const extras = pays ? ` with ${work ? 'the engineering and ' : ''}opening ${opening.name}` : work ? ' with the engineering' : '';
   const fly = game.planes.length > 0, // with none, waiting brings no money in
     wait = again ? (fly ? `Fly another year first${lend ? ', or borrow the rest' : ''}.` : '') : `Make it cheaper${fly ? ', or fly another year first' : ''}${lend ? ', or borrow the rest' : ''}.`;
@@ -73,14 +75,15 @@ export function showBuild({ again, picked = new Set() } = {}) {
     'build',
     `<h1>${why ? 'Not yet' : again ? `How many more ${sim.planeName(again)}?` : 'How many?'}</h1><p>${why ? [why, ...(lend ? where : [])].filter(Boolean).join(' ') : about.join(' ')}</p>
     ${why ? '' : counts.map((n) => `<button class="opt" data-n="${n}">${plural(n, 'plane')}<small>${money(all(n) + work + pays)}, leaves ${money(purse - all(n))}</small></button>`).join('')}
-    ${lend && (sure.length || maybe.length) ? `<button class="opt" id="lend">Borrow ${money(lend)} and build one<small>The bank charges ${Math.round(sim.rate(game) * 100)}% a year, about ${money(lend * sim.rate(game))}. Pay it back from Money.</small></button>` : ''}
+    ${lend && (sure.length || maybe.length) ? `<button class="opt" id="lend">Borrow ${money(lend)} and build one<small>The bank charges ${Math.round(sim.rate(game) * 100)}% a year, about ${money(lend * sim.rate(game))}. ${tight ? '<b class="bad">It leaves almost nothing to fly on, and one crack could end it all.</b>' : `It leaves you ${money(lend - gap)} to fly on.`}</small></button>` : ''}
     ${game.planes.length ? `<h2 class="sub">Part payment, if you like</h2><button class="opt ${picked.size ? 'on' : ''}" id="tr">${trade}</button>` : ''}
     <div class="row way"><button id="back">Back</button></div>`,
   );
   onTap('#tr', () => showTradeIn(picked, again));
   onTap('#back', goBack);
-  const order = (n) => {
+  const order = (n, loan = 0) => {
     for (const p of picked) sim.sell(game, p);
+    if (loan) sim.borrow(game, loan, Infinity);
     const mk = again?.mk ?? ++game.mk;
     sim.spend(game, sim.DRAWING, work);
     if (pays) sim.openPlace(game, opening);
@@ -95,10 +98,7 @@ export function showBuild({ again, picked = new Set() } = {}) {
     deliver(design, maybe);
   };
   onTap('[data-n]', (b) => order(+b.dataset.n));
-  onTap('#lend', () => {
-    sim.borrow(game, lend + 1e-6, Infinity); // a hair more, so rounding can't leave it short
-    order(1);
-  });
+  onTap('#lend', () => order(1, lend + 1e-6)); // a hair more, so rounding can't leave it short
 }
 const worth = (planes) => [...planes].reduce((a, p) => a + sim.saleValue(app.game, p), 0);
 

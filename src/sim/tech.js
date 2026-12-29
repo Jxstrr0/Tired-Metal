@@ -5,7 +5,7 @@
 //   needs   what you must own first                                risk    how unproven it is when new, 0 to 1
 //   cost    $ millions in its first year. It gets cheaper as everyone else learns how.
 import { stats } from './design.js';
-import { age } from './economy.js';
+import { addParts, age } from './economy.js';
 import { START_YEAR } from './eras.js';
 import { sendToShop, shop, smallShare } from './manage.js';
 import { BASIC, engineOf, ENGINES, SLOTS, WINGS } from './parts.js';
@@ -629,6 +629,7 @@ export function parkIfStuck(p) {
 // One part on one plane. `f` is what refit() said about it, with its slot.
 export function fitPart(game, p, f, k) {
   sendToShop(game, p, f.cost, f.out, PARTS, k);
+  addParts(p, game.year, f.cost);
   p.young = (p.young || 0) + (f.slot === 'engine' ? 0.5 : 0.1) * age(p, game.year);
   p.d = trueTo(game, f.d);
 }

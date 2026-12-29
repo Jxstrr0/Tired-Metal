@@ -53,6 +53,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `sim/sales.js`, `screens/order.js` | rivals asking for planes, selling them your designs, and what happens if those crack | rivals |
 | `sim/goals.js`, `screens/goals.js` | what to aim for next, what's been reached | the build thread; any subject can add a goal |
 | `sim/step.js`, `sim/sketch.js` | the next step for an airline with up to five planes, and what it takes to start at a place; a rough plane for any place, its cost and what it earns | airline management |
+| `sim/upgrade.js` | what an invention would do for the planes you own, what fitting it costs, and what the bank would lend for it | airline management |
 | `sim/desk.js`, `screens/upkeep.js` | the three things that most need the player this year; every plane that needs work, in one place | airline management; any subject can add a line |
 | `sim/wear.js`, `sim/fatigue.js` | storms; the six joints that crack, why, and how fast | metal fatigue |
 | `sim/finding.js`, `sim/repairs.js` | who knows about which crack; drill, patch, rebuild | metal fatigue |
@@ -262,8 +263,14 @@ money go? Planes and Money, one tap from the airline screen, answer them. Keep i
   Drawing small planes is cheap for the same reason (`engineering()`), and crashed test planes are free while you own no planes (`testCost()`).
 - When one plane is just out of reach, the Build screen offers to borrow the rest, if the bank would lend it.
 - **A tiny airline always has a next step** (Kelbo, 26 Dec 2026, stuck in 1990 with one plane; and 28 Dec, in 2000 with one plane and $15.9M). With up to five planes,
-  `nextStep()` (`sim/step.js`) stands in the goal's place: move a plane, buy another, design one, or get an engine, hall or swept wing and then design one, with the price, the gain, how soon it pays for itself and how long
+  `nextStep()` (`sim/step.js`) stands in the goal's place: move a plane, buy another, replace an old one, fit an engine, design one, or get an engine, hall or swept wing and then design one, with the price, the gain, how soon it pays for itself and how long
   to save. It picks what does most in ten years (`tenYears()`), within two years' saving if anything is. It stays out of `desk()`, because buying isn't upkeep.
+- **Putting it all into R&D has to work** (Kelbo, 28 Dec 2026: "I tend to spend all in R&D and I keep getting sucked into this hole with planes depreciating and falling into making no
+  money over time and being stuck"). Never scold or block it. In simulations, airlines like that all went broke by 2035, and almost none do now if they follow the next step half the time. What does it:
+  - `renew()` (`sim/step.js`): an old plane that's had its day gets a "Replace Mk 3A" next step, with the plane, the place and the gain. Airlines with more than five planes get that one too.
+  - A new engine for a plane you own is a next step as well, and an item in the shop says what it would do **for you** (`useOf()`), what fitting it costs and what you'd have left.
+  - The bank lends toward new parts (`creditForParts()`), because they add to what the plane sells for (`p.fitted`). `without(game, planes)` is the airline with planes traded in.
+  - Advice never uses the last dollar: `spare(cost)` is what has to be left to fly on. Without it, one crack while the new plane was still at the factory ended the airline.
 - **Sketches** (`sim/sketch.js`): `sketch(game, r)` is a rough plane for one place from the engines, wings and tips you own, sized to what pays best there, with its whole cost and what
   it would earn. Every "needs a new plane, near $12M" comes from it, and "Start from a sketch" on a place's screen puts it on the drawing board. It's plain
   on purpose, so the player's own design beats it. It assumes the real plane comes out badly, so it surely gets there. It remembers the planes it found by place, size and

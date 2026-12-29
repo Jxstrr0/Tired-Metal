@@ -8,7 +8,7 @@
 //                       looked and heard (when you last looked it over, and last heard from its crew: see when()),
 //                       out (how much of a year it still has to spend in the shop), worst (hardest storm, g),
 //                       making (how much of `out` is still the factory finishing it, for a new plane),
-//                       young (years a refit took off its age) }
+//                       young (years a refit took off its age), fitted (parts put in later: { year, cost }) }
 //   nextId            the next plane's id. Ids are never reused.
 //   mk                how many designs you've built. Planes of one design share a mk.
 //   tech              ids of the tech you own

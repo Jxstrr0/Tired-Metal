@@ -35,5 +35,6 @@ export * from './sketch.js';
 export * from './spent.js';
 export * from './step.js';
 export * from './tech.js';
+export * from './upgrade.js';
 export * from './wear.js';
 export * from './year.js';

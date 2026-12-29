@@ -27,12 +27,12 @@ test('an airline stuck on one plane always has a next step it can take within tw
   }
 });
 
-test('with money put by it says to use it, and with six planes the goals take over', () => {
+test('with money put by it says to use it, and with six young planes the goals take over', () => {
   const g = stuck(12);
   g.open.push('isle');
   g.planes[0].route = 'isle';
   assert.match(sim.nextStep(g).words, /You have the money/);
-  g.planes = copies(g.planes[0], 6);
+  g.planes = copies({ ...g.planes[0], built: 1988 }, 6).map((p, i) => ({ ...p, route: i % 2 ? 'isle' : 'point' }));
   assert.equal(sim.nextStep(g), null);
 });
 
