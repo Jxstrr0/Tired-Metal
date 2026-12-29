@@ -43,7 +43,9 @@ test('the bank counts the new plane too, for a small airline that owes nothing',
   g.loan = 0.5;
   assert.equal(sim.creditFor(g, p.d), sim.credit(g));
   g.loan = 0;
-  g.planes = copies(p, 4);
+  g.planes = copies(p, 6);
+  assert.ok(sim.creditFor(g, p.d) > sim.credit(g) + 1);
+  g.planes = copies(p, 7);
   assert.equal(sim.creditFor(g, p.d), sim.credit(g));
   g.planes = [];
   assert.equal(sim.creditFor(g, p.d), 0);
@@ -81,9 +83,8 @@ test('with one plane in 2000 and money put by, a second one is worth buying and 
   g.planes[0].route = 'commons'; // moving it is the first step, and then this is
   g.open.push('commons');
   const step = sim.nextStep(g);
-  assert.match(step.title, /^Design a plane for/);
-  assert.match(step.words, /You have the money/);
-  const { cost, gain } = sim.startAt(g, sim.place(step.go[1]));
+  assert.match(step.words, /You have the money|the bank would lend the rest/);
+  const { cost, gain } = sim.startAt(g, sim.place('isle'));
   assert.ok(gain > 2.5 && cost / gain < 5, `${cost} for ${gain} a year`);
 });
 

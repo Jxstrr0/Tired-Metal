@@ -32,6 +32,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `sim/design.js` | a design's fields, the ways to build a frame, and `stats()` | plane engineering |
 | `sim/project.js` | drawn versus real: families of planes, what you know so far, engineering cost | plane engineering |
 | `sim/lessons.js`, `screens/lesson.js` | why a check failed, and the smallest changes that fix it | plane engineering |
+| `sim/trim.js` | a big plane with more than it needs: fewer or smaller engines, a lighter frame | plane engineering |
 | `sim/engine-out.js` | engines that quit in service | plane engineering |
 | `sim/parts.js` | every engine, wing, tip, skin and cockpit, and its numbers | tech tree and eras |
 | `sim/tech.js` | the tech tree, `limits()`, `choices()`, refits | tech tree and eras |
@@ -270,7 +271,12 @@ money go? Planes and Money, one tap from the airline screen, answer them. Keep i
   Building a plane for a place that isn't open yet opens it on the same bill. After adding a place, check that a sketch can get there, if one should.
 - **Large jets have to be within reach** (Kelbo, 28 Dec 2026: "the costs of later game large jets scales way faster than i can keep up"). In simulations of a small airline
   that saves up, the first jet with 80 seats or more comes around 1994, from 2002 before. Tests in `tests/step.test.mjs` hold the price down.
-- `creditFor(game, d)` (`sim/bank.js`) is what the bank lends toward one more plane. Up to three planes and no loan, it counts the new plane too.
+- **A big plane shouldn't cost double by accident** (Kelbo, 28 Dec 2026: "still a bit stretch to get $60M+ for a carbon body 200 person jet even by 2016"). That one had three
+  engines of 16,000 hp and couldn't reach Capital City. Two of about 10,000 and a lighter frame do it for little more than half. `trim()` (`sim/trim.js`) finds that, and the
+  design screen offers it when it saves $2M and an eighth of the price. It never touches the body, the wings or a part the player picked. `tests/trim.test.mjs` holds the price down.
+- `creditFor(game, d)` (`sim/bank.js`) is what the bank lends toward one more plane. Up to six planes and no loan, it counts the new plane too. In simulations that keeps
+  small airlines from going broke. What keeps the biggest ones from running away is the
+  office: from the 13th plane on, each costs it half as much again (`MORE`, `sim/manage.js`). Raising `PER_PLANE` instead sinks middle-sized ones.
 - **Every plane has a name of its own** (Kelbo, 27 Dec 2026: "still some confusion over what plane is on what route"). `designName()` is "Mk 3", a design.
   `planeName(p)` is "Mk 3B", one plane, and its letter (`p.tail`) never changes. The map, each route, and the year's bars all say which planes fly where.
 - **A change always comes with its reason** (same day: "why some randomly make money then lose money the next years"). `game.flew` keeps the last two years, place by

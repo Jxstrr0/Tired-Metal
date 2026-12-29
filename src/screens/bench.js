@@ -245,6 +245,33 @@ function versionLine() {
     : `New version of a plane you know, ${money(cost)} to engineer.`;
 }
 
+// A big plane that has far more than it needs here: what to take off, and what that saves. Worked out in a pause, because it tries
+// a few hundred planes.
+let trimSoon = 0;
+function offerTrim() {
+  clearTimeout(trimSoon);
+  $('#trim').innerHTML = '';
+  trimSoon = setTimeout(() => {
+    const box = app.view === 'bench' && $('#trim');
+    if (!box) return;
+    const { design: d, game } = app,
+      r = sim.place(app.route),
+      fails = knownChecks(d, r).some((c) => c.state === 'no'),
+      t = sim.trim(d, r, (x) => knownChecks(x, r), sim.limits(game, d));
+    if (!t) return;
+    const { count, hp } = t.d,
+      parts = [(t.hp || t.count) && `${count} × ${whole(hp)} hp`, t.frame && 'a lighter frame'].filter(Boolean).join(' and '),
+      gets = fails ? `, and it gets to ${r.name}` : ` and still gets to ${r.name}`;
+    box.innerHTML = `<button class="opt">Trim it: ${parts || 'less fuel'}<small>Saves ${money(t.saves)} a plane${gets}.${t.frame ? ' Less room for new parts later.' : ''}</small></button>`;
+    onTap('#trim button', () => {
+      Object.assign(app.design, t.d);
+      sound.good();
+      setPlaneSoon();
+      showBench();
+    });
+  }, 350);
+}
+
 // The plane on the drawing board, for the slider's handle. While you change it, wait for a pause before taking its picture.
 const drawing = () => ({ d: app.design, mk: app.game.mk + 1 });
 let pause = 0;
@@ -291,7 +318,7 @@ export function showBench(msg) {
     .join('')}</div>
   <div class="dial"><b class="num" id="val"></b><span>${aboutChoice(choices) || about}</span></div>
   ${lim ? `${slider('sl', name, lim, app.design[app.part], drawing())}` : ''}${choices.map(pickRow).join('')}
-  <p id="version"></p><div class="row"><button id="test">Test fly</button><button id="build"></button></div>`,
+  <div id="trim"></div><p id="version"></p><div class="row"><button id="test">Test fly</button><button id="build"></button></div>`,
     'bench',
   );
   repaint();
@@ -357,6 +384,7 @@ function repaint() {
   $('#val').textContent = PARTS[app.part][1](app.design);
   sheet.querySelectorAll('[data-r] i').forEach((i, j) => (i.textContent = routeStatus(app.design, places()[j])));
   $('#version').innerHTML = versionLine();
+  offerTrim();
   $('#build').textContent = `Build, ${money(sim.drawnPrice(app.design))}`;
   const proven = isProven();
   $('#test').className = proven ? '' : 'go';

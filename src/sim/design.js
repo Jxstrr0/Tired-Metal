@@ -153,9 +153,9 @@ export function stats(d) {
     (d.brace ? 1.3 : 1) *
     off.strong;
 
-  const cabinCost = 0.07 * d.seats * (0.5 + 0.5 * d.frame ** 1.3) * size ** 0.25;
+  const cabinCost = 0.07 * d.seats * (0.5 + 0.5 * d.frame ** 1.3) * size ** 0.12;
   const price =
-    (0.5 + cabinCost + 0.022 * S * d.frame * size ** 0.3) * all('price') +
+    (0.5 + cabinCost + 0.022 * S * d.frame * size ** 0.15) * all('price') +
     d.hp * count * engine.price +
     d.fuel * (engine.fill || 0.0001) +
     (d.fat ? 0.2 : 0.05) * size +
