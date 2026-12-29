@@ -107,6 +107,8 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
   script in `tools/planes/` and run `python tools/planes/make.py` (`wear.py` for the dirt, chips and dents). Never edit the files they make. Jets are in a
   file of their own (`loadJets()`), because nobody can build one in the first years.
   The parts for the years after oil are in a third one (`loadLater()`), and `usesLater(d)` (`view/plane/shape.js`) says if a design needs them.
+- **Engines have to fit** (`placeEngines()` and `thirdEngine()`, `view/plane/shape.js`): three or four are each drawn smaller than one of two, and
+  they shrink before they touch the body or each other. The third jet stands on the roof in a longer cover, with the fin on top of it. `tests/engines.test.mjs` checks it.
 - **The plane model** (`buildPlane(d, mk, tired, opts)`): `bend`, `stress`, `flaps`, `gearUp`, `spin`, `steer` (the controls) and `roll` (the wheels) move it; `breakWing(i)` and
   `breakBody()` hand you loose pieces to throw; `spots` are the places metal cracks. The map uses
   `buildLittlePlane` (`view/plane/little.js`), one shape per design. Everything built needs a `dispose()`.

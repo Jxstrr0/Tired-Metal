@@ -59,6 +59,39 @@ const tailWide = curve(V, [1, 0.985, 0.9, 0.7, 0.44, 0.22, 0.11]);
 // Whether a design needs the parts in models/later.bin.gz
 export const usesLater = (d, look = ENGINE_LOOK[d.engine] || {}) => !!(look.store || look.open || d.tip === 'fold' || d.deck === 'solo' || d.radar === 2);
 
+// A size that stops growing as it nears `most`, but never quite stops, so the power slider always shows
+const upTo = (most, size) => size / (1 + (size / most) ** 3) ** (1 / 3);
+
+// How big each engine looks, and how far out on the wing it hangs (m.es, 0 at the middle of the plane to 1 at the tip).
+// Three or four engines share the work, so each is drawn smaller than one of two. Then they're made to fit the wing there is.
+function placeEngines(m) {
+  const { look, jet, r, b, count, d } = m,
+    k = Math.sqrt(d.hp / 2600),
+    four = count === 4,
+    more = count > 2;
+  if (jet) {
+    const { open } = look,
+      cover = open ? 1 : 1.225, // how wide it is next to its fan
+      most = r * (open ? [1.02, 0.78, 0.66] : [0.74, 0.56, 0.48])[count - 2],
+      room = four ? (0.76 * b - r - 0.65) / 3 : 0.68 * b - r - 0.35; // half as wide as the widest that fits
+    m.er = Math.min(more ? upTo(most, look.fan * k) : Math.min(look.fan * k, most), Math.max(0.3, room / cover)); // fan radius
+    m.pod = m.er * (open ? 0.48 : 1.17); // and the cover's
+    m.el = m.er * look.long;
+    const wide = m.er * cover;
+    m.es = [Math.max(four ? 0.3 : 0.33, (r + wide + 0.3) / b)];
+    if (four) m.es.push(Math.max(0.56, m.es[0] + (2 * wide + 0.35) / b));
+    return;
+  }
+  const size = more ? upTo(r * (four ? 0.45 : 0.55), 0.72 * k) : 0.72 * k,
+    blades = 2.02 * (d.hp / 2600) ** 0.42,
+    room = four ? (0.82 * b - r - 0.55) / 3 : 0.82 * b - r - 0.25;
+  m.er = size; // half the engine's height
+  m.el = 1.7 + 2.1 * (size / 0.72);
+  m.pr = Math.min(more ? upTo(r * (four ? 1.35 : 1.7), blades) : blades, Math.max(0.8, room)); // propeller radius
+  m.es = [Math.max(four ? 0.26 : 0.34, (r + m.pr + 0.25) / b)];
+  if (four) m.es.push(m.es[0] + (2 * m.pr + 0.3) / b);
+}
+
 export function measure(d) {
   const engine = ENGINE_LOOK[d.engine] ? d.engine : ['t80', 'q90'][d.eng || 0] || 't80',
     look = ENGINE_LOOK[engine],
@@ -71,8 +104,7 @@ export function measure(d) {
     b = span / 2,
     S = (span * span) / 11,
     r = radius(d.seats),
-    L = length(d.seats),
-    hp = d.hp;
+    L = length(d.seats);
   const m = {
     d,
     engine,
@@ -100,19 +132,7 @@ export function measure(d) {
     size: Math.sqrt(r / 1.22),
   };
 
-  // ---- engines ----
-  const k = Math.sqrt(hp / 2600);
-  if (jet) {
-    m.er = Math.min(look.fan * k, r * (look.open ? 1.02 : 0.74)); // fan radius
-    m.pod = m.er * (look.open ? 0.48 : 1.17); // and the cover's
-    m.el = m.er * look.long;
-  } else {
-    m.er = 0.72 * k; // half the engine's height
-    m.el = 1.7 + 2.1 * k;
-    m.pr = 2.02 * (hp / 2600) ** 0.42; // propeller radius
-  }
-  m.es = jet ? (m.count === 4 ? [0.3, 0.56] : [0.33]) : [Math.max(m.count === 4 ? 0.26 : 0.34, (r + m.pr + 0.25) / b)];
-  if (!jet && m.count === 4) m.es.push(Math.min(0.8, m.es[0] + (2 * m.pr + 0.3) / b));
+  placeEngines(m);
 
   // ---- wing ----
   const root = (S / span) * (truss ? 0.86 : wing === 'straight' ? 1.22 : 1.72);
@@ -193,5 +213,30 @@ export function measure(d) {
   m.sb = b * (jet ? 0.33 : 0.31); // tailplane half span
   m.sc = m.sb * (jet ? 0.62 : 0.5);
   m.finY = m.section(m.finX - m.finRoot * 0.5)[0] + m.section(m.finX - m.finRoot * 0.5)[1] - r * 0.16;
+  if (m.count === 3) thirdEngine(m);
   return m;
+}
+
+// Where the engine at the back goes. m.third is its middle, and how much longer than the others its cover is (more).
+function thirdEngine(m) {
+  const { er, el, r, L, look } = m;
+  // bare blades and propellers turn in front of the fin, not through it
+  if (look.open) m.third = { x: m.finX - er * (1.1 * m.finLean - 0.15), y: m.finY + er * 1.1, more: 0 };
+  else if (!m.jet) {
+    m.th = Math.max(m.th, m.pr + 0.3 + m.er * 2.2); // tall enough to hold the engine clear of the body
+    m.third = { x: m.finX - m.th * m.finLean * 0.5 + el * 0.1, y: m.finY + m.pr + 0.3, more: 0 };
+  } else {
+    // A jet sits on the body in a long cover, and a shorter fin stands on top of it. The fin starts behind the fan and stops
+    // before the exhaust, so you never see it through either end.
+    m.th *= 0.78;
+    m.finRoot = m.th * 0.86;
+    m.finTip = m.th * (m.tTail ? 0.5 : 0.34);
+    const long = Math.max(el, (m.finRoot + er) / 0.84),
+      back = -L / 2 + r * 0.55,
+      front = back + long,
+      [cy, high] = m.section(front);
+    m.third = { x: back + long / 2, y: cy + high + r * 0.1 + er * 1.2, more: long - el, front, back };
+    m.finX = front - er;
+    m.finY = m.third.y + er * 0.8;
+  }
 }

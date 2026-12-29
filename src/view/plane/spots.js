@@ -40,7 +40,7 @@ export function findSpots(m, { body, tail, stab, wings, wheels, win0, pitch, eng
       at(
         'mount',
         'Engine mount',
-        Math.min(0.97, m.es[0] + (m.er * 1.1) / m.b),
+        Math.min(0.97, m.es[0] + (m.er * 1.1 + (m.count > 2 ? 0.25 : 0)) / m.b),
         0.16,
         m.low ? -1 : 1,
         v(0, 0, 1),
@@ -88,12 +88,13 @@ export function findSpots(m, { body, tail, stab, wings, wheels, win0, pitch, eng
     add('cold', 'Strap on the cold tank', body, p, n, v(0, 1, 0), 0.4, 3);
   }
   {
-    const tk = m.finRoot * 0.105 * 0.5;
+    const tk = m.finRoot * 0.105 * 0.5,
+      up = m.th * (m.third?.front ? 0.2 : 0.12); // clear of an engine under the fin
     add(
       'tail',
       'Bottom of the fin',
       tail,
-      v(m.finX - m.finRoot * 0.45 - m.th * 0.12 * m.finLean, m.finY + m.th * 0.12, tk),
+      v(m.finX - m.finRoot * 0.45 - up * m.finLean, m.finY + up, tk),
       v(0, 0, 1),
       v(1, 0.1, 0),
       0.4,
