@@ -4,12 +4,14 @@ import * as sim from '../sim/index.js';
 import { goToMap, showPlaces } from '../play/fleet.js';
 import { save } from '../save.js';
 import { showBank } from './bank.js';
+import { redesign } from './bench.js';
 import { showNextCard } from './cards.js';
 import { showDeal } from './deal.js';
 import { showEnd } from './end.js';
 import { showModel } from './factory.js';
 import { showFleet } from './fleet.js';
 import { goalLine, showGoals, stepLine } from './goals.js';
+import { showOverhaul } from './overhaul.js';
 import { showPlace } from './place.js';
 import { showPlane } from './plane.js';
 import { rankLine, showRanks } from './ranks.js';
@@ -29,6 +31,9 @@ import { money, whole } from '../util.js';
 const GO = {
   bank: showBank,
   deal: showDeal,
+  // a sketch to take an old plane's place, straight onto the drawing board
+  draw: ({ r, d, old }) => redesign(`A rough sketch to take over from ${nameOf(old)}. Change anything you like. When you build it, trade the old one in.`, null, r, d),
+  engine: ({ id, to }) => showOverhaul(planeById(id), showAirline, { parts: [{ slot: 'engine', to }] }),
   fleet: showFleet,
   item: showInvention,
   model: showModel,
@@ -37,6 +42,9 @@ const GO = {
   rival: showRival,
   upkeep: showUpkeep,
 };
+
+const planeById = (id) => app.game.planes.find((p) => p.id === id);
+const nameOf = (id) => sim.planeName(planeById(id));
 
 export function showAirline() {
   const game = app.game;

@@ -46,5 +46,10 @@ export function planeYear(p, r, year, left, daily = trips(r, [stats(p.d)])[0], m
   return { carried, people, room, income, cost, fuel, fees, crew, care, profit: income - cost };
 }
 
-export const resale = (p, year) => stats(p.d).price * 0.62 * 0.92 ** (year - p.built);
+// What it sells for. Parts put in later count from the year they went in: p.fitted is { year, cost }.
+const KEEPS = 0.62,
+  FADES = 0.92; // a year
+export const resale = (p, year) => KEEPS * (stats(p.d).price * FADES ** (year - p.built) + partsWorth(p, year));
+const partsWorth = (p, year) => (p.fitted ? p.fitted.cost * FADES ** (year - p.fitted.year) : 0);
+export const addParts = (p, year, cost) => (p.fitted = { year, cost: partsWorth(p, year) + cost });
 export const worth = (game) => game.planes.reduce((a, p) => a + resale(p, game.year), game.cash - (game.loan || 0));

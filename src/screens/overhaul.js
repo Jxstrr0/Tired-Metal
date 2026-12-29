@@ -31,10 +31,10 @@ export function overhaulWords(p) {
 }
 
 // `back` is where to go once it's done. It gets a line about what was done.
-// `all` starts with the parts going on every plane of this design.
-export function showOverhaul(p, back, { all = false } = {}) {
+// `all` starts with the parts going on every plane of this design, and `parts` is what's already picked.
+export function showOverhaul(p, back, { all = false, parts = [] } = {}) {
   const sisters = app.game.planes.filter((q) => q !== p && q.mk === p.mk);
-  choose({ p, sisters, back, all: all && sisters.length > 0, metal: false, parts: [] });
+  choose({ p, sisters, back, all: all && sisters.length > 0, metal: false, parts });
 }
 
 // `o` is what's been picked so far
@@ -46,7 +46,9 @@ function choose(o) {
     total = bill(parts),
     no = sim.whyNoMetal(game, p),
     crack = sim.hasKnownCrack(p),
-    short = total.cost > game.cash;
+    short = total.cost > game.cash,
+    // a newer part makes the plane worth more, so the bank may lend the rest. Metal alone is upkeep.
+    { ok, lend } = short && parts.length ? sim.payForParts(game, total.cost) : { ok: !short, lend: 0 };
   // What a part adds to the bill, after the ones picked before it. Two of a kind can't go on together, so one takes the other's place.
   const offers = sim.refits(game, p.d).map((f) => {
     const i = parts.findIndex((x) => x.slot === f.slot && x.to === f.to),
@@ -70,6 +72,7 @@ function choose(o) {
     total.away &&
       `Your hangar is full this year, so another company does ${total.n === 1 ? 'it' : `${total.away} of them`} for half as much again.`,
     total.lost.length && `<b class="bad">It couldn't fly to ${total.lost.join(' or ')} after that.</b>`,
+    lend && ok && `The bank would lend ${money(lend)} for it, at ${Math.round(sim.rate(game) * 100)}% a year.`,
   ].filter(Boolean);
   stopAt('haul', () => choose(o));
   const down = sheet.scrollTop,
@@ -85,7 +88,7 @@ function choose(o) {
     <h2 class="sub">What needs a new plane</h2>
     <p>A bigger body, new wings or a different metal can't be added later.${cant.length ? ` ${cant.map((c) => `<b>${c.name}:</b> ${c.why}`).join(' ')}` : ''}</p>
     <button class="opt" id="next">Draw a new version of it<small>This plane keeps flying while you do.</small></button>
-    <div class="row pay">${notes.length ? `<p>${notes.join(' ')}</p>` : ''}<button class="go" id="do" ${total.n && !short ? '' : 'disabled'}>${total.n ? (total.n > 1 ? `Overhaul all ${total.n}` : 'Overhaul it') : 'Nothing picked'}<small>${total.n ? (short ? `${money(total.cost)}, and you have ${money(game.cash)}` : `${money(total.cost)}, away ${months(total.out)}`) : 'Cost and time show here'}</small></button><button id="back">Back</button></div>`,
+    <div class="row pay">${notes.length ? `<p>${notes.join(' ')}</p>` : ''}<button class="go" id="do" ${total.n && ok ? '' : 'disabled'}>${total.n ? (lend && ok ? `Borrow ${money(lend)}` : total.n > 1 ? `Overhaul all ${total.n}` : 'Overhaul it') : 'Nothing picked'}<small>${total.n ? (!ok ? `${money(total.cost)}, and you have ${money(game.cash)}` : `${money(total.cost)}, away ${months(total.out)}`) : 'Cost and time show here'}</small></button><button id="back">Back</button></div>`,
   );
   if (again) sheet.scrollTop = down;
   onTap('#metal', () => choose({ ...o, metal: !metal }));
@@ -97,6 +100,7 @@ function choose(o) {
   onTap('#crack', () => showKnownCrack(p, undefined, () => choose(o)));
   onTap('#next', () => redesign('', null, p.route, p.d));
   onTap('#do', () => {
+    if (lend) sim.borrow(game, lend + 1e-6, Infinity); // a hair more, so rounding can't leave it short
     if (!sim.overhaul(game, planes, { metal, parts })) return;
     sound.good();
     save();

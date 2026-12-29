@@ -11,11 +11,19 @@ export const credit = (game) => Math.max(0, loanLimit(game) - (game.loan || 0));
 // What it would lend toward one more plane like `d`. For a small airline that owes nothing, the new plane counts too, so it never
 // needs all the money first. Bigger ones borrow against what they have, or debts pile up (tools/newcomer.mjs shows it).
 const SMALL = 6; // planes, one hangar full
-export function creditFor(game, d) {
-  const n = game.planes.length;
-  if (!n || n > SMALL || game.loan > 0.05) return credit(game);
-  return loanLimit(game) + LENDS * saleValue(game, { d, built: game.year, tired: 0 });
-}
+const trusted = (game) => (game.trading || game.planes.length > 0) && game.planes.length <= SMALL && !(game.loan > 0.05);
+export const creditFor = (game, d) => (trusted(game) ? loanLimit(game) + LENDS * saleValue(game, { d, built: game.year, tired: 0 }) : credit(game));
+// The same toward new parts for a plane it has, because they add to what the plane would sell for
+export const creditForParts = (game, cost) => (trusted(game) ? loanLimit(game) + LENDS * 0.6 * cost : credit(game));
+// What to keep back when spending this much. With the last dollar gone, one crack while the new plane is still at the factory ends it all.
+export const spare = (cost) => 0.12 * cost;
+// The airline as it would be with these planes traded in: a copy, for working out what it could buy. Even its last plane can go.
+export const without = (game, planes) => ({
+  ...game,
+  trading: true,
+  cash: game.cash + planes.reduce((a, p) => a + saleValue(game, p), 0),
+  planes: game.planes.filter((q) => !planes.includes(q)),
+});
 export function borrow(game, n, most = credit(game)) {
   n = Math.min(n, most);
   game.loan = (game.loan || 0) + n;

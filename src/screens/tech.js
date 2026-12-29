@@ -110,7 +110,7 @@ function showItem(t, at) {
     short = cost > game.cash;
   show(
     'item',
-    `<h1>${t.name}</h1><p>${t.what}</p><p><b>The catch:</b> ${t.catch}</p><button class="go wide" id="buy" ${short ? 'disabled' : ''}>${short ? `It costs ${money(cost)}` : `Buy it, ${money(cost)}`}</button><button class="wide" id="a">Not now${later < cost ? `. About ${money(later)} in five years` : ''}</button>`,
+    `<h1>${t.name}</h1><p>${t.what}</p><p><b>The catch:</b> ${t.catch}</p>${short ? '' : `<p>${useWords(t, cost)}</p>`}<button class="go wide" id="buy" ${short ? 'disabled' : ''}>${short ? `It costs ${money(cost)}` : `Buy it, ${money(cost)}`}</button><button class="wide" id="a">Not now${later < cost ? `. About ${money(later)} in five years` : ''}</button>`,
   );
   onTap('#buy', () =>
     payFor(
@@ -128,6 +128,19 @@ function showItem(t, at) {
     showTech();
     sheet.scrollTop = at;
   });
+}
+
+// What it would do for the planes you have, and what you'd have left. An engine you can't pay to fit earns nothing.
+function useWords(t, cost) {
+  const { game } = app,
+    { best, gain } = sim.useOf(game, t),
+    left = `It leaves you <b>${money(game.cash - cost)}</b>.`;
+  if (gain > 0.005) return `<b>For you:</b> it saves ${gain < 0.05 ? 'almost nothing' : `about ${money(gain)} a year`} with the ${plural(game.planes.length, 'plane')} you have. ${left}`;
+  if (!best) return t.gives && game.planes.length ? `<b>For you:</b> it's for new planes. ${sim.fitsNone(game, t) ? "None of yours can take it. " : "It wouldn't earn more on the ones you have. "}${left}` : left;
+  const soon = best.saves > 0.05 ? `${best.gain > 0.05 ? ', and' : ' It'} saves you from losing ${money(best.saves)} more a year by ${game.year + 5}` : '',
+    now = best.gain > 0.05 ? ` It adds about ${money(best.gain)} a year` : '',
+    pay = sim.payForParts({ ...game, cash: game.cash - cost }, best.cost);
+  return `<b>For you:</b> fitting it to ${sim.planeName(best.p)} costs ${money(best.cost)} more.${now}${soon}. ${left} ${pay.ok ? (pay.lend ? 'The bank would lend you the rest to fit it.' : "That's enough to fit it.") : "<b>That isn't enough to fit it yet.</b>"}`;
 }
 
 // Something new is yours: fit it to an old plane, draw a new one around it, or leave it for later.
