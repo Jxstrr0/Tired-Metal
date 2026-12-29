@@ -20,6 +20,7 @@ export * from './finding.js';
 export * from './fit.js';
 export * from './goals.js';
 export * from './lessons.js';
+export * from './trim.js';
 export * from './manage.js';
 export * from './names.js';
 export * from './overhaul.js';

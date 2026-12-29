@@ -16,6 +16,7 @@ import { choices, limits, tech, techCost } from './tech.js';
 
 const SEATS = [14, 18, 24, 32, 40, 50, 65, 80, 110, 150, 200, 260, 320],
   SPANS = [2.6, 2.9, 3.3, 3.8, 4.3, 5, 5.8], // metres, times the square root of the seats
+  BIG = 80, // seats
   POWER = { prop: [25, 32, 40, 50, 65, 95], fan: [50, 65, 80, 100] }, // hp a seat
   FRAMES = [1.1, 1.4, 1.7], // how strong the metal is
   WORSE = { heavy: 1.08, strong: 0.88, thirst: 1.12 }, // about as badly as a new plane turns out
@@ -39,12 +40,12 @@ export const yearsToSave = (game, cost, d, earns = expected(game)) => Math.max(0
 // happens in the airline changes the answer, so each one is worked out once, for the crowds and prices of an ordinary year.
 const found = new Map();
 const ORDINARY = 1995;
-function plain(r, seats, engine, wings, tip, lim) {
-  const key = [r.id, seats, engine, wings, tip, lim.seats[1]].join();
-  if (!found.has(key)) found.set(key, seats > lim.seats[1] ? null : search(r, seats, engine, wings, tip, lim));
+function plain(r, seats, engine, wings, tip, skin, lim) {
+  const key = [r.id, seats, engine, wings, tip, skin, lim.seats[1]].join();
+  if (!found.has(key)) found.set(key, seats > lim.seats[1] ? null : search(r, seats, engine, wings, tip, skin, lim));
   return found.get(key);
 }
-function search(r, seats, engine, wings, tip, lim) {
+function search(r, seats, engine, wings, tip, skin, lim) {
   const { kind, burn, soft } = ENGINES[engine];
   if (r.soft && soft === false) return null;
   const m = market(null, ORDINARY),
@@ -57,7 +58,7 @@ function search(r, seats, engine, wings, tip, lim) {
           hp = Math.max(lim.hp[0], Math.round((n * seats) / 50) * 50);
         if (span < lim.span[0] || span > lim.span[1] || span > (r.gate || 99) || hp > lim.hp[1]) continue;
         // the lightest frame its wings will stand is the cheapest one
-        const d = FRAMES.map((frame) => fuelled(r, completeDesign({ seats, span, hp, engine, wing, tip, frame, fat: !!r.soft }), burn, lim)).find((d) => sure(d, r));
+        const d = FRAMES.map((frame) => fuelled(r, completeDesign({ seats, span, hp, engine, wing, tip, skin, frame, fat: !!r.soft }), burn, lim)).find((d) => sure(d, r));
         if (!d) continue;
         const price = drawnPrice(d),
           v = planeYear({ d, built: ORDINARY }, r, ORDINARY, crowd, undefined, m).profit * 6 - price;
@@ -81,9 +82,11 @@ function sizes(own, r) {
     const all = choices(own, 'engine').filter((id) => ENGINES[id].kind === kind && !ENGINES[id].store).sort((a, b) => ENGINES[b].gen - ENGINES[a].gen);
     return [all.find((id) => !ENGINES[id].reach), all.find((id) => ENGINES[id].reach >= rangeNeed(r))].filter(Boolean);
   });
-  const tip = choices(own, 'tip').includes('winglet') ? 'winglet' : 'plain',
+  const skins = choices(own, 'skin'),
+    carbon = ['heal', 'thermo', 'carbon'].find((id) => skins.includes(id)) || 'alu', // dearer, but a big jet flies farther on less
+    tip = choices(own, 'tip').includes('winglet') ? 'winglet' : 'plain',
     jetWings = choices(own, 'wing').includes('swept') ? ['straight', 'swept'] : ['straight'];
-  return engines.flatMap((id) => SEATS.map((n) => plain(r, n, id, ENGINES[id].kind === 'fan' ? jetWings : ['straight'], tip, limits(own, { engine: id })))).filter(Boolean);
+  return engines.flatMap((id) => SEATS.map((n) => plain(r, n, id, ENGINES[id].kind === 'fan' ? jetWings : ['straight'], tip, n >= BIG ? carbon : 'alu', limits(own, { engine: id })))).filter(Boolean);
 }
 
 // ---- for this airline ----

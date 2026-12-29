@@ -64,7 +64,7 @@ export function newcomer(seed, log = false, until = UNTIL) {
   }
 
   // While they are small, half of them take the bank's offer when one plane is just out of reach, as the Build screen does
-  const lend = (d, bill) => bill > game.cash && game.planes.length <= 3 && bill - game.cash <= sim.creditFor(game, d) && maybe(0.5) && sim.borrow(game, bill - game.cash + 1e-6, Infinity);
+  const lend = (d, bill) => bill > game.cash && game.planes.length <= 6 && bill - game.cash <= sim.creditFor(game, d) && maybe(0.5) && sim.borrow(game, bill - game.cash + 1e-6, Infinity);
 
   // A plane for a crowd left behind, for the place that looks biggest, or for one they just fancy
   function grow() {

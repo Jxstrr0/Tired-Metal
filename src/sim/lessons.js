@@ -26,6 +26,7 @@ const MOVES = [
   { part: 'tip', to: 'winglet' },
   { part: 'tip', to: 'raked' },
   { part: 'tip', to: 'fold' },
+  { part: 'count', to: 2 },
   { part: 'count', to: 3 },
   { part: 'count', to: 4 },
 ];
@@ -151,7 +152,7 @@ const CHANGE = {
   flaps: (a, b) => FLAPS[+b.flaps].name,
   engine: (a, b) => `${engineOf(b).name} engines`,
   tip: (a, b) => TIPS[b.tip].name,
-  count: (a, b) => (b.count === 3 ? 'A third engine' : 'Four engines'),
+  count: (a, b) => (b.count < (a.count || 2) ? `Only ${b.count === 2 ? 'two' : 'three'} engines` : b.count === 3 ? 'A third engine' : 'Four engines'),
 };
 // { title, costs: [...], gains: [...] }: what the change is, and what it does to everything else
 export function tradeOff(a, b, route) {

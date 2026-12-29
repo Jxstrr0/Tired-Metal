@@ -15,7 +15,7 @@ export const knownChecks = (d, r) =>
 
 // May you build this design with that part instead? Jets and props need different planes, so a fix never swaps those.
 function unlocked(d, part, to) {
-  if (part === 'count') return sim.limits(app.game, d).seats[1] > 110;
+  if (part === 'count') return to < (d.count || 2) || (to > (d.count || 2) && sim.limits(app.game, d).seats[1] > 110);
   if (part === 'engine' && sim.engineOf({ engine: to }).kind !== sim.engineOf(d).kind) return false;
   if (part === 'engine' && sim.engineOf({ engine: to }).store !== sim.engineOf(d).store) return false; // nor batteries for fuel
   if (part === 'engine' && sim.outgrown(app.game, to, d.engine)) return false;
