@@ -1,6 +1,6 @@
 // Engines: propeller engines on the wing, and jets on a pylon, on the tail or in the fin.
 import * as T from 'three';
-import { Kit, curve, lerp, loft, skinOf, turned } from './geo.js';
+import { Kit, clamp, curve, lerp, loft, skinOf, turned } from './geo.js';
 import { INK, part } from './models.js';
 import { parts } from './paint.js';
 
@@ -517,7 +517,46 @@ export function pylon(m, up, reach) {
   return loft(rings);
 }
 
-// Gives you a function that puts one engine on the plane. hold: 'wing', 'body' or null (sitting in the fin). s: how far out on the wing.
+// What the third jet stands on: a low wall from the roof of the body up to its cover.
+function stand(m, low) {
+  const { er, third } = m,
+    n = low ? 5 : 14,
+    sides = low ? 8 : 16,
+    front = third.front - er * 0.55,
+    back = third.back + (third.front - third.back) * 0.2,
+    rings = [],
+    uv = [];
+  for (let i = 0; i <= n; i++) {
+    const u = i / n,
+      x = lerp(front, back, u),
+      [cy, high] = m.section(x),
+      foot = cy + high * 0.9 - third.y,
+      wide = er * 0.42 * Math.sqrt(Math.max(0.002, u * 4 < 1 ? 1 - (1 - u * 4) ** 2 : 1 - ((u - 0.25) / 0.75) ** 2 * 0.96)),
+      P = [],
+      U = [];
+    for (let j = 0; j < sides; j++) {
+      const a = (j / sides) * Math.PI * 2,
+        up = Math.cos(a);
+      P.push([x - third.x, lerp(foot, -er * 1.03, (Math.sign(up) * Math.abs(up) ** 0.4 + 1) / 2), Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 0.6 * wide]);
+      U.push([0.64 + 0.2 * u, 0.5 + up * 0.1]);
+    }
+    rings.push(P);
+    uv.push(U);
+  }
+  return loft(rings, { uv, capStart: true, capEnd: true });
+}
+
+// Makes a jet's cover longer by pulling its middle apart. The mouth, the fan and the hot end keep their shape.
+function longer(g, m) {
+  const { more } = m.third,
+    a = m.el / 2 - m.er, // from here forward it's all mouth and fan
+    b = Math.min(a - m.er * 0.1, -m.el * 0.3), // and from here back it's all exhaust
+    { array } = g.attributes.position;
+  for (let i = 0; i < array.length; i += 3) array[i] += more * (clamp((array[i] - b) / (a - b), 0, 1) - 0.5);
+  return g;
+}
+
+// Gives you a function that puts one engine on the plane. hold: 'wing', 'body', 'top' (on the roof, under the fin) or null (in the fin). s: how far out on the wing.
 export function engineMaker(p) {
   const { m, far, mesh, group } = p,
     { er, el, root, r } = m;
@@ -560,15 +599,20 @@ export function engineMaker(p) {
   function jet(e, side, hold, s) {
     const turning = group(e),
       { open } = m.look;
-    e.add(mesh(once('pod', () => (made ? jetSkin() : open ? openPod(m, far) : jetPod(m, far))), cover));
-    if (!far && (made || !open)) e.add(mesh(once('insides', made ? jetBits : insides), parts()));
+    const pod = () => (made ? jetSkin() : open ? openPod(m, far) : jetPod(m, far)),
+      inner = made ? jetBits : insides,
+      top = hold === 'top';
+    e.add(mesh(top ? longer(pod(), m) : once('pod', pod), cover));
+    if (!far && (made || !open)) e.add(mesh(top ? longer(inner(), m) : once('insides', inner), parts()));
     if (open) bareFan(e, turning);
     else {
     const blades = once('fan', () => (made ? jetFan() : fan(m, far)));
     if (made) turning.position.set(made.about.fan * er, made.about.down * er, 0);
+    if (top) turning.position.x += m.third.more / 2;
     turning.add(mesh(blades, parts(), false));
     p.props.push({ pr: turning, jet: true, speed: 0 });
     }
+    if (top) e.add(mesh(stand(m, far), cover));
     if (hold === 'wing') e.add(mesh(wingPylon(m, s, far), cover));
     if (hold === 'body') {
       const strut = pylon(m, er * 1.45 + r * 0.3, el * 0.32);

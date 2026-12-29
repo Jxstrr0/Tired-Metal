@@ -41,10 +41,11 @@ export function hold(m) {
   const { L, r, nl, tl, wx, root, d } = m,
     cell = m.store === 'cell',
     front = cell ? L / 2 - nl * 1.12 : m.low ? wx + root * 0.35 + r * 0.6 : wx - root * 0.2,
-    back = cell ? -L / 2 + tl * 0.8 : m.finX - m.finRoot * 0.5,
+    mouth = m.third?.front, // the third engine breathes over the roof, so the tank ends before it
+    back = cell ? -L / 2 + tl * 0.8 : mouth ? mouth + r * 0.4 : m.finX - m.finRoot * 0.5,
     full = Math.min(1, d.fuel / d.seats / (cell ? 110 : 26)) ** 0.6,
     deep = r * (cell ? 0.13 + 0.2 * full : 0.16 + 0.34 * full),
-    swell = curve([0, 0.05, 0.16, 0.3, 0.72, 0.88, 1], cell ? [0, 0.5, 0.93, 1, 1, 0.7, 0] : [0, 0.4, 0.88, 1, 1, 0.8, 0.3]);
+    swell = curve([0, 0.05, 0.16, 0.3, 0.72, 0.88, 1], cell ? [0, 0.5, 0.93, 1, 1, 0.7, 0] : [0, 0.4, 0.88, 1, 1, 0.8, mouth ? 0 : 0.3]);
   const at = (u, a) => {
     const x = lerp(front, back, u),
       k = swell(u),

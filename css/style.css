@@ -673,7 +673,8 @@ input[type='range'] {
   touch-action: pan-y; /* up and down scrolls the sheet; sideways moves the slider (ui/gestures.js) */
   cursor: grab;
 }
-/* The thumb is there but can't be seen: the plane is drawn on top of it */
+/* The thumb is there but can't be seen: the plane is its picture. An iPhone draws a white box with a shadow of its own,
+   so it takes all three lines to hide it. */
 input[type='range']::-webkit-slider-runnable-track {
   height: 50px;
 }
@@ -682,6 +683,8 @@ input[type='range']::-webkit-slider-thumb {
   width: 104px;
   height: 50px;
   background: none;
+  box-shadow: none;
+  opacity: 0;
 }
 input[type='range']::-moz-range-thumb {
   width: 104px;
