@@ -305,19 +305,13 @@ function addTail(p) {
 // Engines that don't sit on the wing: one or two pairs at the back, and the third one in the fin.
 function addOtherEngines(p, engine, tail) {
   const { m } = p,
-    { er, el } = m;
+    { er } = m;
   if (m.mount === 'tail')
     for (const out of m.count === 4 ? [1.32, 3.7] : [1.32])
       // four sit side by side in pairs
       for (const side of [1, -1])
         engine(p.body, side, 'body').position.set(-m.L / 2 + m.tl * 0.82, m.r * 0.34, side * (m.r + er * out));
-  if (m.count === 3) {
-    const e = engine(tail, 1, null);
-    // bare blades have to turn in front of the fin, not through it
-    if (m.look.open) e.position.set(m.finX - er * (1.1 * m.finLean - 0.15), m.finY + er * 1.1, 0);
-    else if (m.jet) e.position.set(m.finX - m.finRoot * 0.72 - er * 0.4, m.finY + er * 1.12, 0);
-    else e.position.set(m.finX - m.th * m.finLean * 0.5 + el * 0.1, m.finY + m.pr + 0.3, 0);
-  }
+  if (m.third) engine(tail, 1, m.third.front ? 'top' : null).position.set(m.third.x, m.third.y, 0);
 }
 
 // up: 0 standing on its wheels, 1 all folded

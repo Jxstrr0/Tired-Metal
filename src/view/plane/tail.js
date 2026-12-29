@@ -84,7 +84,7 @@ export function fin(m, low) {
       front,
       chord: chord * (1 - 0.2 * (1 - tip)),
       thick: chord * 0.105 * (1 - 0.15 * s) * tip,
-      extra: Math.max(0, 1 - s / 0.28) ** 2.2 * r * (m.jet ? 0.9 : 1.7), // the long fillet running up from the body
+      extra: m.third?.front ? 0 : Math.max(0, 1 - s / 0.28) ** 2.2 * r * (m.jet ? 0.9 : 1.7), // the long fillet running up from the body
       put: (x, half) => [x, finY + s * th - (1 - s) * 0.02, half],
     };
   };
