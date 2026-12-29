@@ -57,8 +57,19 @@ export function yearAhead(game, part = 1) {
   return { tickets, jobs, help, costs, left: tickets + jobs + help - costs.reduce((a, c) => a + c.amount, 0) };
 }
 
+// What contracts at a place bring in a year on top of its tickets, or cost when you miss them. `routes` is a forecast with that place in it.
+export const jobsAt = (game, id, routes) =>
+  (game.deals || []).filter((o) => o.place === id && game.year >= o.from).reduce((a, o) => a + (standing(game, o, routes).ok ? o.pay : -o.fine), 0);
+
 // What a year should bring, or just the next flight, when `part` is FLIGHT
 export const expected = (game, part = 1) => yearAhead(game, part).left;
+
+// What the airline would gain in a year without this plane: its flying, the office, spare parts and contracts all count. Time it's
+// spending in the hangar doesn't, or a plane that's being fixed would look like one to be rid of.
+export function sellGain(game, p) {
+  const well = { ...game, planes: game.planes.map((q) => (q === p ? { ...q, out: 0 } : q)) };
+  return expected({ ...game, planes: game.planes.filter((q) => q !== p) }) - expected(well);
+}
 
 // What the whole airline would gain in a year with this plane somewhere else. `id` is a place, or null for standby.
 // It works out the airline before and after, so planes that cover for each other, contracts and the office all count.

@@ -1,8 +1,9 @@
 // What needs you this year. The airline runs itself as you left it, so this list is short on
 // purpose: the three things most worth a decision, each with somewhere to go and do it.
 import { credit, short, strain } from './bank.js';
+import { jobsAt } from './books.js';
 import { FLIGHT } from './calendar.js';
-import { KINDS, standing } from './contracts.js';
+import { crewFor, KINDS, standing } from './contracts.js';
 import { lastYear } from './eras.js';
 import { worry } from './finding.js';
 import { bestPlace, bother, forecast, perPlane, roomLeft, saleValue, typeCosts, wearingOut } from './manage.js';
@@ -118,7 +119,16 @@ export function desk(game, { max = 3 } = {}) {
   for (const o of game.year < lastYear(game) ? game.offers || [] : []) {
     const { big } = KINDS[o.kind],
       st = standing(game, o, fc),
-      state = st.ok ? 'You already do it.' : st.have.length ? `${st.why}.` : "You'd need a new plane for it, so it's up to you.";
+      crew = !st.ok && st.have.length ? crewFor(game, o) : null,
+      state = st.ok
+        ? 'You already do it.'
+        : !st.have.length
+          ? "You'd need a new plane for it, so it's up to you."
+          : crew && !crew.ok
+            ? "You'd need another plane for it, so it's up to you."
+            : crew?.send.length > 1
+              ? `It takes ${count(crew.send.length).toLowerCase()}${game.planes.some((p) => p.route === o.place) ? ' more' : ''} of your planes.`
+              : `${st.why}.`;
     add(
       big ? 59 : 48,
       'offer' + o.id,
@@ -148,12 +158,13 @@ export function desk(game, { max = 3 } = {}) {
   for (const t of fc) {
     if (!t.planes.length) continue;
     const full = t.room ? t.carried / t.room : 1,
-      left = t.want - t.carried;
-    if (t.profit < -0.05)
+      left = t.want - t.carried,
+      made = t.profit + Math.max(0, jobsAt(game, t.r.id, fc)); // a missed contract has a line of its own
+    if (made < -0.05)
       add(
-        50 + Math.min(10, -t.profit * 5),
+        50 + Math.min(10, -made * 5),
         'loss' + t.r.id,
-        `${t.r.name} loses ${M(t.profit)} a year`,
+        `${t.r.name} loses ${M(made)} a year`,
         full < 0.6
           ? `${n0((1 - full) * 100)}% of the seats fly empty. A smaller plane would do.`
           : 'The plane costs more to run than the tickets bring in.',
@@ -172,7 +183,7 @@ export function desk(game, { max = 3 } = {}) {
   // Small earners stop paying their way once the airline is big
   const small = fc
     .flatMap((t) => t.planes.map(([p, y]) => ({ p, r: t.r, earns: Math.min(y.profit, t.planes.length > 1 ? missedWithout(game, t, p) : Infinity) })))
-    .filter((x) => x.earns > 0 && x.earns < bother(fc, perPlane(game)))
+    .filter((x) => !(game.deals || []).some((o) => o.place === x.r.id) && x.earns > 0 && x.earns < bother(fc, perPlane(game)))
     .sort((a, b) => a.earns - b.earns)[0];
   if (small)
     add(

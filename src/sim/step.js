@@ -1,9 +1,11 @@
 // The one thing that would help a tiny airline most, for the airline screen. With only a plane or two there's little on that
 // screen to act on, and it's easy to sit for years without seeing that a second plane is within reach.
 // It never spends anything: it says what, where, what it costs and what it would earn, from what the player knows.
+import { aimOf } from './aim.js';
 import { creditFor, creditForParts, short, spare, without } from './bank.js';
-import { expected, moveGain, planeBooks } from './books.js';
+import { expected, jobsAt, moveGain, planeBooks, sellGain } from './books.js';
 import { engineFrom } from './current.js';
+import { market } from './eras.js';
 import { fit } from './fit.js';
 import { canOpen, forecast, saleValue, yearsLeft } from './manage.js';
 import { designName, planeName } from './names.js';
@@ -11,7 +13,7 @@ import { isOpen, PLACES } from './places.js';
 import { ENGINES } from './parts.js';
 import { drawnPrice, reach } from './project.js';
 import { shelf } from './shelf.js';
-import { addGain, bestOf, rough, sketch, footing, tenYears, yearsToSave } from './sketch.js';
+import { addGain, bestOf, priced, rough, sketch, footing, tenYears, yearsToSave } from './sketch.js';
 import { choices, tech, techCost, techState, TECH } from './tech.js';
 import { rateUpgrade, upgrade } from './upgrade.js';
 
@@ -34,6 +36,8 @@ function move(game, places) {
   const { p, r, gain } = best,
     cost = setup(game, r);
   return {
+    p,
+    gain,
     title: `Try ${planeName(p)} at ${r.name}`,
     words: `It would make about ${M(gain)} a year more there.${cost ? ` It costs ${M(cost)} to open.` : ''}`,
     go: ['place', r.id],
@@ -57,22 +61,85 @@ function inventions(game) {
 function buy(game, places) {
   const now = footing(game),
     sets = [[], ...inventions(game)];
-  const again = shelf(game).flatMap((s) =>
-    reach(game, s.d, places).sure.map((r) => {
-      const cost = drawnPrice(s.d) + setup(game, r),
-        gain = addGain(game, s.d, r.id, now.earns),
-        wait = yearsToSave(game, cost, s.d, now.earns);
-      return { s, d: s.d, r, more: [], cost, gain, wait, value: tenYears(cost, gain, wait) };
-    }),
-  );
+  const again = shelf(game).flatMap((s) => reach(game, s.d, places).sure.map((r) => another(game, s, r, now.earns)));
   // the best few with each set of inventions, so a slow phone doesn't work out a whole year for every size at every place
   const fresh = sets.map((more) => bestOf(game, places.flatMap((r) => rough(game, r, now, more)).sort((a, b) => b.value - a.value).slice(0, 4), now));
   const good = [...again, ...fresh, ...newEngines(game, now.earns), ...renew(game, now.earns, places)].filter((x) => x?.value > 0).sort((a, b) => b.value - a.value),
     top = good.find((x) => x.wait <= 2) || good[0]; // something you can have soon beats saving for years
-  return top ? tell(game, top) : null;
+  return stay(game, top, now);
+}
+function another(game, s, r, earns) {
+  const cost = drawnPrice(s.d) + setup(game, r),
+    gain = addGain(game, s.d, r.id, earns),
+    wait = yearsToSave(game, cost, s.d, earns);
+  return { s, d: s.d, r, more: [], cost, gain, wait, value: tenYears(cost, gain, wait) };
 }
 
-const tell = (game, x) => (x.old ? sayRenew(game, x) : x.p ? sayEngine(game, x) : say(game, x));
+const tell = (game, x) => ({ ...(x.old ? sayRenew(game, x) : x.p ? sayEngine(game, x) : say(game, x)), aim: aimOf(game, x), wait: x.wait, value: x.value });
+
+// ---- what you're saving for ----
+// The plan it had before (game.aim), with today's prices. Null when it's done, can't be done any more, or a plane was bought since.
+export function planned(game, now = footing(game)) {
+  const a = game.aim;
+  if (!a || a.next !== game.nextId) return null;
+  const more = a.more.filter((id) => !game.tech.includes(id)),
+    r = PLACES.find((r) => r.id === a.r);
+  if (more.length && techState(game, tech(more[0])) !== 'ready') return null;
+  if (a.p != null) {
+    const p = game.planes.find((p) => p.id === a.p && p.route != null && !p.out),
+      u = p && upgrade(game, p, 'engine', a.to, now.earns),
+      t = tech(more[0]);
+    return u ? { ...rateUpgrade(game, u, t ? techCost(t, game.year, game) : 0, now.earns), t } : null;
+  }
+  if (a.mk != null) {
+    const s = shelf(game).find((s) => s.mk === a.mk);
+    return s ? another(game, s, r, now.earns) : null;
+  }
+  if (a.old == null) return priced(game, { r, d: a.d, more }, now);
+  const old = game.planes.find((p) => p.id === a.old && p.route != null && !p.out),
+    rest = old && without(game, [old]);
+  return old ? inPlaceOf(game, old, rest, priced(rest, { r, d: a.d, more }), now.earns) : null;
+}
+// Keep to that plan while you save. Something you can have now may take its place if it's better, but another thing to save for has to be far
+// better, or the plan has slipped out of reach. Once you can buy it, it doesn't send you back to saving.
+function stay(game, top, now) {
+  const was = top && planned(game, now);
+  if (!top) return null;
+  const beats = (times, more) => top.value > was.value * times + more,
+    ready = top.wait <= 0;
+  const drop = !(was?.value > 0) || (was.wait <= 0 ? ready && beats(1.3, 1) : ready ? beats(1, 0) : was.wait > Math.max(3, top.wait + 1) || beats(1.5, 2));
+  return tell(game, drop ? top : was);
+}
+
+// ---- a plane that only loses money ----
+// { p, gain (a year, for the whole airline), value }, for the one it's best to be rid of, or null. Never the last one, and not because of one
+// bad year for everybody, unless there's no money to sit it out.
+const WORTH_IT = 0.15; // $M a year
+function burden(game, earns) {
+  if (game.planes.length < 2 || (market(game).slump < 0.95 && game.cash + 2 * earns > 0)) return null;
+  return (
+    planeBooks(game)
+      .filter((b) => b.r && !b.p.out && b.profit < LITTLE)
+      .sort((a, b) => a.profit - b.profit)
+      .slice(0, 4)
+      .map(({ p }) => ({ p, gain: sellGain(game, p) }))
+      .filter((x) => x.gain > WORTH_IT)
+      .map((x) => ({ ...x, value: tenYears(-saleValue(game, x.p), x.gain) }))
+      .sort((a, b) => b.value - a.value)[0] ?? null
+  );
+}
+const saySell = (game, { p, gain }) => ({
+  title: `Sell ${planeName(p)}`,
+  words: `${howItDoes(game, p)}. Selling it brings in ${M(saleValue(game, p))} now, and leaves you ${M(gain)} a year better off.`,
+  go: ['plane', p.id],
+});
+// Its age, and what it makes where it flies
+function howItDoes(game, p) {
+  const { r, profit } = planeBooks(game).find((b) => b.p === p),
+    years = game.year - p.built,
+    on = r && jobsAt(game, r.id, forecast(game)) > 0 ? ' in tickets' : '';
+  return `It's ${years < 1 ? 'new' : years === 1 ? 'a year old' : `${years} years old`} and ${Math.abs(profit) < 0.05 ? 'only breaks even' : `${profit < 0 ? 'loses' : 'makes'} ${M(Math.abs(profit))} a year`}${on}`;
+}
 
 // A new plane in an old one's place. Old planes earn a little less every year, so it's easy to miss when one has had its day.
 const OLD = 10, // years
@@ -91,18 +158,20 @@ function renew(game, earns, places, most = 3) {
       .filter(Boolean)
       .sort((a, b) => b.value - a.value);
     if (!best) return [];
-    const cost = best.cost - saleValue(game, p),
-      gain = now.earns + best.gain - earns,
-      wait = yearsToSave(game, cost, best.d, earns, creditFor(rest, best.d));
-    return [{ ...best, old: p, rest, cost, gain, wait, value: tenYears(cost, gain, wait) }];
+    return [inPlaceOf(game, p, rest, best, earns, now.earns)];
   });
 }
+// `x` is a new plane for the airline without the old one (`rest`): what the swap costs, and what it brings in
+function inPlaceOf(game, old, rest, x, earns, without = expected(rest)) {
+  const cost = x.cost - saleValue(game, old),
+    gain = without + x.gain - earns,
+    wait = yearsToSave(game, cost, x.d, earns, creditFor(rest, x.d));
+  return { ...x, old, rest, cost, gain, wait, value: tenYears(cost, gain, wait) };
+}
 function sayRenew(game, { old, rest, r, d, more, cost, gain }) {
-  const b = planeBooks(game).find((b) => b.p === old),
-    makes = b.profit < -0.05 ? `loses ${M(-b.profit)}` : `makes ${M(b.profit)}`;
   return {
     title: `Replace ${planeName(old)}`,
-    words: `It's ${game.year - old.built} years old and ${makes} a year. ${more.length ? `Get the ${more.map((id) => inSentence(tech(id).name)).join(' and the ')} first, and a` : 'A'} new plane with about ${d.seats} seats for ${r.name} would bring you ${M(gain)} a year more. ${more.length ? 'All of it' : 'It'} costs near ${M(cost)} with the old one traded in, so ${payback(cost, gain)}. ${howFar(game, cost, d, creditFor(rest, d))}`,
+    words: `${howItDoes(game, old)}. ${more.length ? `Get the ${more.map((id) => inSentence(tech(id).name)).join(' and the ')} first, and a` : 'A'} new plane with about ${d.seats} seats for ${r.name} would bring you ${M(gain)} a year more. ${more.length ? 'All of it' : 'It'} costs near ${M(cost)} with the old one traded in, so ${payback(cost, gain)}. ${howFar(game, cost, creditFor(rest, d), priceOf(game, more))}`,
     share: Math.min(1, Math.max(0, game.cash) / cost),
     go: more.length ? ['item', more[0]] : ['draw', { r: r.id, d, old: old.id }],
   };
@@ -125,7 +194,7 @@ function sayEngine(game, { p, to, name, t, cost, first, gain, saves }) {
     later = saves > 0.05 ? `${now ? ', and without it' : 'Without it,'} old engines cost you ${M(saves)} more a year by ${game.year + 5}` : '';
   return {
     title: t ? `Get the ${inSentence(t.name)}` : `Put the ${name} in ${planeName(p)}`,
-    words: `${t ? `Then put it in ${planeName(p)}. Both cost near ${M(cost)}. ` : `You own it already. Fitting it costs ${M(cost)}. `}${now}${later}. ${howFar(game, cost, null, creditForParts(game, cost - first))}`,
+    words: `${t ? `Then put it in ${planeName(p)}. Both cost near ${M(cost)}. ` : `You own it already. Fitting it costs ${M(cost)}. `}${now}${later}. ${howFar(game, cost, creditForParts(game, cost - first), first)}`,
     share: Math.min(1, Math.max(0, game.cash) / cost),
     go: t ? ['item', t.id] : ['engine', { id: p.id, to }],
   };
@@ -139,13 +208,13 @@ function say(game, { s, d, r, more, cost, gain }) {
   if (first)
     return {
       title: `Get the ${first}`,
-      words: `Then design a ${ENGINES[d.engine].kind === 'fan' ? 'jet' : 'plane'} with about ${d.seats} seats for ${r.name}. All of it costs near ${M(cost)}. ${earns}, so ${payback(cost, gain)}. ${howFar(game, cost, d)}`,
+      words: `Then design a ${ENGINES[d.engine].kind === 'fan' ? 'jet' : 'plane'} with about ${d.seats} seats for ${r.name}. All of it costs near ${M(cost)}. ${earns}, so ${payback(cost, gain)}. ${howFar(game, cost, creditFor(game, d), priceOf(game, more))}`,
       share,
       go: ['item', more[0]],
     };
   return {
     title: s ? `Buy ${NTH[game.planes.length]} plane` : `Design a plane for ${r.name}`,
-    words: `${s ? `Another ${designName(s)}` : `One with about ${d.seats} seats`}${opening} costs ${s ? '' : 'near '}${M(cost)}. ${earns}${s ? ` at ${r.name}` : ''}, so ${payback(cost, gain)}. ${howFar(game, cost, d)}`,
+    words: `${s ? `Another ${designName(s)}` : `One with about ${d.seats} seats`}${opening} costs ${s ? '' : 'near '}${M(cost)}. ${earns}${s ? ` at ${r.name}` : ''}, so ${payback(cost, gain)}. ${howFar(game, cost, creditFor(game, d))}`,
     share,
     go: s && isOpen(game, r) ? ['model', s.mk] : ['place', r.id],
   };
@@ -157,21 +226,30 @@ function payback(cost, gain) {
 }
 // The same for a sketch, good or bad
 export const worthIt = (cost, gain) => (gain > 0.05 && cost / gain < 25 ? `About ${M(gain)} a year, so ${payback(cost, gain)}.` : "It wouldn't pay its way yet.");
-function howFar(game, cost, d, lend = creditFor(game, d)) {
+const priceOf = (game, more) => more.reduce((a, id) => a + techCost(tech(id), game.year, game), 0);
+// How far off it is. `lend` is what the bank would really put in, and `first` is what inventions cost, which it won't lend for.
+function howFar(game, cost, lend, first = 0) {
   const gap = cost - game.cash,
-    more = gap + spare(cost) - lend, // enough to fly on, too
-    years = yearsToSave(game, cost, d, undefined, lend);
+    more = Math.max(gap + spare(cost) - lend, first - game.cash), // enough to fly on, too
+    earns = expected(game),
+    years = earns > 0.1 ? more / earns : Infinity;
   if (gap <= 0) return 'You have the money.';
   if (more <= 0) return `You have ${M(game.cash)}, and the bank would lend the rest.`;
-  const wait = years <= 0.5 ? 'half a year' : years <= 1 ? 'a year' : `${Math.ceil(years)} years`;
-  return `Save ${M(more)} more${years < 10 ? `, about ${wait},` : ''} and the bank would lend the rest.`;
+  const wait = years <= 0.5 ? 'half a year' : years <= 1 ? 'a year' : `${Math.ceil(years)} years`,
+    save = `Save ${M(more)} more${years < 10 ? `, about ${wait}` : ''}`;
+  if (gap - more > 0.05) return `${save}${years < 10 ? ',' : ''} and the bank would lend the rest.`;
+  return `${save}. That leaves a little to fly on.${lend < 0.05 && game.loan > 0.05 ? " The bank won't lend more until you've paid some back." : ''}`;
 }
 
 // What starting at a place takes, for one you don't fly to: { p (a plane you have that can go) }, or else a sketch of a new one,
 // { d, cost (with the drawings and opening the place), gain (a year) }. Empty when nothing you could build now would get there.
 export function startAt(game, r, now) {
-  const p = game.planes.find((p) => reach(game, p.d, [r]).sure.length);
-  return p ? { p } : sketch(game, r, now) || {};
+  const p = game.planes.find((p) => reach(game, p.d, [r]).sure.length),
+    { aim } = game;
+  if (p) return { p };
+  // the plane you're saving for, if it's for here, so this page and the next step talk about the same one
+  const was = aim?.r === r.id && aim.d && aim.old == null && aim.more.every((id) => game.tech.includes(id)) ? planned(game, now) : null;
+  return was || sketch(game, r, now) || {};
 }
 
 // Up to three places you don't fly to that are worth a look. For a small airline, the ones that would pay it best. For a bigger one,
@@ -192,15 +270,23 @@ export function prospects(game, lines = forecast(game)) {
     .map((x) => x.t);
 }
 
-// { title, words, share (of the money you need, if it's something to save for), go: [screen, what] }, or null
+// { title, words, share (of the money you need, if it's something to save for), go: [screen, what], aim }, or null. Whoever shows it keeps
+// `aim` in game.aim (keepAim), so the next look sticks to the same plan. Asking changes nothing.
 // A bigger airline only hears about a plane that has had its day. The goals say the rest.
 export function nextStep(game) {
   if (!game.planes.length || !game.log.length || short(game)) return null;
-  const places = PLACES.filter((r) => canOpen(game, r));
-  if (game.planes.length > TINY) {
-    const earns = expected(game),
-      [top] = renew(game, earns, places, 2).filter((x) => x.value > 0).sort((a, b) => b.value - a.value);
-    return top ? tell(game, top) : null;
-  }
-  return move(game, places) || buy(game, places);
+  const places = PLACES.filter((r) => canOpen(game, r)),
+    small = game.planes.length <= TINY,
+    earns = expected(game),
+    drop = burden(game, earns),
+    better = small && move(game, places);
+  if (better && !(drop?.p === better.p && drop.gain > better.gain)) return better;
+  const top = small ? buy(game, places) : swap(game, places, earns);
+  // selling costs nothing, so it comes before anything you'd have to save for
+  return drop && !(top?.wait <= 0 && top.value > drop.value) ? saySell(game, drop) : top;
+}
+export const keepAim = (game, step) => step?.aim && (game.aim = step.aim);
+function swap(game, places, earns) {
+  const [top] = renew(game, earns, places, 2).filter((x) => x.value > 0).sort((a, b) => b.value - a.value);
+  return stay(game, top, { earns });
 }

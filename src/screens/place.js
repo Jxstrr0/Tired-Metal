@@ -95,7 +95,8 @@ function paces(id, here) {
     now = game.pace[id] || 'steady';
   const buttons = Object.entries(sim.PACES).map(([key, pace]) => {
     sim.setPace(game, id, key);
-    const profit = sim.forecast(game, game.year, [sim.place(id)])[0].profit,
+    const lines = sim.forecast(game, game.year, [sim.place(id)]),
+      profit = lines[0].profit + sim.jobsAt(game, id, lines), // flying more can be what a contract needs
       years = Math.min(...here.map((p) => sim.yearsLeft(game, p)));
     return `<button data-pace="${key}" class="${key === now ? 'on' : ''}" aria-pressed="${key === now}">${pace.name}<small>${signed(profit)}<br>${lasts(years)}</small></button>`;
   });

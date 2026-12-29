@@ -28,12 +28,13 @@ export function showPlane(id) {
     cracks = sim.IDS.filter((id) => sim.metal(p)[id].crack && sim.metal(p)[id].found).sort((a, b) => (b === urgent) - (a === urgent)),
     crack = cracks[0],
     value = sim.saleValue(game, p),
-    moves = couldGo(p);
+    moves = couldGo(p),
+    jobs = r ? sim.jobsAt(game, r.id, sim.forecast(game)) : 0;
 
   const doing = r && !sim.fit(p.d, r).ok
     ? `It can't fly to ${r.name} any more. Send it somewhere else, or rest it.`
     : r
-    ? `It ${book.profit < 0 ? 'loses' : 'makes'} about ${money(Math.abs(book.profit))} a year at ${r.name}${crack ? '' : `, and the metal should crack in ${yearsText(sim.yearsLeft(game, p))} there`}.`
+    ? `It ${book.profit < 0 ? 'loses' : 'makes'} about ${money(Math.abs(book.profit))} a year at ${r.name}${crack ? '' : `, and the metal should crack in ${yearsText(sim.yearsLeft(game, p))} there`}.${jobs > 0 ? ` The contract there pays ${money(jobs)} a year on top.` : ''}`
     : p.standby
       ? 'On standby. It steps in when another plane is in the hangar.'
       : 'Parked, with nothing to do.';
@@ -59,7 +60,7 @@ export function showPlane(id) {
     <h2 class="sub">Move it or let it go</h2>
     ${moves.map((m) => `<button class="opt" data-to="${m.r.id}">Send it to ${m.r.name}<small>${signed(m.gain)} a year in all.${crack ? '' : ` Cracks in ${yearsText(m.years)} there.`}${breaksWords(m.lost)}</small></button>`).join('')}
     ${p.standby ? '' : `<button class="opt" id="rest">Keep it on standby<small>${p.route ? `${signed(sim.moveGain(game, p, null))} a year in all. ` : ''}It covers for planes being fixed, and its metal rests.</small></button>`}
-    <button class="opt" id="sell">Sell it<small>${money(value)}.${breaksWords(sim.breaks(game, p, null))}${lastWords(p) || (game.loan > sim.loanLimit({ ...game, planes: game.planes.filter((q) => q !== p) }) ? ' The bank may want some of its loan back.' : ' New planes always cost more.')}</small></button>
+    <button class="opt" id="sell">Sell it<small>${money(value)}${game.planes.length > 1 ? `, and ${signed(sim.sellGain(game, p))} a year in all` : ''}.${breaksWords(sim.breaks(game, p, null))}${lastWords(p) || (game.loan > sim.loanLimit({ ...game, planes: game.planes.filter((q) => q !== p) }) ? ' The bank may want some of its loan back.' : ' New planes always cost more.')}</small></button>
     <h2 class="sub">From the factory, if you like</h2>
     <button class="opt" id="more">${priceTag(sim.drawnPrice(design.d))}Order another like it<small>It shares parts and training with this one.</small></button>
     <div class="row way"><button id="back">Back</button>${cameFrom('fleet') ? '' : '<button id="all">All planes</button>'}</div>`,

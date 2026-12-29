@@ -1,8 +1,10 @@
 // The story of your airline: what each year brought, every design you flew, and what to try next time.
 // The ending shows it. Nothing here changes how the airline does.
 import { age, fashion, worth } from './economy.js';
+import { broke, credit } from './bank.js';
+import { cheapestPlane } from './cheapest.js';
 import { market, START_YEAR } from './eras.js';
-import { forecast } from './manage.js';
+import { fleetValue, forecast } from './manage.js';
 import { storeOf } from './parts.js';
 
 // Call after each flight, with its routes. Returns how many people flew. game.hall keeps one entry for each design
@@ -36,7 +38,7 @@ export function designs(game) {
 // Everyone the airline has ever flown
 export const carried = (game) => game.log.reduce((a, y) => a + (y.people || 0), 0);
 
-export function lookBack(game) {
+export function lookBack(game, design) {
   const most = (list, of) => list.reduce((a, x) => (!a || of(x) > of(a) ? x : a), null);
   const flown = designs(game);
   return {
@@ -47,20 +49,33 @@ export function lookBack(game) {
     worst: most(game.log, (y) => -y.net),
     designs: flown,
     star: most(flown, (h) => h.people), // the one that carried the most people
-    advice: advice(game),
+    advice: advice(game, design),
   };
 }
 
 // The biggest thing that held this airline back, in words.
+// Fines for missed contracts in the last two years, when the airline would still be flying without them. Or 0.
+function sunkBy(game, design) {
+  const fines = [game.year, game.year - 1].reduce((a, y) => a + (game.fines?.[y] || 0), 0);
+  if (!fines || !broke(game, design)) return 0;
+  const purse = game.cash + credit(game),
+    gap = game.planes.length ? (game.loan || 0) - game.cash - fleetValue(game) : cheapestPlane(game, design, purse) - purse;
+  return fines >= gap ? fines : 0;
+}
 const OLD = 14; // years: an average fleet this old costs a lot to look after
-export function advice(game) {
+export function advice(game, design) {
   const { planes, year } = game,
     lines = forecast(game, year).filter((t) => t.planes.length),
     total = (k) => lines.reduce((a, t) => a + t[k], 0),
     old = planes.reduce((a, p) => a + age(p, year), 0) / Math.max(1, planes.length),
     fuel = market(game).fuel / market(game, START_YEAR).fuel,
-    tech = game.tech.length;
+    tech = game.tech.length,
+    fines = sunkBy(game, design);
   const reasons = [
+    [
+      fines,
+      `Missed contracts cost you $${fines.toFixed(1)}M at the end, and without that you'd still be flying. Sign one when you own the planes for it, and send them there before it starts.`,
+    ],
     [
       old > OLD,
       `Your planes were ${Math.round(old)} years old on average. Old metal costs more to look after every year, so swap planes out before they get there.`,

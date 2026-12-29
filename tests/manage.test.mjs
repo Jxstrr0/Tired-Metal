@@ -290,3 +290,36 @@ test('a hangar costs more when you own more of them, or fly bigger planes', () =
   assert.ok(sim.hangarCost(big) > sim.hangarCost(small));
   assert.ok(sim.hangarCost({ ...small, hangars: 3 }) > sim.hangarCost(small));
 });
+
+// ---- findings from a playtest, 29 Dec 2026 ----
+test('a job for more trips than one plane can fly says how many planes it takes', () => {
+  const game = airline([plane('gravel'), plane('gravel'), plane('gravel')]),
+    one = sim.forecast(airline([plane('river')])).find((t) => t.r.id === 'river'),
+    trips = one.planes[0][1].room / GOOD.seats,
+    job = (need) => ({ id: 'm', kind: 'mail', place: 'river', key: 'trips', need, pay: 1, fine: 1.2, years: 5 });
+  const before = JSON.stringify(game),
+    easy = sim.crewFor(game, job(Math.floor(trips))),
+    hard = sim.crewFor(game, job(Math.floor(trips) + 1)),
+    never = sim.crewFor(game, job(99));
+  assert.deepEqual([easy.ok, easy.send.length], [true, 1]);
+  assert.deepEqual([hard.ok, hard.send.length], [true, 2]);
+  assert.ok(hard.first < Math.floor(trips) + 1 && hard.got >= Math.floor(trips) + 1);
+  assert.deepEqual([never.ok, never.send.length], [false, 3]);
+  assert.equal(JSON.stringify(game), before, 'looking changed the airline');
+  // and it's the truth: send that many, and the job is done
+  for (const p of hard.send) p.route = 'river';
+  assert.ok(sim.standing(game, job(Math.floor(trips) + 1)).ok);
+  assert.equal(sim.crewFor(game, { ...job(1), kind: 'team', key: 'seats' }), null, 'one plane does that or it does not');
+});
+test("a route that pays through its contract isn't called a loser", () => {
+  const game = airline([plane('river')], { name: 0.15 }),
+    loses = () => sim.desk(game, { max: 9 }).some((x) => x.key === 'lossriver');
+  assert.ok(at(game, 'river').profit < -0.05 && loses());
+  game.deals = [{ id: 'x', kind: 'team', place: 'river', key: 'seats', need: 20, pay: 5, fine: 6, years: 5, from: 1988, until: 1992, strikes: 0 }];
+  assert.equal(sim.jobsAt(game, 'river', sim.forecast(game)), 5);
+  assert.ok(!loses());
+  game.deals[0].need = 40;
+  assert.equal(sim.jobsAt(game, 'river', sim.forecast(game)), -6);
+  game.deals[0].from = 1989;
+  assert.equal(sim.jobsAt(game, 'river', sim.forecast(game)), 0, 'not before it starts');
+});

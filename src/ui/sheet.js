@@ -128,7 +128,7 @@ export function paintHud() {
   const still = ['air', 'factory', 'bench'].includes(app.view), // where you can stop and open the menu
     when = `${Math.min(app.game.year, sim.lastYear(app.game))}`;
   hud.innerHTML =
-    `<div class="plate">${app.view === 'intro' ? 'Tired Metal' : digits('when', when) + digits('cash', money(app.game.cash))}${app.view === 'year' ? '<span id="season">${app.flight.seasons[0]}</span>' : ''}</div>` +
+    `<div class="plate">${app.view === 'intro' ? 'Tired Metal' : digits('when', when) + digits('cash', money(app.game.cash))}${app.view === 'year' ? `<span id="season">${app.flight.seasons?.[0] ?? ''}</span>` : ''}</div>` +
     sides() +
     (['air', 'bench'].includes(app.view) && !isBusy() ? `<button id="map" aria-label="Map">${icon('place', 19)}<span>Map</span></button>` : '') +
     (app.view === 'year' ? `<button id="hurry" aria-label="Faster" aria-pressed="${app.fast}">${icon('fast')}</button>` : '') +

@@ -10,7 +10,7 @@ import { leaveHangar } from '../play/hangar.js';
 import { changePicture } from '../play/portrait.js';
 import { goToStrip, setPlaneSoon, strip } from '../play/stage.js';
 import { save } from '../save.js';
-import { showBuild } from './build.js';
+import { firstBill, showBuild } from './build.js';
 import { showEnd } from './end.js';
 import { catchOf, findFixes, knownChecks } from './lesson.js';
 import { stopAt } from './trail.js';
@@ -385,7 +385,8 @@ function repaint() {
   sheet.querySelectorAll('[data-r] i').forEach((i, j) => (i.textContent = routeStatus(app.design, places()[j])));
   $('#version').innerHTML = versionLine();
   offerTrim();
-  $('#build').textContent = `Build, ${money(sim.drawnPrice(app.design))}`;
+  const { price, work, pays } = firstBill(app.design);
+  $('#build').textContent = `Build, ${money(price + work + pays)}`; // the same as on the next page
   const proven = isProven();
   $('#test').className = proven ? '' : 'go';
   $('#build').className = proven ? 'go' : '';

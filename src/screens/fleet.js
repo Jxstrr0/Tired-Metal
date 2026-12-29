@@ -32,7 +32,7 @@ let by = 'route';
 
 // Planes at the same place stay together, in the order of the airline screen, with the ones on the ground last
 function byRoute(books, lines) {
-  const made = (b) => (b.r ? lines.find((t) => t.r === b.r).profit : -Infinity);
+  const made = (b) => (b.r ? lines.find((t) => t.r === b.r).profit + sim.jobsAt(app.game, b.r.id, lines) : -Infinity);
   return books.sort((a, b) => made(b) - made(a) || where(a).localeCompare(where(b)) || a.p.mk - b.p.mk || a.p.id - b.p.id);
 }
 

@@ -30,6 +30,8 @@
 //   goals             what you've reached: { a goal's id: the year }. See goals.js.
 //   spent             what went on repairs, new planes and the shop this year and last. See spent.js.
 //   flew              the last two whole years, place by place, to say what changed. See change.js.
+//   fines             what missed contracts cost: { a year: money }, for the last two years with any. The ending reads it.
+//   aim               what the next step says to save for, so it doesn't change its mind while you do. See step.js.
 //   hall              every design you've built, for the ending and the factory's shelf. See career.js and shelf.js.
 import { goodSpring, when } from './calendar.js';
 import { catchUp, goodSizes } from './companies.js';
@@ -38,6 +40,7 @@ import { completeDesign, stats } from './design.js';
 import { metal } from './fatigue.js';
 import { START_CASH, START_YEAR } from './eras.js';
 import { reachGoals } from './goals.js';
+import { goodAim } from './aim.js';
 import { nameAll, nextTail } from './names.js';
 import { place } from './places.js';
 import { BUYING, goodSpent, spend } from './spent.js';
@@ -81,6 +84,8 @@ export const newGame = () => ({
   goals: {},
   spent: {},
   flew: [],
+  fines: {},
+  aim: null,
   seed: 7,
 });
 
@@ -101,6 +106,8 @@ export function completeGame(old) {
   if (game.spring && !goodFacts(game.spring.places)) game.spring = { ...game.spring, places: null }; // from before these were kept
   if (!goodSpent(game.spent)) game.spent = {};
   if (!goodFlew(game.flew)) game.flew = [];
+  if (!goodFines(game.fines)) game.fines = {};
+  if (!goodAim(game.aim)) game.aim = null;
   if (!game.mk && !game.log.length) game.cash = Math.max(game.cash, START_CASH); // from when test planes cost money before you had a real one
   game.planes.forEach(metal); // so a game that was only looked at still matches its save
   if (!old.goals && game.log.length) reachGoals(game, null, 1); // from before goals: already done, but nobody wrote down when
@@ -109,6 +116,8 @@ export function completeGame(old) {
   catchUp(game); // from before sizes were kept
   return game;
 }
+
+const goodFines = (fines) => !!fines && typeof fines === 'object' && Object.values(fines).every(Number.isFinite);
 
 // The dice. They're part of the save, so reloading doesn't change your luck.
 export const roll = (game) => (game.seed = (game.seed * 16807) % 2147483647) / 2147483647;

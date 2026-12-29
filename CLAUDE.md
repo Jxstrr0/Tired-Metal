@@ -52,7 +52,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `sim/companies.js`, `screens/ranks.js` | how big every airline is and who's the biggest: the score, the rivals as companies, the ranking, the size graph | the ending |
 | `sim/sales.js`, `screens/order.js` | rivals asking for planes, selling them your designs, and what happens if those crack | rivals |
 | `sim/goals.js`, `screens/goals.js` | what to aim for next, what's been reached | the build thread; any subject can add a goal |
-| `sim/step.js`, `sim/sketch.js` | the next step for an airline with up to five planes, and what it takes to start at a place; a rough plane for any place, its cost and what it earns | airline management |
+| `sim/step.js`, `sim/aim.js`, `sim/sketch.js` | the next step for an airline with up to five planes, what it's saving for, and what it takes to start at a place; a rough plane for any place, its cost and what it earns | airline management |
 | `sim/upgrade.js` | what an invention would do for the planes you own, what fitting it costs, and what the bank would lend for it | airline management |
 | `sim/desk.js`, `screens/upkeep.js` | the three things that most need the player this year; every plane that needs work, in one place | airline management; any subject can add a line |
 | `sim/wear.js`, `sim/fatigue.js` | storms; the six joints that crack, why, and how fast | metal fatigue |
@@ -185,7 +185,8 @@ Kelbo (27 Dec 2026) asked for a clear "this tech is now available" and "this tec
 - Something to aim for: a row in `GOALS` (`sim/goals.js`), in the order they usually come. The airline screen shows the closest of the next few and
   the year's report makes a fuss of one that's reached. Goals are only for pride: they never change the money or the rules.
 - Something the player should deal with this year: a line in `desk()` (`sim/desk.js`), with a rank and a screen to open. It shows the top three.
-- A job someone pays for: a row in `KINDS` (`sim/contracts.js`). With `big: true` it's a big job: only from 2000, only for an airline that makes
+- A job someone pays for: a row in `KINDS` (`sim/contracts.js`). Seats and trips a day are asked of every plane there together, so ask `crewFor()` how many
+  planes it takes, never just `suits()`. Fines go in `game.fines`, and the ending names them when they're what sank the airline. With `big: true` it's a big job: only from 2000, only for an airline that makes
   $8M a year, paying about 15% of that. It asks for two things in one plane (`key` and `also`), more than any plane the airline owns can do.
 - Two or more planes that need work share one line in `desk()`, so upkeep never hides rivals and jobs. New metal for worn planes costs far more
   than patching cracks as they come (in simulations it halves what an airline ends up worth), so it's never the red button.
@@ -252,6 +253,9 @@ money go? Planes and Money, one tap from the airline screen, answer them. Keep i
 - **One sum for every figure.** `yearAhead(game)` (`sim/books.js`) is the whole airline, and what's `left` is the number on the Fly button. `planeBooks(game)`
   is each plane, and adds up to the routes. Never work out earnings again on a screen. "What if this plane went there?" is `moveGain()`, which works
   out the whole airline before and after. `placeValue()` is only a quick guide for sending planes out by themselves: it misses who covers for whom.
+- A route's number on the airline screen, its paces and `desk()` counts its contracts: `jobsAt()`, on top of `t.profit`. A plane's number is only its
+  tickets, so say so when a contract rides on it.
+- The Build button and the page it opens both add up `firstBill()` (`screens/build.js`): the plane, engineering it, and opening the place.
 - A new running cost: a line in `costs` in `yearAhead()`, and the same money in `pay()` (`sim/year.js`). If it has a why, add a line to `NOTES` (`screens/bank.js`).
 - **Taking money for anything else** goes through `spend(game, what, amount)` (`sim/spent.js`), so the Money screen can say where it went. Never `game.cash -=`.
 - **The small airline grant** (`grant()`, `sim/manage.js`): 40% of the first $3M a year in tickets, 55% by 2005 because fares fall and fees don't. It fades from $6M
@@ -271,6 +275,12 @@ money go? Planes and Money, one tap from the airline screen, answer them. Keep i
   - A new engine for a plane you own is a next step as well, and an item in the shop says what it would do **for you** (`useOf()`), what fitting it costs and what you'd have left.
   - The bank lends toward new parts (`creditForParts()`), because they add to what the plane sells for (`p.fitted`). `without(game, planes)` is the airline with planes traded in.
   - Advice never uses the last dollar: `spare(cost)` is what has to be left to fly on. Without it, one crack while the new plane was still at the factory ended the airline.
+- **The next step keeps its word** (playtest, 29 Dec 2026):
+  - What it says to save for is kept in `game.aim`, and `stay()` holds on to it until it's bought, unless something is far better. `nextStep()` itself changes
+    nothing: the airline screen calls `keepAim()`. A new kind of step needs a line in `aimOf()` and `planned()`.
+  - `howFar()` only mentions the bank when the bank would really put money in, and never for an invention, which it doesn't lend for.
+  - A plane the airline would be better off without gets "Sell Mk 3A" (`burden()`), from `sellGain()`, the number on the plane's own Sell button. Selling
+    costs nothing, so it comes before anything to save for. Never the last plane, one in the hangar, or in a slump the airline can sit out.
 - **Sketches** (`sim/sketch.js`): `sketch(game, r)` is a rough plane for one place from the engines, wings and tips you own, sized to what pays best there, with its whole cost and what
   it would earn. Every "needs a new plane, near $12M" comes from it, and "Start from a sketch" on a place's screen puts it on the drawing board. It's plain
   on purpose, so the player's own design beats it. It assumes the real plane comes out badly, so it surely gets there. It remembers the planes it found by place, size and

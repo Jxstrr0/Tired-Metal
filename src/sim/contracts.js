@@ -307,6 +307,31 @@ export function standing(game, o, fc = forecast(game)) {
             : 'No plane there can do it';
   return { ok, able, why, have, got };
 }
+// Seats and trips a day are asked of all your planes there together, so one plane that can get there may not be enough. Which ones you'd have to
+// send, on top of any that are there: { send (planes, the most useful first), ok (would that do it?), got (what they'd bring together),
+// first (what the first one brings by itself) }. Null for a job that one plane does or doesn't do.
+export function crewFor(game, o) {
+  if (!SHARED.includes(o.key)) return null;
+  const r = place(o.place),
+    busy = (p) => (game.deals || []).some((x) => x !== o && x.place === p.route), // better left where it is
+    at = (send, planes = game.planes) => {
+      const g = { ...game, planes: planes.map((p) => (send.includes(p) ? { ...p, route: r.id, standby: false } : p)) };
+      return standing(g, o, forecast(g, g.year, [r]));
+    },
+    alone = (p) => at([p], [p]).got;
+  const free = game.planes
+      .filter((p) => p.route !== r.id && suits(o, p.d).ok)
+      .map((p) => ({ p, got: alone(p), busy: busy(p) }))
+      .sort((a, b) => a.busy - b.busy || b.got - a.got),
+    send = [];
+  let state = at(send);
+  for (const { p } of free) {
+    if (state.ok) break;
+    send.push(p);
+    state = at(send);
+  }
+  return { send, ok: state.ok, got: state.got, first: free[0]?.got ?? 0 };
+}
 // After a flight: who pays and who's angry. Each flight brings its share of the pay, or of the fine. What counts against you is
 // how the year ends, so there's time to put a bad spring right. One bad year is forgiven; a second ends it.
 export function settleDeals(game, fc, part = 1, yearEnds = true) {
