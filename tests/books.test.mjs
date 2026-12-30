@@ -29,7 +29,7 @@ test('the planes add up to the routes, and every cost to what is left', () => {
   assert.ok(books[3].income > 0, 'a standby should be credited for stepping in');
   // the same sum as the money that really comes in, before any storm
   const over = sim.overheads(game, sim.forecast(game));
-  near(sim.expected(game), sim.routeProfit(game) - over.office - over.parked - over.types - sim.interest(game) + 0.8 - 1 + sim.grant(sim.forecast(game), 1, game.year), 'the year ahead');
+  near(sim.expected(game), sim.routeProfit(game) - over.office - over.parked - over.types - sim.interest(game) + 0.8 - 1 + sim.grant(sim.forecast(game), 1, game.year) + sim.licences(game), 'the year ahead');
   near(sim.yearAhead(game).help, sim.grant(sim.forecast(game), 1, game.year), 'the grant, for the Money screen');
 });
 test('moving a plane says what the whole airline gains, even when it was covering for another', () => {
@@ -64,12 +64,31 @@ test('the grant carries a small airline, fades as it grows, and is gone for a bi
   assert.ok(sells(2) > 0.7 && sells(3) > sells(2));
   assert.equal(sells(6), sells(3), 'a second plane keeps all of it');
   assert.ok(sells(10) < sells(3) && sells(10) > 0);
-  assert.equal(sells(15), 0);
+  assert.equal(sells(18), 0);
   assert.ok(sells(3, 2005) > sells(3, 1990) + 0.4, 'more as tickets get cheaper');
-  assert.equal(sells(3, 2005), sells(3, 2080));
+  assert.ok(sells(9, 2005) > sells(9, 1995) * 1.5, 'and what counts as small grows with the years');
   assert.equal(sells(90), 0);
   for (const y of [1980, 2005]) for (let v = 0; v < 18; v += 0.5) assert.ok(v + 0.5 + sells(v + 0.5, y) > v + sells(v, y) + 0.4, 'selling more tickets should always leave you with more');
   near(sim.grant([{ income: 1 }], sim.FLIGHT, 1980) * 2, sells(2), 'half a year brings half of it');
+});
+test('other airlines pay for your inventions while they are new', () => {
+  const t = sim.tech('fan3'),
+    game = { ...sim.newGame(), year: t.year, tech: [] };
+  const before = sim.expected(game);
+  assert.equal(sim.licences(game), 0, 'nothing for what you do not own');
+  game.tech.push(t.id);
+  near(sim.expected(game) - before, sim.licenceFor(t, t.year), 'the number on the Shop is what the airline gets');
+  near(sim.yearAhead(game).fees, sim.licences(game), 'and it is on the Money screen');
+  assert.ok(sim.licenceFor(t, t.year + 1) < sim.licenceFor(t, t.year), 'less each year');
+  assert.equal(sim.licenceFor(t, sim.licenceEnds(t)), 0);
+  assert.equal(sim.licenceFor(t, t.year - 1), 0);
+  // It has to make R&D worth doing, and never a machine for making money: over its whole life it brings in less than a small airline paid
+  for (const t of sim.TECH) {
+    let all = 0;
+    for (let y = t.year; y <= sim.licenceEnds(t); y++) all += sim.licenceFor(t, y);
+    const paid = t.cost / 2;
+    assert.ok(all < paid && all > paid * 0.7, `${t.id}: ${all} for ${paid}`);
+  }
 });
 test('crashing test planes can never leave you with no way to start', () => {
   const game = sim.newGame();

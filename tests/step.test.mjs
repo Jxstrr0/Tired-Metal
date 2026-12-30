@@ -131,7 +131,7 @@ test('a plane that only loses money: it says to sell it, and what that brings is
   const g = stuck(1);
   g.planes[0].route = 'isle';
   g.open.push('isle');
-  g.planes.push({ ...structuredClone(g.planes[0]), id: g.nextId++, built: 1930, route: 'point' });
+  g.planes.push({ ...structuredClone(g.planes[0]), id: g.nextId++, built: 1900, route: 'point' });
   g.planes[1].d.fuel = 1300; // it can't go anywhere better
   const [, bad] = g.planes,
     before = sim.expected(g),
@@ -152,17 +152,18 @@ test('it only says the bank would lend the rest when the bank would', () => {
     if (!loan && /Save/.test(words)) assert.match(words, /bank would lend the rest/);
   }
 });
-test('what to save for stays the same while you save', () => {
+test('what to save for stays the same while you save, unless something is far better', () => {
   const g = Object.assign(stuck(0.3), { loan: 1, open: ['isle'] });
   g.planes[0].route = 'isle';
   let last = null,
     saved = 0;
   for (let i = 0; i < 12; i++) {
-    const step = sim.nextStep(g);
+    const was = sim.planned(g, { earns: sim.expected(g) }),
+      step = sim.nextStep(g);
     sim.keepAim(g, step);
     if (!/Save/.test(step.words)) break;
     const what = JSON.stringify([step.aim.r, step.aim.d?.seats, step.aim.mk, step.aim.p]);
-    if (last) assert.equal(what, last, step.words);
+    if (last && !(step.value > was.value * 1.5 + 2)) assert.equal(what, last, step.words);
     last = what;
     saved++;
     sim.fly(g);

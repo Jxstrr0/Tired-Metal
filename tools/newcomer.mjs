@@ -2,22 +2,24 @@
 // The airlines in balance.mjs know what every plane would earn. This one goes by what the screens say.
 //   node tools/newcomer.mjs            48 airlines, in the middle      node tools/newcomer.mjs 5   one of them, flight by flight
 // UNTIL=2026 plays to the end instead of stopping after 1994.
+// STYLE=lab plays the way Kelbo does: inventions first, a change of plan every few years, and one to three planes from about 2000 on.
 import * as sim from '../src/sim/index.js';
 import { bestPlane, reseed } from './balance.mjs';
 
 const UNTIL = +process.env.UNTIL || 1995;
+const LAB = process.env.STYLE === 'lab';
 const ROUGH = { frame: [0.7, 1.4], thrift: 0.1, tries: 25 }; // a few goes with the sliders, not hundreds
 const sorted = (list) => [...list].sort((a, b) => a - b);
 const middle = (list) => sorted(list)[list.length >> 1];
 
-export function newcomer(seed, log = false, until = UNTIL) {
+export function newcomer(seed, log = false, until = UNTIL, lab = LAB) {
   let dice = seed * 7919 + 13;
   const rand = () => (dice = (dice * 16807) % 2147483647) / 2147483647,
     maybe = (chance) => rand() < chance,
     pick = (list) => list[Math.floor(rand() * list.length)];
   reseed(seed + 1);
   const game = { ...sim.newGame(), seed: seed + 1, era: seed + 1 },
-    out = { game, at: {}, flights: 0, quiet: 0, longest: 0, red: 0, short: 0, bust: 0, worth: {}, planes: {} };
+    out = { game, at: {}, flights: 0, quiet: 0, longest: 0, red: 0, short: 0, bust: 0, worth: {}, planes: {}, net: {}, tech: 0 };
   let news = [], // what was new before this flight
     dry = 0; // flights since anything was
   const first = (what) => (out.at[what] ??= sim.when(game));
@@ -25,6 +27,31 @@ export function newcomer(seed, log = false, until = UNTIL) {
     news.push(what);
     first(what);
   };
+
+  // What someone who plays for the inventions is up to these few years: 'lab' (all of it into the Shop), 'grow' (planes too) or 'save'
+  let mood = 'grow',
+    turn = 0,
+    few = 4;
+  function change() {
+    if (game.year < turn) return;
+    turn = game.year + 3 + Math.floor(rand() * 5);
+    mood = pick(['lab', 'lab', 'grow', 'save']);
+    few = game.year < 1998 ? 2 + Math.floor(rand() * 4) : 1 + Math.floor(rand() * 3); // the most planes they want to look after
+  }
+  function invent() {
+    const list = sim.TECH.filter((t) => sim.techState(game, t) === 'ready').map((t) => ({ t, cost: sim.techCost(t, game.year, game) }));
+    for (const { t, cost } of list.sort((a, b) => b.cost - a.cost))
+      if (game.cash > cost + 1 && maybe(mood === 'lab' ? 0.8 : 0.25) && sim.buyTech(game, t.id)) {
+        out.tech += cost;
+        did('shop');
+      }
+  }
+  // More planes than they care to look after: the one that earns least goes, though not at once
+  function thin() {
+    if (game.planes.length <= few || !maybe(0.3)) return;
+    const [b] = sim.planeBooks(game).sort((a, b) => a.profit - b.profit);
+    sim.sell(game, b.p);
+  }
 
   // Break `n` test planes finding out what this design can do
   const wreck = (d, n) => {
@@ -136,7 +163,8 @@ export function newcomer(seed, log = false, until = UNTIL) {
       sim.overdraft(game);
     }
     upkeep();
-    for (const t of sim.newInShop(game))
+    if (lab) change(), invent(), thin();
+    else for (const t of sim.newInShop(game))
       if (maybe(0.25) && game.cash > sim.techCost(t, game.year, game) * 3 && sim.buyTech(game, t.id)) did('shop');
     // Jobs they already do, or nearly. And a plane that loses money goes once they've noticed
     for (const o of [...game.offers])
@@ -144,7 +172,7 @@ export function newcomer(seed, log = false, until = UNTIL) {
     for (const b of sim.planeBooks(game)) if (game.planes.length > 1 && b.profit < -0.05 && !b.p.out && maybe(0.3)) sim.sell(game, b.p);
     sim.assign(game);
     if (game.loan > 0.05 && (sim.strain(game) > 0.9 || maybe(0.3))) sim.repay(game, game.cash - 1); // most of the time only once the airline screen says so
-    if (maybe(0.8)) grow();
+    if (lab ? (game.planes.length < few || maybe(0.4)) && maybe({ grow: 0.8, save: 0.15, lab: 0.1 }[mood]) : maybe(0.8)) grow();
 
     const at = sim.when(game),
       { net, ev, quits } = sim.fly(game);
@@ -156,6 +184,7 @@ export function newcomer(seed, log = false, until = UNTIL) {
       if (net < 0) out.red++;
       out.worth[game.year] = sim.worth(game);
       out.planes[game.year] = game.planes.length;
+      out.net[game.year] = net;
     }
     if (log) {
       const fleet = game.planes.map((p) => `${p.d.seats}@${p.route || 'parked'}`).join(' '),
