@@ -43,7 +43,7 @@ test('what it says it costs is what it takes off the tickets', () => {
     income = sim.planeBooks(game).filter((b) => b.p.d.engine === 't80').reduce((a, b) => a + b.income, 0);
   assert.equal(x.behind.length, 2);
   assert.equal(x.fits, 2);
-  assert.ok(income > 0 && Math.abs(x.loses - income * 0.04) < 1e-9);
+  assert.ok(income > 0 && Math.abs(x.loses - income * 0.03) < 1e-9);
 });
 
 test('nobody hears about engines they never had anything to do with', () => {

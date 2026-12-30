@@ -15,6 +15,7 @@ import { stats } from './design.js';
 import { engineTrouble } from './engine-out.js';
 import { ageing, JOINTS, rebuildJoint, wearYear, wornMost } from './fatigue.js';
 import { reachGoals } from './goals.js';
+import { licences } from './licences.js';
 import { forecast, grant, overheads, routeOf, wearPace } from './manage.js';
 import { learnService } from './project.js';
 import { rivalsYear } from './rivals.js';
@@ -106,6 +107,7 @@ function pay(game, routes, ev, quits) {
   const lines = [
     { what: 'Routes', amount: routes.reduce((a, t) => a + t.profit, 0) },
     { what: 'Contracts', amount: deals.reduce((a, x) => a + x.money, 0) },
+    { what: 'Licences', amount: licences(game) * FLIGHT },
     { what: 'Small airline grant', amount: grant(routes, FLIGHT, game.year) },
     { what: 'Office', amount: -costs.office },
     { what: 'Parked planes', amount: -costs.parked },

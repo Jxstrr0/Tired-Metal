@@ -11,7 +11,7 @@ import { goBack, stopAt } from './trail.js';
 import { app } from '../state.js';
 import { $, onTap, sheet, show } from '../ui/sheet.js';
 import { priceTag } from '../ui/stripes.js';
-import { money, plural } from '../util.js';
+import { money, plural, tiny } from '../util.js';
 
 let branch = 'engines';
 
@@ -35,7 +35,7 @@ export const hangarForSale = (game) =>
 
 // What an item says under its name, for each state it can be in
 const LINES = {
-  owned: (t) => `✓ Yours. ${t.what}`,
+  owned: (t) => `✓ Yours. ${t.what}${tiny(sim.licenceFor(t, app.game.year)) ? '' : ` Others pay you ${money(sim.licenceFor(t, app.game.year))} a year to use it.`}`,
   ready: (t) => t.what,
   needs: (t) =>
     `Needs ${t.needs.filter((id) => !sim.has(app.game, id)).map((id) => sim.tech(id).name)} first. ${t.what}`,
@@ -110,7 +110,7 @@ function showItem(t, at) {
     short = cost > game.cash;
   show(
     'item',
-    `<h1>${t.name}</h1><p>${t.what}</p><p><b>The catch:</b> ${t.catch}</p>${short ? '' : `<p>${useWords(t, cost)}</p>`}<button class="go wide" id="buy" ${short ? 'disabled' : ''}>${short ? `It costs ${money(cost)}` : `Buy it, ${money(cost)}`}</button><button class="wide" id="a">Not now${later < cost ? `. About ${money(later)} in five years` : ''}</button>`,
+    `<h1>${t.name}</h1><p>${t.what}</p><p><b>The catch:</b> ${t.catch}</p>${feeWords(t)}${short ? '' : `<p>${useWords(t, cost)}</p>`}<button class="go wide" id="buy" ${short ? 'disabled' : ''}>${short ? `It costs ${money(cost)}` : `Buy it, ${money(cost)}`}</button><button class="wide" id="a">Not now${later < cost ? `. About ${money(later)} in five years` : ''}</button>`,
   );
   onTap('#buy', () =>
     payFor(
@@ -128,6 +128,12 @@ function showItem(t, at) {
     showTech();
     sheet.scrollTop = at;
   });
+}
+
+// What other airlines would pay you to use it, for as long as it's new
+function feeWords(t) {
+  const fee = sim.licenceFor(t, app.game.year);
+  return tiny(fee) ? '' : `<p><b>Licences:</b> other airlines would pay you ${money(fee)} a year to use it, a bit less each year until ${sim.licenceEnds(t)}.</p>`;
 }
 
 // What it would do for the planes you have, and what you'd have left. An engine you can't pay to fit earns nothing.
@@ -236,7 +242,7 @@ function currentWords({ old, next, behind, loses, fits, rivals }) {
     who = rivals.map((s) => `${sim.rivalOf(s).name} at ${sim.place(s.place).name}`);
   const intro = `<b>${and(next.map((id) => sim.ENGINES[id].name))}.</b> The other airlines fly ${it} now${who.length ? `, like ${and(who.slice(0, 2))}` : ''}.`;
   if (!behind.length) return `<p>${intro} So do you, so you're up to date.</p>`;
-  const cost = `From ${game.year + 1} ${one ? 'its' : 'their'} seats sell for 4% less, then 8%, and in time 20%.${loses >= 0.05 ? ` That's about ${money(loses)} in the first year.` : ''}`;
+  const cost = `From ${game.year + 1} ${one ? 'its' : 'their'} seats sell for 3% less, then 6%, and in time 15%.${loses >= 0.05 ? ` That's about ${money(loses)} in the first year.` : ''}`;
   const catchUp = !fits
     ? `${one ? "It can't" : "They can't"} take ${many ? 'either' : 'one'}, so catching up means a new plane.`
     : `An overhaul can put the new one in${fits < behind.length ? ` ${fits} of them` : ''}${next.some((id) => sim.choices(game, 'engine').includes(id)) ? '' : ', once you own it'}.`;

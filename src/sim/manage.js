@@ -150,8 +150,8 @@ export const PARKED = 0.1; // a year of keeping an idle plane ready to go
 // place, more things to go wrong. So a dozen good planes can beat forty dull ones.
 const OFFICE = 0.02,
   PER_PLANE = 0.0039,
-  BIG_FLEET = 12, // from here on each plane is half as much trouble again
-  MORE = 0.5;
+  BIG_FLEET = 12, // from here on each plane is nearly twice the trouble
+  MORE = 0.8;
 const trouble = (n) => n + MORE * Math.max(0, n - BIG_FLEET);
 const flying = (routes) => routes.reduce((a, t) => a + t.planes.length, 0);
 const sales = (routes) => routes.reduce((a, t) => a + t.income, 0);
@@ -159,16 +159,18 @@ const sales = (routes) => routes.reduce((a, t) => a + t.income, 0);
 export const perPlane = (game) => PER_PLANE * (game.tech?.includes('roster') ? 0.5 : 1);
 export const officeShare = (routes, each = PER_PLANE) => OFFICE + each * trouble(flying(routes));
 export const office = (routes, part = 1, each = PER_PLANE) => 0.1 * part + officeShare(routes, each) * sales(routes);
-// Help from the government, so small airlines can keep flying to far places: 40% of the first $3M a year in tickets. From 1990 on
-// the share climbs to 55%, because tickets get cheaper and fees don't. It fades as the airline grows past $6M and is gone at
-// $15M: a second plane doesn't cost you any of it, and it does nothing for a big airline.
-const HELP = { share: 0.4, climbs: [1990, 2005], most: 0.55, full: 3, fades: 6, gone: 15 };
+// Help from the government, so small airlines can keep flying to far places: half of the first $3M a year in tickets. From 1990 on
+// the share climbs to three quarters, because tickets get cheaper and fees don't. It fades as the airline grows past $6M and is gone at
+// $18M: a second plane doesn't cost you any of it, and it does nothing for a big airline. From 1995 on all of those amounts
+// grow by 5% of that a year, so a small airline still counts as small when planes and crowds have grown.
+const HELP = { share: 0.5, climbs: [1990, 2005], most: 0.75, full: 3, fades: 6, gone: 18, grows: 0.05, from: 1995 };
 export function grant(routes, part, year) {
-  const sold = sales(routes) / part,
+  const scale = 1 + HELP.grows * Math.max(0, year - HELP.from),
+    sold = sales(routes) / part / scale,
     [from, to] = HELP.climbs,
     share = HELP.share + (HELP.most - HELP.share) * Math.min(1, Math.max(0, (year - from) / (to - from))),
     fade = (HELP.gone - sold) / (HELP.gone - HELP.fades);
-  return share * Math.min(sold, HELP.full) * Math.min(1, Math.max(0, fade)) * part;
+  return share * Math.min(sold, HELP.full) * Math.min(1, Math.max(0, fade)) * part * scale;
 }
 // What one more plane adds to the office bill. A plane that earns less than this isn't worth the trouble.
 export const bother = (routes, each = PER_PLANE) => each * (trouble(flying(routes) + 1) - trouble(flying(routes))) * sales(routes);

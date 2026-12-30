@@ -93,7 +93,7 @@ export function showBank() {
 }
 
 // A year as things stand: what comes in, and a stripe for each thing it goes on. The ones that come from planes open the list of them.
-function whereItGoes({ tickets, jobs, help, costs, left }) {
+function whereItGoes({ tickets, jobs, fees, help, costs, left }) {
   const list = costs.filter((c) => !tiny(c.amount)),
     total = list.reduce((a, c) => a + c.amount, 0),
     top = list[0]?.amount;
@@ -104,8 +104,9 @@ function whereItGoes({ tickets, jobs, help, costs, left }) {
       note = NOTES[id]?.(app.game);
     return `<${tag} class="sink" ${planes ? `data-cost="${id}"` : ''}>${stripe({ name, v: amount / top, i, of: list.length, words: money(amount), more: planes ? icon('go', 16) : '' })}${note ? `<small>${note}</small>` : ''}</${tag}>`;
   };
-  return `<p>As things stand, a year brings ${money(tickets)} in tickets${tiny(jobs) ? '' : ` and ${money(jobs)} from contracts`}${tiny(help) ? '' : `, plus a grant of ${money(help)}`}, and costs ${money(total)}. That ${left < 0 ? `loses <b class="bad">${money(-left)}</b>` : `leaves <b>${money(left)}</b>`}.</p>
+  return `<p>As things stand, a year brings ${money(tickets)} in tickets${tiny(jobs) ? '' : ` and ${money(jobs)} from contracts`}${tiny(fees) ? '' : `, ${money(fees)} in licences`}${tiny(help) ? '' : `, plus a grant of ${money(help)}`}, and costs ${money(total)}. That ${left < 0 ? `loses <b class="bad">${money(-left)}</b>` : `leaves <b>${money(left)}</b>`}.</p>
     ${tiny(help) ? '' : '<p>The grant helps small airlines keep flying to far places. It shrinks as you sell more tickets, and big airlines get none.</p>'}
+    ${tiny(fees) ? '' : `<p>Licences are what other airlines pay to use your inventions. Each one pays for ${sim.NEW_FOR} years from when it came out, a bit less every year.</p>`}
     <h2 class="sub">Where it goes</h2><div class="sinks">${list.map(row).join('')}</div>`;
 }
 // Why the ones that don't come from a plane are as big as they are

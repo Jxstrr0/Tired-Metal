@@ -3,6 +3,7 @@
 import { creditForParts, spare } from './bank.js';
 import { expected, planeBooks } from './books.js';
 import { fashion } from './economy.js';
+import { licenceFor } from './licences.js';
 import { overhaulBill } from './overhaul.js';
 import { SLOTS } from './parts.js';
 import { tenYears, yearsToSave } from './sketch.js';
@@ -40,7 +41,8 @@ export function useOf(game, t) {
     return SLOTS[slot]?.[to] ? game.planes.map((p) => upgrade(game, p, slot, to, before)) : [];
   });
   const best = all.filter((u) => u?.gain + u?.saves > 0.05).sort((a, b) => b.gain + b.saves - a.gain - a.saves)[0] ?? null;
-  return { best, gain: expected({ ...game, tech: [...game.tech, t.id] }) - before };
+  const fee = licenceFor(t, game.year); // what others would pay for it isn't what it does for your planes
+  return { best, fee, gain: expected({ ...game, tech: [...game.tech, t.id] }) - before - fee };
 }
 
 // True when no plane you own could have it

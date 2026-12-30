@@ -45,6 +45,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `sim/change.js`, `screens/why.js` | why a route makes more or less than last year: the sums, and the words | airline management |
 | `sim/names.js` | what planes are called | airline management |
 | `sim/cheapest.js` | the cheapest plane you could still build. No planes and less than that, bank credit included, is going broke: `broke()` in `sim/bank.js` (Kelbo, 26 December 2026). A new way to pay with no planes goes through `payFor()` (`screens/end.js`), which asks first when it would end the airline | airline management |
+| `sim/licences.js` | what other airlines pay to use your inventions | airline management |
 | `sim/bank.js`, `sim/contracts.js` | the loan; jobs people pay for, each one a design brief | airline management |
 | `sim/overhaul.js`, `screens/overhaul.js` | one visit to the hangar for a plane you own: new metal, new parts, or both | airline management |
 | `sim/shelf.js`, `screens/factory.js` | every design you've built; the factory, one design's page, and the switch between the two sides | plane engineering |
@@ -150,7 +151,7 @@ Kelbo (27 Dec 2026): "like stellaris where it's just the size of your company at
 - **Folding tips** count as 0.8 of the span at the gate (`gate` in `TIPS`, `FOLD` in `view/plane/wing.js`: keep them the same). `plane.fold(1)` stands them up, and starting the engines brings them down.
 - **Money:** kerosene climbs from 2036. Landing fees and fares stop drifting in 2026 (`CROWDED`). What each plane adds to the office is `perPlane(game)`, never `PER_PLANE`.
   An airline that buys nothing after 2010 should end well behind one that keeps up: check with `stop` against `wise` in `tools/balance.mjs`, 16 airlines each.
-  In the middle by 2050: $870M for `wise`, $830M for `both`, $470M for `stop`. After 2050 prices level off, and play goes on to 2100.
+  In the middle by 2050 (0.22, 6 airlines each): $2.1B for `wise`, $1.6B for `both`, $1.1B for `stop`, $670M for `casual`. After 2050 prices level off, and play goes on to 2100.
 - `TURNS` (`sim/eras.js`) are the years with news about the era itself.
 
 ## New, current, out of date
@@ -258,8 +259,15 @@ money go? Planes and Money, one tap from the airline screen, answer them. Keep i
 - The Build button and the page it opens both add up `firstBill()` (`screens/build.js`): the plane, engineering it, and opening the place.
 - A new running cost: a line in `costs` in `yearAhead()`, and the same money in `pay()` (`sim/year.js`). If it has a why, add a line to `NOTES` (`screens/bank.js`).
 - **Taking money for anything else** goes through `spend(game, what, amount)` (`sim/spent.js`), so the Money screen can say where it went. Never `game.cash -=`.
-- **The small airline grant** (`grant()`, `sim/manage.js`): 40% of the first $3M a year in tickets, 55% by 2005 because fares fall and fees don't. It fades from $6M
-  and is gone at $15M, so a second plane never costs you any of it. It's what makes the first years quick
+- **Any style has to work, without following the advice** (Kelbo, 30 Dec 2026: "I want to be able to succeed playing how I want, which is kinda fluidly changing but
+  generally R&D heavy with fewer planes later into the run", "I also don't want the game to feel on rails and have to be played a certain way", "a bit easier still in general").
+  Until 0.22 only skilled airlines lasted: fares slid, fees and fuel climbed, and 42 of 48 simulated careless airlines were broke by 2050. Now 9 are, and 3 of 48 in Kelbo's
+  style. `STYLE=lab UNTIL=2050 node tools/newcomer.mjs` plays that style, and `tests/easier.test.mjs` holds it. Judge a money change by those two first, then by `tools/balance.mjs`.
+- **Licences** (`sim/licences.js`): other airlines pay 5% of an invention's first price a year for each one you own, less each year until it's 15 years old. That's what makes R&D
+  with one or two planes a living. It's `fees` in `yearAhead()`. Over its life an invention brings in less than a small airline paid for it, so it never becomes a money machine.
+- **To make it easier, help small airlines and not everybody.** Fares or fuel changed enough to save a careless airline made skilled ones five times as rich. The grant and licences don't.
+- **The small airline grant** (`grant()`, `sim/manage.js`): half of the first $3M a year in tickets, three quarters by 2005 because fares fall and fees don't. It fades from $6M
+  and is gone at $18M, and those amounts grow 5% a year from 1995. So a second plane never costs you any of it. It's what makes the first years quick
   and lets a struggling airline climb back, without making good airlines richer later. To speed up the start, change that and not fares or starting cash.
 - **A small airline pays half for inventions and drawings** (Kelbo, 28 Dec 2026: old planes to modernize, new tech and new designs, all needed at once). `smallShare(game)`
   (`sim/manage.js`) is half up to 6 planes and the full price from 12. Always pass the game: `techCost(t, year, game)`, `newSheet(price, game)`.
@@ -295,7 +303,7 @@ money go? Planes and Money, one tap from the airline screen, answer them. Keep i
   design screen offers it when it saves $2M and an eighth of the price. It never touches the body, the wings or a part the player picked. `tests/trim.test.mjs` holds the price down.
 - `creditFor(game, d)` (`sim/bank.js`) is what the bank lends toward one more plane. Up to six planes and no loan, it counts the new plane too. In simulations that keeps
   small airlines from going broke. What keeps the biggest ones from running away is the
-  office: from the 13th plane on, each costs it half as much again (`MORE`, `sim/manage.js`). Raising `PER_PLANE` instead sinks middle-sized ones.
+  office: from the 13th plane on, each costs it 80% more (`MORE`, `sim/manage.js`). Raising `PER_PLANE` instead sinks middle-sized ones.
 - **Every plane has a name of its own** (Kelbo, 27 Dec 2026: "still some confusion over what plane is on what route"). `designName()` is "Mk 3", a design.
   `planeName(p)` is "Mk 3B", one plane, and its letter (`p.tail`) never changes. The map, each route, and the year's bars all say which planes fly where.
 - **A change always comes with its reason** (same day: "why some randomly make money then lose money the next years"). `game.flew` keeps the last two years, place by
@@ -304,7 +312,7 @@ money go? Planes and Money, one tap from the airline screen, answer them. Keep i
 - The report always lists the biggest changes in dollars. Planes get the credit by how much of each year they flew (`here`, `built` and `away` in `facts()`), and
   a new plane still at the factory (`p.making`, `beingBuilt(p)`) isn't "in the hangar". In fall, `ahead()` is what spring brought and a forecast of the rest.
 - Measured (`tools/newcomer.mjs`): planes in the hangar cause most bad years, then fuel, then old engines. So nothing drops all at once without news: fuel wobbles
-  4% a year at most on top of its real history, old engines lose 4% of their fares a year, and planes on one route share its people evenly (`forecast()`).
+  4% a year at most on top of its real history, old engines lose 3% of their fares a year, and planes on one route share its people evenly (`forecast()`).
 - One plane on a list is `planeRow(b)` (`screens/fleet.js`), and `mkNames(planes)` (`sim/names.js`) names several. Always say where a plane flies beside its name.
 
 ## Files, loading and first times
