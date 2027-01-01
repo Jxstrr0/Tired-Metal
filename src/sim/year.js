@@ -17,6 +17,7 @@ import { ageing, JOINTS, rebuildJoint, wearYear, wornMost } from './fatigue.js';
 import { reachGoals } from './goals.js';
 import { licences } from './licences.js';
 import { forecast, grant, overheads, routeOf, wearPace } from './manage.js';
+import { flyingIn } from './places.js';
 import { learnService } from './project.js';
 import { rivalsYear } from './rivals.js';
 import { newOrders, salesYear } from './sales.js';
@@ -71,9 +72,9 @@ function weather(game) {
   const ev = [];
   for (const p of game.planes) {
     p.worst = 0;
-    if (p.route == null || awayFor(p) >= 1) continue; // in the shop the whole time
-    const r = routeOf(p),
-      s = stats(p.d),
+    const r = routeOf(p);
+    if (!r || awayFor(p) >= 1 || !flyingIn(r, isFall(game))) continue; // parked, in the shop the whole time, or its strip has melted
+    const s = stats(p.d),
       hit = storm(s, r, 0.8 + roll(game) ** 2 * 0.32); // squared, so the worse of two flights is as bad as one year used to be
     p.worst = hit;
     const broke = wearYear(p, r, hit / storm(s, r), ageing(game, p.d), wearPace(game, p), FLIGHT);

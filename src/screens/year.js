@@ -40,6 +40,7 @@ export function startFlight(run = null) {
   app.flight.cash = app.game.cash;
   app.flight.run = sim.expected(app.game, sim.FLIGHT); // what the cash counter climbs by
   app.flight.seasons = SEASONS[sim.flightName(app.game)];
+  app.flight.fall = sim.isFall(app.game);
   fleet.forEach((f) => (f.tr = null));
   paintHud();
   if (run) runStrip(run);
@@ -152,7 +153,7 @@ const alsoBroke = (e) =>
     .map((x) => ` ${sim.planeName(x.p)} at ${x.r.name} was broken too, for ${money(x.bill)}.`)
     .join('');
 // All that a flight keeps from the one before: the money you had, for the counter at the top, and what time of year it is
-const counter = () => ({ cash: app.flight.cash, run: app.flight.run, seasons: app.flight.seasons });
+const counter = () => ({ cash: app.flight.cash, run: app.flight.run, seasons: app.flight.seasons, fall: app.flight.fall });
 
 // An engine quit, and the other one couldn't hold it up.
 function startQuit(e) {

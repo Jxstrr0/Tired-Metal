@@ -9,6 +9,7 @@ import { payFor } from './end.js';
 import { planeRow } from './fleet.js';
 import { breaksWords, showPlane } from './plane.js';
 import { rivalButton, showRival } from './rival.js';
+import { busyHalf, quietHalf, yearThere } from './season.js';
 import { story } from './why.js';
 import { goBack, stopAt } from './trail.js';
 import { app } from '../state.js';
@@ -36,6 +37,7 @@ export function showPlace(id) {
   show(
     'place',
     `<h1>${r.name}</h1><p>${r.what}, ${whole(r.dist)} km away. ${people}</p>
+    ${yearThere(r) && `<p>${yearThere(r)}</p>`}
     <p class="asks">${sim
       .asks(r)
       .filter((a) => !a.text.endsWith('km away'))
@@ -89,17 +91,22 @@ export function sendTo(p, id) {
   goToMap(); // the little planes move to their new places
 }
 
-// The three paces, each with what it would earn here and how long the metal would last
+// The paces, each with what it would earn here and how long the metal would last
 function paces(id, here) {
   const game = app.game,
     now = game.pace[id] || 'steady';
-  const buttons = Object.entries(sim.PACES).map(([key, pace]) => {
+  // what flying it like that would earn, and how long the metal would last
+  const words = (key) => {
     sim.setPace(game, id, key);
     const lines = sim.forecast(game, game.year, [sim.place(id)]),
       profit = lines[0].profit + sim.jobsAt(game, id, lines), // flying more can be what a contract needs
       years = Math.min(...here.map((p) => sim.yearsLeft(game, p)));
-    return `<button data-pace="${key}" class="${key === now ? 'on' : ''}" aria-pressed="${key === now}">${pace.name}<small>${signed(profit)}<br>${lasts(years)}</small></button>`;
-  });
+    return [signed(profit), lasts(years)];
+  };
+  const r = sim.place(id),
+    on = (key) => `data-pace="${key}" class="${key === now ? 'on' : ''}" aria-pressed="${key === now}"`,
+    buttons = Object.entries(sim.PACES).map(([key, { name }]) => `<button ${on(key)}>${name}<small>${words(key).join('<br>')}</small></button>`);
+  if (r.swing) buttons.push(`<button ${on('ease')}>${sim.EASE.name}<small>Steady in ${busyHalf(r)}, easy in ${quietHalf(r)}<br>${words('ease').join(', ')}</small></button>`);
   sim.setPace(game, id, now);
   return `<div class="pace">${buttons.join('')}</div>`;
 }

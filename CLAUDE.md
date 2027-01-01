@@ -61,6 +61,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `sim/finding.js`, `sim/repairs.js` | who knows about which crack; drill, patch, rebuild | metal fatigue |
 | `screens/inspect.js`, `screens/cracks.js` | looking a plane over by hand; what to do about a crack | metal fatigue |
 | `sim/year.js`, `sim/calendar.js` | flies half a year, in named steps; which flight comes next | shared: add a step, keep it short |
+| `screens/season.js` | busy and quiet halves of the year, in words | routes and airfields |
 | `sim/matters.js`, `screens/run.js` | Skip ahead: what's worth stopping for, and the strip and screen you see while seasons go by | airline management; any subject can add a reason |
 | `sim/career.js`, `screens/end.js` | what every year and design did, and the look back at the end | the build thread |
 | `sim/airline.js` | the saved airline, buying, the dice | shared: add a field with a default |
@@ -136,8 +137,22 @@ Kelbo (1 Jan 2027): the balance is fine but "the pacing just feels weird". Skip 
 - **A new thing the player might act on needs a reason there**, or a run flies past it. Anything in `desk()` is already looked at (`needs`). News nobody
   can act on goes in `passing()`: it's told when the run stops, and never stops it.
 - Before adding one, count: `SKIP=on STYLE=lab UNTIL=2050 node tools/newcomer.mjs` prints how many seasons a run lasts and why it stops. A small airline gets
-  about 3, or about 2 when it puts everything into inventions (half its stops are one that's ready), and one with 4 to 8 planes about 2. With 40 planes it stops nearly every season, mostly for cracks. Under 2 for a small airline is too few.
+  about 3, or about 2 when it puts everything into inventions (half its stops are one that's ready), and one with 4 to 8 planes about 2. With 40
+  planes it stops nearly every season, mostly for cracks. Under 1.75 for a small airline is too few.
+- A finished invention stops a run by itself only when it's an engine, or when nothing else is being worked on.
 - Looking for a reason never changes anything: no `roll()`, and cracks are read with `wouldHear()`, which leaves the complaint for the airline screen.
+
+## The seasons
+
+Kelbo (1 Jan 2027) said yes to spring and fall that ask for different things. It's kept light: nothing has to be done twice a year.
+
+- **The spring flight is winter and spring, the fall one summer and fall.** `swing` on a place (`sim/places.js`) is how much busier its busy half is: above 0 in
+  summer, below 0 in winter. Read it through `crowdIn()`, `fareIn()`, `busyIn()` and `flyingIn()`, with `isFall(game)`.
+- `forecast(game)` is the mean of both halves, and `forecast(game, year, places, FLIGHT)` is the next flight, in its own half. For the other half, pass
+  `{ ...game, spring: {} }` (fall) or `spring: null`.
+- **Dearer tickets in the busy half** (a quarter of the swing) make up for the people a full plane leaves behind. At half the swing, skilled airlines were a third richer by 2005.
+- **Icebound** has all its open time in the spring flight, and all its wear. In the fall flight its planes stand by for the others (`cover`), so that's when to work on them.
+- **Ease off when it's quiet** (`EASE`, pace `'ease'`) is a set-once pace: steady in the busy half, easy in the quiet one. Words about the seasons are in `screens/season.js`.
 
 ## The ending: who's the biggest
 

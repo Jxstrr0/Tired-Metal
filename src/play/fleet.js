@@ -96,7 +96,8 @@ function dot(r) {
 export function placeFleet(dt, going) {
   const parked = {}; // how many are standing at each place
   for (const f of fleet) {
-    const r = sim.routeOf(f.p),
+    const home = going && !f.p.rival && f.p.route && !sim.flyingIn(sim.routeOf(f.p), app.flight.fall), // its strip has melted
+      r = home ? null : sim.routeOf(f.p),
       o = f.P.root;
     if (going && r) {
       const a = sim.HOME.map,

@@ -1,13 +1,14 @@
 // Running the airline: which plane goes where, how hard it's flown, the standby, the hangars
 // and what a year should earn. Rules only, no drawing, so the simulated airlines can play it.
 import { planeYear, resale } from './economy.js';
+import { isFall } from './calendar.js';
 import { demand, market } from './eras.js';
 import { ageing, hasKnownCrack, metalUsed, saleShare, yearsToCrack } from './fatigue.js';
 import { stats } from './design.js';
 import { fit } from './fit.js';
 import { rivalAt, service, taken } from './rivals.js';
 import { storeOf } from './parts.js';
-import { openPlaces, place, PLACES, trips, turnout } from './places.js';
+import { busyIn, crowdIn, fareIn, flyingIn, openPlaces, place, PLACES, trips, turnout } from './places.js';
 import { FIXING, GROUND, spend } from './spent.js';
 
 // ---- how hard you fly a place ----
@@ -19,12 +20,21 @@ export const PACES = {
   steady: { name: 'Steady', flights: 1, wear: 1, people: 1, crew: 1 },
   flat: { name: 'Flat out', flights: 1.25, wear: 1.8, people: 1.03, crew: 1.35 },
 };
-export const paceAt = (game, id) => PACES[game.pace?.[id]] || PACES.steady;
+// Easing off is steady in the busy half of the year and easy in the quiet one, so this is what it comes to over a year. (Flat out and easy
+// was tried: it wore the metal more than steady does, and mostly earned less.)
+const mean = (a, b) => (a + b) / 2;
+export const EASE = { name: "Ease off when it's quiet", ...Object.fromEntries(['flights', 'wear', 'people', 'crew'].map((k) => [k, mean(PACES.easy[k], PACES.steady[k])])) };
+// How hard you fly a place: over the whole year, or in one half of it when you say which
+export function paceAt(game, id, fall) {
+  const key = game.pace?.[id];
+  if (key !== 'ease') return PACES[key] || PACES.steady;
+  return fall == null ? EASE : PACES[busyIn(place(id), fall) > 0 ? 'steady' : 'easy'];
+}
 export function setPace(game, id, key) {
   game.pace = { ...game.pace, [id]: key };
   if (key === 'steady') delete game.pace[id];
 }
-export const wearPace = (game, p) => (p.route == null ? 0 : paceAt(game, p.route).wear);
+export const wearPace = (game, p) => (p.route == null ? 0 : paceAt(game, p.route, isFall(game)).wear * flyingIn(place(p.route), isFall(game)));
 // Years until this plane is due to crack at a place, from how worn it is today
 export const yearsLeft = (game, p, r = place(p.route)) =>
   yearsToCrack(p, r, ageing(game, p.d), paceAt(game, r.id).wear);
@@ -96,27 +106,37 @@ export function typeCosts(game) {
 // Planes in the shop miss part of the year, and a parked plane that can fly the same trip steps
 // in for them. Each time it does is a line in `cover`: { p, for, share (of the year), won (money), and the income, fuel and fees it comes from }.
 // `part` is how much of a year to work out: 1, or FLIGHT for just the next flight. Money, people carried in all and missed
-// people are for that long. Everything else is a day's worth, so it stays the same.
+// people are for that long. Everything else is a day's worth. The next flight is in one half of the year, with that half's crowds.
+// Planes whose strip has melted stand by until winter.
 export function forecast(game, year = game.year, places = PLACES, part = 1) {
-  const away = (p) => Math.min(1, (p.out || 0) / part);
-  const spare = game.planes.filter((p) => p.route == null).map((p) => ({ p, time: 1 - away(p) }));
+  const now = isFall(game),
+    halves = part < 1 ? [now] : [false, true];
+  const away = (p) => Math.min(1, (p.out || 0) / part),
+    idle = (p) => p.route == null || (part < 1 && !flyingIn(place(p.route), now));
+  const spare = game.planes.filter(idle).map((p) => ({ p, time: 1 - away(p) }));
   const m = market(game, year);
   return places.map((r) => {
-    const pace = paceAt(game, r.id),
-      flying = game.planes.filter((p) => p.route === r.id && fit(p.d, r).ok),
-      specs = flying.map((p) => stats(p.d)),
-      daily = trips(r, specs, pace.flights),
-      rival = taken(game, r, rivalAt(game, r.id), service(specs, daily), m.usual), // the share another airline takes
-      often = daily.reduce((a, n) => a + n, 0),
-      // an empty place is judged by the crowd it would draw with plenty of flights
-      want = demand(r, year, game) * pace.people * (often ? turnout(r, often) : 1) * (1 - rival);
-    const t = { r, want, rival, carried: 0, room: 0, income: 0, profit: 0, missed: 0, planes: [], cover: [] };
-    // everyone on the route gets a fair share of the people, so no plane looks bad just for being last in line
-    const full = Math.min(1, want / Math.max(1e-6, flying.reduce((a, p, i) => a + daily[i] * p.d.seats, 0)));
-    for (const [i, p] of flying.entries()) {
-      const y = planeYear({ ...p, out: away(p) }, r, year, daily[i] * p.d.seats * full, daily[i], m);
-      y.crew *= pace.crew;
-      y.care *= pace.crew;
+    const planes = game.planes.filter((p) => p.route === r.id && fit(p.d, r).ok),
+      specs = planes.map((p) => stats(p.d)),
+      same = !r.swing && !r.season; // then one half says it all
+    const sides = (same ? halves.slice(0, 1) : halves).map((fall) => half(game, r, year, planes, specs, m, fall)),
+      over = (f) => sides.reduce((a, s) => a + f(s), 0) / sides.length;
+    // what a plane does there with the seats of plane number i
+    const flown = (p, i) => {
+      const years = sides.map(({ daily, left, pace, pays, open }) => {
+        const y = planeYear(p, r, year, left[i], daily[i], m);
+        for (const k of ['income', 'fuel', 'fees', 'people']) y[k] *= open;
+        y.income *= pays;
+        y.crew *= pace.crew;
+        y.care *= pace.crew;
+        return y;
+      });
+      return Object.fromEntries(Object.keys(years[0]).map((k) => [k, years.reduce((a, y) => a + y[k], 0) / years.length]));
+    };
+    const t = { r, want: over((s) => s.want), rival: over((s) => s.rival), carried: 0, room: 0, income: 0, profit: 0, missed: 0, planes: [], cover: [] },
+      open = over((s) => s.open);
+    for (const [i, p] of planes.entries()) {
+      const y = flown({ ...p, out: away(p) }, i);
       y.cost = y.fuel + y.fees + y.crew + y.care;
       y.profit = y.income - y.cost;
       for (const k of ADD_UP) y[k] *= part;
@@ -129,7 +149,7 @@ export function forecast(game, year = game.year, places = PLACES, part = 1) {
       for (const s of spare) {
         const share = Math.min(gap, s.time);
         if (share < 0.02 || !fit(s.p.d, r).ok) continue;
-        const c = planeYear({ ...s.p, out: 0 }, r, year, y.carried, daily[i], m),
+        const c = flown({ ...s.p, out: 0 }, i),
           time = share * part,
           won = (c.income - c.fuel - c.fees) * time;
         if (won <= 0) continue;
@@ -139,10 +159,23 @@ export function forecast(game, year = game.year, places = PLACES, part = 1) {
         t.profit += won;
         t.cover.push({ p: s.p, for: p, share, won, income: c.income * time, fuel: c.fuel * time, fees: c.fees * time });
       }
-      t.missed += Math.max(0, gap) * y.carried * part;
+      t.missed += Math.max(0, gap) * y.carried * part * open;
     }
     return t;
   });
+}
+// One place in one half of the year: how many people want to go, how often each plane flies, and how many of the people it gets
+function half(game, r, year, planes, specs, m, fall) {
+  const pace = paceAt(game, r.id, fall),
+    daily = trips(r, specs, pace.flights),
+    rival = taken(game, r, rivalAt(game, r.id), service(specs, daily), m.usual), // the share another airline takes
+    often = daily.reduce((a, n) => a + n, 0);
+  // an empty place is judged by the crowd it would draw with plenty of flights
+  const want = demand(r, year, game) * crowdIn(r, fall) * pace.people * (often ? turnout(r, often) : 1) * (1 - rival),
+    seats = planes.map((p, i) => daily[i] * p.d.seats);
+  // everyone on the route gets a fair share of the people, so no plane looks bad just for being last in line
+  const full = Math.min(1, want / Math.max(1e-6, seats.reduce((a, n) => a + n, 0)));
+  return { pace, daily, rival, want, left: seats.map((n) => n * full), pays: fareIn(r, fall), open: flyingIn(r, fall) };
 }
 const ADD_UP = ['income', 'cost', 'fuel', 'fees', 'crew', 'care', 'profit', 'people']; // what a plane does over a whole year
 export const PARKED = 0.1; // a year of keeping an idle plane ready to go

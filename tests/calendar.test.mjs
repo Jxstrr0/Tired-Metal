@@ -26,9 +26,13 @@ test('a year is two flights, and its report adds them up', () => {
   assert.ok(Math.abs(half / fall.net - 0.5) < 0.15, 'each flight brings about half');
 });
 
-test('the next flight is half of what the forecast says for a year', () => {
-  const game = airline({ loan: 3 });
-  near(sim.expected(game, sim.FLIGHT) * 2, sim.expected(game));
+const fall = { spring: {} }; // all it takes for the next flight to be the second one
+test('the next two flights are what the forecast says for a year', () => {
+  for (const spring of [null, {}]) {
+    const game = { ...airline({ loan: 3 }), spring },
+      after = { ...game, spring: spring ? null : {} };
+    near(sim.expected(game, sim.FLIGHT) + sim.expected(after, sim.FLIGHT), sim.expected(game));
+  }
 });
 
 test('three months in the shop cost the same money as they did in a whole year', () => {
@@ -38,7 +42,7 @@ test('three months in the shop cost the same money as they did in a whole year',
   const year = sim.forecast(game)[0].profit;
   const spring = sim.forecast(game, 1980, undefined, sim.FLIGHT)[0].profit;
   p.out = 0;
-  near(spring + sim.forecast(game, 1980, undefined, sim.FLIGHT)[0].profit, year);
+  near(spring + sim.forecast({ ...game, ...fall }, 1980, undefined, sim.FLIGHT)[0].profit, year);
 });
 
 test('a long job in the shop runs on into the next flight', () => {

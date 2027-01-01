@@ -59,9 +59,10 @@ const STOPS = [
       fits = (o) => showroom(game).some((p) => answers(o, p.d).ok);
     return [...sold, ...orderLines({ ...game, orders: game.orders.filter(fits) })];
   },
-  // inventions that got finished on this flight (works.js)
+  // Inventions that got finished on this flight (works.js). An engine is something to do right away, and so is an empty workshop. Anything else can
+  // wait for a better reason while there's still work going on.
   function made(game, report) {
-    return (report?.made || []).map((id) => ({ key: 'made' + id, title: `${tech(id).name}: it's ready`, words: tech(id).gives ? 'New planes can have it from now on.' : tech(id).what }));
+    return (report?.made || []).map((id) => ({ key: 'made' + id, title: `${tech(id).name}: it's ready`, words: tech(id).gives ? 'New planes can have it from now on.' : tech(id).what, small: active(game).length > 0 && !tech(id).gives?.some((g) => g.startsWith('engine:')) }));
   },
   // ... and ones that have to wait for money
   function stalled(game) {

@@ -35,7 +35,7 @@ export function facts(game, routes, part) {
       trust: (game.name ?? 1) * part,
       fare: m.fare * part,
       style: sum(t.planes, ([p]) => fashion(p.d, game.year)) * k,
-      pace: paceAt(game, t.r.id).flights * part,
+      pace: paceAt(game, t.r.id, part < 1 ? isFall(game) : null).flights * part,
       planes: Object.fromEntries(t.planes.map(([p, y]) => [p.id, { name: planeName(p), made: y.profit, here: part, away: Math.min(part, p.out || 0), built: Math.min(part, p.making || 0, p.out || 0) }])),
     };
   };
