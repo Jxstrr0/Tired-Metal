@@ -37,6 +37,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `sim/parts.js` | every engine, wing, tip, skin and cockpit, and its numbers | tech tree and eras |
 | `sim/tech.js` | the tech tree, `limits()`, `choices()`, refits | tech tree and eras |
 | `sim/works.js` | inventions as projects: starting one, paying for it in parts, holding it, finishing it | tech tree and eras |
+| `sim/moments.js` | what comes along in each year for everybody, to see whether the big moments are spread out | tech tree and eras |
 | `sim/current.js` | which engines are new, current or out of date, and what the rivals fly | tech tree and eras |
 | `sim/eras.js` | the span of years, fuel, crowds, fares, loans, news: `market(game, year)` | tech tree and eras |
 | `sim/economy.js` | one plane's year on one route, resale, worth | tech tree and eras |
@@ -210,6 +211,18 @@ Kelbo (1 Jan 2027) said the balance was fine but "the pacing just feels weird", 
 - `fly()` returns `made`, the ones finished on that flight. `game.made` keeps them until the player has seen the card (`showMade()`). That one isn't for sale: it's already yours.
 - Advice counts ones in the works: `stillCosts()` is what's left to pay and `yearsToGet()` how long it takes, whether you've started or not.
 - Small airlines pay 42% of the full price, not half, to make up for the wait. In simulations R&D airlines then end about where they did, and the skilled ones 10 to 15% richer.
+
+## The big moments are spread out
+
+Kelbo (1 Jan 2027) picked this as another fix for the pacing. Before, 18 years of 70 brought nothing new, most of them after 2002, and 1991 brought four things.
+
+- **See what comes when before adding or moving anything with a year**: `moments(year)` (`sim/moments.js`, with a line to print them all). `tests/moments.test.mjs` holds it
+  to three in one year, and never two empty years in a row before 2047.
+- Engines stay where they are: `until` and `next` tie them together. Other inventions and places can move. The tests check that what something `needs` comes first.
+- **Moving one later needs `was`**, its old year, next to `opens` or `year`. An airline saved before the move has `game.early`, the last year it flew by the old dates, and
+  keeps whatever was out by then. Ask `opensIn(game, r)` and `outIn(game, t)`, never `r.opens` or `t.year`, when it's about what an airline may do.
+- **Places carry the money.** With Far Shore in 2010 and Copper Mesa in 2004, skilled airlines hardly grew in the 2000s. The other way round they do, a bit slower than before, and end up the same.
+- Rivals like to announce a new route in a year with no other news (`DARES`, `sim/rivals.js`). How many there can be is unchanged, and Hotfoot starts in 1996.
 
 ## Adding things without getting in each other's way
 

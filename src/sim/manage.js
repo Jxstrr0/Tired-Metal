@@ -8,7 +8,7 @@ import { stats } from './design.js';
 import { fit } from './fit.js';
 import { rivalAt, service, taken } from './rivals.js';
 import { storeOf } from './parts.js';
-import { busyIn, crowdIn, fareIn, flyingIn, openPlaces, place, PLACES, trips, turnout } from './places.js';
+import { busyIn, crowdIn, fareIn, flyingIn, opensIn, openPlaces, place, PLACES, trips, turnout } from './places.js';
 import { FIXING, GROUND, spend } from './spent.js';
 
 // ---- how hard you fly a place ----
@@ -281,7 +281,7 @@ export const assign = (game, all) =>
 
 // ---- opening places ----
 // The first plane you send somewhere pays to set the place up. After that it stays open.
-export const canOpen = (game, r) => r.opens <= game.year;
+export const canOpen = (game, r) => opensIn(game, r) <= game.year;
 export function openPlace(game, r) {
   if (!canOpen(game, r) || game.open.includes(r.id)) return;
   spend(game, GROUND, r.setup);

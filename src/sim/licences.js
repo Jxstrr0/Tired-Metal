@@ -7,6 +7,6 @@ const SHARE = 0.05; // of its price when it was new, in its first year. A small 
 export const NEW_FOR = 15; // years until everybody has their own, a bit less each year
 
 // What one invention brings in a year, whether it's yours yet or not
-export const licenceFor = (t, year) => (year < t.year ? 0 : SHARE * t.cost * Math.max(0, 1 - (year - t.year) / NEW_FOR));
+export const licenceFor = (t, year) => (year < (t.was ?? t.year) ? 0 : SHARE * t.cost * Math.max(0, 1 - (year - t.year) / NEW_FOR));
 export const licenceEnds = (t) => t.year + NEW_FOR;
 export const licences = (game) => TECH.reduce((a, t) => a + (game.tech?.includes(t.id) ? licenceFor(t, game.year) : 0), 0);

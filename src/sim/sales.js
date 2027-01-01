@@ -12,7 +12,7 @@ import { stats } from './design.js';
 import { demand } from './eras.js';
 import { ageing, IDS, lasts, metal, rebuildJoint, wearYear } from './fatigue.js';
 import { fit } from './fit.js';
-import { place, PLACES } from './places.js';
+import { opensIn, place, PLACES } from './places.js';
 import { guess } from './project.js';
 import { AFTER_SALE, spend } from './spent.js';
 import { arrive, mostRivals, paintOf, RIVALS, rivalAt, weighted } from './rivals.js';
@@ -33,7 +33,7 @@ export function makeOrder(game) {
   const open = game.rivals || [],
     picks = [];
   for (const r of PLACES) {
-    if (r.opens > game.year || open.some((s) => s.place === r.id && (s.sold || s.from > game.year))) continue;
+    if (opensIn(game, r) > game.year || open.some((s) => s.place === r.id && (s.sold || s.from > game.year))) continue;
     const there = rivalAt(game, r.id);
     for (const who in RIVALS) {
       if (RIVALS[who].from > game.year || (game.cross?.[who] || 0) > game.year) continue;

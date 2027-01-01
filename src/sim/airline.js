@@ -12,6 +12,7 @@
 //   nextId            the next plane's id. Ids are never reused.
 //   mk                how many designs you've built. Planes of one design share a mk.
 //   tech              ids of the tech you own
+//   early             the last year that went by an older calendar, so nothing that was already out goes away again (moments.js)
 //   works, made       inventions being worked on, and finished ones nobody has looked at yet (works.js)
 //   weak              weak spots you've found, by design: { mk: { joint: year } }
 //   seen              cards already shown, by id
@@ -57,6 +58,7 @@ export const newGame = () => ({
   name: 1,
   mk: 0,
   tech: [],
+  early: 0,
   works: [],
   made: [],
   weak: {},
@@ -112,6 +114,7 @@ export function completeGame(old) {
   if (!goodFlew(game.flew)) game.flew = [];
   if (!goodFines(game.fines)) game.fines = {};
   if (!goodAim(game.aim)) game.aim = null;
+  if (!Number.isFinite(old.early)) game.early = old.log?.length ? game.year : 0;
   game.works = goodWorks(game);
   game.made = goodMade(game);
   if (!game.mk && !game.log.length) game.cash = Math.max(game.cash, START_CASH); // from when test planes cost money before you had a real one

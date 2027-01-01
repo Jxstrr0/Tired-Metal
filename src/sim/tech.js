@@ -3,6 +3,7 @@
 //
 //   gives   the parts it unlocks, as 'slot:id' (see parts.js)      seats   the biggest plane the hall can build
 //   needs   what you must own first                                risk    how unproven it is when new, 0 to 1
+//   was     its year in an older version of the game, if that was earlier: an airline that could have it then still can (game.early)
 //   cost    $ millions in its first year. It gets cheaper as everyone else learns how.
 import { stats } from './design.js';
 import { addParts, age } from './economy.js';
@@ -237,7 +238,7 @@ export const TECH = [
     id: 'morph',
     branch: 'wings',
     name: 'Living wing',
-    year: 2041,
+    year: 2040,
     cost: 24,
     needs: ['flaps', 'wire'],
     gives: ['flaps:2'],
@@ -283,7 +284,8 @@ export const TECH = [
     id: 'print',
     branch: 'skin',
     name: 'Printed joints',
-    year: 2013,
+    year: 2014,
+    was: 2013,
     cost: 6,
     risk: 0.1,
     what: 'New joints printed to fit. Rebuilding one costs 40% less.',
@@ -305,7 +307,8 @@ export const TECH = [
     id: 'heal',
     branch: 'skin',
     name: 'Healing skin',
-    year: 2042,
+    year: 2043,
+    was: 2042,
     cost: 32,
     needs: ['thermo'],
     gives: ['skin:heal'],
@@ -352,7 +355,8 @@ export const TECH = [
     id: 'sensors',
     branch: 'deck',
     name: 'Crack sensors',
-    year: 2009,
+    year: 2012,
+    was: 2009,
     cost: 6,
     needs: ['glass'],
     gives: ['sensors:1'],
@@ -364,7 +368,7 @@ export const TECH = [
     id: 'solo',
     branch: 'deck',
     name: 'One-seat cockpit',
-    year: 2030,
+    year: 2028,
     cost: 16,
     needs: ['wire'],
     gives: ['deck:solo'],
@@ -376,7 +380,7 @@ export const TECH = [
     id: 'gust',
     branch: 'deck',
     name: 'Gust lasers',
-    year: 2036,
+    year: 2035,
     cost: 14,
     needs: ['radar', 'wire'],
     gives: ['radar:2'],
@@ -448,7 +452,8 @@ export const TECH = [
     id: 'patch',
     branch: 'hangar',
     name: 'Bonded patch',
-    year: 1995,
+    year: 1998,
+    was: 1995,
     cost: 2,
     what: 'A repair that holds as long as the metal around it. Works on carbon.',
     catch: 'Takes a clean hangar and more time.',
@@ -457,7 +462,8 @@ export const TECH = [
     id: 'scan',
     branch: 'hangar',
     name: 'Sound scanner',
-    year: 1999,
+    year: 2007,
+    was: 1999,
     cost: 3,
     needs: ['probe'],
     what: 'Hears damage inside carbon.',
@@ -467,7 +473,8 @@ export const TECH = [
     id: 'roster',
     branch: 'hangar',
     name: 'Self-running office',
-    year: 2016,
+    year: 2017,
+    was: 2016,
     cost: 14,
     what: 'Computers place the crews and rebook the late. Each plane you fly adds half as much to the office bill.',
     catch: 'It only pays once you have a dozen planes or so.',
@@ -476,7 +483,7 @@ export const TECH = [
     id: 'twin',
     branch: 'hangar',
     name: 'Computer twin',
-    year: 2025,
+    year: 2024,
     cost: 12,
     risk: 0.2,
     what: 'Every new plane flies in the computer first. It comes out closer to the drawing, and drawing it costs a third less.',
@@ -502,14 +509,14 @@ export const techState = (game, t) =>
     ? 'owned'
     : workOn(game, t.id)
       ? 'working'
-      : when(game) < startsAt(t)
+      : when(game) < startsAt(t, game)
         ? 'later'
         : (t.needs || []).some((n) => !has(game, n))
           ? 'needs'
           : 'ready';
 // What you could start on that you couldn't when you last opened the shop (game.seen.shop is when that was)
 export const newInShop = (game) =>
-  ON.filter((t) => startsAt(t) > (game.seen.shop ?? START_YEAR) && techState(game, t) === 'ready');
+  ON.filter((t) => startsAt(t, game) > (game.seen.shop ?? START_YEAR) && techState(game, t) === 'ready');
 // ---- what you may build ----
 const FREE = {
   engine: ['piston', 't80'],
