@@ -283,7 +283,8 @@ export function suits(o, d, s = stats(d)) {
   return { ok: also && v >= o.need - 1e-6, v, off: o.need - v };
 }
 // How a signed contract, or an offer you're thinking about, stands with the fleet as it is
-export function standing(game, o, fc = forecast(game)) {
+// If you ease off there, the easy half is the one that has to be good enough.
+export function standing(game, o, fc = forecast(game.pace?.[o.place] === 'ease' ? { ...game, pace: { ...game.pace, [o.place]: 'easy' } } : game)) {
   const t = fc.find((x) => x.r.id === o.place),
     there = t.planes.map(([p]) => p),
     K = KINDS[o.kind];
