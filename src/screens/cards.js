@@ -7,7 +7,7 @@ import { showCracks } from './cracks.js';
 import { showComplaint } from './inspect.js';
 import { showLonger } from './ranks.js';
 import { showTrouble } from './order.js';
-import { showNews } from './tech.js';
+import { showMade, showNews } from './tech.js';
 
 export const CARDS = [
   function longer(game) {
@@ -29,6 +29,11 @@ export const CARDS = [
     const x = sim.troubled(game);
     if (x) showTrouble(x);
     return !!x;
+  },
+  function made(game) {
+    const some = game.made.length > 0;
+    if (some) showMade(game);
+    return some;
   },
   function news(game) {
     return showNews(game);

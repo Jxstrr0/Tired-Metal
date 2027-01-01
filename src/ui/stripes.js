@@ -14,8 +14,8 @@ const mark = (at, look = 'limit') => `<i class="${look}" style="--l:${pc(at)}"><
 export const checkBar = ({ from, to, limit, was }) =>
   `<span class="gauge" style="--v:${pc(from)};--w:${pc(to)}">${was == null ? '' : mark(was, 'was')}${mark(limit)}</span>`;
 
-// How far along something is, on its own
-export const shareBar = (v) => `<span class="gauge" style="--v:${pc(v)};--w:${pc(v)}"></span>`;
+// How far along something is, on its own. The pale part is what's under way, as far as `soon`.
+export const shareBar = (v, soon = v) => `<span class="gauge" style="--v:${pc(v)};--w:${pc(soon)}"></span>`;
 
 // One of a list of bars from the edge of the screen, `v` as long as the longest, with its name and what it comes to. It's
 // number `i` of `of`: the stripes' own colours run down the list, amber to maroon. Or give it a `color` of its own.

@@ -18,7 +18,8 @@ import { place, PLACES } from './places.js';
 import { rivalOf } from './rivals.js';
 import { answers, showroom } from './sales.js';
 import { planned } from './step.js';
-import { newInShop, tech, techCost } from './tech.js';
+import { newInShop, tech } from './tech.js';
+import { active, cantWork, waits } from './works.js';
 
 // Each rule gets the airline and the flight that just landed (nothing when a run starts), and returns what it sees: { key, title, words }.
 // The same key means the same thing as before. `small` ones don't stop a run. They're in the order you'd want to hear them.
@@ -58,9 +59,14 @@ const STOPS = [
       fits = (o) => showroom(game).some((p) => answers(o, p.d).ok);
     return [...sold, ...orderLines({ ...game, orders: game.orders.filter(fits) })];
   },
-  // inventions that got finished on this flight (works.js)
+  // Inventions that got finished on this flight (works.js). An engine is something to do right away, and so is an empty workshop. Anything else can
+  // wait for a better reason while there's still work going on.
   function made(game, report) {
-    return (report?.made || []).map((id) => ({ key: 'made' + id, title: `${tech(id).name}: it's ready`, words: 'New planes can have it from now on.' }));
+    return (report?.made || []).map((id) => ({ key: 'made' + id, title: `${tech(id).name}: it's ready`, words: tech(id).gives ? 'New planes can have it from now on.' : tech(id).what, small: active(game).length > 0 && !tech(id).gives?.some((g) => g.startsWith('engine:')) }));
+  },
+  // ... and ones that have to wait for money
+  function stalled(game) {
+    return active(game).filter(waits).map((w) => ({ key: 'stalled' + w.id, title: `Work on ${tech(w.id).name} is waiting`, words: "There isn't enough money to go on with it. Nothing you've paid for is lost." }));
   },
   function news(game) {
     const { year } = game,
@@ -79,16 +85,17 @@ const STOPS = [
   function places(game) {
     return PLACES.filter((r) => r.opens === game.year).map((r) => ({ key: 'opens' + r.id, title: `You can fly to ${r.name} now`, words: `${r.what}.` }));
   },
-  // A new engine you could pay for. Other inventions wait until there are a few
+  // A new engine you could start work on, if nothing else is in the works: what's finished next stops it anyway. Other inventions wait
+  // until there are a few
   function shop(game) {
     return newInShop(game).map((t) => {
-      const ready = techCost(t, game.year, game) <= game.cash;
-      return { key: 'shop' + t.id, title: `New in the Shop: ${t.name}`, words: t.what, small: !engineFrom(t) || !ready, few: ready };
+      const ready = !active(game).length && !cantWork(game, t);
+      return { key: 'shop' + t.id, title: `New to work on: ${t.name}`, words: t.what, small: !engineFrom(t) || !ready, few: ready };
     });
   },
 ];
 const passing = (n) => n.kind === 'fuel' || n.kind === 'war'; // news you can only read about
-const FEW = 3; // new inventions you could pay for
+const FEW = 3; // new inventions you could start on
 const LITTLE = 0.04; // of what the airline makes in a year: a job that pays less than this isn't worth stopping for
 
 // A job on the list that planes you own could do, and a big job always

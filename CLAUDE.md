@@ -36,6 +36,7 @@ Kelbo's game (Longlight Interactive). Kelbo's own ideas are the quoted lines at 
 | `sim/engine-out.js` | engines that quit in service | plane engineering |
 | `sim/parts.js` | every engine, wing, tip, skin and cockpit, and its numbers | tech tree and eras |
 | `sim/tech.js` | the tech tree, `limits()`, `choices()`, refits | tech tree and eras |
+| `sim/works.js` | inventions as projects: starting one, paying for it in parts, holding it, finishing it | tech tree and eras |
 | `sim/current.js` | which engines are new, current or out of date, and what the rivals fly | tech tree and eras |
 | `sim/eras.js` | the span of years, fuel, crowds, fares, loans, news: `market(game, year)` | tech tree and eras |
 | `sim/economy.js` | one plane's year on one route, resale, worth | tech tree and eras |
@@ -136,7 +137,9 @@ Kelbo (1 Jan 2027): the balance is fine but "the pacing just feels weird". Skip 
 - **A new thing the player might act on needs a reason there**, or a run flies past it. Anything in `desk()` is already looked at (`needs`). News nobody
   can act on goes in `passing()`: it's told when the run stops, and never stops it.
 - Before adding one, count: `SKIP=on STYLE=lab UNTIL=2050 node tools/newcomer.mjs` prints how many seasons a run lasts and why it stops. A small airline gets
-  about 3, one with 4 to 8 planes about 2. With 40 planes it stops nearly every season, mostly for cracks. Under 2 for a small airline is too few.
+  about 3, or about 2 when it puts everything into inventions (half its stops are one that's ready), and one with 4 to 8 planes about 2. With 40
+  planes it stops nearly every season, mostly for cracks. Under 1.75 for a small airline is too few.
+- A finished invention stops a run by itself only when it's an engine, or when nothing else is being worked on.
 - Looking for a reason never changes anything: no `roll()`, and cracks are read with `wouldHear()`, which leaves the complaint for the airline screen.
 
 ## The seasons
@@ -192,6 +195,21 @@ Kelbo (27 Dec 2026) asked for a clear "this tech is now available" and "this tec
   are about 40 of them.
 - `rivalEngine()` is what a rival flies: Hotfoot buys an engine the year it's out, the others when it's current. It's for the words only: how well a rival does still
   comes from its speed, flights and trust. Never say on a screen that rivals fly something they don't.
+
+## Inventions are projects
+
+Kelbo (1 Jan 2027) said the balance was fine but "the pacing just feels weird", and picked this as one of four fixes: something is always on the way.
+
+- **Nothing in the Shop is yours the day you pay.** `startWork(game, id)` (`sim/works.js`) puts it in `game.works`. It takes 2, 3 or 4 flights by its price
+  (`flightsFor()`), paid in equal parts, one before each flight, at the price of the day you started. At most two at once (`AT_ONCE`). One on hold doesn't count.
+- **You can start before its year**, early enough to have it the day it comes out (`startsAt()`). So "new in the Shop" means you can start now. An invention's `year` is
+  still when the first one flies: licences, engines going out of date and the January card all go by that.
+- **Money running short never costs you anything.** Work only takes money that's there and leaves $1.5M. If it can't, it waits (`stalled()`) and goes on by itself. With no
+  planes it stops, because the last money is for a plane.
+- It isn't in `yearAhead()`: like a new plane, it's on top of the year. The Money screen says what it takes, and the cash on screen is after paying for the next flight.
+- `fly()` returns `made`, the ones finished on that flight. `game.made` keeps them until the player has seen the card (`showMade()`). That one isn't for sale: it's already yours.
+- Advice counts ones in the works: `stillCosts()` is what's left to pay and `yearsToGet()` how long it takes, whether you've started or not.
+- Small airlines pay 42% of the full price, not half, to make up for the wait. In simulations R&D airlines then end about where they did, and the skilled ones 10 to 15% richer.
 
 ## Adding things without getting in each other's way
 
@@ -296,7 +314,7 @@ money go? Planes and Money, one tap from the airline screen, answer them. Keep i
   and is gone at $18M, and those amounts grow 5% a year from 1995. So a second plane never costs you any of it. It's what makes the first years quick
   and lets a struggling airline climb back, without making good airlines richer later. To speed up the start, change that and not fares or starting cash.
 - **A small airline pays half for inventions and drawings** (Kelbo, 28 Dec 2026: old planes to modernize, new tech and new designs, all needed at once). `smallShare(game)`
-  (`sim/manage.js`) is half up to 6 planes and the full price from 12. Always pass the game: `techCost(t, year, game)`, `newSheet(price, game)`.
+  (`sim/manage.js`) is half up to 6 planes and the full price from 12 (for inventions a bit less than half, `smallPrice()`). Always pass the game: `techCost(t, year, game)`, `newSheet(price, game)`.
   New metal takes 40% of a plane's age off its upkeep (`newMetal()`), so an overhaul lowers the yearly bills too.
   Drawing small planes is cheap for the same reason (`engineering()`), and crashed test planes are free while you own no planes (`testCost()`).
 - When one plane is just out of reach, the Build screen offers to borrow the rest, if the bank would lend it.

@@ -112,7 +112,14 @@ test('with no planes nothing brings money in, so waiting never helps', () => {
   }
 });
 
-test('buying an invention first never makes a plane cheaper', () => {
+test('with no planes, work on an invention neither starts nor takes money', () => {
+  const game = grounded(GOOD, { year: 1990, cash: 3, works: [{ id: 'glass', price: 1, of: 2, paid: 1, done: 1 }] });
+  assert.equal(sim.startWork(game, 'probe'), false);
+  sim.payWorks(game);
+  assert.equal(game.cash, 3);
+});
+
+test('having an invention never makes a plane cheaper by more than it costs', () => {
   const small = sim.completeDesign({ seats: 11, span: 18.5, hp: 800, fuel: 500, frame: 0.9, engine: 'hybrid', tip: 'tank' });
   const airlines = [1980, 1984, 1985, 1990, 1996, 2005, 2015, 2025].map((year) => [grounded(GOOD, { year })]);
   airlines.push([grounded(small, { year: 2023, tech: ['hybrid'] }), small]); // owns the newest engine and not the cheap jet

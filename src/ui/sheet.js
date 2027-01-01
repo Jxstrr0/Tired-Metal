@@ -72,7 +72,7 @@ export const onTap = (sel, fn) =>
 // Which side of the business each screen is on. These are the ones you can stop at, so they get the switch at the top. A flight,
 // a report or a card that wants an answer isn't here: those have one way on.
 const AIR = ['air', 'map', 'place', 'plane', 'fleet', 'bank', 'upkeep', 'rival', 'deal', 'goals', 'ranks', 'haul', 'crack', 'versions', 'mended'],
-  FACTORY = ['factory', 'model', 'bench', 'pick', 'build', 'trade', 'tech', 'item', 'bought', 'refits', 'order', 'promise', 'sold'];
+  FACTORY = ['factory', 'model', 'bench', 'pick', 'build', 'trade', 'tech', 'item', 'refits', 'order', 'promise', 'sold'];
 export const SIDE = Object.fromEntries([...AIR.map((v) => [v, 'air']), ...FACTORY.map((v) => [v, 'factory'])]);
 
 // Where the switch goes: the main screen of each side. main.js fills this in, so this file doesn't need to know the screens.

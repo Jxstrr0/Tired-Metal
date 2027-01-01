@@ -8,7 +8,7 @@ import { canOpen } from './manage.js';
 import { isOpen, PLACES } from './places.js';
 import { engineering, joinFamily, newSheet, reach, whyNew } from './project.js';
 import { shelf } from './shelf.js';
-import { blocked, choices, limits, outgrown, techCost, techState, tree } from './tech.js';
+import { blocked, choices, limits, outgrown } from './tech.js';
 
 const DIALS = ['frame', 'seats', 'span', 'hp', 'fuel'];
 const helps = (part) => part.lift > 1 || part.weight < 1 || part.drag < 1; // the rest only add to the price
@@ -102,10 +102,5 @@ export function cheapestPlane(game, from = FIRST_DESIGN, enough = 0, most = Infi
   for (const f of flown) weigh(completeDesign(f.last), f);
   search();
   flown.forEach(search);
-  // in case an engine you could buy first is cheaper. The old ones have always won so far, and no other invention makes a plane cheaper.
-  for (const t of tree('engines').filter((t) => techState(game, t) === 'ready')) {
-    const cost = techCost(t, game.year, game);
-    if (cost < best) best = cost + cheapestPlane({ ...game, tech: [...(game.tech || []), t.id] }, from, enough - cost, best - cost);
-  }
   return best;
 }
