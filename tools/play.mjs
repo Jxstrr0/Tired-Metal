@@ -283,6 +283,7 @@ async function years(tag = '', until = Infinity) {
 // Skip ahead from a quiet start: several seasons go by, it says why it stopped, and Stop works too.
 async function skipAhead() {
   const { game } = simulate(STYLES.casual, 101, false, 2012);
+  game.planes.splice(3); // a big airline has something to see to nearly every season
   await openGame(() => (window.requestAnimationFrame = () => 1));
   await page.evaluate((game) => {
     Object.assign(TM.app.game, game);
