@@ -4,8 +4,9 @@ import { carried } from './career.js';
 import { KINDS } from './contracts.js';
 import { worth } from './economy.js';
 import { market } from './eras.js';
+import { canOpen } from './manage.js';
 import { engineOf } from './parts.js';
-import { PLACES } from './places.js';
+import { place, PLACES } from './places.js';
 import { placesFlown, rivalAt } from './rivals.js';
 
 const last = (game) => game.log.at(-1) || { net: 0, people: 0 };
@@ -55,7 +56,7 @@ export const GOALS = [
   { id: 'ten', ask: 'Fly to ten places', won: 'Ten places on the map', now: placesFlown, need: 10 },
   { id: 'crowds', ask: 'Carry ten million people in all', won: 'Ten million people carried', now: carried, need: 1e7, say: people },
   // For the second half of the game, once most of the ones above are done
-  { id: 'ocean', ask: 'Fly across the ocean', won: 'You crossed the ocean', when: (g) => g.year >= 2001, done: (g) => flying(g).some((p) => p.route === 'shore') },
+  { id: 'ocean', ask: 'Fly across the ocean', won: 'You crossed the ocean', when: (g) => canOpen(g, place('shore')), done: (g) => flying(g).some((p) => p.route === 'shore') },
   { id: 'bigjob', ask: 'See a big job through to the end', won: 'A big job, done to the last day', when: (g) => [...g.offers, ...g.deals].some(bigJob), done: (g, report) => !!report?.deals.some((x) => x.ok && bigJob(x.o) && x.o.until <= report.year) },
   { id: 'home5', ask: 'See rivals off at five places', won: 'Rivals have given up on five places', now: sentHome, need: 5, when: (g) => sentHome(g) >= 2 },
   { id: 'old30', ask: 'Keep a plane flying for 30 years', won: 'Thirty years on the same metal', now: oldest, need: 30, when: (g) => oldest(g) >= 20 },

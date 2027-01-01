@@ -8,7 +8,8 @@
 import { roll } from './airline.js';
 import { stats } from './design.js';
 import { market } from './eras.js';
-import { place, PLACES, trips } from './places.js';
+import { quietYear } from './moments.js';
+import { opensIn, place, PLACES, trips } from './places.js';
 
 // speed: against what people expect that year.  trust: how people feel about it, as yours is game.name.
 // taste: how much it likes a place.  wants: what it asks of a plane when it buys one of yours (sales.js).
@@ -33,7 +34,7 @@ export const RIVALS = {
   },
   sundog: {
     name: 'Hotfoot',
-    from: 1991,
+    from: 1996,
     what: 'New jets and people with somewhere to be. It pays for speed.',
     ...{ speed: 1.2, trust: 0.9, wear: 1.2, wants: 'kmh' },
     taste: (r) => (r.hurry || r.dist >= 900 ? 3 : 1),
@@ -130,14 +131,15 @@ export function rivalsYear(game, routes) {
   if (s) news.push({ type: 'coming', s });
   return news;
 }
-// They pick rich places, mostly ones where you've shown there's money
+// They pick rich places, mostly ones where you've shown there's money. A year with no other news is when they like to say so.
+const DARES = { quiet: 0.85, busy: 0.4 };
 function somebodyComes(game) {
   const next = game.year + 1,
     all = game.rivals || [];
-  if (all.some((s) => s.from > game.year) || all.length >= mostRivals(game) || roll(game) > 0.5) return null;
+  if (all.some((s) => s.from > game.year) || all.length >= mostRivals(game) || roll(game) > DARES[quietYear(game, next) ? 'quiet' : 'busy']) return null;
   const picks = [];
   for (const r of PLACES) {
-    if (r.opens > game.year || all.some((s) => s.place === r.id) || (game.quiet?.[r.id] || 0) > next) continue;
+    if (opensIn(game, r) > game.year || all.some((s) => s.place === r.id) || (game.quiet?.[r.id] || 0) > next) continue;
     const yours = game.planes.some((p) => p.route === r.id);
     for (const who in RIVALS)
       if (RIVALS[who].from <= next)

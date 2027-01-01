@@ -36,7 +36,7 @@ export const hangarForSale = (game) =>
 // What an item says under its name, for each state it can be in
 const LINES = {
   owned: (t) => `✓ Yours. ${t.what}${tiny(sim.licenceFor(t, app.game.year)) ? '' : ` Others pay you ${money(sim.licenceFor(t, app.game.year))} a year to use it.`}`,
-  ready: (t) => `${t.year > app.game.year ? `<b>Comes out in ${t.year}.</b> Start early and be one of the first. ` : ''}${t.what}`,
+  ready: (t) => `${sim.outIn(app.game, t) > app.game.year ? `<b>Comes out in ${t.year}.</b> Start early and be one of the first. ` : ''}${t.what}`,
   working: (t) => `${workWords(t)}${workBar(sim.workOn(app.game, t.id))}`,
   needs: (t) =>
     `Needs ${t.needs.filter((id) => !sim.has(app.game, id)).map((id) => sim.tech(id).name)} first. ${t.what}`,

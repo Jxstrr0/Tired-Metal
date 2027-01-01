@@ -14,7 +14,9 @@ const KEEP = 1.5; // $M that work always leaves you with
 const near = 1e-9;
 
 export const flightsFor = (t) => (t.cost < 5 ? 2 : t.cost < 15 ? 3 : 4);
-export const startsAt = (t) => t.year - flightsFor(t) * FLIGHT; // the first day it can be started: 1990.5 is fall 1990
+// The year one comes out for this airline. One from before the years were moved (places.js has the same) keeps what was already out.
+export const outIn = (game, t) => (t.was <= (game?.early || 0) ? t.was : t.year);
+export const startsAt = (t, game = null) => outIn(game, t) - flightsFor(t) * FLIGHT; // the first day it can be started: 1990.5 is fall 1990
 export const workOn = (game, id) => (game.works || []).find((w) => w.id === id);
 export const shareOf = (w) => w.price / w.of; // what each flight's work costs
 export const leftToPay = (w) => shareOf(w) * (w.of - w.paid);

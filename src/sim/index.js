@@ -23,6 +23,7 @@ export * from './lessons.js';
 export * from './licences.js';
 export * from './trim.js';
 export * from './manage.js';
+export * from './moments.js';
 export * from './names.js';
 export * from './overhaul.js';
 export * from './parts.js';

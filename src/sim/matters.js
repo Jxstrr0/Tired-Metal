@@ -14,7 +14,7 @@ import { complaintOf, jointOf } from './fatigue.js';
 import { wouldHear } from './finding.js';
 import { isSmall } from './manage.js';
 import { mkNames, planeName } from './names.js';
-import { place, PLACES } from './places.js';
+import { opensIn, place, PLACES } from './places.js';
 import { rivalOf } from './rivals.js';
 import { answers, showroom } from './sales.js';
 import { planned } from './step.js';
@@ -83,7 +83,7 @@ const STOPS = [
     return plan?.wait <= 0 && plan.value > 0 ? [{ key: 'afford', title: 'You have the money', words: "What you've been saving for is within reach." }] : [];
   },
   function places(game) {
-    return PLACES.filter((r) => r.opens === game.year).map((r) => ({ key: 'opens' + r.id, title: `You can fly to ${r.name} now`, words: `${r.what}.` }));
+    return PLACES.filter((r) => opensIn(game, r) === game.year).map((r) => ({ key: 'opens' + r.id, title: `You can fly to ${r.name} now`, words: `${r.what}.` }));
   },
   // A new engine you could start work on, if nothing else is in the works: what's finished next stops it anyway. Other inventions wait
   // until there are a few

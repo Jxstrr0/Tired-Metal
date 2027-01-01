@@ -22,7 +22,8 @@
 //            The rich places down south grow slowly, so they never crowd out the small ones up north. Before changing one,
 //            run tools/balance.mjs: no place should make more than about a third of the money.
 // opens = the first year you can go there, setup = what it costs to start ($ millions), map = its spot on the map.
-// was = an earlier first year from an older version of the game, so an airline that had already paid to start there keeps flying.
+// was = an earlier first year from an older version of the game, so an airline that could already go there still can (game.early).
+// The years are spread out on purpose, with the inventions: see sim/moments.js before changing one.
 export const PLACES = [
   {
     id: 'gravel',
@@ -178,7 +179,8 @@ export const PLACES = [
     what: 'Commuters, all day long',
     people: ['town'],
     map: [-9.5, 18],
-    opens: 1991,
+    opens: 1993,
+    was: 1991,
     setup: 0.8,
     dist: 180,
     strip: 850,
@@ -194,7 +196,8 @@ export const PLACES = [
     what: 'Bankers in a hurry',
     people: ['office'],
     map: [23.5, 27],
-    opens: 1993,
+    opens: 1994,
+    was: 1993,
     setup: 3,
     dist: 1300,
     strip: 1900,
@@ -212,7 +215,8 @@ export const PLACES = [
     what: 'Beach holidays',
     people: ['lodge'],
     map: [7, 41],
-    opens: 1995,
+    opens: 1997,
+    was: 1995,
     setup: 5,
     dist: 2600,
     strip: 2300,
@@ -230,7 +234,8 @@ export const PLACES = [
     what: 'High, hot desert',
     people: ['mine', 'lodge'],
     map: [-12, 35],
-    opens: 1998,
+    opens: 2010,
+    was: 1998,
     setup: 4,
     dist: 1900,
     strip: 2100,
@@ -249,7 +254,8 @@ export const PLACES = [
     what: 'Across the ocean',
     people: ['town', 'office'],
     map: [40, 6],
-    opens: 2001,
+    opens: 2004,
+    was: 2001,
     setup: 9,
     dist: 5600,
     strip: 3000,
@@ -266,6 +272,8 @@ export const HOME = { id: 'home', name: 'Home', map: [-1.5, 10] };
 export const place = (id) => PLACES.find((p) => p.id === id);
 // The places this airline may fly to: their year has come, and the setup is paid (game.open holds the ids of those that cost something).
 export const isOpen = (game, r) => ((r.setup && r.was) || r.opens) <= game.year && (!r.setup || (game.open || []).includes(r.id));
+// Its first year for this airline. One from before the years were moved keeps whatever was already there.
+export const opensIn = (game, r) => (r.was <= (game.early || 0) ? r.was : r.opens);
 export const openPlaces = (game) => PLACES.filter((r) => isOpen(game, r));
 
 // ---- the ground and the air there ----
