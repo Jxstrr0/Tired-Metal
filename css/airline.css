@@ -379,6 +379,28 @@ p + .wear .gauge {
   font-size: 13px;
   white-space: nowrap;
 }
+.bar.four {
+  grid-template-columns: 0.85fr 0.85fr 1.05fr 2.9fr;
+}
+/* The strip under the map while quiet seasons go by */
+.running {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.running p {
+  flex: 1;
+  margin: 0;
+  font-weight: 600;
+  font-size: 18px;
+}
+.running small {
+  display: block;
+  font-weight: 500;
+}
+.running button {
+  min-width: 112px;
+}
 .bar.short {
   grid-template-columns: 1fr 3.4fr;
 }
