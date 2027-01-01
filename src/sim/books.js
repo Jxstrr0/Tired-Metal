@@ -1,10 +1,11 @@
 // Where a year's money comes from and where it goes, for the whole airline and for each plane. Every screen that says what
 // something earns or costs reads it here, so the numbers always add up to the one on the Fly button.
 import { interest } from './bank.js';
-import { FLIGHT } from './calendar.js';
+import { FLIGHT, isFall } from './calendar.js';
 import { standing } from './contracts.js';
 import { licences } from './licences.js';
 import { forecast, grant, overheads, PARKED } from './manage.js';
+import { place } from './places.js';
 
 // What flying a plane costs, in the order the screens list it. `id` is the field on a plane's year (economy.js).
 export const RUNNING = [
@@ -15,13 +16,12 @@ export const RUNNING = [
 ];
 
 // One for each plane you own: { p, r (null on the ground), income, fuel, crew, care, fees, cost, profit }.
-// A plane on standby earns what it brings in while it steps in for others, and costs what it takes to keep it ready.
+// A plane on standby, or one whose strip has melted, earns what it brings in while it steps in for others, and costs what it takes to keep it ready.
 export function planeBooks(game, routes = forecast(game)) {
   const flying = new Map(routes.flatMap((t) => t.planes.map(([p, y]) => [p, { p, r: t.r, ...y }]))),
     covers = routes.flatMap((t) => t.cover);
   return game.planes.map((p) => {
-    if (flying.has(p)) return flying.get(p);
-    const b = { p, r: null, income: 0, fuel: 0, crew: 0, care: 0, fees: 0, cost: PARKED };
+    const b = flying.get(p) || { p, r: null, income: 0, fuel: 0, crew: 0, care: 0, fees: 0, cost: PARKED };
     for (const c of covers.filter((c) => c.p === p)) {
       for (const k of ['income', 'fuel', 'fees']) b[k] += c[k];
       b.cost += c.fuel + c.fees;
@@ -35,7 +35,7 @@ export function planeBooks(game, routes = forecast(game)) {
 export function yearAhead(game, part = 1) {
   // a whole year is flown in two halves, and a plane can be in the shop for only the first
   if (part === 1) {
-    const [a, b] = [game, { ...game, planes: game.planes.map((p) => ({ ...p, out: Math.max(0, (p.out || 0) - FLIGHT) })) }].map((g) => yearAhead(g, FLIGHT));
+    const [a, b] = [game, { ...game, spring: isFall(game) ? null : {}, planes: game.planes.map((p) => ({ ...p, out: Math.max(0, (p.out || 0) - FLIGHT) })) }].map((g) => yearAhead(g, FLIGHT));
     const costs = a.costs.map((c) => ({ ...c, amount: c.amount + b.costs.find((d) => d.id === c.id).amount })).sort((x, y) => y.amount - x.amount);
     return { tickets: a.tickets + b.tickets, jobs: a.jobs + b.jobs, fees: a.fees + b.fees, help: a.help + b.help, costs, left: a.left + b.left };
   }
@@ -60,7 +60,12 @@ export function yearAhead(game, part = 1) {
 }
 
 // What contracts at a place bring in a year on top of its tickets, or cost when you miss them. `routes` is a forecast with that place in it.
-export const jobsAt = (game, id, routes) =>
+// Easing off is a different pace in each half of the year, and contracts are judged by the flight, so then it's worked out for both.
+export function jobsAt(game, id, routes) {
+  if (game.pace?.[id] !== 'ease') return jobsIn(game, id, routes);
+  return [null, {}].reduce((a, spring) => a + jobsIn(game, id, forecast({ ...game, spring }, game.year, [place(id)], FLIGHT)) / 2, 0);
+}
+const jobsIn = (game, id, routes) =>
   (game.deals || []).filter((o) => o.place === id && game.year >= o.from).reduce((a, o) => a + (standing(game, o, routes).ok ? o.pay : -o.fine), 0);
 
 // What a year should bring, or just the next flight, when `part` is FLIGHT

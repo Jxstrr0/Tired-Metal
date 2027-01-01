@@ -295,13 +295,16 @@ async function skipAhead() {
     }
   };
   // one run, past anything that breaks on the way
-  const skip = async () => {
-    await tap('#skip');
+  const toTheEnd = async () => {
     for (let i = 0; i < 60 && (await view()) !== 'run'; i++) {
       await run(10, 'run');
       if (['stormdone', 'quit'].includes(await view())) await tap('#ok');
     }
     must((await view()) === 'run', `skipping ahead ended on ${await view()}`);
+  };
+  const skip = async () => {
+    await tap('#skip');
+    await toTheEnd();
   };
   await settle();
   let seasons = 0;
@@ -320,8 +323,9 @@ async function skipAhead() {
   await run(0.5);
   await picture('skipping');
   await tap('#halt');
-  await run(10, 'run');
-  must((await view()) === 'run', 'Stop should end it after the season');
+  const from = await page.evaluate(() => TM.sim.when(TM.app.game));
+  await toTheEnd();
+  must((await page.evaluate(() => TM.sim.when(TM.app.game))) - from <= 0.5, 'Stop should end it after the season');
   console.log(`skipped ${seasons} seasons in 4 goes`);
 }
 

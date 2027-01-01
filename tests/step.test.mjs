@@ -110,7 +110,7 @@ test('a sketch can be built as it stands, whatever you own, and drawing one chan
 });
 
 test('when an engine you could buy opens up a better plane, the next step says so, with the engine in the price', () => {
-  const g = { ...one(), year: 1998, cash: 8 };
+  const g = { ...one(), year: 1998, cash: 10 };
   g.planes[0].route = 'commons';
   g.open.push('commons');
   const step = sim.nextStep(g);

@@ -15,7 +15,9 @@
 //   often    flights a day people expect: fewer, and some go another way
 //   hurry    how much more people pay for speed
 //   salt     wear a year from sea air, however gently you fly
-//   season   share of the year it's open, and thaw: how much of that is lost each year after 1995
+//   season   share of the year it's open, and thaw: how much of that is lost each year after 1995. It's all in the spring flight, because
+//            that one is January to June: nobody lands on a frozen bay in summer
+//   swing    how much busier the busy half of the year is, and how much quieter the other one. Above 0 is busy in summer, below 0 in winter
 //   grow     how fast it fills up, against 1 for everywhere else
 //            The rich places down south grow slowly, so they never crowd out the small ones up north. Before changing one,
 //            run tools/balance.mjs: no place should make more than about a third of the money.
@@ -53,6 +55,7 @@ export const PLACES = [
     surface: 'paved',
     grow: 1.2,
     want: 190,
+    swing: 0.15,
     fare: 43,
     gust: 0.95,
   },
@@ -69,6 +72,7 @@ export const PLACES = [
     surface: 'paved',
     grow: 1.35,
     want: 44,
+    swing: 0.25,
     fare: 168,
     gust: 1.6,
   },
@@ -107,6 +111,7 @@ export const PLACES = [
     climb: 10,
     grow: 1.35,
     want: 84,
+    swing: -0.25,
     fare: 112,
     gust: 1.45,
   },
@@ -125,6 +130,7 @@ export const PLACES = [
     gate: 30,
     grow: 0.8,
     want: 640,
+    swing: 0.15,
     fare: 92,
     gust: 1.15,
   },
@@ -143,6 +149,7 @@ export const PLACES = [
     salt: 0.09,
     grow: 1.1,
     want: 70,
+    swing: 0.3,
     fare: 118,
     gust: 1.5,
   },
@@ -161,6 +168,7 @@ export const PLACES = [
     gate: 23,
     slots: 8,
     want: 170,
+    swing: 0.15,
     fare: 80,
     gust: 1.15,
   },
@@ -212,6 +220,7 @@ export const PLACES = [
     salt: 0.05,
     grow: 0.5,
     want: 540,
+    swing: -0.3,
     fare: 212,
     gust: 1.3,
   },
@@ -230,6 +239,7 @@ export const PLACES = [
     noFuel: true,
     grow: 0.6,
     want: 260,
+    swing: -0.2,
     fare: 222,
     gust: 1.45,
   },
@@ -246,6 +256,7 @@ export const PLACES = [
     surface: 'paved',
     grow: 0.4,
     want: 420,
+    swing: 0.25,
     fare: 475,
     gust: 1.55,
   },
@@ -266,6 +277,13 @@ export const airAt = (r) => Math.exp(-(r.high || 0) / 8500);
 
 // ---- what a place does to a year's flying ----
 export const openShare = (r, year = 1995) => Math.max(0.2, (r.season ?? 1) - (r.thaw || 0) * Math.max(0, year - 1995));
+// How much of a place's flying falls in one half of the year, against an even split
+export const flyingIn = (r, fall) => (r.season ? (fall ? 0 : 2) : 1);
+// Is this its busy half (1), its quiet one (-1), or are both the same (0)?
+export const busyIn = (r, fall) => (fall ? 1 : -1) * Math.sign(r.swing || 0);
+// How many people want to go in that half, and what they pay, against the whole year. The dearer tickets make up for the people a busy plane leaves behind.
+export const crowdIn = (r, fall) => 1 + busyIn(r, fall) * Math.abs(r.swing || 0);
+export const fareIn = (r, fall) => 1 + Math.max(0, busyIn(r, fall)) * Math.abs(r.swing || 0) * 0.25;
 // Round trips a day for each plane sent there: { kmh, turn } with turn in hours on the ground. Flying them harder (pace) adds trips, but an airport's limit is a limit.
 export function trips(r, planes, pace = 1) {
   const each = planes.map((p) => (8 * pace) / (2 * (r.dist / p.kmh + (p.turn ?? 0.5)))),

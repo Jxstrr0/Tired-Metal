@@ -16,6 +16,7 @@ import { showPlace } from './place.js';
 import { showPlane } from './plane.js';
 import { rankLine, showRanks } from './ranks.js';
 import { showRival } from './rival.js';
+import { nextThere } from './season.js';
 import { freshLine, showInvention, showShop } from './tech.js';
 import { stopAt } from './trail.js';
 import { showUpkeep } from './upkeep.js';
@@ -104,7 +105,7 @@ export const signed = (v) => (v < 0 ? '' : '+') + money(v);
 
 // A route you fly: which planes, what it makes with its contracts, how many of the people who want to go you carry, and why it makes less than last year
 function flownRow(t, change) {
-  const pace = sim.paceAt(app.game, t.r.id),
+  const pace = sim.paceAt(app.game, t.r.id, sim.isFall(app.game)),
     deal = (app.game.deals || []).find((o) => o.place === t.r.id),
     left = t.want - t.carried,
     planes = t.planes.map(([p]) => p),
@@ -113,6 +114,7 @@ function flownRow(t, change) {
   const facts = [
     left > 12 ? `${whole(t.carried)} of ${whole(t.want)} people a day` : `All ${whole(t.want)} people a day`,
     worn === 'Fresh metal' ? '' : worn[0] === '<' ? worn.toLowerCase() : worn,
+    nextThere(t.r),
     pace === sim.PACES.steady ? '' : pace.name.toLowerCase(),
     t.jobs > 0 ? `with ${money(t.jobs)} from a contract` : t.jobs < 0 ? `less ${money(-t.jobs)} for a missed contract` : deal ? `contract from ${deal.from}` : '',
     t.rival ? `against ${sim.rivalOf(sim.rivalAt(app.game, t.r.id)).name}` : '',

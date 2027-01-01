@@ -11,6 +11,7 @@ import { priceTag, wearBar } from '../ui/stripes.js';
 import { onTap, sheet, show } from '../ui/sheet.js';
 import { money, plural } from '../util.js';
 import { months } from './plane.js';
+import { hangarTime } from './season.js';
 import { goBack, stopAt } from './trail.js';
 
 const HOW = ['A tight squeeze', 'Fits with some bracing', 'Bolts right on'];
@@ -69,6 +70,7 @@ function choose(o) {
       : `<button class="opt ${metal ? 'on' : ''}" id="metal" aria-pressed="${metal}">${metal ? '✓ ' : ''}New metal, ${money(bill([], true).cost)}<small>Goes where it's most worn, takes 3 months, and brings its upkeep down. Patching a crack when it comes costs less.</small></button>`;
   const cant = sim.wontFit(game, p.d);
   const notes = [
+    hangarTime(sim.routeOf(p)),
     total.away &&
       `Your hangar is full this year, so another company does ${total.n === 1 ? 'it' : `${total.away} of them`} for half as much again.`,
     total.lost.length && `<b class="bad">It couldn't fly to ${total.lost.join(' or ')} after that.</b>`,

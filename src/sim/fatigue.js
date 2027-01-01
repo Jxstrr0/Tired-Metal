@@ -6,7 +6,7 @@
 import { FLIGHT } from './calendar.js';
 import { buildOf, stats } from './design.js';
 import { DECKS, engineOf, SKINS, TIPS, WINGS } from './parts.js';
-import { trips } from './places.js';
+import { flyingIn, trips } from './places.js';
 import { saltYear, storm } from './wear.js';
 
 // `bill` is what it costs when it breaks, as a share of the plane's price.
@@ -274,7 +274,7 @@ export function crackYears(p, r, id, t = PLAIN, pace = 1) {
       y = 0;
     for (; y < 30; y += FLIGHT) {
       if (hold > 0) hold -= FLIGHT;
-      else mm *= Math.exp(growth(x, t) * pace * FLIGHT);
+      else mm *= Math.exp(growth(x, t) * pace * FLIGHT * flyingIn(r, y % 1)); // the open half first, to be on the safe side
       if (breaks(x * luck, mm, t)) break;
     }
     return y;

@@ -16,7 +16,7 @@
 //   seen              cards already shown, by id
 //   era               0 plays the plain history; any other number shifts the bad years a little (eras.js)
 //   lock              fuel bought ahead: { price, until }, or null
-//   pace              how hard you fly a place: { its id: 'easy' or 'flat' }. Missing means steady.
+//   pace              how hard you fly a place: { its id: 'easy', 'flat' or 'ease' }. Missing means steady.
 //   hangars, open     how many hangars, and the ids of places you paid to open
 //   loan              what you owe the bank
 //   offers, deals     contracts you could sign, and ones you did (see contracts.js)
