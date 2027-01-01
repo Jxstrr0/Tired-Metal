@@ -4,6 +4,13 @@ import assert from 'node:assert/strict';
 import * as sim from '../src/sim/index.js';
 
 const rich = (year, tech = []) => ({ ...sim.newGame(), year, cash: 500, tech });
+// the same with one plane on a route
+const flying = (year, tech) => {
+  const game = rich(year, tech);
+  sim.buy(game, sim.completeDesign({}), 1, 1);
+  Object.assign(game.planes[0], { route: 'river', out: 0 });
+  return game;
+};
 
 test('every tech item leads somewhere real', () => {
   const ids = sim.TECH.map((t) => t.id);
@@ -22,15 +29,19 @@ test('every tech item leads somewhere real', () => {
   }
 });
 
-test('you can only buy what exists, once, with the money', () => {
-  const game = rich(1990);
-  assert.equal(sim.buyTech(game, 'q90'), false, 'not invented yet');
-  game.year = 1991;
-  assert.ok(!sim.choices(game, 'engine').includes('q90'));
-  assert.equal(sim.buyTech({ ...game, cash: 0.1 }, 'q90'), false, 'too poor');
-  assert.equal(sim.buyTech(game, 'q90'), true);
-  assert.equal(sim.buyTech(game, 'q90'), false, 'already owned');
-  assert.ok(sim.choices(game, 'engine').includes('q90'));
+test('you can only start what somebody could build by then, once, with the money', () => {
+  const game = flying(1990);
+  game.year = 1989;
+  assert.equal(sim.startWork(game, 'q90'), false, 'too soon');
+  game.year = 1990;
+  assert.equal(sim.startWork({ ...game, cash: 0.1 }, 'q90'), false, 'too poor');
+  assert.equal(sim.startWork({ ...game, planes: [] }, 'q90'), false, 'nothing flying to pay for it');
+  assert.equal(sim.startWork(game, 'q90'), true);
+  assert.equal(sim.startWork(game, 'q90'), false, 'already at it');
+  assert.ok(!sim.choices(game, 'engine').includes('q90'), 'not yet');
+  sim.flyYear(game);
+  assert.ok(sim.choices(game, 'engine').includes('q90'), 'ready the year it comes out');
+  assert.equal(sim.startWork(game, 'q90'), false, 'already owned');
   assert.ok(sim.techCost(sim.tech('q90'), 2000) < sim.techCost(sim.tech('q90'), 1991), 'waiting is cheaper');
 });
 
@@ -62,18 +73,65 @@ test('a refit costs money and makes the plane younger', () => {
   assert.equal(sim.age(p, 1991), 5);
 });
 
-test('inventions cost a small airline half, and the price climbs with the fleet', () => {
+test('inventions cost a small airline less than half, and the price climbs with the fleet', () => {
   const t = sim.tech('fan2'),
     price = (n) => sim.techCost(t, t.year, { planes: Array.from({ length: n }, () => ({})) });
-  assert.equal(price(1), t.cost / 2);
-  assert.equal(price(6), t.cost / 2);
-  assert.ok(price(9) > price(6) && price(9) < t.cost);
+  assert.equal(price(1), price(6));
+  assert.ok(price(1) > t.cost * 0.4 && price(1) < t.cost / 2);
+  assert.ok(price(9) > price(6) && price(9) < price(12));
   assert.equal(price(12), t.cost);
-  const game = rich(1992, ['jet1']);
-  game.planes = [];
-  const { cash } = game;
-  assert.ok(sim.buyTech(game, 'fan2'));
-  assert.equal(cash - game.cash, t.cost / 2, 'you pay what the shop says');
+});
+
+test('work is paid for in parts, waits when money is short, and never borrows', () => {
+  const game = flying(1992, ['jet1']),
+    price = sim.techCost(sim.tech('fan2'), 1992, game),
+    { cash } = game;
+  assert.ok(sim.startWork(game, 'fan2'));
+  const [w] = game.works,
+    part = price / w.of;
+  assert.ok(Math.abs(cash - game.cash - part) < 1e-9, 'only the first part');
+  sim.doWorks(game); // one flight
+  game.cash = part; // enough for it, and nothing left to fly on
+  sim.payWorks(game);
+  assert.ok(sim.stalled(game) && game.cash === part);
+  sim.doWorks(game);
+  assert.equal(w.done, 1, 'nothing happens while it waits, and nothing is lost');
+  sim.putAside(game, 'fan2');
+  assert.ok(!sim.stalled(game));
+  game.cash = 50;
+  sim.payWorks(game);
+  assert.equal(w.paid, 1, 'on hold costs nothing');
+  assert.ok(sim.carryOn(game, 'fan2') && w.paid === 2);
+  const report = sim.fly(game);
+  sim.fly(game);
+  assert.deepEqual([report.made, game.tech, game.works, game.made], [[], ['jet1', 'fan2'], [], ['fan2']]);
+  const spent = Object.values(game.spent).reduce((a, y) => a + (y['New tech'] || 0), 0);
+  assert.ok(Math.abs(spent - price) < 1e-9, 'you pay what the shop says');
+});
+
+test('only so many at once, and one on hold makes room', () => {
+  const game = flying(1990);
+  const ids = ['glass', 'flaps', 'probe'];
+  assert.deepEqual(ids.map((id) => sim.startWork(game, id)), [true, true, false]);
+  assert.equal(sim.cantWork(game, sim.tech('probe')), 'full');
+  sim.putAside(game, 'flaps');
+  assert.ok(sim.startWork(game, 'probe'));
+  assert.equal(sim.carryOn(game, 'flaps'), false);
+});
+
+test('a save keeps its work, and a broken or strange one is left out', () => {
+  const game = flying(1990);
+  sim.startWork(game, 'glass');
+  const back = sim.completeGame(JSON.parse(JSON.stringify(game)));
+  assert.deepEqual(back.works, game.works);
+  const bad = (works) => sim.completeGame({ ...JSON.parse(JSON.stringify(game)), works }).works;
+  assert.deepEqual(bad('<b>'), []);
+  assert.deepEqual(bad([null, { id: 'nope', price: 1, of: 2, paid: 1, done: 0 }, { id: 'glass', price: 'x', of: 2, paid: 1, done: 0 }, { id: 'glass', price: 1, of: 2, paid: 2, done: 2 }]), []);
+  const old = JSON.parse(JSON.stringify(rich(2005, ['glass', 'jet1'])));
+  delete old.works;
+  delete old.made;
+  const ours = sim.completeGame(old);
+  assert.deepEqual([ours.works, ours.made, ours.tech], [[], [], ['glass', 'jet1']], 'an older airline keeps what it owns');
 });
 
 test('new metal brings the yearly upkeep down', () => {

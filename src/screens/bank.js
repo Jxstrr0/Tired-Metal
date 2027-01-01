@@ -107,7 +107,14 @@ function whereItGoes({ tickets, jobs, fees, help, costs, left }) {
   return `<p>As things stand, a year brings ${money(tickets)} in tickets${tiny(jobs) ? '' : ` and ${money(jobs)} from contracts`}${tiny(fees) ? '' : `, ${money(fees)} in licences`}${tiny(help) ? '' : `, plus a grant of ${money(help)}`}, and costs ${money(total)}. That ${left < 0 ? `loses <b class="bad">${money(-left)}</b>` : `leaves <b>${money(left)}</b>`}.</p>
     ${tiny(help) ? '' : '<p>The grant helps small airlines keep flying to far places. It shrinks as you sell more tickets, and big airlines get none.</p>'}
     ${tiny(fees) ? '' : `<p>Licences are what other airlines pay to use your inventions. Each one pays for ${sim.NEW_FOR} years from when it came out, a bit less every year.</p>`}
+    ${works()}
     <h2 class="sub">Where it goes</h2><div class="sinks">${list.map(row).join('')}</div>`;
+}
+// Inventions are on top of that year, like new planes
+function works() {
+  const going = sim.active(app.game).filter((w) => w.paid < w.of),
+    part = going.reduce((a, w) => a + sim.shareOf(w), 0);
+  return going.length ? `<p>On top of that, ${going.length > 1 ? 'the inventions' : 'the invention'} you're working on ${going.length > 1 ? 'take' : 'takes'} ${money(part)} before each flight.</p>` : '';
 }
 // Why the ones that don't come from a plane are as big as they are
 const NOTES = {

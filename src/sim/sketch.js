@@ -12,7 +12,8 @@ import { forecast } from './manage.js';
 import { ENGINES, STORES } from './parts.js';
 import { isOpen } from './places.js';
 import { drawnPrice, newSheet } from './project.js';
-import { choices, limits, tech, techCost } from './tech.js';
+import { choices, limits, tech } from './tech.js';
+import { stillCosts, yearsToGet } from './works.js';
 
 const SEATS = [14, 18, 24, 32, 40, 50, 65, 80, 110, 150, 200, 260, 320],
   SPANS = [2.6, 2.9, 3.3, 3.8, 4.3, 5, 5.8], // metres, times the square root of the seats
@@ -101,11 +102,13 @@ export const footing = (game) => ({ m: market(game), lines: forecast(game), earn
 const rate = (x, gain) => ({ ...x, gain, value: tenYears(x.cost, gain, x.wait) });
 
 // What comes on top of the plane and its drawings: opening the place, and the inventions to buy first
-const extras = (game, r, more) => (isOpen(game, r) ? 0 : r.setup) + more.reduce((a, id) => a + techCost(tech(id), game.year, game), 0);
+const extras = (game, r, more) => (isOpen(game, r) ? 0 : r.setup) + more.reduce((a, id) => a + stillCosts(game, tech(id)), 0);
+// and how long it is until you could build it: saving and working on the inventions go on side by side
+export const waitFor = (game, cost, d, more, earns, lend) => Math.max(yearsToSave(game, cost, d, earns, lend), ...more.map((id) => yearsToGet(game, tech(id))));
 // One plane you've already drawn or been shown, with what it costs and brings in today
 export function priced(game, { r, d, more = [] }, now = footing(game)) {
   const cost = newSheet(drawnPrice(d), game) + extras(game, r, more);
-  return rate({ r, d, more, cost, wait: yearsToSave(game, cost, d, now.earns) }, addGain(game, { ...d, off: USUAL }, r.id, now.earns));
+  return rate({ r, d, more, cost, wait: waitFor(game, cost, d, more, now.earns) }, addGain(game, { ...d, off: USUAL }, r.id, now.earns));
 }
 
 // The two sizes that look best at a place, from a quick look at what each would earn. `more` is inventions you'd buy for it first.
@@ -117,7 +120,7 @@ export function rough(game, r, now, more = []) {
     .map(({ d, price }) => {
       const cost = newSheet(price, game) + extra,
         year = planeYear({ d: { ...d, off: USUAL }, built: game.year }, r, game.year, Math.max(0, t.want - t.carried), undefined, now.m);
-      return rate({ r, d, more, cost, wait: yearsToSave(game, cost, d, now.earns) }, year.profit);
+      return rate({ r, d, more, cost, wait: waitFor(game, cost, d, more, now.earns) }, year.profit);
     })
     .sort((a, b) => b.value - a.value)
     .slice(0, 2);

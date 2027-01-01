@@ -39,4 +39,5 @@ export * from './step.js';
 export * from './tech.js';
 export * from './upgrade.js';
 export * from './wear.js';
+export * from './works.js';
 export * from './year.js';

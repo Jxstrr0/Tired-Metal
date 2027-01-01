@@ -22,10 +22,12 @@ import { rivalsYear } from './rivals.js';
 import { newOrders, salesYear } from './sales.js';
 import { FIXING, note } from './spent.js';
 import { storm } from './wear.js';
+import { doWorks, payWorks } from './works.js';
 
 // The next flight. The report says how it went, and the one in fall adds up the whole year: only that one has `rivals` and `goals`.
 export function fly(game) {
-  const ev = weather(game); // first, because a broken plane earns less
+  payWorks(game); // what had to wait, if there's money for it now
+  const ev = weather(game); // early, because a broken plane earns less
   const quits = engineTrouble(game, FLIGHT);
   const routes = forecast(game, game.year, undefined, FLIGHT);
   const report = pay(game, routes, ev, quits);
@@ -33,8 +35,10 @@ export function fly(game) {
   const people = remember(game, routes),
     places = facts(game, routes, FLIGHT);
   age(game, ev);
+  report.made = doWorks(game); // inventions finished on this flight
   if (isFall(game)) endYear(game, report, people, places);
   else endSpring(game, report, people, places);
+  payWorks(game); // the next flight's, so the cash you see is what's left
   return report;
 }
 

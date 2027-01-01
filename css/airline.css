@@ -97,6 +97,14 @@ button.goal {
   margin: 6px 0 0 calc(-1 * var(--side));
 }
 
+/* The same bar under an invention in the shop, and on its own page */
+.tech .gauge {
+  margin-top: 8px;
+}
+[data-view='item'] > .gauge {
+  margin: 0 0 14px calc(-1 * var(--side));
+}
+
 /* The next step for a tiny airline: the same line, with its words underneath */
 button.goal.step {
   grid-template-columns: 1fr;

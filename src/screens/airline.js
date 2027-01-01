@@ -16,7 +16,7 @@ import { showPlace } from './place.js';
 import { showPlane } from './plane.js';
 import { rankLine, showRanks } from './ranks.js';
 import { showRival } from './rival.js';
-import { freshLine, showInvention, showShop } from './tech.js';
+import { freshLine, showInvention, showShop, workLine } from './tech.js';
 import { stopAt } from './trail.js';
 import { showUpkeep } from './upkeep.js';
 import { warning } from './why.js';
@@ -75,6 +75,7 @@ export function showAirline() {
     `${first ? `<p class="lead">Your planes are on the routes that suit them. Tap a route to change it, or Factory at the top to design your next plane. You have until ${sim.lastYear(game)} to build the biggest airline of all.</p>` : halfway()}
     ${needs.length ? `<div class="needs">${needs.map((n, i) => `<button class="need ${n.offer ? 'offer' : n.rank >= 60 ? 'now' : ''}" data-need="${i}">${n.title}${i ? '' : `<small>${n.words}</small>`}</button>`).join('')}</div>` : ''}
     ${step ? stepLine(step) : ''}
+    ${workLine()}
     ${flown.map((t) => flownRow(t, changed[t.r.id])).join('')}
     ${grounded.length ? groundRow(grounded) : ''}
     ${step ? '' : goalLine()}
@@ -89,6 +90,7 @@ export function showAirline() {
   });
   onTap('#goal', showGoals);
   onTap('#fresh', () => showShop());
+  onTap('[data-work]', (b) => showInvention(b.dataset.work));
   onTap('#rank', () => showRanks());
   onTap('#step', () => GO[step.go[0]](step.go[1]));
   onTap('[data-place]', (b) => showPlace(b.dataset.place));

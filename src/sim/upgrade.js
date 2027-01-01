@@ -8,6 +8,7 @@ import { overhaulBill } from './overhaul.js';
 import { SLOTS } from './parts.js';
 import { tenYears, yearsToSave } from './sketch.js';
 import { refit } from './tech.js';
+import { stillCosts, yearsToGet } from './works.js';
 
 const SOON = 5; // years: old engines lose a little more of their fares each year, so look ahead when weighing a new one
 
@@ -24,10 +25,11 @@ export function upgrade(game, p, slot, to, before = expected(game)) {
   return { p, slot, to, name: SLOTS[slot][to].name, cost: bill.cost, gain: expected(after) - before, saves: Math.max(0, income * (falls(p.d) - falls(d))) };
 }
 
-// How good that is over ten years, like any other buy. `first` is what the invention itself costs, if you don't own it.
-export function rateUpgrade(game, u, first = 0, earns = expected(game)) {
-  const cost = u.cost + first,
-    wait = yearsToSave(game, cost, null, earns, creditForParts(game, u.cost));
+// How good that is over ten years, like any other buy. `t` is the invention to get first, if you don't own it.
+export function rateUpgrade(game, u, t, earns = expected(game)) {
+  const first = t ? stillCosts(game, t) : 0,
+    cost = u.cost + first,
+    wait = Math.max(yearsToSave(game, cost, null, earns, creditForParts(game, u.cost)), t ? yearsToGet(game, t) : 0);
   return { ...u, first, cost, wait, value: tenYears(cost, u.gain + u.saves / 2, wait) };
 }
 

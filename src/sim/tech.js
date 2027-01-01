@@ -6,13 +6,15 @@
 //   cost    $ millions in its first year. It gets cheaper as everyone else learns how.
 import { stats } from './design.js';
 import { addParts, age } from './economy.js';
+import { when } from './calendar.js';
 import { START_YEAR } from './eras.js';
 import { sendToShop, shop, smallShare } from './manage.js';
 import { BASIC, engineOf, ENGINES, SLOTS, WINGS } from './parts.js';
 import { fit } from './fit.js';
 import { place } from './places.js';
 import { trueTo } from './project.js';
-import { NEW_TECH, PARTS, spend } from './spent.js';
+import { PARTS } from './spent.js';
+import { startsAt, workOn } from './works.js';
 
 export const BRANCHES = [
   { id: 'engines', name: 'Engines' },
@@ -489,29 +491,25 @@ export const tree = (branch) => ON.filter((t) => !branch || t.branch === branch)
 export const tech = (id) => TECH.find((t) => t.id === id);
 export const has = (game, id) => !!game.tech?.includes(id);
 // Being first costs the most. The price slides to 40% over about twelve years.
-export const techCost = (t, year, game) => Math.round(t.cost * Math.max(0.4, 0.93 ** Math.max(0, year - t.year)) * (game ? smallShare(game) : 1) * 10) / 10;
+// A small airline pays less than half: with little coming in, the year or two it takes to get one (works.js) hurts it most.
+const smallPrice = (game) => smallShare(game) - 0.15 * (1 - smallShare(game));
+export const techCost = (t, year, game) => Math.round(t.cost * Math.max(0.4, 0.93 ** Math.max(0, year - t.year)) * (game ? smallPrice(game) : 1) * 10) / 10;
 export const cheapest = (t, year) => 0.93 ** (year - t.year) <= 0.4; // it won't get any cheaper than this
 export const risk = (t, year) => (t.risk || 0) * Math.max(0, 1 - Math.max(0, year - t.year) / 8);
-// Where one stands: 'owned', 'ready', 'later' (not invented yet), 'needs' (something else first)
+// Where one stands: 'owned', 'working' (see works.js), 'ready' to start on, 'later' (nobody knows how yet), 'needs' (something else first)
 export const techState = (game, t) =>
   has(game, t.id)
     ? 'owned'
-    : game.year < t.year
-      ? 'later'
-      : (t.needs || []).some((n) => !has(game, n))
-        ? 'needs'
-        : 'ready';
-// What has come into the shop since the player last opened it (game.seen.shop is that year)
+    : workOn(game, t.id)
+      ? 'working'
+      : when(game) < startsAt(t)
+        ? 'later'
+        : (t.needs || []).some((n) => !has(game, n))
+          ? 'needs'
+          : 'ready';
+// What you could start on that you couldn't when you last opened the shop (game.seen.shop is when that was)
 export const newInShop = (game) =>
-  ON.filter((t) => t.year > (game.seen.shop ?? START_YEAR) && techState(game, t) === 'ready');
-export function buyTech(game, id) {
-  const t = tech(id),
-    c = techCost(t, game.year, game);
-  if (!ON.includes(t) || techState(game, t) !== 'ready' || game.cash < c) return false;
-  spend(game, NEW_TECH, c);
-  (game.tech ??= []).push(id);
-  return true;
-}
+  ON.filter((t) => startsAt(t) > (game.seen.shop ?? START_YEAR) && techState(game, t) === 'ready');
 // ---- what you may build ----
 const FREE = {
   engine: ['piston', 't80'],

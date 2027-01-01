@@ -41,7 +41,7 @@ export function newcomer(seed, log = false, until = UNTIL, lab = LAB) {
   function invent() {
     const list = sim.TECH.filter((t) => sim.techState(game, t) === 'ready').map((t) => ({ t, cost: sim.techCost(t, game.year, game) }));
     for (const { t, cost } of list.sort((a, b) => b.cost - a.cost))
-      if (game.cash > cost + 1 && maybe(mood === 'lab' ? 0.8 : 0.25) && sim.buyTech(game, t.id)) {
+      if (game.cash > cost / sim.flightsFor(t) + 1 && maybe(mood === 'lab' ? 0.8 : 0.25) && sim.startWork(game, t.id)) {
         out.tech += cost;
         did('shop');
       }
@@ -165,7 +165,7 @@ export function newcomer(seed, log = false, until = UNTIL, lab = LAB) {
     upkeep();
     if (lab) change(), invent(), thin();
     else for (const t of sim.newInShop(game))
-      if (maybe(0.25) && game.cash > sim.techCost(t, game.year, game) * 3 && sim.buyTech(game, t.id)) did('shop');
+      if (maybe(0.25) && game.cash > sim.techCost(t, game.year, game) * 3 && sim.startWork(game, t.id)) did('shop');
     // Jobs they already do, or nearly. And a plane that loses money goes once they've noticed
     for (const o of [...game.offers])
       if (game.deals.length < sim.MAX_DEALS && (sim.standing(game, o).ok || maybe(0.1))) sim.sign(game, o), did('job');
@@ -175,7 +175,7 @@ export function newcomer(seed, log = false, until = UNTIL, lab = LAB) {
     if (lab ? (game.planes.length < few || maybe(0.4)) && maybe({ grow: 0.8, save: 0.15, lab: 0.1 }[mood]) : maybe(0.8)) grow();
 
     const at = sim.when(game),
-      { net, ev, quits } = sim.fly(game);
+      { net, ev, quits, made } = sim.fly(game);
     out.flights++;
     dry = news.length ? 0 : dry + 1;
     if (dry) out.quiet++;
@@ -191,7 +191,7 @@ export function newcomer(seed, log = false, until = UNTIL, lab = LAB) {
         trouble = [...ev.map((e) => e.type), ...quits.map((q) => (q.down ? 'forced down' : 'engine quit'))].join(', ');
       console.log(`${at}  net ${net.toFixed(1)}  cash ${game.cash.toFixed(1)}  loan ${game.loan.toFixed(1)}  ${fleet} | ${news.join(', ')} | ${trouble}`);
     }
-    news = [];
+    news = made.map((id) => `finished ${id}`);
   }
   return out;
 }
@@ -207,7 +207,7 @@ function show(count) {
   console.log(`First one, for the quick, the middle and the slow: ${['2 planes', '2nd place', '3 planes', '5 planes', 'new place', 'shop', 'hangar'].map(when).join(', ')}`);
   console.log(`In ${mid((r) => r.flights)} flights, ${mid((r) => r.quiet)} had nothing new before them, the longest wait was ${mid((r) => r.longest)}, and ${mid((r) => r.red)} years lost money`);
   console.log(`Of ${count}, ${runs.filter((r) => r.short).length} had to sell a plane to pay the bills and ${runs.filter((r) => r.bust).length} went broke`);
-  for (const y of [1982, 1984, 1986, 1988, 1990, 1995, 2000, 2010, 2020, 2026].filter((y) => y <= UNTIL)) {
+  for (const y of [1982, 1984, 1986, 1988, 1990, 1995, 2000, 2010, 2020, 2026, 2035, 2049].filter((y) => y <= UNTIL)) {
     const worth = runs.map((r) => r.worth[y] ?? 0);
     console.log(`  ${y}: worth $${[0.1, 0.25, 0.5, 0.75].map((q) => at(worth, q).toFixed(0)).join('/')}M (worst tenth, slow, middle, quick), ${mid((r) => r.planes[y] ?? 0)} planes`);
   }

@@ -154,7 +154,7 @@ const TOPICS = [
   ['Test it before you build it', "The pale end of a bar means you're not sure yet. Test flights turn guesses into numbers, and only cost you a test plane if you break one."],
   ['Fly twice a year', 'Every year has a spring flight and a fall flight, and you can fix, move or buy planes before each. The Map button shows every route before you pick one. Tap a place on the map to send planes there and set how hard they work. The further a plane is along its line, the more of the crowd it carries. Tap the map while they fly to hurry them along.'],
   ['Watch the metal', 'Every storm wears a plane out, and cracks grow until somebody finds them. A break in the stripes behind a plane is a crack you know about. Look your planes over, then drill, patch or rebuild. If the same joint keeps cracking, change the design.'],
-  ['Put money into inventions', `The Shop, in the Factory, has new engines, wings and more. New planes can have them, and other airlines pay you a licence to use each one while it's new. So a small airline with a lot of ideas can make a good living.`],
+  ['Put money into inventions', `The Shop, in the Factory, has new engines, wings and more to work on, two at a time. You pay a part before each flight, and it's ready in a year or two. New planes can have them, and other airlines pay you a licence to use each one while it's new. So a small airline with a lot of ideas can make a good living.`],
   ['Be the biggest', `At the end of ${sim.END_YEAR}, every airline is ranked by its size: money, planes, places, people carried and planes sold. Tap Biggest airlines, above your routes, to see where you stand and what would help. Afterwards you can play on.`],
 ];
 

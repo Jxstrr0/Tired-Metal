@@ -110,13 +110,23 @@ test('a sketch can be built as it stands, whatever you own, and drawing one chan
 });
 
 test('when an engine you could buy opens up a better plane, the next step says so, with the engine in the price', () => {
-  const g = { ...one(), year: 1998, cash: 8 };
+  const g = { ...one(), year: 1998, cash: 16 };
   g.planes[0].route = 'commons';
   g.open.push('commons');
   const step = sim.nextStep(g);
   assert.deepEqual(step.go, ['item', 'fan2']);
   assert.match(step.words, /^Then design a jet with about \d+ seats for /);
   assert.doesNotMatch(step.words, /Save .*([3-9]|\d\d) years/);
+  // once the work has started it says when that's ready, and counts only what's left to pay
+  const left = () => +sim.nextStep(g).words.match(/near \$([\d.]+)M/)[1],
+    all = left();
+  sim.keepAim(g, step);
+  assert.ok(sim.startWork(g, 'fan2'));
+  const then = sim.nextStep(g);
+  assert.deepEqual(then.go, ['item', 'fan2']);
+  assert.match(then.title, /^Plan for the F-50/);
+  assert.match(then.words, /should be ready in fall 1999\. Then design a jet/);
+  assert.ok(left() < all);
 });
 
 test('a jet with 80 seats or more is within reach of a one-plane airline around 2000', () => {

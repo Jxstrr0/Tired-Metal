@@ -13,9 +13,10 @@ import { isOpen, PLACES } from './places.js';
 import { ENGINES } from './parts.js';
 import { drawnPrice, reach } from './project.js';
 import { shelf } from './shelf.js';
-import { addGain, bestOf, priced, rough, sketch, footing, tenYears, yearsToSave } from './sketch.js';
-import { choices, tech, techCost, techState, TECH } from './tech.js';
+import { addGain, bestOf, priced, rough, sketch, footing, tenYears, waitFor, yearsToSave } from './sketch.js';
+import { choices, tech, techState, TECH } from './tech.js';
 import { rateUpgrade, upgrade } from './upgrade.js';
+import { readyAt, stillCosts, workOn } from './works.js';
 
 const TINY = 5; // planes. With more than this the goals take over
 const M = (v) => `$${v.toFixed(1)}M`;
@@ -44,14 +45,15 @@ function move(game, places) {
   };
 }
 
-// Inventions that could let you draw a better plane: a newer engine, a bigger hall, or swept wings for a jet
+// Inventions that could let you draw a better plane: a newer engine, a bigger hall, or swept wings for a jet. The ones you're working on count
+const coming = (game, t) => ['ready', 'working'].includes(techState(game, t));
 function inventions(game) {
   const newest = ({ kind, store }) => Math.max(0, ...choices(game, 'engine').filter((id) => ENGINES[id].kind === kind && ENGINES[id].store === store).map((id) => ENGINES[id].gen));
-  const useful = TECH.filter((t) => techState(game, t) === 'ready').filter((t) => {
+  const useful = TECH.filter((t) => coming(game, t)).filter((t) => {
     const e = ENGINES[engineFrom(t)];
     return t.seats || (e && e.gen > newest(e));
   });
-  const swept = techState(game, tech('swept')) === 'ready' ? ['swept'] : [],
+  const swept = coming(game, tech('swept')) ? ['swept'] : [],
     jet = (t) => ENGINES[engineFrom(t)]?.kind === 'fan';
   return [...useful.map((t) => [t.id]), ...(swept.length ? [swept, ...useful.filter(jet).map((t) => [t.id, 'swept'])] : [])];
 }
@@ -84,12 +86,12 @@ export function planned(game, now = footing(game)) {
   if (!a || a.next !== game.nextId) return null;
   const more = a.more.filter((id) => !game.tech.includes(id)),
     r = PLACES.find((r) => r.id === a.r);
-  if (more.length && techState(game, tech(more[0])) !== 'ready') return null;
+  if (more.length && !coming(game, tech(more[0]))) return null;
   if (a.p != null) {
     const p = game.planes.find((p) => p.id === a.p && p.route != null && !p.out),
       u = p && upgrade(game, p, 'engine', a.to, now.earns),
       t = tech(more[0]);
-    return u ? { ...rateUpgrade(game, u, t ? techCost(t, game.year, game) : 0, now.earns), t } : null;
+    return u ? { ...rateUpgrade(game, u, t, now.earns), t } : null;
   }
   if (a.mk != null) {
     const s = shelf(game).find((s) => s.mk === a.mk);
@@ -165,13 +167,13 @@ function renew(game, earns, places, most = 3) {
 function inPlaceOf(game, old, rest, x, earns, without = expected(rest)) {
   const cost = x.cost - saleValue(game, old),
     gain = without + x.gain - earns,
-    wait = yearsToSave(game, cost, x.d, earns, creditFor(rest, x.d));
+    wait = waitFor(game, cost, x.d, x.more, earns, creditFor(rest, x.d));
   return { ...x, old, rest, cost, gain, wait, value: tenYears(cost, gain, wait) };
 }
 function sayRenew(game, { old, rest, r, d, more, cost, gain }) {
   return {
     title: `Replace ${planeName(old)}`,
-    words: `${howItDoes(game, old)}. ${more.length ? `Get the ${more.map((id) => inSentence(tech(id).name)).join(' and the ')} first, and a` : 'A'} new plane with about ${d.seats} seats for ${r.name} would bring you ${M(gain)} a year more. ${more.length ? 'All of it' : 'It'} costs near ${M(cost)} with the old one traded in, so ${payback(cost, gain)}. ${howFar(game, cost, creditFor(rest, d), priceOf(game, more))}`,
+    words: `${howItDoes(game, old)}. ${more.length ? `${getFirst(game, more)} A` : 'A'} new plane with about ${d.seats} seats for ${r.name} would bring you ${M(gain)} a year more. ${more.length ? (underway(game, more) ? 'What\'s left' : 'All of it') : 'It'} costs near ${M(cost)} with the old one traded in, so ${payback(cost, gain)}. ${howFar(game, cost, creditFor(rest, d), priceOf(game, more))}`,
     share: Math.min(1, Math.max(0, game.cash) / cost),
     go: more.length ? ['item', more[0]] : ['draw', { r: r.id, d, old: old.id }],
   };
@@ -180,26 +182,34 @@ function sayRenew(game, { old, rest, r, d, more, cost, gain }) {
 // A newer engine for a plane you have, from what you own or what's in the shop
 function newEngines(game, earns) {
   const own = choices(game, 'engine').map((id) => [id]),
-    shop = TECH.filter((t) => techState(game, t) === 'ready' && engineFrom(t)).map((t) => [engineFrom(t), t]);
+    shop = TECH.filter((t) => coming(game, t) && engineFrom(t)).map((t) => [engineFrom(t), t]);
   return [...own, ...shop].flatMap(([id, t]) =>
     game.planes
       .filter((p) => p.route != null && !p.out)
       .map((p) => upgrade(game, p, 'engine', id, earns))
       .filter(Boolean)
-      .map((u) => ({ ...rateUpgrade(game, u, t ? techCost(t, game.year, game) : 0, earns), t })),
+      .map((u) => ({ ...rateUpgrade(game, u, t, earns), t })),
   );
 }
 function sayEngine(game, { p, to, name, t, cost, first, gain, saves }) {
   const now = gain > 0.05 ? `It would make about ${M(gain)} a year more` : '',
     later = saves > 0.05 ? `${now ? ', and without it' : 'Without it,'} old engines cost you ${M(saves)} more a year by ${game.year + 5}` : '';
   return {
-    title: t ? `Get the ${inSentence(t.name)}` : `Put the ${name} in ${planeName(p)}`,
-    words: `${t ? `Then put it in ${planeName(p)}. Both cost near ${M(cost)}. ` : `You own it already. Fitting it costs ${M(cost)}. `}${now}${later}. ${howFar(game, cost, creditForParts(game, cost - first), first)}`,
+    title: t ? `${underway(game, [t.id]) ? 'Save to fit' : 'Get'} the ${inSentence(t.name)}` : `Put the ${name} in ${planeName(p)}`,
+    words: `${t ? `${underway(game, [t.id]) ? `${getFirst(game, [t.id])} Putting it in ${planeName(p)} brings what's left to near` : `Then put it in ${planeName(p)}. Both cost near`} ${M(cost)}. ` : `You own it already. Fitting it costs ${M(cost)}. `}${now}${later}. ${howFar(game, cost, creditForParts(game, cost - first), first)}`,
     share: Math.min(1, Math.max(0, game.cash) / cost),
     go: t ? ['item', t.id] : ['engine', { id: p.id, to }],
   };
 }
-const inSentence = (name) => name.replace(/^The /, '').replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase()); // "swept wing", but "F-50 big fan"
+// The inventions that have to come first, and when they're ready once you've started on them
+const underway = (game, more) => more.every((id) => workOn(game, id));
+export const season = (at) => `${at % 1 ? 'fall' : 'spring'} ${Math.floor(at)}`;
+function getFirst(game, more) {
+  const names = more.map((id) => inSentence(tech(id).name)).join(' and the ');
+  if (!underway(game, more)) return `Get the ${names} first.`;
+  return `The ${names} should be ready in ${season(Math.max(...more.map((id) => readyAt(game, tech(id)))))}.`;
+}
+export const inSentence = (name) => name.replace(/^The /, '').replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase()); // "swept wing", but "F-50 big fan"
 function say(game, { s, d, r, more, cost, gain }) {
   const opening = setup(game, r) ? `, and opening ${r.name},` : '',
     first = more.map((id) => inSentence(tech(id).name)).join(' and the '),
@@ -207,8 +217,8 @@ function say(game, { s, d, r, more, cost, gain }) {
     share = Math.min(1, Math.max(0, game.cash) / cost);
   if (first)
     return {
-      title: `Get the ${first}`,
-      words: `Then design a ${ENGINES[d.engine].kind === 'fan' ? 'jet' : 'plane'} with about ${d.seats} seats for ${r.name}. All of it costs near ${M(cost)}. ${earns}, so ${payback(cost, gain)}. ${howFar(game, cost, creditFor(game, d), priceOf(game, more))}`,
+      title: `${underway(game, more) ? 'Plan for' : 'Get'} the ${first}`,
+      words: `${underway(game, more) ? `${getFirst(game, more)} ` : ''}Then design a ${ENGINES[d.engine].kind === 'fan' ? 'jet' : 'plane'} with about ${d.seats} seats for ${r.name}. ${underway(game, more) ? "What's left" : 'All of it'} costs near ${M(cost)}. ${earns}, so ${payback(cost, gain)}. ${howFar(game, cost, creditFor(game, d), priceOf(game, more))}`,
       share,
       go: ['item', more[0]],
     };
@@ -226,7 +236,7 @@ function payback(cost, gain) {
 }
 // The same for a sketch, good or bad
 export const worthIt = (cost, gain) => (gain > 0.05 && cost / gain < 25 ? `About ${M(gain)} a year, so ${payback(cost, gain)}.` : "It wouldn't pay its way yet.");
-const priceOf = (game, more) => more.reduce((a, id) => a + techCost(tech(id), game.year, game), 0);
+const priceOf = (game, more) => more.reduce((a, id) => a + stillCosts(game, tech(id)), 0);
 // How far off it is. `lend` is what the bank would really put in, and `first` is what inventions cost, which it won't lend for.
 function howFar(game, cost, lend, first = 0) {
   const gap = cost - game.cash,

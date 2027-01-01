@@ -266,7 +266,7 @@ async function years(tag = '', until = Infinity) {
       await tap('#a');
     }
     else if (v === 'item') await tapFirst('#buy', '#a');
-    else if (v === 'bought') await tapFirst('#fit', '#a');
+    else if (v === 'made') await tapFirst('#fit', '#a');
     else if (v === 'haul' && refitted !== (await year())) {
       refitted = await year(); // one refit a year is plenty
       await tapFirst('[data-part]', '#back');
@@ -323,6 +323,7 @@ async function laterYears() {
       Object.values(sim.metal(p)).forEach((g) => Object.assign(g, { crack: 0, worn: 0 }));
     }
     app.game.planes.slice(0, 5).forEach((p) => (sim.metal(p).wing.worn = p.tired = 0.97));
+    app.game.made = [];
     for (let o; !app.game.offers.length;) if ((o = sim.makeBigOffer(app.game))) app.game.offers.push(o);
     TM.home();
   }, game);
@@ -415,10 +416,26 @@ async function manage() {
   await see('#tech', 'tech');
   await tap('[data-b="deck"]');
   await see('[data-t="glass"]', 'item');
-  await see('#buy', 'bought');
+  const cash = () => page.evaluate(() => TM.app.game.cash);
+  const rich = await cash();
+  await see('#buy', 'item');
+  const paid = rich - (await cash());
+  must(paid > 0 && paid < 1, `starting work on the screens took $${paid}M`);
+  await picture('work');
+  await see('#a', 'tech');
+  await see('[data-side="air"]', 'air');
+  must(await page.locator('[data-work="glass"]').count(), "the airline screen doesn't show what's in the works");
+  await picture('air-work');
+  await page.evaluate(() => {
+    const { game } = TM.app;
+    Object.assign(game.works[0], { paid: game.works[0].of, done: game.works[0].of - 1 });
+    TM.sim.doWorks(game);
+  });
+  await see('[data-side="factory"]', 'factory');
+  await see('[data-side="air"]', 'made');
+  await picture('made');
   await see('#fit', 'refits');
   await see('[data-g]:enabled', 'haul');
-  const cash = () => page.evaluate(() => TM.app.game.cash);
   const had = await cash();
   await tap('[data-part]');
   await picture('overhaul');
