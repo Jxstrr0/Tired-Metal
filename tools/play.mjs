@@ -280,6 +280,51 @@ async function years(tag = '', until = Infinity) {
   must((await view()) === 'end', 'never reached the end of the game');
 }
 
+// Skip ahead from a quiet start: several seasons go by, it says why it stopped, and Stop works too.
+async function skipAhead() {
+  const { game } = simulate(STYLES.casual, 101, false, 2012);
+  await openGame(() => (window.requestAnimationFrame = () => 1));
+  await page.evaluate((game) => {
+    Object.assign(TM.app.game, game);
+    TM.home();
+  }, game);
+  const settle = async () => {
+    for (let i = 0; i < 40 && (await view()) !== 'air'; i++) {
+      await tapFirst('#fly, #a, #ok', '#sheet button'); // the cards before a flight
+      await run(0.2);
+    }
+  };
+  // one run, past anything that breaks on the way
+  const skip = async () => {
+    await tap('#skip');
+    for (let i = 0; i < 60 && (await view()) !== 'run'; i++) {
+      await run(10, 'run');
+      if (['stormdone', 'quit'].includes(await view())) await tap('#ok');
+    }
+    must((await view()) === 'run', `skipping ahead ended on ${await view()}`);
+  };
+  await settle();
+  let seasons = 0;
+  for (let i = 0; i < 4; i++) {
+    const before = await page.evaluate(() => TM.sim.when(TM.app.game));
+    await skip();
+    seasons += ((await page.evaluate(() => TM.sim.when(TM.app.game))) - before) * 2;
+    if (!i) await picture('skipped');
+    must((await text()).includes('Why it stopped'), 'it should say why it stopped');
+    await tap('#nx');
+    await run(0.2);
+    await settle();
+  }
+  must(seasons > 4, 'skipping ahead stopped every single season');
+  await tap('#skip');
+  await run(0.5);
+  await picture('skipping');
+  await tap('#halt');
+  await run(10, 'run');
+  must((await view()) === 'run', 'Stop should end it after the season');
+  console.log(`skipped ${seasons} seasons in 4 goes`);
+}
+
 // The last years of an airline that went well, so the late planes and the good ending get looked at too.
 async function lastYears() {
   const { game } = simulate(STYLES.both, 101, false, END_YEAR - 4);
@@ -740,6 +785,7 @@ try {
   await play();
   await lastYears();
   await laterYears();
+  await skipAhead();
   await manage();
   await touch();
 } catch (e) {

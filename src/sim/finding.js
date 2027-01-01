@@ -56,6 +56,17 @@ function news(game, p, id) {
   const now = yearsFor(game, p, id)[0] < 1 ? 2 : 1;
   return now > g.told ? now : 0;
 }
+// What a crew or the mechanics would bring up before the next flight, as nextCrack() and nextComplaint() would, but only looking: nobody
+// counts as asked. [{ p, id, years (the soonest it could break), found (false for a complaint) }]
+export function wouldHear(game) {
+  checkWeakSpots(game);
+  const now = when(game);
+  return game.planes.flatMap((p) => {
+    const cracks = IDS.filter((id) => news(game, p, id)).map((id) => ({ p, id, years: yearsFor(game, p, id)[0], found: true })),
+      [felt] = p.route != null && now - (p.heard || 0) >= 1 ? complaints(game, p) : [];
+    return felt ? [...cracks, { p, id: felt, years: yearsFor(game, p, felt)[0], found: false }] : cracks;
+  });
+}
 // You've seen this crack on these planes, so don't bring it up again until it gets worse.
 export const asked = (game, planes, id) =>
   planes.forEach((p) => (metal(p)[id].told = Math.max(metal(p)[id].told, news(game, p, id))));

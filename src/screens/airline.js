@@ -70,6 +70,7 @@ export function showAirline() {
   sim.keepAim(game, step);
   const changed = sim.ahead(game, lines); // beside last year
   const first = game.mk && !game.log.length && !sim.isFall(game);
+  const skips = game.log.length && !sim.short(game); // after the first year, once you've seen how one goes
   show(
     'air',
     `${first ? `<p class="lead">Your planes are on the routes that suit them. Tap a route to change it, or Factory at the top to design your next plane. You have until ${sim.lastYear(game)} to build the biggest airline of all.</p>` : halfway()}
@@ -81,7 +82,7 @@ export function showAirline() {
     ${first ? '' : rankLine()}
     ${freshLine()}
     ${others.map(emptyRow).join('')}
-    <div class="bar"><button id="fleet">${icon('plane')}Planes</button><button id="bank">${icon('money')}Money</button><button class="go" id="yr">${sim.short(game) ? 'Pay the bills' : `Fly ${sim.flightName(game)}<small>${signed(next)} a year</small>`}</button></div>`,
+    <div class="bar${skips ? ' four' : ''}"><button id="fleet">${icon('plane')}Planes</button><button id="bank">${icon('money')}Money</button>${skips ? `<button id="skip">${icon('fast')}Skip ahead</button>` : ''}<button class="go" id="yr">${sim.short(game) ? 'Pay the bills' : `Fly ${sim.flightName(game)}<small>${signed(next)} a year</small>`}</button></div>`,
   );
   onTap('[data-need]', (b) => {
     const [screen, what] = needs[+b.dataset.need].go;
@@ -94,6 +95,7 @@ export function showAirline() {
   onTap('[data-place]', (b) => showPlace(b.dataset.place));
   onTap('#fleet, #ground', () => showFleet());
   onTap('#bank', () => showBank());
+  onTap('#skip', () => startFlight(sim.startRun(game)));
   onTap('#yr', () => (sim.short(game) ? showBank() : startFlight()));
   save();
 }
