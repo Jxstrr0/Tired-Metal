@@ -11,6 +11,7 @@ import { redesign } from './bench.js';
 import { betterVersions, bindVersions } from './cracks.js';
 import { bindFixes, findFixes, fixButtons } from './lesson.js';
 import { rankReport } from './ranks.js';
+import { runStrip, showRun } from './run.js';
 import { cutEngine } from '../play/flight.js';
 import { airborne } from '../play/physics/air.js';
 import { track } from '../site/analytics.js';
@@ -23,11 +24,14 @@ import { $, hud, onTap, paintHud, say, sheet, show, tags, turnTo } from '../ui/s
 import { clamp, money, tiny, whole } from '../util.js';
 
 const FAST = 3; // how much quicker a flight goes with the button at the top on
+const SKIPPING = 2.5; // and how much quicker each one goes when you skip ahead
 
 const SEASONS = { spring: ['Winter', 'Spring'], fall: ['Summer', 'Fall'] };
 
-export function startFlight() {
+// `run` is a run of quiet seasons, flown one after another until something matters (sim/matters.js)
+export function startFlight(run = null) {
   sheet.innerHTML = '';
+  app.run = run;
   app.mode = 'year';
   app.view = 'year';
   app.clock = 0;
@@ -38,10 +42,12 @@ export function startFlight() {
   app.flight.seasons = SEASONS[sim.flightName(app.game)];
   fleet.forEach((f) => (f.tr = null));
   paintHud();
+  if (run) runStrip(run);
 }
 
 export function yearTick(dt) {
   if (app.fast) dt *= FAST;
+  if (app.run) dt *= SKIPPING;
   app.clock += dt;
   placeFleet(dt, true);
   const k = clamp(app.clock / FLIGHT_TIME, 0, 1),
@@ -56,7 +62,7 @@ export function yearTick(dt) {
         .filter((p) => p.route != null && p.worst)
         .sort((a, b) => b.worst / sim.stats(b.d).limit - a.worst / sim.stats(a.d).limit)[0];
     if (bad && !IN_THE_AIR.includes(bad.joint)) return showBroken(bad);
-    if (bad || (!app.stormSeen && w)) {
+    if (bad || (!app.stormSeen && w && !app.run)) {
       app.stormSeen = true;
       startStorm(bad || { p: w, r: sim.routeOf(w), hit: w.worst, limit: sim.stats(w.d).limit, type: 'held' });
       return;
@@ -71,9 +77,22 @@ export function yearTick(dt) {
 
 // Everyone's home. Halfway through a year that means straight back to the airline, so a quiet spring is one tap.
 function landed() {
+  if (app.run) return nextOrStop();
   if (!sim.isFall(app.game)) return showReport();
   settle();
   showAirline();
+}
+// On a run: the next flight takes off by itself, unless there's a reason to stop
+function nextOrStop() {
+  const { game, run } = app,
+    stop = sim.timeToStop(game, run, app.report);
+  if (!stop && !run.halt && !over()) {
+    save();
+    return startFlight(run);
+  }
+  app.run = null;
+  settle();
+  showRun(run);
 }
 function settle() {
   if (app.mode !== 'map') app.mode = 'map';

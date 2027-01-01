@@ -24,6 +24,7 @@ export const app = {
   flight: {}, // the flight being shown
   report: null, // the year just flown
   fast: false, // years go by quicker
+  run: null, // the quiet seasons going by on their own (sim/matters.js)
 };
 
 // The camera around the plane, how close a pinch has brought it (1 is normal), and how much it shakes.

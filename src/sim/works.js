@@ -19,7 +19,7 @@ export const workOn = (game, id) => (game.works || []).find((w) => w.id === id);
 export const shareOf = (w) => w.price / w.of; // what each flight's work costs
 export const leftToPay = (w) => shareOf(w) * (w.of - w.paid);
 export const active = (game) => (game.works || []).filter((w) => !w.held);
-const waits = (w) => !w.held && w.paid === w.done;
+export const waits = (w) => !w.held && w.paid === w.done;
 export const stalled = (game) => active(game).some(waits); // is any of it waiting for money?
 
 // The same two things for an invention you've started and one you haven't: what you still have to pay, and the years until it's yours
