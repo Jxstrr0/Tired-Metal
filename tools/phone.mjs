@@ -283,11 +283,15 @@ const CHECKS = {
       const pick = (set, v) => p.evaluate(([set, v]) => document.querySelector(`[data-set="${set}"][data-v="${v}"]`).click(), [set, v]);
       const open = () => p.evaluate(() => { document.querySelector('#menu').click(); document.querySelector('#settings').click(); });
       await open();
-      for (const [set, v] of [['sound', 'low'], ['music', 'off'], ['graphics', 'saver'], ['motion', 'less'], ['counts', 'off']]) await pick(set, v);
+      for (const [set, v] of [['sound', 'low'], ['music', 'off'], ['text', 'large'], ['graphics', 'saver'], ['motion', 'less'], ['counts', 'off']]) await pick(set, v);
       await p.reload();
       await ready(p);
       await open();
-      assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('.set .on')].map((b) => b.dataset.v)), ['low', 'off', 'saver', 'less', 'off']);
+      assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('.set .on')].map((b) => b.dataset.v)), ['low', 'off', 'large', 'saver', 'less', 'off']);
+      const size = () => p.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.set small')).fontSize));
+      const large = await size();
+      await pick('text', 'normal');
+      assert.ok((await size()) >= 13 && large > (await size()) * 1.1, `${large}px`);
       assert.equal(await p.evaluate(async () => (await import('/src/util.js')).calm), true);
     },
   ],
@@ -460,6 +464,13 @@ const CHECKS = {
       assert.equal(planes, 18);
       assert.ok(calls <= 150 && triangles <= 400000, `${calls} calls and ${triangles} triangles`);
       console.log(`      18 planes: ${calls} calls, ${triangles} triangles`);
+      // Coming back to the map keeps the shapes it has: making them again is the slowest thing a tap can do
+      const kept = await p.evaluate(async () => {
+        const planes = await import('/src/play/fleet.js'), shapes = () => planes.fleet.map((f) => f.P.root.children[0].geometry), before = shapes();
+        planes.goToMap();
+        return shapes().every((g, i) => g === before[i]);
+      });
+      assert.ok(kept, 'every plane on the map was made again');
     },
   ],
   'the 3D picture comes back after the phone drops it': [

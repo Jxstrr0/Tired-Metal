@@ -12,7 +12,12 @@ export const credit = (game) => Math.max(0, loanLimit(game) - (game.loan || 0));
 // needs all the money first. Bigger ones borrow against what they have, or debts pile up (tools/newcomer.mjs shows it).
 const SMALL = 6; // planes, one hangar full
 const trusted = (game) => (game.trading || game.planes.length > 0) && game.planes.length <= SMALL && !(game.loan > 0.05);
-export const creditFor = (game, d) => (trusted(game) ? loanLimit(game) + LENDS * saleValue(game, { d, built: game.year, tired: 0 }) : credit(game));
+export const creditFor = (game, d) => lender(game)(d);
+// The same as a function of `d`, for asking about many planes: what the whole fleet is worth is only worked out once
+export function lender(game) {
+  const most = trusted(game) ? loanLimit(game) : credit(game);
+  return trusted(game) ? (d) => most + LENDS * saleValue(game, { d, built: game.year, tired: 0 }) : () => most;
+}
 // The same toward new parts for a plane it has, because they add to what the plane would sell for
 export const creditForParts = (game, cost) => (trusted(game) ? loanLimit(game) + LENDS * 0.6 * cost : credit(game));
 // What to keep back when spending this much. With the last dollar gone, one crack while the new plane is still at the factory ends it all.

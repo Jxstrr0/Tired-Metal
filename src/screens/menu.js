@@ -112,6 +112,7 @@ const SET = {
     sound.setOn(v !== 'off');
   },
   music: (v) => setPref('music', v),
+  text: (v) => setPref('text', v),
   graphics: (v) => setPref('graphics', v),
   motion: (v) => setPref('motion', v),
   counts: (v) => setPlayCounts(v === 'on'),
@@ -123,6 +124,7 @@ function showSettings() {
     `<div class="long"><h1>Settings</h1>
     ${setting('sound', 'Sound', 'It stays quiet when your phone is on silent.', { off: 'Off', low: 'Low', full: 'Full' }, sound.on ? prefs.volume : 'off')}
     ${setting('music', 'Music', 'Quiet tunes in the hangar and over the map. Turn it off to play your own.', { off: 'Off', on: 'On' }, prefs.music)}
+    ${setting('text', 'Text size', 'Large makes the small words bigger. Long screens scroll a little more.', { normal: 'Normal', large: 'Large' }, prefs.text)}
     ${setting('graphics', 'Graphics', GRAPHICS[prefs.graphics], { auto: 'Auto', sharp: 'Sharp', saver: 'Battery saver' }, prefs.graphics)}
     ${setting('motion', 'Shake and smoke', MOTION[prefs.motion], { phone: 'Auto', full: 'Full', less: 'Less' }, prefs.motion)}
     ${setting('counts', 'Play counts', 'Counts which parts of the game get played. No cookies, nothing about who you are, and never your save.', { off: 'Off', on: 'On' }, playCountsPref())}

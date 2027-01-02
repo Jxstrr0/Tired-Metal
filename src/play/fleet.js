@@ -6,6 +6,7 @@ import { leaveHangar } from './hangar.js';
 import { camera } from './stage.js';
 import { app, stage } from '../state.js';
 import * as THREE from 'three';
+import { icon } from '../ui/icons.js';
 import { $, climbs, covers, coversSide, say, tags } from '../ui/sheet.js';
 import { beside, clamp, lerp, sideways } from '../util.js';
 import { makeMap } from '../view/map.js';
@@ -18,7 +19,7 @@ export function goToMap() {
   cut();
   leaveHangar();
   stage.map ??= makeMap();
-  fleet.forEach((f) => f.P.dispose());
+  const before = fleet;
   say('');
   sound.engine(0);
   fleet = [...app.game.planes, ...rivalPlanes()].map((p, i) => {
@@ -28,6 +29,7 @@ export function goToMap() {
     stage.map.scene.add(q.root);
     return { P: q, p, ph: i * 0.37 };
   });
+  before.forEach((f) => f.P.dispose()); // only now: a plane that hasn't changed shares its shape with the one it replaces
   app.mode = 'map';
   app.clock = 0;
   tags.innerHTML = '';
@@ -55,7 +57,7 @@ export function showPlaces(look, all) {
     flown = sim.PLACES.filter((r) => game.planes.some((p) => p.route === r.id)),
     others = (all || sim.prospects(game).map((t) => t.r)).filter((r) => !flown.includes(r));
   if (look && ![...flown, ...others].some((r) => r.id === look)) others.push(sim.place(look));
-  const hurt = new Set(game.planes.filter((p) => p.route && sim.hasKnownCrack(p)).map((p) => p.route)); // these are in red
+  const hurt = new Set(game.planes.filter((p) => p.route && sim.hasKnownCrack(p)).map((p) => p.route)); // these are in red, with a crack
   const ids = [...flown, ...others].map((r) => r.id),
     key = `${ids.join()}/${all ? 'all' : ''}/${flown.length}/${look || ''}/${game.rivals.map((s) => s.place + (s.from <= game.year)).join()}/${[...hurt].join()}/${game.planes.map((p) => p.id + (p.route || '')).join()}`;
   if (tags.innerHTML && tags.dataset.key === key) return;
@@ -66,7 +68,7 @@ export function showPlaces(look, all) {
     look && [look],
   );
   tags.innerHTML = [...flown, ...others, sim.HOME]
-    .map((r) => `<div class="tag ${r.id === 'home' ? 'home' : hurt.has(r.id) ? 'hurt' : ''}" data-place="${r.id}" ${flown.length && others.includes(r) ? 'data-other' : ''}>${dot(r)}${r.name}${here(r)}</div>`)
+    .map((r) => `<div class="tag ${r.id === 'home' ? 'home' : hurt.has(r.id) ? 'hurt' : ''}" data-place="${r.id}" ${flown.length && others.includes(r) ? 'data-other' : ''}>${dot(r)}${r.name}${hurt.has(r.id) ? icon('crack', 15) : ''}${here(r)}</div>`)
     .join('');
 }
 

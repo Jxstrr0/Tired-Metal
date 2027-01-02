@@ -2,7 +2,7 @@
 // anything, and the player can start from it. It can also try inventions you don't own yet, to see if one is worth buying.
 // It's plain on purpose: a few tries with the sliders beat it. It never uses roll(), never changes the airline, and only counts
 // planes that would get there even if the real one comes out worse than the drawing.
-import { creditFor, spare } from './bank.js';
+import { creditFor, lender, spare } from './bank.js';
 import { expected } from './books.js';
 import { completeDesign } from './design.js';
 import { planeYear } from './economy.js';
@@ -98,7 +98,7 @@ function sizes(own, r) {
 
 // ---- for this airline ----
 // What it has and earns now, worked out once for all the places
-export const footing = (game) => ({ m: market(game), lines: forecast(game), earns: expected(game) });
+export const footing = (game) => ({ m: market(game), lines: forecast(game), earns: expected(game), lends: lender(game) });
 const rate = (x, gain) => ({ ...x, gain, value: tenYears(x.cost, gain, x.wait) });
 
 // What comes on top of the plane and its drawings: opening the place, and the inventions to buy first
@@ -120,7 +120,7 @@ export function rough(game, r, now, more = []) {
     .map(({ d, price }) => {
       const cost = newSheet(price, game) + extra,
         year = planeYear({ d: { ...d, off: USUAL }, built: game.year }, r, game.year, Math.max(0, t.want - t.carried), undefined, now.m);
-      return rate({ r, d, more, cost, wait: waitFor(game, cost, d, more, now.earns) }, year.profit);
+      return rate({ r, d, more, cost, wait: waitFor(game, cost, d, more, now.earns, now.lends(d)) }, year.profit);
     })
     .sort((a, b) => b.value - a.value)
     .slice(0, 2);
