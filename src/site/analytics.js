@@ -3,6 +3,8 @@
 // They show Kelbo where people start, how far they get and where they stop. Each batch is one small POST to PostHog,
 // built here: no SDK, no cookies, no id, no recordings, and nothing stored on the phone for it.
 // clean() lets through numbers, true or false and short plain words only. Never a save, a code or anything typed.
+// year_flown and $pageleave also say how smoothly it ran, as one word (smooth, okay or slow), and the Graphics choice
+// (play/smooth.js). Never a number of frames, and nothing about the phone.
 //
 // Off everywhere but the live address, and off when Play counts is Off in Settings. That choice is kept in
 // tired-metal-analytics, only while it's off. Keep https://longlight.games/privacy.html in step with this file.
@@ -10,6 +12,7 @@
 //   startAnalytics()      once at start
 //   track(name, props)    queue a note (sent 1.5 s later, several at once)
 //   playCountsPref() / setPlayCounts(on)   the switch in Settings
+import { howItRan } from '../play/smooth.js';
 import { app } from '../state.js';
 import { LIVE_HOST, VERSION } from '../version.js';
 
@@ -120,6 +123,6 @@ export function startAnalytics() {
   }, true);
   // A phone often never says goodbye: send what is waiting whenever the game is put away.
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') send(true); });
-  window.addEventListener('pagehide', () => { track('$pageleave'); send(true); });
+  window.addEventListener('pagehide', () => { track('$pageleave', howItRan()); send(true); });
   track('$pageview', {});
 }

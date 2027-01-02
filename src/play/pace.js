@@ -1,6 +1,7 @@
 // Runs the clock at a pace the phone can keep up: fewer pixels while things move if it's struggling, full sharpness
 // as soon as they stop.
 import { loadAgain } from '../load.js';
+import { counted, rested, setTier } from './smooth.js';
 import { renderer, setShadowSize, sharpest } from './stage.js';
 import { drawRate, setMostFrames, wakeView } from './wake.js';
 import { app } from '../state.js';
@@ -15,6 +16,7 @@ let quality = 'auto';
 const top = () => (quality === 'saver' ? Math.min(1.5, sharpest()) : sharpest());
 export function setQuality(q) {
   quality = q;
+  setTier(q);
   setMostFrames(q === 'saver' ? 30 : 60);
   setShadowSize(q === 'saver' ? 512 : 1024);
   ratio = top();
@@ -73,6 +75,7 @@ export function run(frame) {
       if (asleep) return;
       asleep = true;
       batch = [];
+      rested();
       setRatio(top()); // one last frame, as sharp as it gets
       frame(0.001);
       return;
@@ -86,6 +89,7 @@ export function run(frame) {
       return;
     }
     if (rate === 60) watch(gap);
+    counted(now, rate, app.mode !== 'start'); // for the play counts and the ?fps=1 readout (smooth.js)
     setRatio(ratio);
     frame(Math.min(0.05, gap / 1000));
   });

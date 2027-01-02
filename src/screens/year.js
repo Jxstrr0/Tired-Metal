@@ -14,6 +14,7 @@ import { rankReport } from './ranks.js';
 import { runStrip, showRun } from './run.js';
 import { cutEngine } from '../play/flight.js';
 import { airborne } from '../play/physics/air.js';
+import { howItRan } from '../play/smooth.js';
 import { track } from '../site/analytics.js';
 import { whatChanged } from './why.js';
 import { app, lens } from '../state.js';
@@ -308,7 +309,7 @@ export function showReport(next) {
     <div class="row"><button class="go" id="nx">${over() ? 'See how you did' : 'On to ' + app.game.year}</button><button id="re">${next ? next.words : 'Redesign'}</button></div>`,
   );
   if (over()) $('#re').remove();
-  track('year_flown', { year: y, planes: app.game.planes.length, places: r.routes.filter((x) => x.planes.length).length, made_money: r.net >= 0 });
+  track('year_flown', { year: y, planes: app.game.planes.length, places: r.routes.filter((x) => x.planes.length).length, made_money: r.net >= 0, ...howItRan(true) });
   if (r.goals.length || sim.overtaken(app.game).passed.length) sound.fanfare();
   else sound.tally(r.net >= 0);
   onTap('#nx', showAirline);

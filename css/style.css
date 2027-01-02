@@ -1019,3 +1019,17 @@ body:has(#big:not(:empty)) #notice[data-calm], /* the big words in a flight go i
     font-size: 23px;
   }
 }
+
+/* The frame-rate readout, only with ?fps=1 in the address (play/smooth.js). Taps go straight through it */
+#fps {
+  position: fixed;
+  z-index: 9;
+  left: calc(var(--notch) + 6px);
+  top: calc(env(safe-area-inset-top, 0px) + 62px); /* under the bar at the top, over the sky, clear of every button */
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--white);
+  font: 13px/1.4 var(--text);
+  pointer-events: none;
+}
