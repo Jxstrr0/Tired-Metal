@@ -50,13 +50,13 @@ function pack() {
 const kind = (x) => (Array.isArray(x) ? 'list' : x === null ? 'nothing' : typeof x);
 const rightShape = (game) =>
   Object.entries(newGame()).every(([k, v]) => v === null || kind(game[k]) === kind(v)) &&
-  game.year < 3000 && // the forecast counts up to it
   game.planes.every((p) => Number.isFinite(p.mk));
 
 // Turns saved text back into a game, or null if it's missing or broken.
 export function unpack(text) {
   try {
     const old = JSON.parse(text);
+    if (old.game?.year >= 3000) return null; // filling in the gaps and the forecast both count up to it
     const game = completeGame(old.game),
       design = completeDesign(old.design);
     if (!rightShape(game)) return null;
