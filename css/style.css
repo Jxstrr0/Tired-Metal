@@ -1025,7 +1025,7 @@ body:has(#big:not(:empty)) #notice[data-calm], /* the big words in a flight go i
   position: fixed;
   z-index: 9;
   left: calc(var(--notch) + 6px);
-  bottom: calc(var(--under) + 6px);
+  top: calc(env(safe-area-inset-top, 0px) + 62px); /* under the bar at the top, over the sky, clear of every button */
   padding: 2px 8px;
   border-radius: 10px;
   background: var(--ink);
