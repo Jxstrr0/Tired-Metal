@@ -358,6 +358,8 @@ money go? Planes and Money, one tap from the airline screen, answer them. Keep i
 - **A big plane shouldn't cost double by accident** (Kelbo, 28 Dec 2026: "still a bit stretch to get $60M+ for a carbon body 200 person jet even by 2016"). That one had three
   engines of 16,000 hp and couldn't reach Capital City. Two of about 10,000 and a lighter frame do it for little more than half. `trim()` (`sim/trim.js`) finds that, and the
   design screen offers it when it saves $2M and an eighth of the price. It never touches the body, the wings or a part the player picked. `tests/trim.test.mjs` holds the price down.
+- **Advice is the slow part of the airline screen.** Anything worked out for every size of plane (`rough()`) mustn't add up the whole fleet each time:
+  put it in `footing()`, like `lends`. And `goToMap()` makes the new little planes before it throws the old ones away, so they can share shapes.
 - `creditFor(game, d)` (`sim/bank.js`) is what the bank lends toward one more plane. Up to six planes and no loan, it counts the new plane too. In simulations that keeps
   small airlines from going broke. What keeps the biggest ones from running away is the
   office: from the 13th plane on, each costs it 80% more (`MORE`, `sim/manage.js`). Raising `PER_PLANE` instead sinks middle-sized ones.
@@ -430,7 +432,7 @@ people should be able to copy goes in `TEXT` and needs `user-select: text`.
 
 ## Keeping the phone cool
 
-- Settings change four things live: `setMusic(true | false)` (`music.js`), `setQuality('auto' | 'sharp' | 'saver')` (`play/pace.js`), `setVolume(0 to 1)` (`audio.js`) and
+- Settings change five things live: Text size (`--big` in `css/style.css`), `setMusic(true | false)` (`music.js`), `setQuality('auto' | 'sharp' | 'saver')` (`play/pace.js`), `setVolume(0 to 1)` (`audio.js`) and
   `setCalm(true | false | null)` (`util.js`). `calm` can change while you play, so read it when you need it and don't keep a copy.
 
 - **The 3D view sleeps** on the design screen and the map about 3 seconds after the last touch. If something there moves or
@@ -468,6 +470,8 @@ airliner's side. The same three stripes, amber, red and maroon, are the edge of 
 - On a wide screen, or a phone on its side, the panel is a column beside the view. Ask `beside()` (`util.js`), never the width of the window,
   and `coversSide()` (`ui/sheet.js`) for how much of the view it takes. Check a new screen at 844 by 390 too.
 - The page reaches under an iPhone's home bar (`viewport-fit=cover`), so what touches the bottom edge adds `var(--under)`.
+- **Small words** (2 Jan 2027): nothing is under 13 px, and every size up to 18 px is written `calc(14px * var(--big))`, so Text size in Settings makes it
+  larger. Leave the bar at the top of the screen as it is: it has no room. Look at a new screen with Large on too, at 360 px wide.
 - Check new words at 360 px wide. A new icon is one path in `ui/icons.js`, and always has words beside it or an `aria-label`.
 
 ## Adding a place
