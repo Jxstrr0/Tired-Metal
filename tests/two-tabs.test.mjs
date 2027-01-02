@@ -1,4 +1,4 @@
-// Two tabs share one save.  node --test tests/*.test.mjs
+// The saved game: two tabs share one, and a bent one is turned away.  node --test tests/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -18,4 +18,10 @@ test('an older tab does not save over a newer one', async () => {
   save();
   assert.equal(kept.get('tired-metal-1'), newer);
   assert.match(said.join(' '), /another tab/);
+});
+
+test('a save from a year the game never gets to is turned away at once, however far off it is', async () => {
+  const { unpack } = await import('../src/save.js');
+  assert.ok(unpack(JSON.stringify({ game: { year: 2100 } })));
+  for (const year of [3000, 1e6, 1e300]) assert.equal(unpack(JSON.stringify({ game: { year } })), null);
 });
