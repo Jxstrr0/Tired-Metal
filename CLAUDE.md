@@ -277,6 +277,11 @@ Kelbo (1 Jan 2027) picked this as another fix for the pacing. Before, 18 years o
 
 - `analytics.js`: anonymous play counts, with a switch in Settings. `track('name', { ... })` takes plain words and short numbers.
   Never a save, a code, a name or anything typed.
+- **How smoothly it ran** (`play/smooth.js`, 0.26.1.1): `year_flown` and `$pageleave` carry `fps`, one word (smooth, okay or slow), and `tier`, the
+  Graphics choice. `run()` (`play/pace.js`) calls `counted()` for each frame it draws anyway, and a second of play is judged against the pace the game
+  asked for then (60, or 30 on Battery saver and while the scenery drifts), so a pace it chose is never slow. The start page, a resting view and fewer
+  than five seconds say nothing. Never add a number of frames or anything about the phone. `?fps=1` in the address shows the last second in a corner
+  (`#fps` in `css/style.css`): it never wakes the view, and says "resting" when it sleeps.
 - `supporter.js`: asks longlight.games "is this a Supporter?" and gets yes or no. There's a thank-you line and no perk yet.
   A perk needs Kelbo's yes, looks only.
 - `passport.js`: writes the headline numbers for the Longlight Passport stamp. `passport-stamp.html` hands them to the site.
